@@ -1,0 +1,512 @@
+import type {
+  AdvisoryMetadata,
+  Confidence,
+  IngestedFile,
+  ScanMode,
+  Severity,
+  ThreatMapping,
+  VerificationStatus,
+} from '../../shared/types';
+import { buildCodeEvidence } from './evidenceHelper';
+import { getRulePerspectives } from './threatMappingRegistry';
+
+export interface RawDetection {
+  ruleId: string;
+  vulnFamily: string;
+  /** Semantic operation/sink identifier used for exact deduplication instead of fragile line-bucketing. */
+  sinkKey?: string;
+  title: string;
+  description: string;
+  vulnerabilityCategory: string;
+  cweId?: string;
+  owaspCategory?: string;
+  severity: Severity;
+  confidence: Confidence;
+  verificationStatus: VerificationStatus;
+  verificationRationale: string;
+  engine: string;
+  file: string;
+  line: number;
+  column?: number;
+  evidence: ReturnType<typeof buildCodeEvidence>;
+  perspectives: ThreatMapping[];
+  userFriendlyExplanation: string;
+  technicalExplanation: string;
+  attackScenario: string;
+  potentialImpact: string;
+  recommendedRemediation: string;
+  remediationExample?: { beforeLabel: string; afterCode: string };
+  verificationMethod: string;
+  references: { standard: 'OWASP' | 'CWE' | 'ASVS' | 'OSV' | 'Guidance'; id: string; label: string; url?: string }[];
+  affectedComponents: string[];
+  taintPath?: { role: 'source' | 'propagator' | 'sink'; label: string; file: string; line: number; snippet: string }[];
+  advisory?: AdvisoryMetadata;
+}
+
+interface SecretPattern {
+  id: string;
+  name: string;
+  regex: RegExp;
+  severity: Severity;
+  confidence: Confidence;
+  cwe: string;
+  attackScenario: string;
+  potentialImpact: string;
+  envVarExample: string;
+}
+
+const SECRET_PATTERNS: SecretPattern[] = [
+  {
+    id: 'SEC-STRIPE-KEY',
+    name: 'Hardcoded Stripe Secret Key',
+    regex: /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/,
+    severity: 'Critical',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario:
+      'An attacker extracts the live Stripe key from source or compiled client bundles and issues unauthorized refunds, charges, or customer payouts.',
+    potentialImpact: 'Direct financial fraud, unauthorized payment API operations, and exposure of customer billing records.',
+    envVarExample: 'STRIPE_SECRET_KEY',
+  },
+  {
+    id: 'SEC-AWS-KEY',
+    name: 'Hardcoded AWS Access Key ID',
+    regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
+    severity: 'Critical',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario:
+      'An attacker uses the exposed AWS credential to enumerate IAM permissions, access S3 buckets, or provision unauthorized cloud compute.',
+    potentialImpact: 'Cloud account compromise, proprietary asset theft, and operational service disruption.',
+    envVarExample: 'AWS_ACCESS_KEY_ID',
+  },
+  {
+    id: 'SEC-GITHUB-TOKEN',
+    name: 'Hardcoded GitHub Personal Access Token',
+    regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/,
+    severity: 'Critical',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario:
+      'An attacker uses the leaked GitHub token to clone private repositories, modify CI workflows, or push backdoored releases.',
+    potentialImpact: 'Source code theft and software supply-chain compromise.',
+    envVarExample: 'GITHUB_TOKEN',
+  },
+  {
+    id: 'SEC-PRIVATE-KEY',
+    name: 'Committed Private Cryptographic Key',
+    regex: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/,
+    severity: 'Critical',
+    confidence: 'High',
+    cwe: 'CWE-321',
+    attackScenario:
+      'An attacker extracts the committed private key to impersonate TLS/SSH servers, decrypt traffic, or forge cryptographic signatures.',
+    potentialImpact: 'Cryptographic identity compromise, unauthorized infrastructure access, and privilege escalation.',
+    envVarExample: 'PRIVATE_KEY_PEM',
+  },
+  {
+    id: 'SEC-DB-CONN',
+    name: 'Database Connection String with Embedded Password',
+    regex: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^:\s/]+:[^@\s/${}]{4,}@[^\s"'`]+/i,
+    severity: 'Critical',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario:
+      'An attacker with access to the repository or artifact extracts the database URI and connects directly to read or modify application tables.',
+    potentialImpact: 'Direct unauthorized database access, customer data confidentiality breach, and record tampering.',
+    envVarExample: 'DATABASE_URL',
+  },
+  {
+    id: 'SEC-JWT-LITERAL',
+    name: 'Hardcoded JWT or Signing Secret',
+    regex: /\b(?:JWT_SECRET|SESSION_SECRET|SIGNING_SECRET|APP_SECRET)\s*[:=]\s*["'`](?!MY_|CHANGE_ME|YOUR_|example|placeholder)[^"'`\s]{10,}["'`]/i,
+    severity: 'High',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario:
+      'An attacker who reads the hardcoded signing key forges arbitrary JWTs or session cookies with elevated administrative claims.',
+    potentialImpact: 'Authentication bypass, session impersonation, and administrative privilege takeover.',
+    envVarExample: 'JWT_SECRET',
+  },
+];
+
+function isClientSideFile(filePath: string): boolean {
+  const lower = filePath.toLowerCase();
+  return (
+    lower.includes('/client/') ||
+    lower.includes('/frontend/') ||
+    lower.includes('/components/') ||
+    lower.includes('/pages/') ||
+    lower.endsWith('.tsx') ||
+    lower.endsWith('.jsx')
+  );
+}
+
+export function runLayer1ConfigAndSecrets(
+  files: IngestedFile[],
+  mode: ScanMode,
+): { detections: RawDetection[]; filesAnalyzed: number } {
+  const detections: RawDetection[] = [];
+  let filesAnalyzed = 0;
+
+  for (const file of files) {
+    const lowerPath = file.path.toLowerCase();
+    const basename = lowerPath.split('/').pop() || lowerPath;
+    const isExampleEnv = basename.endsWith('.example') || basename.endsWith('.sample') || basename.endsWith('.template');
+    const isFrontend = isClientSideFile(file.path);
+
+    // Respect scan mode boundaries
+    if (mode === 'frontend' && !isFrontend && basename !== 'package.json' && !basename.startsWith('.env')) {
+      continue;
+    }
+    if (mode === 'backend' && isFrontend && basename !== 'package.json') {
+      continue;
+    }
+
+    filesAnalyzed++;
+    const lines = file.content.split(/\r?\n/);
+
+    // 1. Committed .env file containing real configuration values
+    if (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv)) {
+      detections.push({
+        ruleId: 'CFG-COMMITTED-ENV',
+        vulnFamily: 'committed-env-file',
+        sinkKey: 'config:committed-env',
+        title: 'Committed Environment File (.env) Included in Project',
+        description: `Environment file "${file.path}" was included in the submitted project archive or repository.`,
+        vulnerabilityCategory: 'Sensitive Configuration Exposure',
+        cweId: 'CWE-312',
+        owaspCategory: 'A05:2021 Security Misconfiguration',
+        severity: 'High',
+        confidence: 'High',
+        verificationStatus: 'Confirmed',
+        verificationRationale: 'Confirmed directly by the presence of a non-template .env file inside the project workspace.',
+        engine: 'Layer 1 — Config & Secret Analyzer',
+        file: file.path,
+        line: 1,
+        evidence: buildCodeEvidence(file, 1, 'Layer 1 — Config & Secret Analyzer', {
+          note: 'Secrets within snippet have been masked by Sentinel.',
+        }),
+        perspectives: getRulePerspectives('CFG-COMMITTED-ENV'),
+        userFriendlyExplanation:
+          'Your .env file contains private configuration such as database passwords and API keys. Keeping it inside your repository or shared ZIP exposes those credentials to anyone who can view the source.',
+        technicalExplanation:
+          'Non-example dotenv files are meant strictly for local runtime injection or secret managers. Committing them embeds operational secrets into version history and build artifacts.',
+        attackScenario:
+          'An attacker or unauthorized contractor who gains read access to the repository or build bundle extracts live database and payment credentials directly from .env.',
+        potentialImpact:
+          'Full compromise of external service accounts, database takeover, and unauthorized billing charges.',
+        recommendedRemediation:
+          'Remove .env from version control, add `.env` and `.env.*` (except `.env.example`) to `.gitignore`, rotate every exposed credential, and inject secrets via your deployment platform’s secret manager.',
+        remediationExample: {
+          beforeLabel: '.gitignore',
+          afterCode: '.env\n.env.local\n.env.*.local\n!.env.example',
+        },
+        verificationMethod: 'Confirm `.env` is absent from `git ls-files` and all credentials inside it have been rotated.',
+        references: [
+          { standard: 'CWE', id: 'CWE-312', label: 'Cleartext Storage of Sensitive Information' },
+          { standard: 'OWASP', id: 'A05:2021', label: 'Security Misconfiguration' },
+        ],
+        affectedComponents: ['Environment Configuration'],
+      });
+    }
+
+    // 2. Scan lines for secrets & dangerous env flags (skip .env.example placeholders)
+    if (!isExampleEnv) {
+      lines.forEach((rawLine, idx) => {
+        const lineNum = idx + 1;
+        for (const pattern of SECRET_PATTERNS) {
+          if (pattern.regex.test(rawLine)) {
+            const clientMultiplier = isFrontend ? ' in Client-Side Bundle' : '';
+            detections.push({
+              ruleId: pattern.id,
+              vulnFamily: `secret-${pattern.id.toLowerCase()}`,
+              sinkKey: `secret:${pattern.id}:line:${lineNum}`,
+              title: `${pattern.name}${clientMultiplier}`,
+              description: `Detected a credential matching ${pattern.name} in ${file.path} at line ${lineNum}. Value has been masked in this report.`,
+              vulnerabilityCategory: 'Exposed Credentials & Secrets',
+              cweId: pattern.cwe,
+              owaspCategory: 'A07:2021 Identification and Authentication Failures',
+              severity: pattern.severity,
+              confidence: pattern.confidence,
+              verificationStatus: 'Strong Evidence',
+              verificationRationale:
+                'Deterministic secret pattern match found in source/config text. Sentinel does not call external APIs to verify whether the credential is currently active.',
+              engine: 'Layer 1 — Config & Secret Analyzer (Gitleaks fallback)',
+              file: file.path,
+              line: lineNum,
+              evidence: buildCodeEvidence(file, lineNum, 'Layer 1 — Config & Secret Analyzer', {
+                note: 'Sensitive literal masked automatically before report rendering.',
+              }),
+              perspectives: getRulePerspectives(pattern.id, { isFrontend }),
+              userFriendlyExplanation: isFrontend
+                ? 'A private secret key is written directly inside frontend code. Everything in frontend JavaScript is sent to every visitor’s browser, where anyone can copy it in seconds.'
+                : 'A private credential or signing secret is hardcoded in your files instead of loaded securely from environment variables.',
+              technicalExplanation:
+                'Embedding high-privilege API keys, database passwords, or JWT signing secrets directly in source files couples secret lifecycle to code distribution and allows trivial extraction from bundles or git history.',
+              attackScenario: pattern.attackScenario,
+              potentialImpact: pattern.potentialImpact,
+              recommendedRemediation:
+                'Immediately revoke and rotate the exposed credential. Move secret usage exclusively to server-side `process.env` variables injected at runtime.',
+              remediationExample: {
+                beforeLabel: 'Server-side secret lookup',
+                afterCode: `const secret = process.env.${pattern.envVarExample};\nif (!secret) throw new Error("Missing ${pattern.envVarExample}");`,
+              },
+              verificationMethod:
+                'Verify the literal is removed from code and git history, confirm rotation in the provider console, and re-scan with Sentinel.',
+              references: [
+                { standard: 'CWE', id: pattern.cwe, label: 'Use of Hard-coded Credentials' },
+                { standard: 'OWASP', id: 'ASVS-2.10.4', label: 'No hardcoded secrets in source code' },
+              ],
+              affectedComponents: [isFrontend ? 'Frontend Bundle' : 'Backend / Configuration'],
+            });
+          }
+        }
+
+        // Disabled TLS verification
+        if (/NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0["']?/.test(rawLine) || /rejectUnauthorized\s*:\s*false/.test(rawLine)) {
+          detections.push({
+            ruleId: 'CFG-TLS-DISABLED',
+            vulnFamily: 'tls-verification-disabled',
+            sinkKey: `config:tls-disabled:line:${lineNum}`,
+            title: 'TLS Certificate Verification Explicitly Disabled',
+            description: 'Outbound TLS certificate validation is disabled, allowing man-in-the-middle interception.',
+            vulnerabilityCategory: 'Transport Security Misconfiguration',
+            cweId: 'CWE-295',
+            owaspCategory: 'A02:2021 Cryptographic Failures',
+            severity: 'High',
+            confidence: 'High',
+            verificationStatus: 'Confirmed',
+            verificationRationale: 'Confirmed explicit configuration disabling Node.js TLS certificate verification.',
+            engine: 'Layer 1 — Config & Secret Analyzer',
+            file: file.path,
+            line: lineNum,
+            evidence: buildCodeEvidence(file, lineNum, 'Layer 1 — Config & Secret Analyzer'),
+            perspectives: getRulePerspectives('CFG-TLS-DISABLED'),
+            userFriendlyExplanation:
+              'Your application has turned off HTTPS certificate checks. That means it will blindly trust any server pretending to be your database or API.',
+            technicalExplanation:
+              'Setting `NODE_TLS_REJECT_UNAUTHORIZED=0` or `rejectUnauthorized: false` disables X.509 certificate chain and hostname verification process-wide or per socket.',
+            attackScenario:
+              'An attacker positioned on the network path presents a self-signed certificate and intercepts or modifies API tokens and database queries in transit.',
+            potentialImpact: 'Credential interception, tampered API responses, and silent data exfiltration.',
+            recommendedRemediation:
+              'Remove `NODE_TLS_REJECT_UNAUTHORIZED=0` and keep `rejectUnauthorized: true`. If connecting to an internal CA, supply its certificate via `NODE_EXTRA_CA_CERTS`.',
+            verificationMethod: 'Verify TLS verification remains enabled in staging and production environments.',
+            references: [
+              { standard: 'CWE', id: 'CWE-295', label: 'Improper Certificate Validation' },
+              { standard: 'OWASP', id: 'A02:2021', label: 'Cryptographic Failures' },
+            ],
+            affectedComponents: ['Transport & TLS Layer'],
+          });
+        }
+
+        // Wildcard debug flag
+        if (/^DEBUG\s*=\s*\*/.test(rawLine.trim())) {
+          detections.push({
+            ruleId: 'CFG-DEBUG-WILDCARD',
+            vulnFamily: 'debug-wildcard',
+            title: 'Unrestricted Debug Logging Enabled (DEBUG=*)',
+            description: 'Wildcard debug mode is enabled in environment configuration, which can leak internal routes, tokens, and SQL queries to logs.',
+            vulnerabilityCategory: 'Security Misconfiguration',
+            cweId: 'CWE-489',
+            owaspCategory: 'A05:2021 Security Misconfiguration',
+            severity: 'Low',
+            confidence: 'High',
+            verificationStatus: 'Strong Evidence',
+            verificationRationale: 'Direct configuration entry `DEBUG=*` detected in environment file.',
+            engine: 'Layer 1 — Config & Secret Analyzer',
+            file: file.path,
+            line: lineNum,
+            evidence: buildCodeEvidence(file, lineNum, 'Layer 1 — Config & Secret Analyzer'),
+            perspectives: [
+              { perspective: 'hacker', categoryCode: 'HT-01', categoryName: 'Reconnaissance & Information Exposure' },
+              { perspective: 'hacker', categoryCode: 'HT-14', categoryName: 'Logging, Monitoring & Exception Abuse' },
+              { perspective: 'infrastructure', categoryCode: 'IT-01', categoryName: 'Infrastructure Configuration Exposure' },
+            ],
+            userFriendlyExplanation:
+              'Setting `DEBUG=*` turns on maximum internal diagnostic logging across every library, which often prints headers, sessions, or queries into log files.',
+            technicalExplanation:
+              'Verbose debug namespaces frequently emit request payloads, authorization headers, and internal module internals unsuitable for production environments.',
+            attackScenario: 'Log aggregators or exposed stdout consoles capture sensitive session headers or query parameters.',
+            potentialImpact: 'Unintended disclosure of internal architecture and user tokens in operational logs.',
+            recommendedRemediation: 'Remove `DEBUG=*` from production environment files and use structured, redacted logging.',
+            verificationMethod: 'Verify production deployment env vars do not set wildcard DEBUG.',
+            references: [{ standard: 'CWE', id: 'CWE-489', label: 'Active Debug Code' }],
+            affectedComponents: ['Environment Configuration'],
+          });
+        }
+      });
+    }
+
+    // 3. .npmrc token check
+    if (basename === '.npmrc' && /_authToken\s*=/.test(file.content)) {
+      const tokenLine = lines.findIndex((l) => /_authToken\s*=/.test(l)) + 1;
+      detections.push({
+        ruleId: 'SC-NPMRC-TOKEN',
+        vulnFamily: 'npmrc-exposed-token',
+        title: 'Exposed Package Registry Token in .npmrc',
+        description: 'An npm registry authentication token is present in `.npmrc`.',
+        vulnerabilityCategory: 'Supply Chain Credential Exposure',
+        cweId: 'CWE-798',
+        owaspCategory: 'A08:2021 Software and Data Integrity Failures',
+        severity: 'Critical',
+        confidence: 'High',
+        verificationStatus: 'Strong Evidence',
+        verificationRationale: 'Direct `_authToken=` directive found inside `.npmrc`.',
+        engine: 'Layer 1 — Config & Secret Analyzer',
+        file: file.path,
+        line: Math.max(1, tokenLine),
+        evidence: buildCodeEvidence(file, Math.max(1, tokenLine), 'Layer 1 — Config & Secret Analyzer'),
+        perspectives: [
+          { perspective: 'supply_chain', categoryCode: 'SC-02', categoryName: 'Exposed Package Credentials' },
+          { perspective: 'hacker', categoryCode: 'HT-13', categoryName: 'Supply Chain & Software Integrity Attacks' },
+          { perspective: 'business', categoryCode: 'BT-08', categoryName: 'Third-Party & Ecosystem Compromise' },
+        ],
+        userFriendlyExplanation:
+          'A package-registry token inside `.npmrc` could allow someone to publish malicious updates to your organization’s packages or download private source packages.',
+        technicalExplanation:
+          'Hardcoded `_authToken` entries in `.npmrc` grant registry access to anyone with repository read permission.',
+        attackScenario: 'An attacker uses the leaked token to publish a trojanized package version.',
+        potentialImpact: 'Downstream supply-chain compromise across dependent applications.',
+        recommendedRemediation: 'Replace the literal token with `${NPM_TOKEN}` environment interpolation and revoke the leaked token.',
+        verificationMethod: 'Confirm token revocation in npm registry settings.',
+        references: [{ standard: 'CWE', id: 'CWE-798', label: 'Use of Hard-coded Credentials' }],
+        affectedComponents: ['Package Registry Config'],
+      });
+    }
+
+    // 4. Dockerfile checks (Backend / Full Stack)
+    if (mode !== 'frontend' && basename.startsWith('dockerfile')) {
+      const fromLineIdx = lines.findIndex((l) => /^FROM\s+/i.test(l.trim()));
+      const hasUserDirective = lines.some((l) => /^USER\s+(?!root\b)\S+/i.test(l.trim()));
+
+      if (fromLineIdx >= 0 && /:latest\b/i.test(lines[fromLineIdx])) {
+        detections.push({
+          ruleId: 'INFRA-DOCKER-LATEST',
+          vulnFamily: 'dockerfile-unpinned-latest',
+          title: 'Container Base Image Uses Unpinned :latest Tag',
+          description: `Dockerfile references a mutable ":latest" base image tag at line ${fromLineIdx + 1}.`,
+          vulnerabilityCategory: 'Container Configuration Weakness',
+          cweId: 'CWE-1104',
+          owaspCategory: 'A05:2021 Security Misconfiguration',
+          severity: 'Medium',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: 'Directly verified in Dockerfile FROM instruction.',
+          engine: 'Layer 1 — Config & Secret Analyzer',
+          file: file.path,
+          line: fromLineIdx + 1,
+          evidence: buildCodeEvidence(file, fromLineIdx + 1, 'Layer 1 — Config & Secret Analyzer'),
+          perspectives: [
+            { perspective: 'infrastructure', categoryCode: 'IT-03', categoryName: 'Container Configuration Weaknesses' },
+            { perspective: 'supply_chain', categoryCode: 'SC-04', categoryName: 'Lockfile & Dependency Integrity' },
+            { perspective: 'business', categoryCode: 'BT-08', categoryName: 'Third-Party & Ecosystem Compromise' },
+          ],
+          userFriendlyExplanation:
+            'Using `:latest` in a Dockerfile means every build can pull a different operating system or Node version without warning, making deployments unpredictable and harder to audit.',
+          technicalExplanation:
+            'Mutable tags prevent reproducible builds and may silently introduce breaking or vulnerable base image layers.',
+          attackScenario: 'An unexpected upstream base image change or compromised mutable tag enters production during routine rebuilds.',
+          potentialImpact: 'Unverified runtime packages and non-reproducible security posture.',
+          recommendedRemediation: 'Pin the base image to an explicit minor version and SHA-256 digest, e.g. `FROM node:22-alpine@sha256:...`.',
+          verificationMethod: 'Inspect Dockerfile FROM statements for pinned versions/digests.',
+          references: [{ standard: 'OWASP', id: 'A05:2021', label: 'Security Misconfiguration' }],
+          affectedComponents: ['Container Runtime'],
+        });
+      }
+
+      if (!hasUserDirective) {
+        detections.push({
+          ruleId: 'INFRA-DOCKER-ROOT',
+          vulnFamily: 'dockerfile-runs-as-root',
+          title: 'Container Executes Application as Root User',
+          description: 'Dockerfile does not define a non-root `USER` directive, so the application runs with root privileges inside the container.',
+          vulnerabilityCategory: 'Container Privilege Configuration',
+          cweId: 'CWE-250',
+          owaspCategory: 'A05:2021 Security Misconfiguration',
+          severity: 'Medium',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: 'Verified absence of any non-root USER instruction across the Dockerfile.',
+          engine: 'Layer 1 — Config & Secret Analyzer',
+          file: file.path,
+          line: Math.max(1, lines.length),
+          evidence: buildCodeEvidence(file, Math.max(1, lines.length), 'Layer 1 — Config & Secret Analyzer'),
+          perspectives: [
+            { perspective: 'infrastructure', categoryCode: 'IT-03', categoryName: 'Container Configuration Weaknesses' },
+            { perspective: 'hacker', categoryCode: 'HT-12', categoryName: 'Security Misconfiguration Exploitation' },
+            { perspective: 'business', categoryCode: 'BT-07', categoryName: 'Privileged Control & Governance Compromise' },
+          ],
+          userFriendlyExplanation:
+            'Because the container runs as `root`, any code-execution bug in your app immediately gains full administrator power inside the container.',
+          technicalExplanation:
+            'Running Node.js workloads as UID 0 violates least privilege and expands the blast radius of container escape or filesystem overwrite vulnerabilities.',
+          attackScenario:
+            'An attacker exploiting an RCE or path traversal vulnerability overwrites system files or leverages root capabilities to probe host mounts.',
+          potentialImpact: 'Elevated post-exploitation impact and potential container breakout.',
+          recommendedRemediation: 'Switch to a non-root user such as `USER node` before the final `CMD`/`ENTRYPOINT`.',
+          remediationExample: {
+            beforeLabel: 'Dockerfile least privilege',
+            afterCode: 'USER node\nCMD ["node", "dist/server.js"]',
+          },
+          verificationMethod: 'Run `docker run --rm <image> id` and confirm UID is non-zero.',
+          references: [{ standard: 'CWE', id: 'CWE-250', label: 'Execution with Unnecessary Privileges' }],
+          affectedComponents: ['Container Runtime'],
+        });
+      }
+    }
+
+    // 5. package.json unsafe lifecycle scripts
+    if (basename === 'package.json') {
+      try {
+        const pkg = JSON.parse(file.content) as { scripts?: Record<string, string> };
+        const scripts = pkg.scripts || {};
+        for (const hook of ['preinstall', 'install', 'postinstall', 'prepare']) {
+          const cmd = scripts[hook];
+          if (cmd && /(curl\s+|wget\s+|\|\s*(?:sh|bash)|powershell|node\s+-e|eval\s+)/i.test(cmd)) {
+            const hookLine = lines.findIndex((l) => l.includes(`"${hook}"`)) + 1;
+            detections.push({
+              ruleId: 'SC-UNSAFE-LIFECYCLE-SCRIPT',
+              vulnFamily: 'unsafe-lifecycle-script',
+              sinkKey: `npm-lifecycle:${hook}`,
+              title: `Suspicious Remote Execution in package.json "${hook}" Script`,
+              description: `Lifecycle hook "${hook}" runs a shell command fetching or piping remote code during dependency installation.`,
+              vulnerabilityCategory: 'Supply Chain Lifecycle Risk',
+              cweId: 'CWE-829',
+              owaspCategory: 'A08:2021 Software and Data Integrity Failures',
+              severity: 'High',
+              confidence: 'High',
+              verificationStatus: 'Confirmed',
+              verificationRationale: 'Confirmed directly from package.json scripts definition. Sentinel never executes uploaded lifecycle scripts.',
+              engine: 'Layer 1 — Config & Secret Analyzer',
+              file: file.path,
+              line: Math.max(1, hookLine),
+              evidence: buildCodeEvidence(file, Math.max(1, hookLine), 'Layer 1 — Config & Secret Analyzer'),
+              perspectives: getRulePerspectives('CFG-NPM-LIFECYCLE'),
+              userFriendlyExplanation:
+                'Running `npm install` automatically executes install scripts. Piping a remote URL directly into `sh` lets whatever is hosted at that URL run arbitrary commands on developer laptops and CI servers.',
+              technicalExplanation:
+                'Remote shell execution in npm lifecycle hooks bypasses package integrity hashes and executes unverified code during dependency installation.',
+              attackScenario:
+                'If the remote endpoint is compromised or hijacked, every developer and CI pipeline installing the project silently executes attacker code.',
+              potentialImpact: 'Developer workstation compromise, stolen CI/CD secrets, and poisoned production artifacts.',
+              recommendedRemediation:
+                'Remove remote shell downloads from lifecycle scripts, inspect all install hooks, and run `npm ci --ignore-scripts` in untrusted CI stages.',
+              verificationMethod: 'Verify `package.json` scripts contain no remote download-and-execute pipelines.',
+              references: [
+                { standard: 'CWE', id: 'CWE-829', label: 'Inclusion of Functionality from Untrusted Control Sphere' },
+                { standard: 'OWASP', id: 'A08:2021', label: 'Software and Data Integrity Failures' },
+              ],
+              affectedComponents: ['Build & Package Pipeline'],
+            });
+          }
+        }
+      } catch {
+        // Ignore invalid JSON here; handled by Layer 4
+      }
+    }
+  }
+
+  return { detections, filesAnalyzed };
+}

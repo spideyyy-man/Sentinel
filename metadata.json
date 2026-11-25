@@ -1,0 +1,6 @@
+{
+  "name": "Sentinel",
+  "description": "Evidence-based application security analysis platform with hybrid 3D spatial threat intelligence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

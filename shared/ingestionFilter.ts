@@ -1,0 +1,217 @@
+export const INGESTION_LIMITS = {
+  maxUploadBytes: 25 * 1024 * 1024, // 25 MB compressed ZIP archive upload limit
+  maxUncompressedBytes: 60 * 1024 * 1024, // 60 MB total project text ceiling
+  maxFileBytes: 1.5 * 1024 * 1024, // 1.5 MB per individual source/config file
+  maxFiles: 800, // Maximum analyzable source/config files
+  maxTotalEntriesSeen: 20000, // Hard DoS guard on total raw entries inspected
+  maxCompressionRatio: 100,
+  uploadTimeoutMs: 60_000,
+};
+
+export const IGNORED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  '.hg',
+  '.svn',
+  'dist',
+  'build',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.parcel-cache',
+  'out',
+  '.output',
+  'coverage',
+  '.cache',
+  '__pycache__',
+  '.pytest_cache',
+  '.mypy_cache',
+  '.venv',
+  'venv',
+  'vendor',
+  '.playwright-cli',
+  '.idea',
+  '.vscode',
+  '.gradle',
+  'target',
+  'Pods',
+]);
+
+export const BINARY_EXTENSIONS = new Set([
+  // Images
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.tif', '.tiff', '.avif', '.heic', '.psd', '.svg',
+  // Fonts
+  '.woff', '.woff2', '.ttf', '.otf', '.eot',
+  // Audio & video
+  '.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.mp3', '.wav', '.ogg', '.flac', '.m4a', '.aac',
+  // Archives & packages
+  '.zip', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.7z', '.rar', '.jar', '.war', '.ear', '.apk', '.ipa', '.dmg',
+  // Executables, bytecode, databases, 3D models & large artifacts
+  '.exe', '.dll', '.so', '.dylib', '.wasm', '.bin', '.dat', '.class', '.o', '.a', '.pyc', '.pyo',
+  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+  '.sqlite', '.sqlite3', '.db', '.mdb',
+  '.glb', '.gltf', '.fbx', '.obj', '.hdr', '.exr',
+  '.map',
+]);
+
+export const TEXT_EXTENSIONS = new Set([
+  '.ts', '.tsx', '.mts', '.cts',
+  '.js', '.jsx', '.mjs', '.cjs',
+  '.json', '.jsonc', '.json5',
+  '.yaml', '.yml', '.toml', '.ini', '.conf', '.cfg', '.properties', '.xml',
+  '.lock',
+  '.env', '.example', '.sample', '.local', '.development', '.production', '.staging', '.test',
+  '.html', '.htm', '.css', '.scss', '.sass', '.less',
+  '.vue', '.svelte', '.astro',
+  '.sql', '.graphql', '.gql', '.prisma',
+  '.py', '.rb', '.go', '.java', '.kt', '.kts', '.php', '.rs', '.cs', '.swift',
+  '.sh', '.bash', '.zsh',
+  '.md', '.txt', '.npmrc', '.yarnrc', '.tf', '.hcl',
+]);
+
+export const TEXT_BASENAMES = new Set([
+  'dockerfile',
+  'docker-compose.yml',
+  'docker-compose.yaml',
+  'compose.yml',
+  'compose.yaml',
+  'package.json',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock',
+  '.env',
+  '.env.local',
+  '.env.production',
+  '.env.development',
+  '.env.staging',
+  '.env.test',
+  '.env.example',
+  '.npmrc',
+  '.yarnrc',
+  '.yarnrc.yml',
+  'makefile',
+  'procfile',
+  'caddyfile',
+  'nginx.conf',
+  'gemfile',
+  'gemfile.lock',
+  'pipfile',
+  'pipfile.lock',
+  'requirements.txt',
+  'pyproject.toml',
+  'go.mod',
+  'go.sum',
+  'cargo.toml',
+  'cargo.lock',
+  'composer.json',
+  'composer.lock',
+  'pom.xml',
+  'build.gradle',
+]);
+
+export function isIgnoredDirectoryName(segment: string): boolean {
+  return IGNORED_DIRS.has(segment);
+}
+
+export function sanitizeRelativePath(
+  rawPath: string,
+): { ok: true; normalized: string } | { ok: false; reason: string } {
+  if (!rawPath || rawPath.includes('\0')) {
+    return { ok: false, reason: 'Null byte or empty path rejected' };
+  }
+  const unified = rawPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (rawPath.startsWith('/') || /^[a-zA-Z]:/.test(rawPath)) {
+    return { ok: false, reason: `Absolute path rejected: ${rawPath}` };
+  }
+  const segments = unified.split('/').filter((s) => s.length > 0 && s !== '.');
+  if (segments.length === 0) {
+    return { ok: false, reason: 'Empty path after normalization' };
+  }
+  for (const seg of segments) {
+    if (seg === '..') {
+      return { ok: false, reason: `Path traversal segment rejected: ${rawPath}` };
+    }
+  }
+  return { ok: true, normalized: segments.join('/') };
+}
+
+export type PathFilterDecision =
+  | { accepted: true }
+  | { accepted: false; reason: string; category: 'ignored_dir' | 'binary_asset' | 'unsupported_file' };
+
+export function classifyPathForIngestion(normalizedPath: string): PathFilterDecision {
+  const parts = normalizedPath.split('/');
+  // Check directory segments (all segments before filename) and filename for ignored dirs
+  for (let i = 0; i < parts.length; i++) {
+    if (IGNORED_DIRS.has(parts[i])) {
+      return {
+        accepted: false,
+        reason: `Ignored build/dependency directory (${parts[i]})`,
+        category: 'ignored_dir',
+      };
+    }
+  }
+
+  const rawBasename = parts[parts.length - 1];
+  const basename = rawBasename.toLowerCase();
+
+  if (basename === '.ds_store' || basename === 'thumbs.db') {
+    return {
+      accepted: false,
+      reason: 'Skipped OS metadata artifact',
+      category: 'binary_asset',
+    };
+  }
+
+  if (
+    TEXT_BASENAMES.has(basename) ||
+    basename.startsWith('.env') ||
+    basename.startsWith('dockerfile')
+  ) {
+    return { accepted: true };
+  }
+
+  const dotIdx = basename.lastIndexOf('.');
+  if (dotIdx <= 0) {
+    return {
+      accepted: false,
+      reason: 'Skipped extensionless or hidden non-config file',
+      category: 'unsupported_file',
+    };
+  }
+
+  const ext = basename.slice(dotIdx);
+  if (BINARY_EXTENSIONS.has(ext)) {
+    return {
+      accepted: false,
+      reason: `Skipped binary/media asset (${ext})`,
+      category: 'binary_asset',
+    };
+  }
+
+  if (!TEXT_EXTENSIONS.has(ext)) {
+    return {
+      accepted: false,
+      reason: `Skipped non-source file (${ext})`,
+      category: 'unsupported_file',
+    };
+  }
+
+  return { accepted: true };
+}
+
+export function looksLikeBinaryBytes(buffer: Uint8Array): boolean {
+  const sampleLen = Math.min(buffer.length, 4096);
+  let suspicious = 0;
+  for (let i = 0; i < sampleLen; i++) {
+    const b = buffer[i];
+    if (b === 0) return true;
+    // Allow tab (9), LF (10), VT (11), FF (12), CR (13), ESC (27)
+    if (b < 7 || (b > 14 && b < 32 && b !== 27)) {
+      suspicious++;
+    }
+  }
+  return sampleLen > 0 && suspicious / sampleLen > 0.25;
+}

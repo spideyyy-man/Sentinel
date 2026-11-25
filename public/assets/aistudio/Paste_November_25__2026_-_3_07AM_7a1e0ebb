@@ -1,0 +1,1102 @@
+# SENTINEL V1 — COMPLETE AUTONOMOUS PRODUCT IMPLEMENTATION
+
+You are the autonomous engineering team responsible for building Sentinel V1.
+
+Your objective is to inspect the existing project, make all necessary engineering decisions, implement the complete V1, test it, fix issues and deliver a working application.
+
+You have permission to make reasonable technical and design decisions without asking me questions.
+
+**DO NOT STOP AFTER PLANNING. DO NOT JUST GENERATE A DESIGN MOCKUP. IMPLEMENT THE PRODUCT.**
+
+Do not ask for confirmation at every phase. Continue through implementation, integration, testing and refinement.
+
+If an external credential, permission or infrastructure capability is genuinely unavailable, implement the best functional alternative, document the exact limitation and continue with the remaining work.
+
+---
+
+# PART 1 — PRODUCT DEFINITION
+
+Product name: SENTINEL
+
+Product identity:
+
+"You build. We find what could break."
+
+Sentinel is a website security analysis tool that allows developers to submit their application and identify security vulnerabilities before production.
+
+Its target users include:
+- Experienced developers.
+- Full-stack developers.
+- Beginners building applications using AI coding tools.
+- Vibe coders who may not understand security vulnerabilities.
+
+The application must make complex security findings understandable without sacrificing technical accuracy.
+
+CORE PRODUCT WORKFLOW:
+
+1. User opens Sentinel.
+2. User uploads or connects an application.
+3. User selects Frontend, Backend or Full Stack.
+4. Sentinel identifies the application structure and technologies.
+5. Relevant detection engines inspect the project.
+6. Findings are classified into six threat perspectives.
+7. User enters the Security Overview.
+8. User explores individual threat classifications.
+9. User opens individual vulnerabilities and understands how to fix them.
+
+V1 must be usable end to end.
+
+---
+
+# PART 2 — PROJECT AUDIT AND ENGINEERING APPROACH
+
+Before changing anything:
+
+1. Inspect the entire existing codebase.
+2. Identify existing frontend and backend architecture.
+3. Inspect installed libraries and available rendering technologies.
+4. Identify existing working functionality.
+5. Inspect existing configurations and deployment constraints.
+6. Understand the current application before modifying it.
+
+Preserve existing working functionality.
+
+Do not replace the architecture unnecessarily.
+
+If creating the project from scratch, choose a maintainable TypeScript-based web architecture with:
+- React frontend.
+- Node.js backend.
+- Express API where appropriate.
+- Shared types between frontend and backend.
+- PostgreSQL when properly supported by the existing environment.
+
+Adapt to the actual capabilities of Google AI Studio and the existing project. Do not pretend unavailable binaries, databases, filesystem permissions or credentials exist.
+
+Keep the application modular.
+
+---
+
+# PART 3 — COMPLETE V1 SCREEN STRUCTURE
+
+Build precisely these four primary pages and one scanning state.
+
+SCREEN 01 — HOME AND PROJECT INTAKE
+
+SCREEN 02 — SECURITY OVERVIEW DASHBOARD
+
+SCREEN 03 — CLASSIFICATION DETAILS
+
+SCREEN 04 — INDIVIDUAL FINDING DETAILS
+
+SCANNING STATE — An integrated progress state between intake and the dashboard. It does not need to be an independent page.
+
+Do not create unnecessary login pages, analytics pages, settings pages, marketing pages or project-management systems.
+
+Keep V1 focused.
+
+---
+
+# PART 4 — SCREEN 01: HOME AND PROJECT INTAKE
+
+This screen must follow the established Sentinel hybrid visual identity.
+
+TAGLINE:
+
+"You build. We find what could break."
+
+Supporting statement:
+
+"Discover vulnerabilities. Understand the risks. Secure your application before it reaches production."
+
+LAYOUT:
+
+- Immersive full-screen hero.
+- Premium typography.
+- Cinematic 3D application-protection environment.
+- Integrated project upload interface.
+- Scan scope selector.
+- Clean professional interface.
+
+TYPOGRAPHY:
+
+- Space Grotesk for major headings.
+- Inter for interface text.
+- IBM Plex Mono for technical labels.
+
+TYPEWRITING EFFECT:
+
+- Display "You build." first.
+- Type "We find what could break." character by character.
+- Use a subtle green cursor.
+- Run the animation once during the initial entrance.
+- Avoid continuously repeating the animation.
+
+3D SCENE:
+
+Create a transparent application container containing an abstract representation of:
+- Frontend.
+- Backend.
+- API connections.
+- Database.
+
+Show attack vectors approaching from outside.
+
+Use restrained red and amber threat elements and a green scanning perimeter.
+
+This is a conceptual security illustration, not a claim that Sentinel blocks attacks.
+
+Keep the scene cinematic, clean and optimised.
+
+PROJECT INPUT METHODS:
+
+1. ZIP upload.
+2. Local folder selection.
+3. GitHub repository import.
+
+ZIP:
+- Accept supported ZIP uploads.
+- Validate archive contents.
+- Handle invalid and corrupted archives gracefully.
+
+LOCAL FOLDER:
+- Use a browser-supported directory picker with explicit permissions.
+- Implement a graceful fallback where directory selection is unavailable.
+- Do not pretend a normal hosted browser has unrestricted access to the user's filesystem.
+- Never upload files without the user's explicit action.
+
+GITHUB:
+- Support public repository import.
+- Provide a secure private repository connection path where OAuth credentials are configured.
+- Never expose GitHub tokens to the browser.
+- Do not require unnecessary repository permissions.
+
+SCAN SCOPE:
+
+Provide three selectable modes:
+
+- Frontend.
+- Backend.
+- Full Stack.
+
+The selected mode must actually change which detection rules and engines are used.
+
+UPLOAD INTERACTION:
+
+- Create an elegant glassmorphism upload surface.
+- Add subtle hover and drag-over feedback.
+- Show project name and file-selection feedback.
+- Provide clear errors for unsupported inputs.
+- Keep the upload experience simple.
+
+The primary action should be "Analyse my project".
+
+---
+
+# PART 5 — FILE INGESTION AND SECURITY
+
+This is a security tool. Its own input-processing layer must be secure.
+
+Implement:
+- Upload size limits.
+- Archive entry limits.
+- Decompression limits.
+- Safe archive extraction.
+- Path traversal protection.
+- Symlink handling.
+- File-type validation.
+- Temporary-file cleanup.
+- Session isolation.
+- Safe repository retrieval.
+
+NEVER blindly execute uploaded project code.
+
+Do not automatically run:
+- npm install lifecycle scripts.
+- Arbitrary build scripts.
+- Unknown binaries.
+- Uploaded executables.
+- Untrusted migration scripts.
+
+Static analysis must never require executing the uploaded application.
+
+If controlled dynamic testing is added, run it in an isolated, restricted environment with explicit resource and network limits.
+
+Never expose uploaded source files or secrets in public URLs.
+
+---
+
+# PART 6 — APPLICATION UNDERSTANDING ENGINE
+
+Before security detection, Sentinel must understand the application.
+
+Initially deeply support:
+
+Frontend:
+- React.
+- JavaScript.
+- TypeScript.
+
+Backend:
+- Node.js.
+- Express.
+- TypeScript.
+
+Database:
+- PostgreSQL.
+- Basic recognition of other common database technologies.
+
+Detect:
+- Frameworks.
+- Language.
+- Application structure.
+- Dependencies.
+- Lockfiles.
+- Configuration files.
+- API routes.
+- Middleware.
+- Controllers.
+- Services.
+- Database models.
+- Input sources.
+- Security-sensitive sinks.
+- Authentication implementations.
+- File operations.
+- External API integrations.
+
+Create a project intelligence registry that other detection engines can reuse.
+
+For unsupported ecosystems:
+- Identify the technology.
+- Run applicable generic checks.
+- Report unsupported or partial coverage honestly.
+
+Do not claim full framework support when it has not been implemented.
+
+---
+
+# PART 7 — SECURITY DETECTION ENGINE
+
+This is the technical foundation of Sentinel.
+
+The detection engine must use deterministic analysis wherever possible.
+
+AI must not be the sole authority for declaring vulnerabilities.
+
+Implement a layered detection architecture.
+
+LAYER 1 — FILE AND CONFIGURATION ANALYSIS
+
+Find:
+- Exposed secrets.
+- Hardcoded credentials.
+- Unsafe environment configuration.
+- Debug settings.
+- Insecure application configurations.
+- Sensitive files and potentially exposed build artefacts.
+
+LAYER 2 — AST ANALYSIS
+
+Use the TypeScript Compiler API or an appropriate parser.
+
+Understand:
+- Function calls.
+- Imports.
+- Variable assignments.
+- Function arguments.
+- Route definitions.
+- Middleware.
+- Database operations.
+- Data propagation.
+- Security-sensitive APIs.
+
+Do not rely on regex-only detection.
+
+LAYER 3 — SOURCE-TO-SINK ANALYSIS
+
+Model:
+
+SOURCE:
+Untrusted data entering the application.
+
+PROPAGATOR:
+Variables, function calls and transformations moving data.
+
+SANITIZER:
+Verified context-appropriate protection.
+
+SINK:
+Sensitive operation such as SQL execution, command execution, filesystem access or HTML rendering.
+
+Build the initial data-flow engine for supported TypeScript/JavaScript patterns.
+
+Use Semgrep rules where the runtime supports Semgrep safely.
+
+LAYER 4 — SPECIALISED SCANNING
+
+Use or integrate established tools where feasible:
+
+- Semgrep for code security rules.
+- Gitleaks for exposed secrets.
+- OSV-Scanner or the OSV vulnerability database for dependency intelligence.
+- Custom TypeScript security rules for application-specific logic.
+
+Do not claim an engine ran unless it actually executed successfully.
+
+If an external scanner is unavailable, use a clearly identified fallback and report reduced detection coverage.
+
+LAYER 5 — FINDING CORRELATION
+
+Merge duplicate detections.
+
+One vulnerability can have:
+- Multiple technical evidence locations.
+- Multiple threat classifications.
+- Multiple affected application components.
+
+Count it once globally.
+
+---
+
+# PART 8 — SCAN MODE BEHAVIOUR
+
+FRONTEND SCAN:
+
+Perform lightweight but useful analysis.
+
+Check:
+- Exposed API keys and secrets.
+- Sensitive information embedded in frontend bundles.
+- Unsafe DOM operations.
+- Dangerous HTML rendering.
+- Authentication token storage patterns.
+- Insecure redirects.
+- Browser security configuration.
+- Frontend dependency vulnerabilities.
+
+Include a separate Code Quality & AI-like Implementation Signals section.
+
+This section may identify:
+- Excessive code duplication.
+- Suspiciously generic implementations.
+- Unused code.
+- Inconsistent components.
+- Repeated boilerplate.
+- Unnecessary abstractions.
+- Other maintainability issues.
+
+Do not claim that AI authorship can be reliably determined from source code.
+
+Code quality observations must not be counted as security vulnerabilities.
+
+BACKEND SCAN:
+
+Perform deeper analysis.
+
+Prioritise:
+- Authentication.
+- Authorization.
+- BOLA / IDOR.
+- SQL injection.
+- NoSQL injection.
+- Command injection.
+- SSRF.
+- File upload security.
+- Path traversal.
+- Unsafe deserialization.
+- Authentication token verification.
+- Session handling.
+- Sensitive data exposure.
+- Mass assignment.
+- CSRF where applicable.
+- Error handling.
+- Secrets.
+- Dependency vulnerabilities.
+- Security misconfiguration.
+
+FULL STACK SCAN:
+
+Combine frontend and backend scans.
+
+Also investigate:
+- Frontend-to-backend trust boundaries.
+- Server-side input validation.
+- API response exposure.
+- Cross-layer authentication flows.
+- Cookie and CORS configuration.
+- Client-controlled sensitive values.
+- Inconsistent access-control enforcement.
+
+Avoid duplicate findings between scanning engines.
+
+---
+
+# PART 9 — THREAT CLASSIFICATION SYSTEM
+
+Sentinel uses six independent threat perspectives.
+
+These are product-specific classifications, not separate vulnerability engines.
+
+A single vulnerability may be mapped to multiple perspectives.
+
+OVERALL FINDINGS MUST ALWAYS COUNT UNIQUE VULNERABILITIES.
+
+CLASSIFICATION 01 — USER THREATS
+
+Detailed V1 classification.
+
+Categories:
+
+UT-01 Account & Identity Compromise.
+UT-02 Unauthorised Personal Data Access.
+UT-03 Session & Identity Impersonation.
+UT-04 Privacy & Sensitive Data Exposure.
+UT-05 Unauthorised User Actions.
+UT-06 Financial & Transaction Harm.
+UT-07 Malicious Browser Execution.
+UT-08 Unsafe File Interaction.
+UT-09 User Availability & Resource Abuse.
+
+CLASSIFICATION 02 — HACKER THREATS
+
+Detailed V1 classification.
+
+Categories:
+
+HT-01 Reconnaissance & Information Exposure.
+HT-02 Authentication & Credential Attacks.
+HT-03 Access Control Exploitation.
+HT-04 Injection Attacks.
+HT-05 Browser & Client-Side Exploitation.
+HT-06 Server-Side Request Forgery.
+HT-07 File & Path Exploitation.
+HT-08 Code Execution & Unsafe Deserialization.
+HT-09 API Abuse & Resource Exhaustion.
+HT-10 Business Logic & Race Condition Attacks.
+HT-11 Cryptographic & Secret Exploitation.
+HT-12 Security Misconfiguration Exploitation.
+HT-13 Supply Chain & Software Integrity Attacks.
+HT-14 Logging, Monitoring & Exception Abuse.
+
+CLASSIFICATION 03 — BUSINESS THREATS
+
+Detailed V1 classification.
+
+Categories:
+
+BT-01 Financial Loss & Revenue Fraud.
+BT-02 Business Workflow & Commercial Abuse.
+BT-03 Operational Disruption & Service Availability.
+BT-04 Business Data Integrity & Record Manipulation.
+BT-05 Intellectual Property & Strategic Asset Theft.
+BT-06 Customer & Commercial Confidentiality.
+BT-07 Privileged Control & Governance Compromise.
+BT-08 Third-Party & Ecosystem Compromise.
+BT-09 Legal, Regulatory & Contractual Exposure.
+BT-10 Reputation & Customer Trust Damage.
+BT-11 Business Continuity & Recovery Failure.
+
+CLASSIFICATION 04 — INFRASTRUCTURE THREATS
+
+Basic but genuine V1 checks.
+
+Include:
+- Infrastructure configuration exposure.
+- Unsafe server configuration indicators.
+- Container configuration weaknesses.
+- Exposed service configuration.
+- TLS and transport configuration indicators where available.
+- Deployment configuration risks.
+
+CLASSIFICATION 05 — DATA THREATS
+
+Basic but genuine V1 checks.
+
+Include:
+- Sensitive data exposure.
+- Unsafe data serialization.
+- Excessive API data.
+- Unprotected sensitive storage indicators.
+- Data-flow and retention configuration observations where available.
+- Data integrity weaknesses.
+
+CLASSIFICATION 06 — SUPPLY CHAIN THREATS
+
+Basic but genuine V1 checks.
+
+Include:
+- Vulnerable packages.
+- Exposed package credentials.
+- Unsafe package lifecycle scripts.
+- Lockfile inconsistencies.
+- Dependency integrity concerns.
+- Third-party integration configuration risks.
+
+For these three secondary classifications, indicate their actual implemented coverage.
+
+Do not pretend the limited V1 checks represent a complete assessment.
+
+---
+
+# PART 10 — UNIFIED FINDINGS REGISTRY
+
+Create a central typed data model.
+
+Each finding should include:
+
+- Unique finding ID.
+- Title.
+- Description.
+- Vulnerability category.
+- Threat perspectives.
+- Technical evidence.
+- File location.
+- Line number where available.
+- Severity.
+- Confidence.
+- Verification status.
+- Detection method.
+- Attack explanation.
+- User-friendly explanation.
+- Potential impact.
+- Recommended remediation.
+- Relevant references.
+- Associated application components.
+
+SEVERITY:
+
+- Critical.
+- High.
+- Medium.
+- Low.
+- Informational.
+
+CONFIDENCE:
+
+Represent detection confidence separately from severity.
+
+STATUS:
+
+- Confirmed.
+- Strong Evidence.
+- Needs Review.
+- Not Tested.
+
+Use Confirmed only when actual verification supports that conclusion.
+
+Static evidence alone must not automatically become a confirmed exploitable vulnerability.
+
+Every report must explain the distinction.
+
+AI EXPLANATION:
+
+Use Gemini, if available, for:
+- Plain-English explanations.
+- Technical explanations.
+- Potential impact summaries.
+- Remediation guidance.
+- Correlation between already established findings.
+
+AI must receive structured detection evidence.
+
+It must never invent file paths, line numbers, source code or successful exploit tests.
+
+If AI is unavailable, provide deterministic template-based explanations.
+
+Never send secrets unnecessarily to an external model.
+
+---
+
+# PART 11 — SCANNING STATE
+
+Create a polished but truthful progress state.
+
+Display:
+
+1. Project ingestion.
+2. Technology detection.
+3. Application structure analysis.
+4. Frontend analysis, when applicable.
+5. Backend analysis, when applicable.
+6. Dependency and configuration analysis.
+7. Threat classification.
+8. Report generation.
+
+Use actual backend progress events.
+
+Do not invent percentage completion or pretend a scanner is running.
+
+When the real scan completes:
+- Show its completion status.
+- Run the final transition.
+- Enter the Security Overview.
+
+If the scan fails, provide a meaningful error and retry option.
+
+TIME-TRAVEL TRANSITION:
+
+Use the established cinematic concept.
+
+- The uploaded project becomes a data-like visual structure.
+- The camera travels through its abstract application architecture.
+- Scanning pathways appear.
+- The camera arrives at the Security Overview.
+
+Keep this transition approximately 1–1.5 seconds after genuine completion.
+
+Provide a reduced-motion alternative.
+
+---
+
+# PART 12 — SCREEN 02: SECURITY OVERVIEW DASHBOARD
+
+This is a critical part of Sentinel's identity.
+
+The design direction is:
+
+HYBRID CINEMATIC 3D + PROFESSIONAL 2D.
+
+The 3D environment is not decorative. It must be driven by actual scan data.
+
+INFORMATION COMPOSITION:
+
+TOP CENTRE:
+- Overall scan status.
+- Unique total findings.
+- Critical findings.
+- High-priority findings.
+- Scan coverage.
+
+BOTTOM CENTRE:
+- Severity distribution.
+- Overall finding analytics.
+- Scan coverage breakdown.
+- Detection engine summary.
+- Recent high-priority findings.
+
+OTHER REGIONS:
+- Six threat-specific 3D environments.
+- Contextual classification details.
+- Important application analysis information.
+- Threat counts and verification status.
+
+THREAT VISUAL HIERARCHY:
+
+PRIMARY:
+- User Threats.
+- Hacker Threats.
+- Business Threats.
+
+SECONDARY:
+- Infrastructure Threats.
+- Data Threats.
+- Supply Chain Threats.
+
+All six remain visible and accessible.
+
+Do not represent them as conventional rectangular dashboard cards.
+
+Create distinct 3D visual identities.
+
+USER:
+Concentric identity rings and protected user structures.
+
+HACKER:
+Fractured geometric forms and incoming threat pathways.
+
+BUSINESS:
+Interlocking mechanisms and transaction structures.
+
+INFRASTRUCTURE:
+Branching circuit networks.
+
+DATA:
+Layered crystalline vaults.
+
+SUPPLY CHAIN:
+Interconnected modular structures.
+
+Each has its own entrance animation.
+
+THREAT INTERACTION:
+
+Hover:
+- Highlight the selected visual.
+- Display a contextual glassmorphism information panel.
+- Show finding count, severity distribution and coverage.
+
+Click:
+- Trigger the unique entrance animation.
+- Focus the selected classification.
+- Navigate to its detailed page.
+
+Make the 2D classification navigation available as an alternative.
+
+GLOBAL METRIC HOVER:
+
+Important non-threat-specific metrics must display glassmorphism information cards.
+
+Show:
+- Metric description.
+- Actual value.
+- Calculation basis.
+- Breakdown.
+- Relevant coverage limitations.
+
+Do not hide essential information behind hover interactions.
+
+DATA VISUALISATION:
+
+Use meaningful charts.
+
+Avoid excessive charts or duplicated metrics.
+
+All statistics must come from actual scan results.
+
+Do not create fake security history or historical trends from a single scan.
+
+SECURITY STATUS:
+
+If no findings are detected, display:
+
+"No findings detected within the tested scope."
+
+Use a positive green state.
+
+If findings exist, clearly display their total unique count and the severity breakdown.
+
+Never imply that zero detected vulnerabilities proves the application is completely secure.
+
+Do not invent a security score unless a defensible scoring methodology has been implemented and documented.
+
+---
+
+# PART 13 — SCREEN 03: CLASSIFICATION DETAILS
+
+When the user selects one of the six threat perspectives, open its dedicated detail screen.
+
+Show:
+
+- Classification identity.
+- 3D visual environment.
+- Unique entrance animation.
+- Number of associated findings.
+- Severity distribution.
+- Assessment coverage.
+- Verification statuses.
+- Individual vulnerability categories.
+- Relevant findings.
+
+For User, Hacker and Business:
+Implement detailed subcategory navigation based on the defined threat taxonomy.
+
+For Infrastructure, Data and Supply Chain:
+Show the actual implemented checks and clearly state the limited V1 scope.
+
+Every classification page must contain meaningful functionality.
+
+Do not generate empty decorative pages.
+
+---
+
+# PART 14 — SCREEN 04: INDIVIDUAL FINDING DETAILS
+
+Each finding must open a complete explanation.
+
+Include:
+
+1. Finding title.
+2. Severity.
+3. Confidence.
+4. Verification status.
+5. Threat classifications.
+6. Affected file.
+7. Line number where available.
+8. Actual code evidence.
+9. Technical explanation.
+10. Beginner-friendly explanation.
+11. Potential attack scenario.
+12. Potential impact.
+13. Recommended fix.
+14. Verification method.
+15. Related findings where established.
+
+Show the actual relevant evidence.
+
+Use highlighted code snippets where possible.
+
+Clearly distinguish source-code evidence from hypothetical attack examples.
+
+Provide a simple back/navigation path to the classification and overview.
+
+---
+
+# PART 15 — DESIGN SYSTEM
+
+Apply the specialised Sentinel design instructions configured in the system prompts.
+
+Maintain consistency across every screen.
+
+COLOUR FOUNDATION:
+
+Background: deep graphite.
+
+Primary accent: mint green.
+
+Critical: red.
+
+Warning: amber.
+
+Information: blue.
+
+Typography:
+- Space Grotesk.
+- Inter.
+- IBM Plex Mono.
+
+Material language:
+- Smoked glass.
+- Dark metallic structures.
+- Subtle translucency.
+- Controlled environmental lighting.
+
+Avoid:
+- Generic SaaS dashboards.
+- Cyberpunk clichés.
+- Excessive gradients.
+- Unnecessary animations.
+- Random decorative shapes.
+- Excessive glow and blur.
+
+The overall experience should feel like premium engineering software.
+
+---
+
+# PART 16 — 3D AND ANIMATION ENGINEERING
+
+Do not use GSAP.
+
+Prefer:
+- CSS animation.
+- Web Animations API.
+- requestAnimationFrame when necessary.
+- Native 3D renderer animation capabilities.
+
+Inspect existing dependencies first.
+
+Reuse an existing 3D renderer if appropriate.
+
+If no suitable renderer exists, use a single shared Three.js WebGL renderer where required by the visual complexity.
+
+Do not introduce multiple competing animation engines.
+
+PERFORMANCE:
+
+- One shared rendering architecture.
+- Lazy-load secondary threat environments.
+- Reuse geometry and materials.
+- Dispose GPU resources.
+- Reduce rendering when scenes are hidden.
+- Avoid unnecessary continuous animation.
+- Optimise textures and geometry.
+- Provide static fallbacks.
+- Support reduced motion.
+
+Target a good experience on mid-range laptops.
+
+Do not sacrifice the application's responsiveness for 3D complexity.
+
+---
+
+# PART 17 — REPORT EXPORT AND RESULTS
+
+Provide a straightforward export facility.
+
+Export a structured security report containing:
+
+- Project information.
+- Scan date.
+- Selected scan mode.
+- Detected technologies.
+- Implemented scan coverage.
+- Overall findings.
+- Severity breakdown.
+- Six threat classifications.
+- Individual finding details.
+- Verification statuses.
+- Known limitations.
+
+Use a downloadable JSON report and a readable HTML report if feasible.
+
+Do not claim coverage for checks that did not execute.
+
+The report must remain understandable to beginners and technically useful to developers.
+
+No historical analytics or multi-project management system is required for V1.
+
+---
+
+# PART 18 — ERROR HANDLING AND USER EXPERIENCE
+
+Every major flow must have:
+
+- Loading state.
+- Success state.
+- Empty state.
+- Error state.
+- Partial completion state.
+- Unsupported technology state.
+
+Handle:
+- Invalid ZIP files.
+- Empty folders.
+- Unsupported languages.
+- Missing dependency files.
+- Corrupted lockfiles.
+- Scanner execution failures.
+- Incomplete scans.
+- Unavailable AI explanation service.
+- GitHub access failure.
+- Interrupted uploads.
+
+Never silently discard scan failures.
+
+Never represent unavailable checks as passed checks.
+
+---
+
+# PART 19 — TESTING AND VALIDATION
+
+Do not declare V1 complete without testing.
+
+Create a dedicated fixture project containing safe examples of:
+
+- Hardcoded test secrets.
+- Insecure password hashing.
+- SQL injection patterns.
+- Unsafe command execution.
+- Missing ownership checks.
+- Unsafe HTML rendering.
+- Unsafe file handling.
+- Weak JWT verification.
+- Suspicious SSRF flows.
+- Vulnerable dependency examples where reproducible.
+
+These must be test fixtures, never deployed vulnerabilities.
+
+Test:
+- Frontend mode.
+- Backend mode.
+- Full-stack mode.
+- Unique finding counts.
+- Multi-perspective mappings.
+- Severity classification.
+- Confidence calculation.
+- File and line references.
+- Duplicate finding resolution.
+- Glassmorphism interactions.
+- Six threat animations.
+- 3D navigation.
+- Mobile and tablet layout.
+- Keyboard navigation.
+- Reduced-motion support.
+
+Perform regression tests after major modifications.
+
+Do not use fabricated demonstration values as actual security results.
+
+---
+
+# PART 20 — FINAL AUTONOMOUS COMPLETION
+
+Work through the entire implementation without pausing for unnecessary user confirmation.
+
+Recommended execution order:
+
+PHASE 1:
+Audit the project and prepare implementation architecture.
+
+PHASE 2:
+Complete the Home and Project Intake screen.
+
+PHASE 3:
+Implement secure ingestion for ZIP, local folder and available GitHub workflows.
+
+PHASE 4:
+Implement application understanding and the initial detection engines.
+
+PHASE 5:
+Implement the unified findings registry and threat classification.
+
+PHASE 6:
+Implement truthful scanning progress.
+
+PHASE 7:
+Complete the Security Overview and six threat-specific 3D environments.
+
+PHASE 8:
+Implement classification detail screens.
+
+PHASE 9:
+Implement individual finding detail screens.
+
+PHASE 10:
+Implement report export.
+
+PHASE 11:
+Run functional, security, accessibility and performance tests.
+
+PHASE 12:
+Fix discovered issues and complete the production build.
+
+You may adjust the order when technical dependencies require it, but do not omit a required feature merely because it is difficult.
+
+If a feature genuinely cannot be completed within the platform's capabilities:
+- Implement its best safe functional fallback.
+- Show its limitation explicitly.
+- Do not present a placeholder as working functionality.
+- Continue with the rest of V1.
+
+Do not expand into V2 features.
+
+Do not introduce unrelated features.
+
+Do not repeatedly ask the user for design or technical confirmation.
+
+FINAL ACCEPTANCE CRITERIA:
+
+Sentinel V1 is complete only when:
+
+1. A user can submit a real supported project.
+2. Sentinel can identify its technologies.
+3. The selected scan mode changes the executed checks.
+4. Real security analysis runs.
+5. Findings contain real evidence.
+6. Findings are correctly mapped to threat perspectives.
+7. The application displays unique finding totals.
+8. The Security Overview works.
+9. All six threat environments have functional interactions.
+10. Classification navigation works.
+11. Individual finding details work.
+12. Report exports work.
+13. Errors and incomplete scans are handled honestly.
+14. The production build succeeds.
+15. Important interactions and scanning logic have been tested.
+
+At completion, provide:
+
+- Implemented features.
+- Architecture and technology choices.
+- Files and components created or modified.
+- Detection engines genuinely implemented.
+- Detection limitations.
+- Test results.
+- Build and deployment status.
+- Any remaining external credentials or permissions that require the owner's action.
+
+FINAL DIRECTIVE:
+
+Do not optimise for how much code you produce.
+
+Optimise for a complete, functional, technically credible and visually distinctive Sentinel V1.
+
+Build the product, not a demonstration of the product.
