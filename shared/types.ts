@@ -252,6 +252,24 @@ export interface ClassificationCoverageEntry {
   notTestedCategories: number;
 }
 
+export interface AnalysisCompleteness {
+  filesDiscovered: number;
+  filesFiltered: number;
+  filesParsedSuccessfully: number;
+  filesParsedUnsuccessfully: number;
+  filesFullyAnalyzed: number;
+  filesPartiallyAnalyzed: number;
+  modulesResolved: number;
+  modulesUnresolved: number;
+  functionsAnalyzed: number;
+  crossFileFlowsFollowed: number;
+  flowsSkippedDueToBudgets: number;
+  rulesUnavailable: string[];
+  unsupportedCategories: string[];
+  isCompleteAudit: boolean;
+  completenessStatement: string;
+}
+
 export interface CoverageSummary {
   mode: ScanMode;
   analyzableFilesScanned: number;
@@ -265,6 +283,7 @@ export interface CoverageSummary {
   engineExecution: EngineExecutionCoverage;
   securityChecks: SecurityCheckCoverage;
   classificationCoverage: ClassificationCoverageEntry[];
+  analysisCompleteness?: AnalysisCompleteness;
 }
 
 export type ScanStatus = 'running' | 'completed' | 'partial' | 'failed' | 'interrupted';

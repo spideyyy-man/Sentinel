@@ -51,6 +51,10 @@ function extractSessionCookie(resp: Response): string {
   return match ? match[0] : '';
 }
 
+function extractCsrfToken(resp: Response): string {
+  return resp.headers.get('x-sentinel-csrf-token') || '';
+}
+
 async function startTestServer(options?: CreateAppOptions) {
   const app = await createApp({
     disableFrontendStatic: true,
@@ -75,8 +79,8 @@ async function startTestServer(options?: CreateAppOptions) {
   const baseUrl = `http://127.0.0.1:${port}`;
   const close = async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    const shutdown = app.locals.shutdown as (() => void) | undefined;
-    shutdown?.();
+    const shutdown = app.locals.shutdown as (() => Promise<void>) | undefined;
+    await shutdown?.();
   };
   return { app, server, baseUrl, close };
 }
@@ -145,10 +149,10 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
   const dbPath = makeTempDbPath('persistence');
   try {
     const repo1 = new SqliteScanRepository(dbPath);
-    assert.equal(repo1.isReady().ok, true);
-    assert.equal(repo1.isReady().engine, 'sqlite-wal');
+    assert.equal((await repo1.isReady()).ok, true);
+    assert.equal((await repo1.isReady()).engine, 'sqlite-wal');
 
-    const ownerWs = repo1.getOrCreateWorkspaceByTokenHash('hash-workspace-alpha');
+    const ownerWs = await repo1.getOrCreateWorkspaceByTokenHash('hash-workspace-alpha');
     const fixtureIngestion = ingestFileBatch(
       getVulnerableFixtureFiles().map((f) => ({ path: f.path, content: f.content })),
       VULNERABLE_FIXTURE_PROJECT_NAME,
@@ -166,7 +170,7 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
     });
 
     // Save completed/partial scan
-    repo1.createScan({
+    await repo1.createScan({
       scanId: scanResult.scanId,
       ownerWorkspaceId: ownerWs,
       projectName: scanResult.project.projectName,
@@ -174,14 +178,14 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
       mode: 'fullstack',
       stages: scanResult.stages,
     });
-    repo1.saveScanResult(scanResult.scanId, scanResult);
+    await repo1.saveScanResult(scanResult.scanId, scanResult);
     // Repeated save must NOT duplicate findings
-    repo1.saveScanResult(scanResult.scanId, scanResult);
+    await repo1.saveScanResult(scanResult.scanId, scanResult);
 
     // Save AI enrichment on first finding
     const firstFinding = scanResult.findings[0];
     assert.ok(firstFinding, 'Fixture must produce at least one finding');
-    const aiSaved = repo1.updateFindingAiEnrichment(scanResult.scanId, firstFinding.id, {
+    const aiSaved = await repo1.updateFindingAiEnrichment(scanResult.scanId, firstFinding.id, {
       generatedAt: new Date().toISOString(),
       model: 'gemini-4-hydrogen',
       plainEnglish: 'Persisted plain-English guidance.',
@@ -193,7 +197,7 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
 
     // Create a second scan left in 'running' state to simulate mid-scan crash/restart
     const crashedScanId = '22222222-3333-4444-8555-666666666666';
-    repo1.createScan({
+    await repo1.createScan({
       scanId: crashedScanId,
       ownerWorkspaceId: ownerWs,
       projectName: 'in-flight-app',
@@ -210,14 +214,14 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
     });
 
     // Close DB #1 (simulate process termination)
-    repo1.close();
+    await repo1.close();
 
     // Reopen DB #2 via ScanSessionManager (simulate server restart)
     const repo2 = new SqliteScanRepository(dbPath);
-    const manager2 = createScanSessionManager(repo2, { retentionMs: 60 * 60 * 1000 });
+    const manager2 = await createScanSessionManager(repo2, { retentionMs: 60 * 60 * 1000 });
 
     // 1. Completed/partial scan survived restart intact with zero duplicate findings
-    const restored = repo2.getScan(scanResult.scanId);
+    const restored = await repo2.getScan(scanResult.scanId);
     assert.ok(restored?.result);
     assert.equal(restored.status, scanResult.status);
     assert.equal(restored.result.findings.length, scanResult.findings.length);
@@ -225,7 +229,7 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
     assert.equal(uniqueIds.size, restored.result.findings.length);
 
     // 2. AI enrichment survived restart on the exact finding
-    const restoredFinding = repo2.getFinding(scanResult.scanId, firstFinding.id);
+    const restoredFinding = await repo2.getFinding(scanResult.scanId, firstFinding.id);
     assert.equal(restoredFinding?.aiEnriched?.plainEnglish, 'Persisted plain-English guidance.');
 
     // 3. Perspective counts can overlap without inflating global unique total
@@ -238,13 +242,13 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
     assert.equal(severitySum, restored.result.findings.length);
 
     // 4. Crashed in-flight scan was automatically marked 'interrupted', NEVER 'completed'
-    const interrupted = repo2.getScan(crashedScanId);
+    const interrupted = await repo2.getScan(crashedScanId);
     assert.equal(interrupted?.status, 'interrupted');
     assert.ok(interrupted?.error && /restart/i.test(interrupted.error));
 
     // 5. Retention cleanup deletes expired completed scans while NEVER deleting active 'running' scans
     const activeId = '33333333-4444-4555-8666-777777777777';
-    repo2.createScan({
+    await repo2.createScan({
       scanId: activeId,
       ownerWorkspaceId: ownerWs,
       projectName: 'currently-running',
@@ -252,13 +256,13 @@ test('Task B & J: SQLite WAL persistence survives restart, marks in-flight scans
       mode: 'frontend',
       stages: [],
     });
-    const removed = repo2.deleteExpiredScans(1, 0); // 1ms retention (after short wait)
+    const removed = await repo2.deleteExpiredScans(1, 0); // 1ms retention (after short wait)
     await new Promise((r) => setTimeout(r, 10));
-    const removedAfterWait = repo2.deleteExpiredScans(1, 100);
+    const removedAfterWait = await repo2.deleteExpiredScans(1, 100);
     assert.ok(removed + removedAfterWait >= 2, 'Expired non-running scans must be cleaned up');
-    assert.ok(repo2.getScan(activeId), 'Actively running scan must NEVER be deleted by retention');
+    assert.ok(await repo2.getScan(activeId), 'Actively running scan must NEVER be deleted by retention');
 
-    manager2.shutdown();
+    await manager2.shutdown();
   } finally {
     cleanupTempDb(dbPath);
   }
@@ -304,7 +308,9 @@ test('Task C & D: Ownership isolation, health/readiness, SSE, findings filtering
     });
     assert.equal(createResp.status, 202);
     const cookieA = extractSessionCookie(createResp);
+    const csrfA = extractCsrfToken(createResp);
     assert.ok(cookieA.startsWith('sentinel_ws='), 'Must issue HttpOnly workspace cookie');
+    assert.ok(csrfA.length >= 32, 'Must issue session-bound CSRF token header');
     assert.ok((createResp.headers.get('set-cookie') || '').includes('HttpOnly'));
 
     const created = (await createResp.json()) as { scanId: string };
@@ -432,7 +438,7 @@ test('Task C & D: Ownership isolation, health/readiness, SSE, findings filtering
     // Delete scan by Workspace A -> succeeds, then subsequent GET returns 404
     const delResp = await fetch(`${baseUrl}/api/scan/${created.scanId}`, {
       method: 'DELETE',
-      headers: { Cookie: cookieA },
+      headers: { Cookie: cookieA, 'X-Sentinel-CSRF': csrfA },
     });
     assert.equal(delResp.status, 200);
     const afterDel = await fetch(`${baseUrl}/api/scan/${created.scanId}`, {
@@ -640,6 +646,7 @@ test('Task D: Gemini explanation handles valid, cached, timeout, malformed JSON,
       body: JSON.stringify({ mode: 'fullstack' }),
     });
     const cookie = extractSessionCookie(createResp);
+    const csrfToken = extractCsrfToken(createResp);
     const { scanId } = (await createResp.json()) as { scanId: string };
     const completed = await waitForScanCompletion(baseUrl, scanId, cookie);
     const f1 = completed.result!.findings[0].id;
@@ -648,7 +655,7 @@ test('Task D: Gemini explanation handles valid, cached, timeout, malformed JSON,
     // First call invokes explainer and persists
     const exp1 = await fetch(`${baseUrl}/api/scan/${scanId}/findings/${f1}/explain`, {
       method: 'POST',
-      headers: { Cookie: cookie },
+      headers: { Cookie: cookie, 'X-Sentinel-CSRF': csrfToken },
     });
     assert.equal(exp1.status, 200);
     const exp1Body = (await exp1.json()) as { aiEnriched: { plainEnglish: string } };
@@ -658,7 +665,7 @@ test('Task D: Gemini explanation handles valid, cached, timeout, malformed JSON,
     // Repeat call serves persisted enrichment without calling Gemini again
     const exp1Cached = await fetch(`${baseUrl}/api/scan/${scanId}/findings/${f1}/explain`, {
       method: 'POST',
-      headers: { Cookie: cookie },
+      headers: { Cookie: cookie, 'X-Sentinel-CSRF': csrfToken },
     });
     assert.equal(exp1Cached.status, 200);
     assert.equal(callCount, 1);
@@ -667,7 +674,7 @@ test('Task D: Gemini explanation handles valid, cached, timeout, malformed JSON,
     callMode = 'timeout';
     const expTimeout = await fetch(`${baseUrl}/api/scan/${scanId}/findings/${f2}/explain`, {
       method: 'POST',
-      headers: { Cookie: cookie },
+      headers: { Cookie: cookie, 'X-Sentinel-CSRF': csrfToken },
     });
     assert.equal(expTimeout.status, 504);
   } finally {
@@ -803,17 +810,18 @@ test('Task G: Rate limiter throttles excessive scan creation with 429 and malfor
     });
     assert.equal(r1.status, 202);
     const cookie = extractSessionCookie(r1);
+    const csrfToken = extractCsrfToken(r1);
 
     const r2 = await fetch(`${baseUrl}/api/scan/fixture`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Sentinel-CSRF': csrfToken },
       body: JSON.stringify({ mode: 'frontend' }),
     });
     assert.equal(r2.status, 202);
 
     const r3 = await fetch(`${baseUrl}/api/scan/fixture`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-Sentinel-CSRF': csrfToken },
       body: JSON.stringify({ mode: 'frontend' }),
     });
     assert.equal(r3.status, 429);

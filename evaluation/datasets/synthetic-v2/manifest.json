@@ -1,0 +1,1537 @@
+{
+  "datasetId": "synthetic-v2",
+  "version": "2.0.0",
+  "kind": "synthetic",
+  "frozen": false,
+  "purpose": "Expanded development & regression synthetic corpus (synthetic-v1 + Stage C REG-* + Phase 6 XF-* cross-file fixtures).",
+  "groundTruthVersion": "gt-synthetic-v2.0",
+  "createdAt": "2026-11-25T17:27:55.000Z",
+  "totalCases": 75,
+  "supportedCases": 73,
+  "excludedCases": 2,
+  "excludedReasons": [
+    {
+      "id": "INJ-LDAP-01-UNSUPPORTED",
+      "reason": "Sentinel V1 has no LDAP sink/filter rule (CWE-90). Tracked explicitly as unsupported."
+    },
+    {
+      "id": "INJ-SSTI-01-UNSUPPORTED",
+      "reason": "Sentinel V1 does not include a server-side template engine SSTI sink rule (CWE-1336)."
+    }
+  ],
+  "manifestSha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Inherited all 54 immutable cases from synthetic-v1.",
+      "changedCaseIds": []
+    },
+    {
+      "revision": "1.1.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Added 7 Stage C regression fixtures (REG-REDIRECT-01-VULN/CLEAN, REG-SSRF-NEEDLE-01-VULN, REG-JWS-DECODE-01-VULN, REG-XSS-REFLECTED-01-CLEAN, REG-NOSQL-ORM-FP-01-CLEAN, REG-DOC-SECRET-FP-01-CLEAN).",
+      "changedCaseIds": [
+        "REG-REDIRECT-01-VULN",
+        "REG-REDIRECT-01-CLEAN",
+        "REG-SSRF-NEEDLE-01-VULN",
+        "REG-JWS-DECODE-01-VULN",
+        "REG-XSS-REFLECTED-01-CLEAN",
+        "REG-NOSQL-ORM-FP-01-CLEAN",
+        "REG-DOC-SECRET-FP-01-CLEAN"
+      ]
+    },
+    {
+      "revision": "2.0.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Added Phase 6 cross-file positive & negative adversarial fixtures (XF-*).",
+      "changedCaseIds": [
+        "XF-DAO-NOSQL-01-VULN",
+        "XF-CHAIN-SQLI-01-VULN",
+        "XF-IMPORT-SOURCE-01-VULN",
+        "XF-DESTRUCTURE-01-VULN",
+        "XF-IDOR-CROSSFILE-01-VULN",
+        "XF-HELPER-QUERY-01-VULN",
+        "XF-ALIAS-TS-01-VULN",
+        "XF-IDOR-OWNERSHIP-OTHERFILE-01-CLEAN",
+        "XF-SQL-ORM-CROSSFILE-01-CLEAN",
+        "XF-SANITIZED-CROSSFILE-01-CLEAN",
+        "XF-DEAD-UNREACHABLE-01-CLEAN",
+        "XF-UNRELATED-DATA-01-CLEAN",
+        "XF-DYNAMIC-UNRESOLVED-01-CLEAN",
+        "XF-IDOR-OWN-SESSION-01-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "INJ-SQLI-01-VULN",
+      "title": "SQL Injection via Direct Template Interpolation",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/users.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(`SELECT * FROM users WHERE email = '${req.query.email}'`)",
+      "fileCount": 1,
+      "contentSha256": "ab41cb8c4e1ed2d9c00c2df88bc72d3ec2917a64b29f62855dae800f6343f97a"
+    },
+    {
+      "id": "INJ-SQLI-01-CLEAN",
+      "title": "Parameterized SQL Query (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/users.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(\"SELECT id, email FROM users WHERE email = $1\", [email])",
+      "fileCount": 1,
+      "contentSha256": "24bc25a3821f5fb4c1823aa8f9fa89f3c594ab13adf2f3f44580ebb8e3d22d5b"
+    },
+    {
+      "id": "INJ-SQLI-02-MULTIFILE-VULN",
+      "title": "SQL Injection Across Multi-File Import, Destructuring & Function Return",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/orders.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(sql)",
+      "fileCount": 2,
+      "contentSha256": "416ac33f4cda06108e7ac24a96a0af8ef369a7a3da38b8ccee29dba1b5a26b2e"
+    },
+    {
+      "id": "INJ-SQLI-02-MULTIFILE-CLEAN",
+      "title": "Multi-File Field-Sensitive Clean Sibling Property (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "object_property",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/orders.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "buildStatusQuery(payload.status)",
+      "fileCount": 2,
+      "contentSha256": "d02b14eaf8fbbb341599324cdb6e36e38d740b9a7bb4f8d34b02d21eb39b4993"
+    },
+    {
+      "id": "INJ-SQLI-03-WRONG-SAN-VULN",
+      "title": "Context-Mismatched Sanitizer: encodeURIComponent Does Not Prevent SQLi",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "sanitizer_invalid_context",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/search.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(`SELECT * FROM items WHERE slug = '${safe}'`)",
+      "fileCount": 1,
+      "contentSha256": "f918a521f613ec9ae8077025fad200ba275968cb7f95b4d2619ef2d25b133973"
+    },
+    {
+      "id": "INJ-NOSQLI-01-VULN",
+      "title": "NoSQL Operator Injection via Mongoose findOne(req.body)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/login.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "User.findOne({ username: req.body.username, password: req.body.password })",
+      "fileCount": 1,
+      "contentSha256": "244292f1adb98c674195430abc8eb6c4f1fc05c9179abb3855ca296293cda710"
+    },
+    {
+      "id": "INJ-NOSQLI-01-CLEAN",
+      "title": "NoSQL Query with Explicit String() Scalar Coercion (Clean Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/login.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "User.findOne({ username: String(req.body.username) })",
+      "fileCount": 1,
+      "contentSha256": "d11387b9a5d14200f52ae4e48607a798fd31b77f910d2a007f1d1cd6566d27b5"
+    },
+    {
+      "id": "INJ-NOSQLI-02-FP-ARRAY-CLEAN",
+      "title": "False Positive Control: JavaScript Array.prototype.find() Is Not NoSQLi",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/catalog.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "catalog.find((item) => item.id === req.params.id)",
+      "fileCount": 1,
+      "contentSha256": "0d6022f1abe0dee0530b84a4861dadaee204a03d600757ef613358d25452190b"
+    },
+    {
+      "id": "INJ-CMDI-01-VULN",
+      "title": "OS Command Injection via Reassigned Variable into child_process.exec",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/diagnostics.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "exec(\"ping -c 1 \" + target)",
+      "fileCount": 1,
+      "contentSha256": "ac7f871a151da1259eea1fe890c622a746a0eee36d7239b7a1c0bd36a51aeeeb"
+    },
+    {
+      "id": "INJ-CMDI-01-CLEAN",
+      "title": "Constant Safe execFile Without Shell Interpolation (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/diagnostics.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "execFile(\"uptime\", [\"-p\"])",
+      "fileCount": 1,
+      "contentSha256": "77d5ee1023e2adf8eca812aad15be84e6b7ca1013720b03386c5b4237a77bfdd"
+    },
+    {
+      "id": "INJ-CODE-01-VULN",
+      "title": "Server-Side Dynamic Code Injection via eval(req.body.formula)",
+      "category": "Injection",
+      "subcategory": "Code Injection",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/calc.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-DYNAMIC-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "eval(req.body.formula)",
+      "fileCount": 1,
+      "contentSha256": "44a59e6c5858f6bfefe5c849ec95308a06edbf3cf21178ad92b16223a2b076e6"
+    },
+    {
+      "id": "INJ-CODE-01-CLEAN",
+      "title": "Safe JSON.parse Instead of eval (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Code Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/calc.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-DYNAMIC-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "Number(req.body.a) + Number(req.body.b)",
+      "fileCount": 1,
+      "contentSha256": "e9553a4b555cb630fec217f607a835d9d693fd525e4f6edbfd0cc82ffad87229"
+    },
+    {
+      "id": "INJ-LDAP-01-UNSUPPORTED",
+      "title": "LDAP Filter Injection (Explicitly Unsupported V1 Category)",
+      "category": "Injection",
+      "subcategory": "LDAP Injection",
+      "complexity": "direct",
+      "supportStatus": "unsupported",
+      "expectedResult": "unsupported",
+      "expectedFile": "server/routes/ldap.ts",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [
+        "ldap-injection"
+      ],
+      "expectedEvidence": "ldapClient.search(baseDn, { filter: `(uid=${req.query.user})` })",
+      "fileCount": 1,
+      "contentSha256": "80197549e661aefc4b9a720179cd20101f75a2d4b81bcba3bf15ee31955437e8"
+    },
+    {
+      "id": "INJ-SSTI-01-UNSUPPORTED",
+      "title": "Server-Side Template Injection via pug.render() (Explicitly Unsupported V1 Category)",
+      "category": "Injection",
+      "subcategory": "Template Injection",
+      "complexity": "direct",
+      "supportStatus": "unsupported",
+      "expectedResult": "unsupported",
+      "expectedFile": "server/routes/template.ts",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [
+        "template-injection"
+      ],
+      "expectedEvidence": "pug.render(\"p Hello \" + req.query.name)",
+      "fileCount": 1,
+      "contentSha256": "278db9e74b718ab83369070702ab60b06803c213d88c9c76300334ec4fa32e0e"
+    },
+    {
+      "id": "FE-XSS-01-DOM-VULN",
+      "title": "DOM-Based XSS via URLSearchParams -> innerHTML",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/components/Banner.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "el.innerHTML = msg",
+      "fileCount": 1,
+      "contentSha256": "8b0db0c9d5308bb95b2bd990b6e095c66165496eeb92ff8d0248c9d087aea5b6"
+    },
+    {
+      "id": "FE-XSS-01-DOM-CLEAN",
+      "title": "DOMPurify Sanitized innerHTML (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/components/Banner.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "DOMPurify.sanitize(msg)",
+      "fileCount": 1,
+      "contentSha256": "769018410fbfa4e5f8d83249f2133b6568713a0784bdcfcfc4aa4703dd7c684c"
+    },
+    {
+      "id": "FE-XSS-02-REACT-HTML-VULN",
+      "title": "Unsafe HTML Rendering via React dangerouslySetInnerHTML",
+      "category": "Frontend",
+      "subcategory": "Unsafe HTML Rendering",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/components/CommentCard.tsx",
+      "expectedRuleIds": [
+        "FE-XSS-DANGEROUS-HTML",
+        "TAINT-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "dangerouslySetInnerHTML={{ __html: commentHtml }}",
+      "fileCount": 1,
+      "contentSha256": "2d771f6cf68e76f8f756425ad1bb89a475901f1c6cd660b270b362ff10085d3b"
+    },
+    {
+      "id": "FE-XSS-02-REACT-HTML-CLEAN",
+      "title": "Safe JSX Text Interpolation (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Unsafe HTML Rendering",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/components/CommentCard.tsx",
+      "expectedRuleIds": [
+        "FE-XSS-DANGEROUS-HTML",
+        "TAINT-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "<article>{commentText}</article>",
+      "fileCount": 1,
+      "contentSha256": "9c71a61ed278d21a73d05fa675fb24faa62a8a8f4d7e999063d4fda6aca46afc"
+    },
+    {
+      "id": "FE-XSS-03-STORED-API-VULN",
+      "title": "Stored XSS Pattern: Untrusted API Response -> insertAdjacentHTML",
+      "category": "Frontend",
+      "subcategory": "Stored XSS Patterns",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/feed.ts",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "container.insertAdjacentHTML(\"beforeend\", body.html)",
+      "fileCount": 1,
+      "contentSha256": "982617387e0af6f203e29f6a314fb6145a8d7ba3a89cf38d44caafa346971116"
+    },
+    {
+      "id": "FE-XSS-04-REFLECTED-SERVER-UNSUPPORTED",
+      "title": "Server-Side Reflected XSS via Express res.send(req.query.q) (Baseline Gap Check)",
+      "category": "Frontend",
+      "subcategory": "Reflected XSS",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/echo.ts",
+      "expectedRuleIds": [
+        "TAINT-REFLECTED-XSS",
+        "BE-REFLECTED-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "reflected-xss",
+        "dom-xss"
+      ],
+      "expectedEvidence": "res.send(`<h1>Results for ${req.query.q}</h1>`)",
+      "fileCount": 1,
+      "contentSha256": "83a5b90496dc97570659225c4f1cf9e2c4c1b48bb52ec1d4b98243f4d3462c5e"
+    },
+    {
+      "id": "FE-URL-01-REDIRECT-VULN",
+      "title": "Unsafe URL Handling / Open Redirect via window.location.href",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/redirect.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT",
+        "FE-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "window.location.href = nextUrl",
+      "fileCount": 1,
+      "contentSha256": "bc4d69a57d9b536b2a4913d0bd19b5d772c3bd5159d1c6b6b9bdb4c9cbaf4204"
+    },
+    {
+      "id": "FE-URL-01-REDIRECT-CLEAN",
+      "title": "Relative-Path Validated Redirect (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/redirect.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT",
+        "FE-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "if (nextUrl.startsWith(\"/\")) window.location.href = nextUrl",
+      "fileCount": 1,
+      "contentSha256": "cba09262315bbbef02dc3ae5eacb430f7a9f4b0fc0f48fff6bc6305e9c7f608b"
+    },
+    {
+      "id": "FE-STORAGE-01-VULN",
+      "title": "Insecure Browser Storage of JWT Auth Token in localStorage",
+      "category": "Frontend",
+      "subcategory": "Insecure Browser Storage",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/auth.ts",
+      "expectedRuleIds": [
+        "FE-TOKEN-WEBSTORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "token-in-webstorage"
+      ],
+      "expectedEvidence": "localStorage.setItem(\"auth_token\", jwtToken)",
+      "fileCount": 1,
+      "contentSha256": "2d4046ecabdb90f01dd0d509e63b2fc8c678ec1e15c5fc4526dd6ee004c32de1"
+    },
+    {
+      "id": "FE-STORAGE-01-CLEAN",
+      "title": "Non-Sensitive UI Theme Preference in localStorage (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Insecure Browser Storage",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/prefs.ts",
+      "expectedRuleIds": [
+        "FE-TOKEN-WEBSTORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "token-in-webstorage"
+      ],
+      "expectedEvidence": "localStorage.setItem(\"ui_theme\", \"dark\")",
+      "fileCount": 1,
+      "contentSha256": "4b095264ce127d14975a33ceac186b552759c8c192ecd95e2987fc1b75ae5afd"
+    },
+    {
+      "id": "AUTH-JWT-01-VULN",
+      "title": "JWT Validation Failure via Unverified jwt.decode()",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Validation Failures",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/middleware/auth.ts",
+      "expectedRuleIds": [
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "jwt.decode(token)",
+      "fileCount": 1,
+      "contentSha256": "d7bc0ec09d6cb6e447fc42ee1bf3e4246a9f68d66f51287518096e89cd40e58e"
+    },
+    {
+      "id": "AUTH-JWT-01-CLEAN",
+      "title": "Verified JWT Check via jwt.verify() (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Validation Failures",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/middleware/auth.ts",
+      "expectedRuleIds": [
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "jwt.verify(token, process.env.JWT_SECRET, { algorithms: [\"HS256\"] })",
+      "fileCount": 1,
+      "contentSha256": "0f39e6eb5f7d074b43d11e1a84dc665bd7a59369134e6c434056dd39281c0158"
+    },
+    {
+      "id": "AUTH-IDOR-01-VULN",
+      "title": "IDOR / Missing Ownership Check on Sensitive Record Route",
+      "category": "Auth & Authz",
+      "subcategory": "IDOR / Broken Authorization",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/invoices.ts",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "expectedEvidence": "router.get(\"/invoices/:id\", ...)",
+      "fileCount": 1,
+      "contentSha256": "b8f7513f789267ddbd95d051e9b1413ef85bf45a52e99f92d3a7afb0b7c9c733"
+    },
+    {
+      "id": "AUTH-IDOR-01-CLEAN",
+      "title": "Authenticated & Owner-Scoped Invoice Route (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "IDOR / Broken Authorization",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/invoices.ts",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "expectedEvidence": "requireAuth + ownerId: req.user.id",
+      "fileCount": 1,
+      "contentSha256": "9fcbf110d38993a1255d1d2deaa68b7ee1170e23b4659b01186207dffd1c4326"
+    },
+    {
+      "id": "AUTH-HASH-01-VULN",
+      "title": "Weak Password Hashing Using MD5",
+      "category": "Auth & Authz",
+      "subcategory": "Weak Credentials / Hashing",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/auth/password.ts",
+      "expectedRuleIds": [
+        "BE-WEAK-HASH"
+      ],
+      "expectedVulnFamilies": [
+        "weak-password-hash"
+      ],
+      "expectedEvidence": "crypto.createHash(\"md5\").update(password)",
+      "fileCount": 1,
+      "contentSha256": "632a6607b583a9147710c507ba7b635c34505afcd466bfead11dbcaeb9e480f2"
+    },
+    {
+      "id": "AUTH-HASH-01-CLEAN",
+      "title": "Adaptive Scrypt Password Hashing (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Weak Credentials / Hashing",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/auth/password.ts",
+      "expectedRuleIds": [
+        "BE-WEAK-HASH"
+      ],
+      "expectedVulnFamilies": [
+        "weak-password-hash"
+      ],
+      "expectedEvidence": "crypto.scryptSync(password, salt, 64)",
+      "fileCount": 1,
+      "contentSha256": "898572146217907b46323d5885c1f3dc20321a6f910df2cbb27607c8da4affc8"
+    },
+    {
+      "id": "AUTH-SESSION-01-VULN",
+      "title": "Weak Session Cookie Configuration (httpOnly: false, secure: false)",
+      "category": "Auth & Authz",
+      "subcategory": "Weak Session Handling",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/session.ts",
+      "expectedRuleIds": [
+        "BE-INSECURE-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cookie-flags"
+      ],
+      "expectedEvidence": "res.cookie(\"session_id\", sid, { httpOnly: false, secure: false })",
+      "fileCount": 1,
+      "contentSha256": "91e04ace458169d9ea077411217c64419efe66d8fb4328d078b4e421dad0f25b"
+    },
+    {
+      "id": "AUTH-SESSION-01-CLEAN",
+      "title": "Hardened Session Cookie Configuration (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Weak Session Handling",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/session.ts",
+      "expectedRuleIds": [
+        "BE-INSECURE-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cookie-flags"
+      ],
+      "expectedEvidence": "httpOnly: true, secure: true, sameSite: \"lax\"",
+      "fileCount": 1,
+      "contentSha256": "71662fe3370a2fed28e5a3bb36e2dc755a3e9e577f3dacc5a765d6e5e9699693"
+    },
+    {
+      "id": "API-CSRF-01-VULN",
+      "title": "Missing CSRF Protection on Cookie-Authenticated Express Mutation Routes",
+      "category": "API & Backend",
+      "subcategory": "CSRF",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/app.ts",
+      "expectedRuleIds": [
+        "BE-CSRF-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "csrf-protection-missing"
+      ],
+      "expectedEvidence": "app.post(\"/transfer\", ...)",
+      "fileCount": 1,
+      "contentSha256": "4c7770a0bdfee9354759dc26cddffff141e368b91ee8b6111bfafa8e50e7a59f"
+    },
+    {
+      "id": "API-CSRF-01-CLEAN",
+      "title": "Cookie-Authenticated Express App with CSRF Protection (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "CSRF",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/app.ts",
+      "expectedRuleIds": [
+        "BE-CSRF-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "csrf-protection-missing"
+      ],
+      "expectedEvidence": "app.use(doubleCsrfProtection)",
+      "fileCount": 1,
+      "contentSha256": "25283af6ca45a5a19d4897e1673970fc72abb3c1dbf24a0a07d73258ee958c97"
+    },
+    {
+      "id": "API-SSRF-01-VULN",
+      "title": "Server-Side Request Forgery (SSRF) via Untrusted fetch(req.body.webhookUrl)",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/webhook.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "fetch(targetUrl)",
+      "fileCount": 1,
+      "contentSha256": "8ba7240987e0200627bb510a38885e66058a977e8f5594cc5f0b73390a72dbba"
+    },
+    {
+      "id": "API-SSRF-01-CLEAN",
+      "title": "Allowlist-Guarded Outbound Fetch (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/webhook.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "ALLOWED_HOSTS.includes(parsed.hostname)",
+      "fileCount": 1,
+      "contentSha256": "bd48c55692cf7794a7fd60cddfb24ca9623cfd9e30169265ee5066ad313f25da"
+    },
+    {
+      "id": "API-PATH-01-VULN",
+      "title": "Path Traversal via path.join(baseDir, req.query.file) into fs.readFileSync",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/files.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "fs.readFileSync(filePath, \"utf8\")",
+      "fileCount": 1,
+      "contentSha256": "a2425d34f164669134e2210e9816e7adc0f40cdacd993b8301ac9ebcc817d5a1"
+    },
+    {
+      "id": "API-PATH-01-CLEAN",
+      "title": "Canonicalized & Separator-Bounded Path Check (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/files.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "resolved.startsWith(baseDir + path.sep)",
+      "fileCount": 1,
+      "contentSha256": "0eace4de9c2ada6bdb7152a93b919e6248163afd992e591fb7d43823075e0c3c"
+    },
+    {
+      "id": "API-UPLOAD-01-VULN",
+      "title": "Unrestricted Multer File Upload Without limits or fileFilter",
+      "category": "API & Backend",
+      "subcategory": "Unsafe File Upload",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/upload.ts",
+      "expectedRuleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "unrestricted-file-upload"
+      ],
+      "expectedEvidence": "multer({ dest: \"uploads/\" })",
+      "fileCount": 1,
+      "contentSha256": "25b923453db6d8b9cc9ff03e82ccb354a37b0870677ed08c4e22720f45c52f35"
+    },
+    {
+      "id": "API-UPLOAD-01-CLEAN",
+      "title": "Restricted Multer Upload with limits & fileFilter (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Unsafe File Upload",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/upload.ts",
+      "expectedRuleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "unrestricted-file-upload"
+      ],
+      "expectedEvidence": "limits: { fileSize: 2 * 1024 * 1024 }, fileFilter",
+      "fileCount": 1,
+      "contentSha256": "8f995e6bbe6aef232cf8f80909a67594bf11844f1936a1b6feeb3c25e7a7dfbb"
+    },
+    {
+      "id": "API-DESER-01-VULN",
+      "title": "Insecure Deserialization via node-serialize.unserialize(req.body.data)",
+      "category": "API & Backend",
+      "subcategory": "Insecure Deserialization",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/import.ts",
+      "expectedRuleIds": [
+        "TAINT-UNSAFE-DESERIALIZATION",
+        "BE-UNSAFE-DESERIALIZATION"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "serialize.unserialize(req.body.data)",
+      "fileCount": 1,
+      "contentSha256": "0f731c3d8d99b996e804d498f9d54d705fef4dccca80d9de4c9d6200d9dd9ad2"
+    },
+    {
+      "id": "API-HEADERS-01-VULN",
+      "title": "Missing Security Headers in Express App (No Helmet / No CSP)",
+      "category": "API & Backend",
+      "subcategory": "Missing Security Headers",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/index.ts",
+      "expectedRuleIds": [
+        "BE-SEC-HEADERS-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "missing-security-headers"
+      ],
+      "expectedEvidence": "const app = express()",
+      "fileCount": 1,
+      "contentSha256": "de7029278650cc571d8fa2d5221ece1e5ab8120785ceb314cfbee3da6bf07062"
+    },
+    {
+      "id": "API-HEADERS-01-CLEAN",
+      "title": "Express App Protected with Helmet (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Missing Security Headers",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/index.ts",
+      "expectedRuleIds": [
+        "BE-SEC-HEADERS-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "missing-security-headers"
+      ],
+      "expectedEvidence": "app.use(helmet())",
+      "fileCount": 1,
+      "contentSha256": "c6c72ac855d9c87decea4d2e9eea8666277d7373d3e9b4afe0aa5d529f3e4df9"
+    },
+    {
+      "id": "API-CORS-01-VULN",
+      "title": "Insecure CORS Policy: Wildcard Origin with credentials: true",
+      "category": "API & Backend",
+      "subcategory": "Insecure CORS",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/corsConfig.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cors"
+      ],
+      "expectedEvidence": "cors({ origin: \"*\", credentials: true })",
+      "fileCount": 1,
+      "contentSha256": "36b9b8b45944424b840e532069fd2c662b285f6cbac7a14052b999ee87f7bf32"
+    },
+    {
+      "id": "API-CORS-01-CLEAN",
+      "title": "Explicit Origin Allowlist CORS Policy (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Insecure CORS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/corsConfig.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cors"
+      ],
+      "expectedEvidence": "cors({ origin: \"https://app.example.com\", credentials: true })",
+      "fileCount": 1,
+      "contentSha256": "34f2d96d51f6a814bb2f10b8628d9a0a334d1d4524137bff2e1e6ed7a79037fa"
+    },
+    {
+      "id": "API-ERROR-01-VULN",
+      "title": "Sensitive Information Disclosure via err.stack in HTTP Response",
+      "category": "API & Backend",
+      "subcategory": "Sensitive Information Disclosure",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/middleware/errorHandler.ts",
+      "expectedRuleIds": [
+        "BE-ERROR-EXPOSURE"
+      ],
+      "expectedVulnFamilies": [
+        "raw-error-exposure"
+      ],
+      "expectedEvidence": "res.status(500).json({ error: err.message, stack: err.stack })",
+      "fileCount": 1,
+      "contentSha256": "a06599e8488a1004a7df836b64b1d19276e34c250490560239ccfec5a29bf7f1"
+    },
+    {
+      "id": "DEP-OSV-01-VULN",
+      "title": "Known Vulnerable Dependency Resolved in package-lock.json (lodash 4.17.15)",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Known Vulnerable Dependencies",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "package-lock.json",
+      "expectedRuleIds": [
+        "OSV-OFFLINE-GHSA-p6mc-m468-83gw",
+        "OSV-GHSA-p6mc-m468-83gw"
+      ],
+      "expectedVulnFamilies": [
+        "vulnerable-dep-lodash"
+      ],
+      "expectedEvidence": "lodash@4.17.15",
+      "fileCount": 2,
+      "contentSha256": "fbab57597edd8700af423fcb1b6a768a78e063acf1da947a8798329d06607c9f"
+    },
+    {
+      "id": "DEP-OSV-01-CLEAN",
+      "title": "Patched Dependency Resolved in package-lock.json (lodash 4.17.21 Clean Control)",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Known Vulnerable Dependencies",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "package-lock.json",
+      "expectedRuleIds": [
+        "OSV-OFFLINE-GHSA-p6mc-m468-83gw"
+      ],
+      "expectedVulnFamilies": [
+        "vulnerable-dep-lodash"
+      ],
+      "expectedEvidence": "lodash@4.17.21",
+      "fileCount": 2,
+      "contentSha256": "9ea006e257db6d70e19b271c84b25dd8b1f5d850eb5546a1195349e929b6490e"
+    },
+    {
+      "id": "SEC-KEY-01-VULN",
+      "title": "Exposed Stripe Live Secret Key & AWS Key in Source",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Exposed API Keys",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/config/payments.ts",
+      "expectedRuleIds": [
+        "SEC-STRIPE-KEY",
+        "SEC-AWS-KEY"
+      ],
+      "expectedVulnFamilies": [
+        "secret-sec-stripe-key",
+        "secret-sec-aws-key"
+      ],
+      "expectedEvidence": "sk_live_***",
+      "fileCount": 1,
+      "contentSha256": "9b0fccd6e6a9e52fd1152015ca08a706c0d823650847577646c4b5c0c5fd8799"
+    },
+    {
+      "id": "SEC-KEY-01-CLEAN",
+      "title": "Environment-Variable Secrets & .env.example Placeholders (Clean Control)",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Exposed API Keys",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/config/payments.ts",
+      "expectedRuleIds": [
+        "SEC-STRIPE-KEY",
+        "SEC-AWS-KEY",
+        "CFG-COMMITTED-ENV"
+      ],
+      "expectedVulnFamilies": [
+        "secret-sec-stripe-key",
+        "secret-sec-aws-key",
+        "committed-env-file"
+      ],
+      "expectedEvidence": "process.env.STRIPE_SECRET_KEY",
+      "fileCount": 2,
+      "contentSha256": "706969138365d731b98fc1ef491f6ab31ab84be3e8b2017baaab4755906c751e"
+    },
+    {
+      "id": "SEC-PRIVKEY-01-VULN",
+      "title": "Committed RSA Private Key Material & Hardcoded DB Password",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Private Keys & Hardcoded Passwords",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/config/secrets.ts",
+      "expectedRuleIds": [
+        "SEC-PRIVATE-KEY",
+        "SEC-DB-CONN"
+      ],
+      "expectedVulnFamilies": [
+        "secret-sec-private-key",
+        "secret-sec-db-conn"
+      ],
+      "expectedEvidence": "BEGIN RSA PRIVATE KEY / postgres://",
+      "fileCount": 1,
+      "contentSha256": "5d71bc21457b7145b541e88a2c0db533a6ce9743667f23746a3ebf2cd312c24f"
+    },
+    {
+      "id": "BIZ-PRICE-01-VULN",
+      "title": "Client-Controlled Price / Role Trusted Directly from req.body",
+      "category": "Business & Data",
+      "subcategory": "Unsafe Transaction Flows / Privilege Escalation",
+      "complexity": "destructuring",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/checkout.ts",
+      "expectedRuleIds": [
+        "FS-CLIENT-TRUSTED-SENSITIVE-FIELDS",
+        "BE-MASS-ASSIGNMENT"
+      ],
+      "expectedVulnFamilies": [
+        "client-controlled-sensitive-values",
+        "mass-assignment"
+      ],
+      "expectedEvidence": "const { price, discount, isAdmin } = req.body",
+      "fileCount": 1,
+      "contentSha256": "c663a6808a88d667072fc9246daf6354422663f6a3bf492b6c6e256b6b5560ce"
+    },
+    {
+      "id": "BIZ-PRICE-01-CLEAN",
+      "title": "Server-Calculated Order Total with Explicit Field Allowlist (Clean Control)",
+      "category": "Business & Data",
+      "subcategory": "Unsafe Transaction Flows / Privilege Escalation",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/checkout.ts",
+      "expectedRuleIds": [
+        "FS-CLIENT-TRUSTED-SENSITIVE-FIELDS",
+        "BE-MASS-ASSIGNMENT"
+      ],
+      "expectedVulnFamilies": [
+        "client-controlled-sensitive-values",
+        "mass-assignment"
+      ],
+      "expectedEvidence": "const { itemId, quantity } = req.body",
+      "fileCount": 1,
+      "contentSha256": "c2a06839afd771adf6605bcec1a22ede5945483945a6f772dde2410f5c27809c"
+    },
+    {
+      "id": "BIZ-DATA-01-VULN",
+      "title": "Excessive Sensitive User Data Returned in API Response",
+      "category": "Business & Data",
+      "subcategory": "Excessive Data Access",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/usersList.ts",
+      "expectedRuleIds": [
+        "BE-EXCESSIVE-USER-DATA"
+      ],
+      "expectedVulnFamilies": [
+        "excessive-api-data"
+      ],
+      "expectedEvidence": "const users = await User.find(); res.json(users);",
+      "fileCount": 1,
+      "contentSha256": "703516a1c0c8f0e595ee46323dbd85a8f6c247a7ffd8c638be8ac9fd4f406a29"
+    },
+    {
+      "id": "REG-REDIRECT-01-VULN",
+      "title": "Express Backend Open Redirect via Destructured Query & res.redirect()",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "destructuring",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/redirect.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "res.redirect(toUrl)",
+      "fileCount": 1,
+      "contentSha256": "26c6ca92a078356a0be733e36e234fc9bea0c34899b1d2e391020d2f02a7e0ae"
+    },
+    {
+      "id": "REG-REDIRECT-01-CLEAN",
+      "title": "Express Backend Redirect Guarded to Safe Relative Path (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/redirect.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "if (!toUrl.startsWith(\"/\") || toUrl.startsWith(\"//\")) return res.status(400).end()",
+      "fileCount": 1,
+      "contentSha256": "02777a2d7f66eccf401332dafdfda9adbaacec2db5e27e7cfce0fe3574540730"
+    },
+    {
+      "id": "REG-SSRF-NEEDLE-01-VULN",
+      "title": "SSRF via needle.get() HTTP Client in Express Route",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/research.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "needle.get(targetUrl, ...)",
+      "fileCount": 1,
+      "contentSha256": "ec3b5eb3e433b37b2158b42c053de415f38e753a485eddfacb99ad4e98840081"
+    },
+    {
+      "id": "REG-JWS-DECODE-01-VULN",
+      "title": "Unverified Token Payload Trusted via jws.decode()",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Validation Failures",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/lib/insecurity.ts",
+      "expectedRuleIds": [
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "jws.decode(token)",
+      "fileCount": 1,
+      "contentSha256": "69a0fd1e0c67ccb2f5bcf87c8b40ee97bd51217a872155d0b3666b9daf5975fe"
+    },
+    {
+      "id": "REG-XSS-REFLECTED-01-CLEAN",
+      "title": "Express JSON / Sanitized HTML Response (Reflected XSS Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Reflected XSS",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/echoSafe.ts",
+      "expectedRuleIds": [
+        "TAINT-REFLECTED-XSS",
+        "TAINT-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "reflected-xss",
+        "dom-xss"
+      ],
+      "expectedEvidence": "res.json({ q }) and DOMPurify.sanitize(q)",
+      "fileCount": 1,
+      "contentSha256": "b8a6e10e52c0a0cf989e6e8cb8cb930801fc217b24f73e223e8cb471ab1ec5e5"
+    },
+    {
+      "id": "REG-NOSQL-ORM-FP-01-CLEAN",
+      "title": "Sequelize Parameterized SQL ORM findOne({ where }) (NoSQL FP Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/sequelizeUser.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "UserModel.findOne({ where: { email } })",
+      "fileCount": 1,
+      "contentSha256": "112e440c3f2375731fb115ad69bd6f696f3c7701a9026697b4523fe4d7495c55"
+    },
+    {
+      "id": "REG-DOC-SECRET-FP-01-CLEAN",
+      "title": "Markdown README Example Database URI (Secret FP Control)",
+      "category": "Dependencies & Secrets",
+      "subcategory": "Exposed API Keys",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "README.md",
+      "expectedRuleIds": [
+        "SEC-DB-CONN",
+        "SEC-JWT-LITERAL"
+      ],
+      "expectedVulnFamilies": [
+        "secret-sec-db-conn",
+        "secret-sec-jwt-literal"
+      ],
+      "expectedEvidence": "README.md example URI",
+      "fileCount": 1,
+      "contentSha256": "20149521af6b0ce50ff5104eb2d35208c05a8eba09faa50e883fbf0437ea9a57"
+    },
+    {
+      "id": "XF-DAO-NOSQL-01-VULN",
+      "title": "Cross-File NoSQL Injection via CommonJS Constructor DAO Instance",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "app/data/account-dao.js",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "accountsCol.findOne({ username: userName }, cb)",
+      "fileCount": 3,
+      "contentSha256": "96c566887e8cd3a24b1d5155e887faa88767de630fed2a9e6fe4b0eb06627204"
+    },
+    {
+      "id": "XF-CHAIN-SQLI-01-VULN",
+      "title": "Cross-File 3-Hop SQL Injection (Route -> Controller -> Service -> Repository)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/repos/invoiceRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(`SELECT * FROM invoices WHERE status = '${status}'`)",
+      "fileCount": 4,
+      "contentSha256": "75b879464cb28ec23e2f95566da8bc485a672617235b8a0e05661ce123cc39e0"
+    },
+    {
+      "id": "XF-IMPORT-SOURCE-01-VULN",
+      "title": "Cross-File Imported Helper Returning Untrusted Source into Shell Sink",
+      "category": "Injection",
+      "subcategory": "OS Command Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/ping.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "exec(`ping -c 1 ${host}`)",
+      "fileCount": 2,
+      "contentSha256": "3b5ac4a4529e8dcf43613392939e2eb10aad53a9ab80d13963bec85cb5c983ef"
+    },
+    {
+      "id": "XF-DESTRUCTURE-01-VULN",
+      "title": "Cross-File Destructured Request Fields Reaching Path Traversal Sink via Re-Export",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/storage/reader.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "fs.readFileSync(fullPath)",
+      "fileCount": 3,
+      "contentSha256": "bcf79ae258064799b3b8dcbb81e80224ca9aa71a1bc1681d76238d687f23eb95"
+    },
+    {
+      "id": "XF-IDOR-CROSSFILE-01-VULN",
+      "title": "Cross-File BOLA / IDOR Across Route, Auth-Only Middleware, Handler, and DAO",
+      "category": "Auth & Authz",
+      "subcategory": "BOLA / IDOR",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/statements.js",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "expectedEvidence": "const { accountId } = req.params",
+      "fileCount": 4,
+      "contentSha256": "1bbd338ee0e4066fe65b05f251b056a5610c269090e57bfac8efa07881b428db"
+    },
+    {
+      "id": "XF-HELPER-QUERY-01-VULN",
+      "title": "Cross-File MongoDB $where Query Constructed in Imported Helper Module",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "server/routes/ledger.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "ledgerCol.find(filter)",
+      "fileCount": 2,
+      "contentSha256": "d24e249499ae7b7fcc17ded51eaff2b91eaa4ef0c3fde4c250a529e861c646de"
+    },
+    {
+      "id": "XF-ALIAS-TS-01-VULN",
+      "title": "Cross-File TypeScript tsconfig.json Path Alias (@services/*) to SQL Sink",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/services/couponService.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "pool.query(`SELECT * FROM coupons WHERE code = '${code}'`)",
+      "fileCount": 3,
+      "contentSha256": "110aff3a96fee8b215a8eb55011591685192e57209c4328dfeca2fb773bb3224"
+    },
+    {
+      "id": "XF-IDOR-OWNERSHIP-OTHERFILE-01-CLEAN",
+      "title": "Cross-File Route Protected by Separate Ownership Guard Middleware (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "BOLA / IDOR",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/statements.js",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "expectedEvidence": "if (String(req.params.accountId) !== String(req.session.userId)) return res.status(403).end()",
+      "fileCount": 4,
+      "contentSha256": "c56406bd90eb275fdde31b417b98f268ac2ff1110921ffe58ee004afdc2629f7"
+    },
+    {
+      "id": "XF-SQL-ORM-CROSSFILE-01-CLEAN",
+      "title": "Cross-File TypeORM / Sequelize { where } Lookup (NoSQL FP Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/repos/customerRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "repo.findOne({ where: { email } })",
+      "fileCount": 2,
+      "contentSha256": "6524a12abcdc3181bfc2794324fb8a5013a89bda9ae8fc5ed4a3080dcde52386"
+    },
+    {
+      "id": "XF-SANITIZED-CROSSFILE-01-CLEAN",
+      "title": "Cross-File Scalar Coercion Before MongoDB DAO Sink (Clean Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "app/data/account-dao.js",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "String(req.body.username)",
+      "fileCount": 2,
+      "contentSha256": "afd2a4433c078dd781e35efec000627e9a15cb04050bc585cf7abfe9f1391c4d"
+    },
+    {
+      "id": "XF-DEAD-UNREACHABLE-01-CLEAN",
+      "title": "Cross-File Unreachable Dead Helper Function (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/repos/legacyRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "Unreachable helper never called with request input",
+      "fileCount": 2,
+      "contentSha256": "f6104c7b1abc902fff76d8f532ae5c1e25c152699a8de4c7d1545cdf7b7a95c9"
+    },
+    {
+      "id": "XF-UNRELATED-DATA-01-CLEAN",
+      "title": "Cross-File Route Reading Untrusted Body While DAO Uses Constant Only (Clean Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/data/statusDao.js",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "statusCol.findOne({ key: \"system-banner\" })",
+      "fileCount": 2,
+      "contentSha256": "492626627e46c7691f420f414b392e61983c7ec5702048a931ea128b289409f2"
+    },
+    {
+      "id": "XF-DYNAMIC-UNRESOLVED-01-CLEAN",
+      "title": "Cross-File Dynamic Dispatch & Missing Local Import Graceful Handling (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/dynamic.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "TAINT-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection",
+        "command-injection"
+      ],
+      "expectedEvidence": "handlers[action](req.body.payload)",
+      "fileCount": 1,
+      "contentSha256": "52af9ae293f5fb03d0af5653a46780767548bae29ab787f002aeeaf6eaf60540"
+    },
+    {
+      "id": "XF-IDOR-OWN-SESSION-01-CLEAN",
+      "title": "Cross-File Own-Object Access Scoped by req.session.userId in DAO (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "BOLA / IDOR",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "server/routes/orders.js",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "expectedEvidence": "ordersCol.findOne({ _id: orderId, ownerId: sessionUserId })",
+      "fileCount": 3,
+      "contentSha256": "03047e8e44e9444ea57929af810eda7c08a7ecec22126e830c02bcbd382777e5"
+    }
+  ]
+}

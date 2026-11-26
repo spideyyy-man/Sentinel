@@ -1,0 +1,1540 @@
+{
+  "generatedAt": "2026-11-25T19:18:50.072Z",
+  "scannerVersion": "1.1.0-phase6",
+  "datasetsIncluded": [
+    "synthetic-v2",
+    "heldout-v1 (exposed)"
+  ],
+  "totalCasesEvaluated": 89,
+  "totalRuleFamiliesEvaluated": 26,
+  "summary": {
+    "rulesWithSufficientGroundTruth": 9,
+    "rulesWithFalsePositives": 1,
+    "rulesWithMissedPositives": 1,
+    "rulesWithInsufficientNegatives": 17,
+    "overallMicroPrecision": 0.9787234042553191,
+    "overallMicroRecall": 0.9787234042553191,
+    "overallMicroF1": 0.9787234042553191
+  },
+  "rules": [
+    {
+      "ruleFamily": "bola-idor",
+      "ruleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "category": "Auth & Authz",
+      "positiveCases": 2,
+      "tp": 2,
+      "fn": 0,
+      "negativeCases": 3,
+      "tn": 3,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 2,
+        "expectedTotal": 2,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 2,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 1,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 1,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 7.7,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "AUTH-IDOR-01-VULN",
+        "AUTH-IDOR-01-CLEAN",
+        "XF-IDOR-CROSSFILE-01-VULN",
+        "XF-IDOR-OWNERSHIP-OTHERFILE-01-CLEAN",
+        "XF-IDOR-OWN-SESSION-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "client-controlled-sensitive-values",
+      "ruleIds": [
+        "BE-MASS-ASSIGNMENT",
+        "FS-CLIENT-TRUSTED-SENSITIVE-FIELDS"
+      ],
+      "category": "Business & Data",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 0,
+          "Medium": 1,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 0,
+          "Needs Review": 1,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 4.11,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "BIZ-PRICE-01-VULN",
+        "BIZ-PRICE-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "command-injection",
+      "ruleIds": [
+        "BE-CMD-INJECTION",
+        "TAINT-CMD-INJECTION"
+      ],
+      "category": "Injection",
+      "positiveCases": 3,
+      "tp": 3,
+      "fn": 0,
+      "negativeCases": 2,
+      "tn": 2,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 3,
+        "expectedTotal": 3,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 3,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 4.27,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "INJ-CMDI-01-VULN",
+        "INJ-CMDI-01-CLEAN",
+        "XF-IMPORT-SOURCE-01-VULN",
+        "HO-02-CMDI-VULN",
+        "HO-02-CMDI-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "csrf-protection-missing",
+      "ruleIds": [
+        "BE-CSRF-MISSING"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 5.05,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-CSRF-01-VULN",
+        "API-CSRF-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "dom-xss",
+      "ruleIds": [
+        "FE-DANGEROUS-HTML",
+        "FE-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML",
+        "TAINT-DOM-XSS"
+      ],
+      "category": "Frontend",
+      "positiveCases": 4,
+      "tp": 4,
+      "fn": 0,
+      "negativeCases": 3,
+      "tn": 2,
+      "fp": 1,
+      "precision": 0.8,
+      "recall": 1,
+      "f1": 0.888888888888889,
+      "precisionDisplay": "80.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "88.9%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 4,
+        "expectedTotal": 4,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 5,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 2,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 2,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 4.3,
+      "diagnosticFlags": [
+        "noisy_false_positives",
+        "sanitizer_recognition_gap"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [
+        "HO-05-DOMXSS-CLEAN"
+      ],
+      "sampleCaseIds": [
+        "FE-XSS-01-DOM-VULN",
+        "FE-XSS-01-DOM-CLEAN",
+        "FE-XSS-02-REACT-HTML-VULN",
+        "FE-XSS-02-REACT-HTML-CLEAN",
+        "FE-XSS-03-STORED-API-VULN",
+        "HO-05-DOMXSS-VULN",
+        "HO-05-DOMXSS-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "dynamic-code-execution",
+      "ruleIds": [
+        "BE-DYNAMIC-CODE-EXEC",
+        "TAINT-DYNAMIC-CODE-EXEC"
+      ],
+      "category": "Injection",
+      "positiveCases": 2,
+      "tp": 2,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 2,
+        "expectedTotal": 2,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 2,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 2,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 2,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.84,
+      "diagnosticFlags": [
+        "insufficient_negative_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "INJ-CODE-01-VULN",
+        "INJ-CODE-01-CLEAN",
+        "HO-07-CODEEXEC-VULN"
+      ]
+    },
+    {
+      "ruleFamily": "excessive-api-data",
+      "ruleIds": [
+        "BE-EXCESSIVE-USER-DATA"
+      ],
+      "category": "Business & Data",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 0,
+      "tn": 0,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 1,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 0,
+          "Medium": 1,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 0,
+          "Needs Review": 1,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 4.2,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "BIZ-DATA-01-VULN"
+      ]
+    },
+    {
+      "ruleFamily": "insecure-cookie-flags",
+      "ruleIds": [
+        "BE-INSECURE-COOKIE"
+      ],
+      "category": "Auth & Authz",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 1,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 1,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 7.92,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "AUTH-SESSION-01-VULN",
+        "AUTH-SESSION-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "insecure-cors",
+      "ruleIds": [
+        "BE-CORS-WILDCARD-CREDS"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 1,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.11,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-CORS-01-VULN",
+        "API-CORS-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "missing-security-headers",
+      "ruleIds": [
+        "BE-SEC-HEADERS-MISSING"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 1,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 0,
+          "Medium": 1,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 0,
+          "Needs Review": 1,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.42,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-HEADERS-01-VULN",
+        "API-HEADERS-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "nosql-injection",
+      "ruleIds": [
+        "BE-NOSQL-INJECTION",
+        "TAINT-NOSQL-INJECTION",
+        "TAINT-SQL-INJECTION"
+      ],
+      "category": "Injection",
+      "positiveCases": 3,
+      "tp": 3,
+      "fn": 0,
+      "negativeCases": 7,
+      "tn": 7,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 3,
+        "expectedTotal": 3,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 3,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 5.34,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "INJ-NOSQLI-01-VULN",
+        "INJ-NOSQLI-01-CLEAN",
+        "INJ-NOSQLI-02-FP-ARRAY-CLEAN",
+        "REG-NOSQL-ORM-FP-01-CLEAN",
+        "XF-DAO-NOSQL-01-VULN",
+        "XF-HELPER-QUERY-01-VULN",
+        "XF-SQL-ORM-CROSSFILE-01-CLEAN",
+        "XF-SANITIZED-CROSSFILE-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "open-redirect",
+      "ruleIds": [
+        "FE-OPEN-REDIRECT",
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "category": "Frontend",
+      "positiveCases": 3,
+      "tp": 2,
+      "fn": 1,
+      "negativeCases": 3,
+      "tn": 3,
+      "fp": 0,
+      "precision": 1,
+      "recall": 0.6666666666666666,
+      "f1": 0.8,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "66.7%",
+      "f1Display": "80.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 2,
+        "expectedTotal": 2,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 2,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 2,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 2,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 3.65,
+      "diagnosticFlags": [
+        "misses_positive_variations",
+        "cross_file_gap"
+      ],
+      "missedCaseIds": [
+        "HO-06-REDIRECT-VULN"
+      ],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "FE-URL-01-REDIRECT-VULN",
+        "FE-URL-01-REDIRECT-CLEAN",
+        "REG-REDIRECT-01-VULN",
+        "REG-REDIRECT-01-CLEAN",
+        "HO-06-REDIRECT-VULN",
+        "HO-06-REDIRECT-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "path-traversal",
+      "ruleIds": [
+        "BE-PATH-TRAVERSAL",
+        "TAINT-PATH-TRAVERSAL"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 3,
+      "tp": 3,
+      "fn": 0,
+      "negativeCases": 2,
+      "tn": 2,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 3,
+        "expectedTotal": 3,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 3,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 11.21,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-PATH-01-VULN",
+        "API-PATH-01-CLEAN",
+        "XF-DESTRUCTURE-01-VULN",
+        "HO-03-PATH-VULN",
+        "HO-03-PATH-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "raw-error-exposure",
+      "ruleIds": [
+        "BE-ERROR-EXPOSURE"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 0,
+      "tn": 0,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 0,
+        "expectedTotal": 1,
+        "matchRate": 0,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 0,
+          "Low": 1,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 1,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 4.55,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests",
+        "severity_mismatch"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-ERROR-01-VULN"
+      ]
+    },
+    {
+      "ruleFamily": "reflected-xss",
+      "ruleIds": [
+        "BE-REFLECTED-XSS",
+        "TAINT-DOM-XSS",
+        "TAINT-REFLECTED-XSS"
+      ],
+      "category": "Frontend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.69,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "FE-XSS-04-REFLECTED-SERVER-UNSUPPORTED",
+        "REG-XSS-REFLECTED-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "secret-sec-db-conn",
+      "ruleIds": [
+        "SEC-DB-CONN",
+        "SEC-JWT-LITERAL"
+      ],
+      "category": "Dependencies & Secrets",
+      "positiveCases": 0,
+      "tp": 0,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null,
+      "precisionDisplay": "N/A",
+      "recallDisplay": "N/A",
+      "f1Display": "N/A",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": null,
+      "severityCalibration": {
+        "expectedMatches": 0,
+        "expectedTotal": 0,
+        "matchRate": null,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 0,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 0.82,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "REG-DOC-SECRET-FP-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "secret-sec-private-key",
+      "ruleIds": [
+        "SEC-DB-CONN",
+        "SEC-PRIVATE-KEY"
+      ],
+      "category": "Dependencies & Secrets",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 0,
+      "tn": 0,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 2,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 2,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 2,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 1.98,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "SEC-PRIVKEY-01-VULN"
+      ]
+    },
+    {
+      "ruleFamily": "secret-sec-stripe-key",
+      "ruleIds": [
+        "CFG-COMMITTED-ENV",
+        "SEC-AWS-KEY",
+        "SEC-STRIPE-KEY"
+      ],
+      "category": "Dependencies & Secrets",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 2,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 2,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 2,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.22,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "SEC-KEY-01-VULN",
+        "SEC-KEY-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "sql-injection",
+      "ruleIds": [
+        "BE-SQL-INJECTION",
+        "TAINT-CMD-INJECTION",
+        "TAINT-SQL-INJECTION"
+      ],
+      "category": "Injection",
+      "positiveCases": 6,
+      "tp": 6,
+      "fn": 0,
+      "negativeCases": 5,
+      "tn": 5,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 6,
+        "expectedTotal": 6,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 6,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 6,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 6,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 12.06,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "INJ-SQLI-01-VULN",
+        "INJ-SQLI-01-CLEAN",
+        "INJ-SQLI-02-MULTIFILE-VULN",
+        "INJ-SQLI-02-MULTIFILE-CLEAN",
+        "INJ-SQLI-03-WRONG-SAN-VULN",
+        "XF-CHAIN-SQLI-01-VULN",
+        "XF-ALIAS-TS-01-VULN",
+        "XF-DEAD-UNREACHABLE-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "ssrf",
+      "ruleIds": [
+        "BE-SSRF",
+        "TAINT-SSRF"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 3,
+      "tp": 3,
+      "fn": 0,
+      "negativeCases": 2,
+      "tn": 2,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 3,
+        "expectedTotal": 3,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 3,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 5.41,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-SSRF-01-VULN",
+        "API-SSRF-01-CLEAN",
+        "REG-SSRF-NEEDLE-01-VULN",
+        "HO-04-SSRF-VULN",
+        "HO-04-SSRF-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "token-in-webstorage",
+      "ruleIds": [
+        "FE-TOKEN-WEBSTORAGE"
+      ],
+      "category": "Frontend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 0,
+          "Medium": 1,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 1.66,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "FE-STORAGE-01-VULN",
+        "FE-STORAGE-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "unrestricted-file-upload",
+      "ruleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 3.66,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-UPLOAD-01-VULN",
+        "API-UPLOAD-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "unsafe-deserialization",
+      "ruleIds": [
+        "BE-UNSAFE-DESERIALIZATION",
+        "TAINT-UNSAFE-DESERIALIZATION"
+      ],
+      "category": "API & Backend",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 0,
+      "tn": 0,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 1,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 1,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.98,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "API-DESER-01-VULN"
+      ]
+    },
+    {
+      "ruleFamily": "vulnerable-dep-lodash",
+      "ruleIds": [
+        "OSV-GHSA-p6mc-m468-83gw",
+        "OSV-OFFLINE-GHSA-p6mc-m468-83gw"
+      ],
+      "category": "Dependencies & Secrets",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 0,
+          "High": 1,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 1,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.49,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "DEP-OSV-01-VULN",
+        "DEP-OSV-01-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "weak-jwt-verification",
+      "ruleIds": [
+        "BE-JWT-DECODE-UNVERIFIED",
+        "BE-WEAK-HASH"
+      ],
+      "category": "Auth & Authz",
+      "positiveCases": 3,
+      "tp": 3,
+      "fn": 0,
+      "negativeCases": 2,
+      "tn": 2,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": true,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 3,
+        "expectedTotal": 3,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 3,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 3,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 0,
+          "Strong Evidence": 3,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 3,
+      "diagnosticFlags": [],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "AUTH-JWT-01-VULN",
+        "AUTH-JWT-01-CLEAN",
+        "REG-JWS-DECODE-01-VULN",
+        "HO-08-JWT-VULN",
+        "HO-08-AUTH-CLEAN"
+      ]
+    },
+    {
+      "ruleFamily": "weak-password-hash",
+      "ruleIds": [
+        "BE-WEAK-HASH"
+      ],
+      "category": "Auth & Authz",
+      "positiveCases": 1,
+      "tp": 1,
+      "fn": 0,
+      "negativeCases": 1,
+      "tn": 1,
+      "fp": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "precisionDisplay": "100.0%",
+      "recallDisplay": "100.0%",
+      "f1Display": "100.0%",
+      "sufficientGroundTruth": false,
+      "evidenceQualityRate": 1,
+      "severityCalibration": {
+        "expectedMatches": 1,
+        "expectedTotal": 1,
+        "matchRate": 1,
+        "emittedDistribution": {
+          "Critical": 1,
+          "High": 0,
+          "Medium": 0,
+          "Low": 0,
+          "Informational": 0
+        }
+      },
+      "confidenceCalibration": {
+        "confidenceDistribution": {
+          "High": 1,
+          "Medium": 0,
+          "Low": 0
+        },
+        "verificationDistribution": {
+          "Confirmed": 1,
+          "Strong Evidence": 0,
+          "Needs Review": 0,
+          "Not Tested": 0
+        }
+      },
+      "avgAttributableDurationMs": 2.26,
+      "diagnosticFlags": [
+        "insufficient_negative_tests",
+        "insufficient_positive_tests"
+      ],
+      "missedCaseIds": [],
+      "falsePositiveCaseIds": [],
+      "sampleCaseIds": [
+        "AUTH-HASH-01-VULN",
+        "AUTH-HASH-01-CLEAN"
+      ]
+    }
+  ]
+}

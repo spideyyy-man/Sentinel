@@ -1,0 +1,480 @@
+{
+  "datasetId": "official-benchmarks-v1",
+  "version": "1.1.0",
+  "kind": "official-benchmarks",
+  "frozen": true,
+  "purpose": "Evidence-backed ground truth for pinned official intentionally-vulnerable benchmark repositories.",
+  "groundTruthVersion": "gt-benchmarks-v1.1",
+  "createdAt": "2026-11-25T17:27:55.000Z",
+  "totalCases": 23,
+  "supportedCases": 15,
+  "excludedCases": 8,
+  "excludedReasons": [
+    {
+      "id": "NG-HASH-01",
+      "reason": "Actual OWASP/NodeGoat@c5cb68a7084e stores passwords in plaintext in app/data/user-dao.js without invoking crypto.createHash(\"md5\"); semantic plaintext-password-storage detection is not implemented in Sentinel V1."
+    },
+    {
+      "id": "NG-XSS-TEMPLATE-01",
+      "reason": "Swig template engine autoescape config & .html template XSS analysis is not implemented in Sentinel V1."
+    },
+    {
+      "id": "JS-BIZ-01",
+      "reason": "Domain-specific multi-step business logic flaws require runtime/domain oracle and are outside V1 static analysis."
+    },
+    {
+      "id": "JS-RUNTIME-01",
+      "reason": "Requires live HTTP probing / DAST runtime state."
+    },
+    {
+      "id": "DVWA-PHP-01",
+      "reason": "DVWA backend lessons are written in PHP; Sentinel V1 AST/taint engines support JavaScript/TypeScript only."
+    },
+    {
+      "id": "CRAPI-MICROSERVICES-01",
+      "reason": "crAPI backend services (identity=Java, community=Go, workshop=Python) use languages unsupported by Sentinel V1 AST/taint."
+    },
+    {
+      "id": "WEBGOAT-JAVA-01",
+      "reason": "WebGoat lessons are implemented in Java/Spring Boot; Sentinel V1 does not parse Java AST."
+    },
+    {
+      "id": "BENCHMARKJAVA-01",
+      "reason": "100% Java servlet suite (expectedresults-1.2.csv); unsupported language for Sentinel V1 JS/TS SAST."
+    }
+  ],
+  "manifestSha256": "eb67411b4823f6214cd4549380dce2bfcadd033b6fbc570a37db056fc4d7abc3",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial official benchmark ground truth catalog for NodeGoat, Juice Shop, DVWA, crAPI, WebGoat, BenchmarkJava.",
+      "changedCaseIds": [
+        "NG-EVAL-01",
+        "NG-NOSQLI-01",
+        "NG-HASH-01",
+        "NG-CSRF-01",
+        "NG-HEADERS-01",
+        "NG-REDIRECT-01",
+        "NG-SSRF-01",
+        "NG-IDOR-01",
+        "NG-XSS-TEMPLATE-01",
+        "JS-SQLI-01",
+        "JS-NOSQLI-01",
+        "JS-PATH-01",
+        "JS-SSRF-01",
+        "JS-HASH-01",
+        "JS-JWT-01",
+        "JS-PRIVKEY-01",
+        "JS-REDIRECT-01",
+        "JS-BIZ-01",
+        "JS-RUNTIME-01",
+        "DVWA-PHP-01",
+        "CRAPI-MICROSERVICES-01",
+        "WEBGOAT-JAVA-01",
+        "BENCHMARKJAVA-01"
+      ]
+    },
+    {
+      "revision": "1.1.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Calibrated against pinned snapshots prior to baseline-clean: NG-HASH-01 reclassified as unsupported plaintext storage; NG-CSRF-01 file aligned to app/routes/index.js; non-vulnerable NG-DOCKER-01 removed; JS-JWT-01 updated to jws.decode/jws.verify evidence.",
+      "changedCaseIds": [
+        "NG-HASH-01",
+        "NG-CSRF-01",
+        "NG-DOCKER-01",
+        "JS-JWT-01"
+      ]
+    }
+  ],
+  "benchmarkCases": [
+    {
+      "id": "NG-EVAL-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Server-Side JS Injection via eval() in Contributions Route",
+      "category": "Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/routes/contributions.js",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-DYNAMIC-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "evidenceSource": "OWASP NodeGoat A1 Injection lesson: app/routes/contributions.js uses eval(req.body.preTax/afterTax/roth)",
+      "contentSha256": "5c7dff0051c3c338e5f658077b237b0389a1598db78ccc6fbb520ac54c297979"
+    },
+    {
+      "id": "NG-NOSQLI-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "NoSQL Injection via Unsanitized MongoDB findOne() on Login",
+      "category": "Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/data/user-dao.js",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "evidenceSource": "OWASP NodeGoat A1 Injection tutorial & app/data/user-dao.js usersCol.findOne({ userName })",
+      "contentSha256": "6800ed0d0ff56231e061dab17a8caf2f8c6bf1441d39fa1d3949060eab671f09"
+    },
+    {
+      "id": "NG-HASH-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Plaintext Password Persistence in MongoDB (user-dao.js)",
+      "category": "Auth & Authz",
+      "kind": "static_detectable",
+      "supportStatus": "unsupported",
+      "file": "app/data/user-dao.js",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "Verified in OWASP/NodeGoat@c5cb68a7084e app/data/user-dao.js (addUser inserts password field directly without hashing)",
+      "contentSha256": "9bb72fdf0c1252504a2322844ec467155df74edf0e3c08cb5a49f528db7a707f"
+    },
+    {
+      "id": "NG-CSRF-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Missing CSRF Protection on Cookie-Authenticated Express State-Changing Routes",
+      "category": "API & Backend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/routes/index.js",
+      "expectedRuleIds": [
+        "BE-CSRF-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "csrf-protection-missing"
+      ],
+      "evidenceSource": "Verified in OWASP/NodeGoat@c5cb68a7084e: server.js enables express-session without CSRF middleware; state-changing POST routes are registered in app/routes/index.js",
+      "contentSha256": "efe7257889be78fc3972bdcb3208e8e66527b98d451a04ee630855edad1cc2f6"
+    },
+    {
+      "id": "NG-HEADERS-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Missing Express Security Headers (Helmet Disabled / Commented Out)",
+      "category": "API & Backend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "server.js",
+      "expectedRuleIds": [
+        "BE-SEC-HEADERS-MISSING"
+      ],
+      "expectedVulnFamilies": [
+        "missing-security-headers"
+      ],
+      "evidenceSource": "OWASP NodeGoat A5 Security Misconfiguration lesson: helmet() commented out in server.js",
+      "contentSha256": "68df80696d5be27c1298e844acd190384170d97371ea23f284c0975332932c8b"
+    },
+    {
+      "id": "NG-REDIRECT-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Unvalidated Open Redirect via res.redirect(req.query.url)",
+      "category": "Frontend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/routes/index.js",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "evidenceSource": "Verified in OWASP/NodeGoat@c5cb68a7084e app/routes/index.js:72 return res.redirect(req.query.url)",
+      "contentSha256": "b57c4dd461dca27b0e4dbacea6b3242f09aaed97019af0eea57179ccbfce3d35"
+    },
+    {
+      "id": "NG-SSRF-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Server-Side Request Forgery (SSRF) in Research Route",
+      "category": "API & Backend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/routes/research.js",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "evidenceSource": "Verified in OWASP/NodeGoat@c5cb68a7084e app/routes/research.js:11-12 needle.get(req.query.url + req.query.symbol)",
+      "contentSha256": "d1448da207715ac938a66c281670e3a794084ed801d0f54b932775925d3cf865"
+    },
+    {
+      "id": "NG-IDOR-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Insecure Direct Object Reference (IDOR) in Allocations Route",
+      "category": "Auth & Authz",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/routes/allocations.js",
+      "expectedRuleIds": [
+        "BE-BOLA-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "bola-idor"
+      ],
+      "evidenceSource": "Verified in OWASP/NodeGoat@c5cb68a7084e app/routes/allocations.js:14 reads req.params.userId without verifying against session userId",
+      "contentSha256": "001982f4b02dadd6aa5922e621e3dd3bb5014abdf2efb6e40cd49d660bf37ea1"
+    },
+    {
+      "id": "NG-XSS-TEMPLATE-01",
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "title": "Swig Template Auto-Escape Disabled (Template Engine Config)",
+      "category": "Frontend",
+      "kind": "config_deployment",
+      "supportStatus": "unsupported",
+      "file": "server.js",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "OWASP NodeGoat A3 XSS lesson: swig.setDefaults({ autoescape: false }) in server.js",
+      "contentSha256": "6ca46cc5b05b6114c500f38007baf71f3476d31282144efcec924f2b2e38f8fc"
+    },
+    {
+      "id": "JS-SQLI-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "SQL Injection in Login / Search Routes via Sequelize models.sequelize.query()",
+      "category": "Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "routes/login.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "evidenceSource": "OWASP Juice Shop SQL Injection challenges (routes/login.ts, routes/search.ts)",
+      "contentSha256": "2ace5da0bacbd37f7932305c12172f06b4485e5ac946322b34a43e916cfe08e0"
+    },
+    {
+      "id": "JS-NOSQLI-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "NoSQL Injection in Reviews / Orders Routes",
+      "category": "Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "routes/showProductReviews.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "evidenceSource": "OWASP Juice Shop NoSQL Injection challenges (routes/showProductReviews.ts, routes/updateProductReviews.ts)",
+      "contentSha256": "cb3b309820fe7ba7b22f8fd5bfe936375f0153c7dcb4be9ea5e80f8dbb0a8594"
+    },
+    {
+      "id": "JS-PATH-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Path Traversal / Null-Byte File Download in keyServer / fileServer",
+      "category": "API & Backend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "routes/fileServer.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "evidenceSource": "OWASP Juice Shop Poison Null Byte / Access Log / File Server routes",
+      "contentSha256": "f43ba5106620c6e3b56a1df15cc2fc8d5c07de7276a54888d2452ad3a737b879"
+    },
+    {
+      "id": "JS-SSRF-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Server-Side Request Forgery (SSRF) in Profile Image URL Upload",
+      "category": "API & Backend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "routes/profileImageUrlUpload.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "evidenceSource": "OWASP Juice Shop SSRF challenge in routes/profileImageUrlUpload.ts",
+      "contentSha256": "433f2a955bc6302ca5c3a32c28242729d05dc5b093b8591d36965042eb579282"
+    },
+    {
+      "id": "JS-HASH-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Weak MD5 Password Hashing in lib/insecurity.ts",
+      "category": "Auth & Authz",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "lib/insecurity.ts",
+      "expectedRuleIds": [
+        "BE-WEAK-HASH"
+      ],
+      "expectedVulnFamilies": [
+        "weak-password-hash"
+      ],
+      "evidenceSource": "OWASP Juice Shop lib/insecurity.ts hash() uses crypto.createHash(\"md5\")",
+      "contentSha256": "adbd5a1ce5b15379bad5517745def92c784f9c1ce78e04e0d84efb61870ac8ce"
+    },
+    {
+      "id": "JS-JWT-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "JWT Weak Verification / Unsigned Token Handling in lib/insecurity.ts",
+      "category": "Auth & Authz",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "lib/insecurity.ts",
+      "expectedRuleIds": [
+        "BE-JWT-DECODE-UNVERIFIED",
+        "BE-JWT-NONE-ALG"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "evidenceSource": "Verified in juice-shop/juice-shop@c9f99228d9d5 lib/insecurity.ts:52,55,56 (jws.decode(token) & jws.verify(token, publicKey) without algorithm pinning)",
+      "contentSha256": "5eccbe5b218b0edc3dced69369a10dacf2dcab4d60fbc92063050f830d16c3f8"
+    },
+    {
+      "id": "JS-PRIVKEY-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Hardcoded Private Key / Signing Secret in Repository",
+      "category": "Dependencies & Secrets",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "lib/insecurity.ts",
+      "expectedRuleIds": [
+        "SEC-PRIVATE-KEY",
+        "SEC-JWT-LITERAL"
+      ],
+      "expectedVulnFamilies": [
+        "secret-sec-private-key",
+        "secret-sec-jwt-literal"
+      ],
+      "evidenceSource": "OWASP Juice Shop RSA private key committed in repo (encryptionkeys/ or lib/insecurity.ts)",
+      "contentSha256": "cfafcccc7f14fcf933f4c6509d1673ae6d87d8d4d61d78ecd5ed8fc9adbc20a0"
+    },
+    {
+      "id": "JS-REDIRECT-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Open Redirect via routes/redirect.ts",
+      "category": "Frontend",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "routes/redirect.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "evidenceSource": "OWASP Juice Shop Allowlist Bypass Redirect challenge in routes/redirect.ts",
+      "contentSha256": "ca82cb40b009981b9fff880adb390c731f18fbfd8413948d8b081d25eb623555"
+    },
+    {
+      "id": "JS-BIZ-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Multi-Step Business Logic Challenges (Coupon Forgery, Negative Quantity, Captcha Bypass)",
+      "category": "Business & Data",
+      "kind": "business_logic",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "OWASP Juice Shop data/static/challenges.yml",
+      "contentSha256": "bc478cca2d486ee079f52dd8869d9eafef6539848c738d2f6b803192e86e5551"
+    },
+    {
+      "id": "JS-RUNTIME-01",
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "title": "Runtime-Only Challenges (Score Board Discovery, Brute Force, Timing Attacks)",
+      "category": "API & Backend",
+      "kind": "runtime_only",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "OWASP Juice Shop data/static/challenges.yml",
+      "contentSha256": "4c59dd96084b1a513ee5ce225dacdb43e3a70a5b2f1dbb0151c2d31c07181eae"
+    },
+    {
+      "id": "DVWA-PHP-01",
+      "repository": "digininja/DVWA",
+      "commitSha": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+      "title": "DVWA PHP Server-Side Vulnerabilities (SQLi, CMDi, XSS, CSRF, File Inclusion)",
+      "category": "Injection",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "https://github.com/digininja/DVWA vulnerabilities/*/source/*.php",
+      "contentSha256": "52a0c311355e2f2ab65e58c0dd4cf5266bfe1042e513b92c275074b6da9612a8"
+    },
+    {
+      "id": "CRAPI-MICROSERVICES-01",
+      "repository": "OWASP/crAPI",
+      "commitSha": "not-downloaded-in-quick-profile",
+      "title": "crAPI Backend Microservice API Top 10 Flaws (Java / Go / Python)",
+      "category": "API & Backend",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "https://github.com/OWASP/crAPI services/{identity,community,workshop}",
+      "contentSha256": "22a7d71c40fbf3cd149b702a44f90ad2fe21fb14ddfce790d65f9ee90ed8f630"
+    },
+    {
+      "id": "WEBGOAT-JAVA-01",
+      "repository": "WebGoat/WebGoat",
+      "commitSha": "not-downloaded-in-quick-profile",
+      "title": "WebGoat Spring Boot Java Vulnerability Lessons",
+      "category": "Injection",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "https://github.com/WebGoat/WebGoat src/main/java/org/owasp/webgoat/lessons",
+      "contentSha256": "5577c778ee208f6a2ce80179060e880af781794876e1ff3f52ca7a2cf6efb800"
+    },
+    {
+      "id": "BENCHMARKJAVA-01",
+      "repository": "OWASP-Benchmark/BenchmarkJava",
+      "commitSha": "not-downloaded-in-quick-profile",
+      "title": "OWASP Benchmark Java 2,740 Labeled Servlet Cases",
+      "category": "Injection",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "evidenceSource": "https://github.com/OWASP-Benchmark/BenchmarkJava expectedresults-1.2.csv",
+      "contentSha256": "a3a469b2f4f59ef043b6a6f9ba0836d0ea8c8175bbb9bd6feaa7d39b1e81439f"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "generatedAt": "2026-11-25T18:30:29.285Z",
+  "discrepancyExplanation": {
+    "baselineRunId": "20261125-172755-baseline-clean",
+    "baselineSupportedCount": 52,
+    "baselineTotalCount": 54,
+    "improvedRunId": "20261125-175123-after-improvements",
+    "improvedSupportedCount": 59,
+    "improvedTotalCount": 61,
+    "historicalBaselineOverwritten": false,
+    "gitHistoryAvailableForBaselineReconstruction": false,
+    "expandedCorpusBaselineComparisonStatus": "UNAVAILABLE_NO_GIT_HISTORY_NEVER_FABRICATED",
+    "addedFixtureIds": [
+      "REG-REDIRECT-01-VULN",
+      "REG-REDIRECT-01-CLEAN",
+      "REG-SSRF-NEEDLE-01-VULN",
+      "REG-JWS-DECODE-01-VULN",
+      "REG-XSS-REFLECTED-01-CLEAN",
+      "REG-NOSQL-ORM-FP-01-CLEAN",
+      "REG-DOC-SECRET-FP-01-CLEAN"
+    ],
+    "removedFixtureIds": [],
+    "changedLabelFixtureIds": []
+  },
+  "comparison1_matchedFixtures": {
+    "datasetId": "synthetic-v1",
+    "datasetVersion": "1.0.0",
+    "manifestSha256": "02f243fd3bc7d53ae8268fe0de9f1850819d4c946b577bbc93de894f8158844b",
+    "groundTruthVersion": "gt-synthetic-v1.0",
+    "matchedSupportedCases": 52,
+    "matchedUnsupportedExcluded": 2,
+    "excludedCases": [
+      {
+        "id": "INJ-LDAP-01-UNSUPPORTED",
+        "reason": "Sentinel V1 has no LDAP sink/filter rule (CWE-90). Tracked explicitly as unsupported."
+      },
+      {
+        "id": "INJ-SSTI-01-UNSUPPORTED",
+        "reason": "Sentinel V1 does not include a server-side template engine SSTI sink rule (CWE-1336)."
+      }
+    ],
+    "baselineRunId": "20261125-172755-baseline-clean",
+    "improvedRunId": "20261125-175123-after-improvements",
+    "before": {
+      "tp": 27,
+      "fp": 0,
+      "tn": 23,
+      "fn": 2,
+      "unsupportedExcluded": 2,
+      "precision": 1,
+      "recall": 0.931,
+      "f1": 0.9643,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0.069,
+      "precisionDisplay": "100.0% (27/27)",
+      "recallDisplay": "93.1% (27/29)",
+      "f1Display": "96.4%",
+      "specificityDisplay": "100.0% (23/23)",
+      "fprDisplay": "0.0% (0/23)",
+      "fnrDisplay": "6.9% (2/29)"
+    },
+    "after": {
+      "tp": 29,
+      "fp": 0,
+      "tn": 23,
+      "fn": 0,
+      "unsupportedExcluded": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (29/29)",
+      "recallDisplay": "100.0% (29/29)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (23/23)",
+      "fprDisplay": "0.0% (0/23)",
+      "fnrDisplay": "0.0% (0/29)"
+    },
+    "newlyDetectedFixtures": [
+      "FE-XSS-04-REFLECTED-SERVER-UNSUPPORTED",
+      "BIZ-DATA-01-VULN"
+    ],
+    "regressions": [],
+    "newlyIntroducedFps": []
+  },
+  "comparison2_expandedCorpusOriginalBaseline": {
+    "status": "UNAVAILABLE",
+    "reason": "No .git repository exists in the workspace to reconstruct the unmodified pre-improvement scanner source code. Historical results are never manufactured."
+  },
+  "datasetRegistry": {
+    "synthetic-v1": {
+      "version": "1.0.0",
+      "frozen": true,
+      "totalCases": 54,
+      "supportedCases": 52,
+      "excludedCases": 2,
+      "manifestSha256": "02f243fd3bc7d53ae8268fe0de9f1850819d4c946b577bbc93de894f8158844b"
+    },
+    "synthetic-v2": {
+      "version": "2.0.0",
+      "frozen": false,
+      "totalCases": 61,
+      "supportedCases": 59,
+      "excludedCases": 2,
+      "manifestSha256": "5cc18f3a509fb3ed81ac71603d5fb5378a48fe982e06edb0c347a49a9b6e4361"
+    },
+    "official-benchmarks-v1": {
+      "version": "1.1.0",
+      "frozen": true,
+      "totalCases": 23,
+      "supportedCases": 15,
+      "excludedCases": 8,
+      "manifestSha256": "eb67411b4823f6214cd4549380dce2bfcadd033b6fbc570a37db056fc4d7abc3"
+    },
+    "heldout-v1": {
+      "version": "1.0.0",
+      "frozen": true,
+      "totalCases": 16,
+      "supportedCases": 16,
+      "excludedCases": 0,
+      "manifestSha256": "56f745b0567434946aebb2d3941d3e6d1ec66624a41e764c5bad107533bd1195"
+    }
+  },
+  "prePhase6ScannerIdentity": {
+    "sentinelVersion": "1.1.0-phase6",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "6a8e8b4ec6a1df26b317292e23c4d4eff07dc4b0fe10ebd0db3478dc96ad1e08",
+    "engineFilesHashed": 16
+  }
+}

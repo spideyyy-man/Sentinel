@@ -212,10 +212,14 @@ export function runLayer1ConfigAndSecrets(
     }
 
     // 2. Scan lines for secrets & dangerous env flags (skip .env.example placeholders)
+    const isDocFile = lowerPath.endsWith('.md') || lowerPath.endsWith('.txt');
     if (!isExampleEnv) {
       lines.forEach((rawLine, idx) => {
         const lineNum = idx + 1;
         for (const pattern of SECRET_PATTERNS) {
+          if (isDocFile && (pattern.id === 'SEC-DB-CONN' || pattern.id === 'SEC-JWT-LITERAL')) {
+            continue;
+          }
           if (pattern.regex.test(rawLine)) {
             const clientMultiplier = isFrontend ? ' in Client-Side Bundle' : '';
             detections.push({

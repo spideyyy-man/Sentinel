@@ -1,0 +1,771 @@
+{
+  "runId": "20261125-190327-phase6-verified",
+  "generatedAt": "2026-11-25T19:03:43.719Z",
+  "toolAvailability": [
+    {
+      "id": "semgrep",
+      "name": "Semgrep",
+      "purpose": "Static code security rules (JS/TS/Python/Java/Go/PHP)",
+      "available": false,
+      "installHint": "pip install semgrep (or run via WSL2 on Windows)",
+      "windowsNotes": "Semgrep recommends WSL2 on Windows for full rule-engine support."
+    },
+    {
+      "id": "gitleaks",
+      "name": "Gitleaks",
+      "purpose": "High-signal secret & credential detection across files",
+      "available": false,
+      "installHint": "winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+      "windowsNotes": "Native Windows single binary available via winget/GitHub Releases."
+    },
+    {
+      "id": "osv-scanner",
+      "name": "OSV-Scanner",
+      "purpose": "Open-source dependency vulnerability scanning via OSV database",
+      "available": false,
+      "installHint": "go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+      "windowsNotes": "Native Windows binary available on GitHub Releases."
+    },
+    {
+      "id": "trivy",
+      "name": "Trivy",
+      "purpose": "Dependency, IaC, Dockerfile, and secret vulnerability scanning",
+      "available": false,
+      "installHint": "winget install AquaSecurity.Trivy  (or scoop install trivy)",
+      "windowsNotes": "Native Windows binary available via winget/scoop."
+    },
+    {
+      "id": "codeql",
+      "name": "CodeQL CLI",
+      "purpose": "Advanced inter-procedural dataflow & semantic static analysis",
+      "available": false,
+      "installHint": "Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+      "windowsNotes": "Native Windows zip bundle available; requires adding codeql/ to PATH."
+    },
+    {
+      "id": "owasp-zap",
+      "name": "OWASP ZAP",
+      "purpose": "Controlled dynamic web application security testing (approved benchmarks only)",
+      "available": false,
+      "installHint": "winget install OWASP.ZAP  (or isolated container)",
+      "windowsNotes": "Only permitted against explicitly approved local benchmark containers with strict network/host isolation."
+    }
+  ],
+  "perRepositoryComparison": [
+    {
+      "repository": "OWASP/NodeGoat",
+      "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "sentinelUniqueFindings": 18,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "juice-shop/juice-shop",
+      "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+      "sentinelUniqueFindings": 95,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "digininja/DVWA",
+      "commitSha": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+      "sentinelUniqueFindings": 8,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "fastify/aws-lambda-fastify",
+      "commitSha": "8297e169ef2bd783aa69d910de30beb937aec7a3",
+      "sentinelUniqueFindings": 1,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "nestjs/passport",
+      "commitSha": "49063f10c0e56ce232573856c2185db61525d20a",
+      "sentinelUniqueFindings": 0,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "recruit-tech/location-state",
+      "commitSha": "14b24337e8120e21b54cd3dc789785180d865f65",
+      "sentinelUniqueFindings": 9,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "surveyjs/surveyjs-nextjs",
+      "commitSha": "895840c0f58cd4eb11a75bbbddf4cdfa2f014c78",
+      "sentinelUniqueFindings": 16,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "fadhlaouir/mern-workshop",
+      "commitSha": "7655dd9be5c851d5ae0028a0d5d760c2b20a56fc",
+      "sentinelUniqueFindings": 3,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "openviess/PyViCare",
+      "commitSha": "5e48411f736c87a0d4b00e8dfb7b915170b75841",
+      "sentinelUniqueFindings": 1,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "ankurdotio/testdog",
+      "commitSha": "33626c3688aa5988cc9c8527feb77d01150b1ed5",
+      "sentinelUniqueFindings": 9,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "tokenfunplus/cove",
+      "commitSha": "473519cfd7be30d8bab59d6f06b66eefac708f87",
+      "sentinelUniqueFindings": 23,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "732124645/qiwu-vue-admin",
+      "commitSha": "fb4cf4abbf1cb6ba6bd5a4469c15580cda307e48",
+      "sentinelUniqueFindings": 12,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    },
+    {
+      "repository": "Kayange123/ecommerce-dashboard",
+      "commitSha": "4da54907a03395888e6d515d2693abe800c5cedf",
+      "sentinelUniqueFindings": 0,
+      "externalTools": [
+        {
+          "toolId": "semgrep",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Semgrep is not installed in PATH. Install: pip install semgrep (or run via WSL2 on Windows)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "gitleaks",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Gitleaks is not installed in PATH. Install: winget install Gitleaks.Gitleaks  (or choco install gitleaks)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "osv-scanner",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OSV-Scanner is not installed in PATH. Install: go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "trivy",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "Trivy is not installed in PATH. Install: winget install AquaSecurity.Trivy  (or scoop install trivy)",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "codeql",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "CodeQL CLI is not installed in PATH. Install: Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+          "sampleFindings": []
+        },
+        {
+          "toolId": "owasp-zap",
+          "status": "unavailable",
+          "durationMs": 0,
+          "findingsCount": 0,
+          "notes": "OWASP ZAP is not installed in PATH. Install: winget install OWASP.ZAP  (or isolated container)",
+          "sampleFindings": []
+        }
+      ]
+    }
+  ]
+}

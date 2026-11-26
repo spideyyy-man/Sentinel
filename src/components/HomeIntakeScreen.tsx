@@ -732,7 +732,21 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   </li>
                 ))}
               </ul>
+              <p
+                data-testid="workspace-session-disclosure"
+                className="border-t border-[#F4F7F6]/[0.06] pt-2 text-[11px] leading-relaxed text-[#AAB6BC]/80"
+              >
+                Scan history is scoped to this browser workspace cookie. Clearing browser cookies removes access to saved scans here; export important reports as JSON or HTML.
+              </p>
             </section>
+          )}
+          {recentScans.length === 0 && (
+            <p
+              data-testid="workspace-session-disclosure"
+              className="px-1 text-[11px] leading-relaxed text-[#AAB6BC]/75"
+            >
+              Anonymous workspace session: scan history belongs to this browser workspace. Clearing cookies removes access to prior scans; export important reports as JSON or HTML.
+            </p>
           )}
         </div>
 

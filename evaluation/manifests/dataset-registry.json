@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-11-25T19:18:49.536Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.1.0-phase6",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "6b254077ab432a5ce06623d3a4c220aff3609ba3d5dafdf2b59b608ddb0e6b33",
+    "engineFilesHashed": 17
+  },
+  "datasets": [
+    {
+      "datasetId": "synthetic-v1",
+      "version": "1.0.0",
+      "kind": "synthetic",
+      "exposureStatus": "development",
+      "frozen": true,
+      "groundTruthVersion": "gt-synthetic-v1.0",
+      "totalCases": 54,
+      "supportedCases": 52,
+      "excludedCases": 2,
+      "manifestSha256": "02f243fd3bc7d53ae8268fe0de9f1850819d4c946b577bbc93de894f8158844b",
+      "manifestPath": "evaluation/datasets/synthetic-v1/manifest.json"
+    },
+    {
+      "datasetId": "synthetic-v2",
+      "version": "2.0.0",
+      "kind": "synthetic",
+      "exposureStatus": "development",
+      "frozen": true,
+      "groundTruthVersion": "gt-synthetic-v2.0",
+      "totalCases": 75,
+      "supportedCases": 73,
+      "excludedCases": 2,
+      "manifestSha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3",
+      "manifestPath": "evaluation/datasets/synthetic-v2/manifest.json"
+    },
+    {
+      "datasetId": "synthetic-v3",
+      "version": "3.0.0",
+      "kind": "synthetic",
+      "exposureStatus": "development",
+      "frozen": false,
+      "groundTruthVersion": "gt-synthetic-v3.0",
+      "totalCases": 75,
+      "supportedCases": 73,
+      "excludedCases": 2,
+      "manifestSha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3",
+      "manifestPath": "evaluation/datasets/synthetic-v3/manifest.json"
+    },
+    {
+      "datasetId": "official-benchmarks-v1",
+      "version": "1.1.0",
+      "kind": "official-benchmarks",
+      "exposureStatus": "official_benchmark",
+      "frozen": true,
+      "groundTruthVersion": "gt-benchmarks-v1.1",
+      "totalCases": 23,
+      "supportedCases": 15,
+      "excludedCases": 8,
+      "manifestSha256": "eb67411b4823f6214cd4549380dce2bfcadd033b6fbc570a37db056fc4d7abc3",
+      "manifestPath": "evaluation/datasets/official-benchmarks-v1/manifest.json"
+    },
+    {
+      "datasetId": "heldout-v1",
+      "version": "1.0.0",
+      "kind": "heldout",
+      "exposureStatus": "exposed_validation",
+      "classificationNote": "Originally blind prior to Phase 6; reclassified as exposed_validation in Phase 7 because HO-05-DOMXSS-CLEAN and HO-06-REDIRECT-VULN failures were publicly reported and investigated. Original frozen manifest & SHA-256 preserved untouched.",
+      "frozen": true,
+      "groundTruthVersion": "gt-heldout-v1.0",
+      "totalCases": 16,
+      "supportedCases": 16,
+      "excludedCases": 0,
+      "manifestSha256": "56f745b0567434946aebb2d3941d3e6d1ec66624a41e764c5bad107533bd1195",
+      "manifestPath": "evaluation/datasets/heldout-v1/manifest.json"
+    },
+    {
+      "datasetId": "heldout-v2",
+      "version": "2.0.0",
+      "kind": "heldout",
+      "exposureStatus": "blind_heldout",
+      "classificationNote": "Genuinely unseen 32-case multi-file blind held-out corpus created and frozen prior to Phase 7 detection changes. Never used for rule tuning.",
+      "frozen": true,
+      "groundTruthVersion": "gt-heldout-v2.0",
+      "totalCases": 32,
+      "supportedCases": 32,
+      "excludedCases": 0,
+      "manifestSha256": "4d9d0790f7b8a398607a52c18b706219853828f603e30bea14420fff8dc8b728",
+      "manifestPath": "evaluation/datasets/heldout-v2/manifest.json"
+    }
+  ]
+}

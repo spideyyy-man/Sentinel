@@ -96,6 +96,7 @@ export default function App() {
   const pollTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const autostartTriggeredRef = useRef(false);
+  const csrfTokenRef = useRef<string | null>(null);
 
   const cleanupStreams = useCallback(() => {
     if (eventSourceRef.current) {
@@ -121,11 +122,25 @@ export default function App() {
     setRoute(parsed);
   }, []);
 
+  const syncCsrfFromResponse = useCallback((resp: Response) => {
+    const headerToken = resp.headers.get('x-sentinel-csrf-token');
+    if (headerToken && headerToken.trim()) {
+      csrfTokenRef.current = headerToken.trim();
+    }
+  }, []);
+
   const refreshRecentScans = useCallback(async () => {
     try {
       const resp = await fetch('/api/session', { credentials: 'same-origin' });
+      syncCsrfFromResponse(resp);
       if (resp.ok) {
-        const data = (await resp.json()) as { recentScans?: ScanSummaryItem[] };
+        const data = (await resp.json()) as {
+          recentScans?: ScanSummaryItem[];
+          csrfToken?: string;
+        };
+        if (typeof data.csrfToken === 'string' && data.csrfToken.trim()) {
+          csrfTokenRef.current = data.csrfToken.trim();
+        }
         if (Array.isArray(data.recentScans)) {
           setRecentScans(data.recentScans);
         }
@@ -133,7 +148,18 @@ export default function App() {
     } catch {
       // Non-fatal: session will be created on first scan submission
     }
-  }, []);
+  }, [syncCsrfFromResponse]);
+
+  const buildMutatingHeaders = useCallback(async (extra?: Record<string, string>) => {
+    if (!csrfTokenRef.current) {
+      await refreshRecentScans();
+    }
+    const headers: Record<string, string> = { ...(extra || {}) };
+    if (csrfTokenRef.current) {
+      headers['X-Sentinel-CSRF'] = csrfTokenRef.current;
+    }
+    return headers;
+  }, [refreshRecentScans]);
 
   // Initialize anonymous workspace cookie and recent scans on boot
   useEffect(() => {
@@ -418,6 +444,7 @@ export default function App() {
       setRecoveryState(null);
 
       try {
+        const mutatingHeaders = await buildMutatingHeaders();
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
         let resp: Response;
@@ -428,6 +455,7 @@ export default function App() {
             formData.append('mode', submission.mode);
             resp = await fetch('/api/scan/zip', {
               method: 'POST',
+              headers: mutatingHeaders,
               body: formData,
               credentials: 'same-origin',
               signal: controller.signal,
@@ -448,6 +476,7 @@ export default function App() {
             }
             resp = await fetch('/api/scan/files', {
               method: 'POST',
+              headers: mutatingHeaders,
               body: formData,
               credentials: 'same-origin',
               signal: controller.signal,
@@ -455,7 +484,7 @@ export default function App() {
           } else if (submission.type === 'github' && submission.githubUrl) {
             resp = await fetch('/api/scan/github', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 repoUrl: submission.githubUrl,
                 mode: submission.mode,
@@ -466,12 +495,13 @@ export default function App() {
           } else {
             resp = await fetch('/api/scan/fixture', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
               body: JSON.stringify({ mode: submission.mode }),
               credentials: 'same-origin',
               signal: controller.signal,
             });
           }
+          syncCsrfFromResponse(resp);
         } finally {
           window.clearTimeout(timeoutId);
         }
@@ -507,7 +537,7 @@ export default function App() {
         setIsSubmitting(false);
       }
     },
-    [connectScanStream, navigateTo],
+    [buildMutatingHeaders, connectScanStream, navigateTo, syncCsrfFromResponse],
   );
 
   // Support ?autostart=1 on Home route for automated end-to-end verification
@@ -546,10 +576,13 @@ export default function App() {
   const handleDeleteSavedScan = useCallback(
     async (scanId: string) => {
       try {
+        const headers = await buildMutatingHeaders();
         const resp = await fetch(`/api/scan/${encodeURIComponent(scanId)}`, {
           method: 'DELETE',
+          headers,
           credentials: 'same-origin',
         });
+        syncCsrfFromResponse(resp);
         if (resp.ok) {
           setRecentScans((prev) => prev.filter((s) => s.scanId !== scanId));
           if (scanResult?.scanId === scanId) {
@@ -560,7 +593,7 @@ export default function App() {
         // Ignore transient delete errors
       }
     },
-    [scanResult?.scanId],
+    [buildMutatingHeaders, scanResult?.scanId, syncCsrfFromResponse],
   );
 
   const handleNavigateOverview = useCallback(() => {
@@ -605,10 +638,12 @@ export default function App() {
 
   const handleEnrichFinding = async (findingId: string) => {
     if (!scanResult) return;
+    const headers = await buildMutatingHeaders();
     const resp = await fetch(
       `/api/scan/${encodeURIComponent(scanResult.scanId)}/findings/${encodeURIComponent(findingId)}/explain`,
-      { method: 'POST', credentials: 'same-origin' },
+      { method: 'POST', headers, credentials: 'same-origin' },
     );
+    syncCsrfFromResponse(resp);
     const data = (await resp.json().catch(() => ({}))) as {
       aiEnriched?: Finding['aiEnriched'];
       error?: string;

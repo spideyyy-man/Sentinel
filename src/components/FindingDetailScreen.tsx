@@ -336,8 +336,8 @@ export const FindingDetailScreen: React.FC<FindingDetailScreenProps> = ({
           </p>
           <p className="text-[#AAB6BC]">
             {scan.aiAvailable
-              ? 'Gemini receives only redacted structured evidence from deterministic detectors and never invents files or line numbers.'
-              : 'Gemini API is not configured in this environment; deterministic engineering guidance is active.'}
+              ? 'Privacy notice: clicking Expand with Gemini sends only this finding’s redacted metadata and masked code snippet (never full archives or unmasked secrets) to the Gemini API.'
+              : 'Gemini API is not configured in this environment; deterministic engineering guidance is active and no finding data leaves Sentinel.'}
           </p>
           {enrichError && (
             <p className="text-[#EF7777] flex items-center gap-1 pt-1">

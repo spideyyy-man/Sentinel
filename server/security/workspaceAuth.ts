@@ -1,9 +1,15 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { logger } from '../observability/logger';
+import { sentinelMetrics } from '../observability/metrics';
 import type { ScanRepository } from '../storage/scanRepository';
 
 export const WORKSPACE_COOKIE_NAME = 'sentinel_ws';
+export const CSRF_HEADER_NAME = 'x-sentinel-csrf';
+export const CSRF_RESPONSE_HEADER_NAME = 'X-Sentinel-CSRF-Token';
+
 const TOKEN_REGEX = /^[A-Za-z0-9_-]{32,128}$/;
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export interface WorkspaceRequest extends Request {
   workspaceId?: string;
@@ -28,11 +34,18 @@ export function parseCookieHeader(header: string | undefined): Record<string, st
   return result;
 }
 
+function getEffectiveSessionSecret(): string {
+  const secret = process.env.SENTINEL_SESSION_SECRET?.trim();
+  if (secret && secret.length >= 16) {
+    return secret;
+  }
+  // In production, runtimeConfig fails readiness if SENTINEL_SESSION_SECRET is missing/weak.
+  // Local development uses a deterministic local-only key so dev sessions survive local restarts.
+  return 'sentinel-local-dev-hmac-key-not-for-production';
+}
+
 /**
  * Derives a non-reversible lookup digest for opaque session tokens.
- * Uses HMAC-SHA256 when SENTINEL_SESSION_SECRET is configured, or deterministic SHA-256
- * over 256-bit cryptographically random tokens so sessions survive local restarts without
- * writing secrets to disk.
  */
 export function hashWorkspaceToken(rawToken: string): string {
   const secret = process.env.SENTINEL_SESSION_SECRET?.trim();
@@ -40,6 +53,26 @@ export function hashWorkspaceToken(rawToken: string): string {
     return crypto.createHmac('sha256', secret).update(rawToken).digest('hex');
   }
   return crypto.createHash('sha256').update(`sentinel-ws-v1:${rawToken}`).digest('hex');
+}
+
+/**
+ * Derives a deterministic, session-bound anti-CSRF token tied to the workspace ID.
+ * Never persisted in URLs or localStorage; issued via GET /api/session and verified via X-Sentinel-CSRF.
+ */
+export function deriveCsrfToken(workspaceId: string): string {
+  return crypto
+    .createHmac('sha256', getEffectiveSessionSecret())
+    .update(`sentinel-csrf-v1:${workspaceId}`)
+    .digest('base64url');
+}
+
+export function verifyCsrfToken(workspaceId: string, providedToken: string | undefined): boolean {
+  if (!providedToken || typeof providedToken !== 'string') return false;
+  const expected = deriveCsrfToken(workspaceId);
+  const a = Buffer.from(providedToken.trim(), 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 function isHttpsRequest(req: Request): boolean {
@@ -52,7 +85,7 @@ function isHttpsRequest(req: Request): boolean {
 }
 
 export function buildWorkspaceSetCookieHeader(token: string, req: Request): string {
-  const maxAgeSec = 30 * 24 * 60 * 60; // 30 days
+  const maxAgeSec = 30 * 24 * 60 * 60; // 30 days rolling window
   const parts = [
     `${WORKSPACE_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -81,34 +114,53 @@ function appendSetCookie(res: Response, cookieHeader: string): void {
   }
 }
 
-/**
- * Resolves the caller's workspace ID from the HttpOnly cookie without creating one.
- */
-export function resolveWorkspaceId(req: Request, repo: ScanRepository): string | null {
+function extractRawWorkspaceToken(req: Request): string | null {
   const cookies = parseCookieHeader(req.headers.cookie);
   const rawToken = cookies[WORKSPACE_COOKIE_NAME];
   if (!rawToken || !TOKEN_REGEX.test(rawToken)) {
     return null;
   }
+  return rawToken;
+}
+
+/**
+ * Resolves the caller's workspace ID from the HttpOnly cookie without creating one.
+ */
+export async function resolveWorkspaceId(req: Request, repo: ScanRepository): Promise<string | null> {
+  const rawToken = extractRawWorkspaceToken(req);
+  if (!rawToken) return null;
   const digest = hashWorkspaceToken(rawToken);
   return repo.findWorkspaceByTokenHash(digest);
 }
 
 /**
  * Resolves the caller's workspace ID or issues a new cryptographically secure
- * anonymous workspace cookie (`sentinel_ws`). Never leaks tokens in URLs or JSON.
+ * anonymous workspace cookie (`sentinel_ws`) with 30-day rolling renewal.
+ * Also attaches the derived anti-CSRF token header so browser clients can immediately synchronize.
  */
-export function ensureWorkspaceSession(req: Request, res: Response, repo: ScanRepository): string {
-  const existingId = resolveWorkspaceId(req, repo);
-  if (existingId) {
-    (req as WorkspaceRequest).workspaceId = existingId;
-    return existingId;
+export async function ensureWorkspaceSession(
+  req: Request,
+  res: Response,
+  repo: ScanRepository,
+): Promise<string> {
+  const existingRawToken = extractRawWorkspaceToken(req);
+  if (existingRawToken) {
+    const digest = hashWorkspaceToken(existingRawToken);
+    const existingId = await repo.findWorkspaceByTokenHash(digest);
+    if (existingId) {
+      // Rolling renewal keeps active workspaces alive for 30 days
+      appendSetCookie(res, buildWorkspaceSetCookieHeader(existingRawToken, req));
+      res.setHeader(CSRF_RESPONSE_HEADER_NAME, deriveCsrfToken(existingId));
+      (req as WorkspaceRequest).workspaceId = existingId;
+      return existingId;
+    }
   }
 
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const digest = hashWorkspaceToken(rawToken);
-  const workspaceId = repo.getOrCreateWorkspaceByTokenHash(digest);
+  const workspaceId = await repo.getOrCreateWorkspaceByTokenHash(digest);
   appendSetCookie(res, buildWorkspaceSetCookieHeader(rawToken, req));
+  res.setHeader(CSRF_RESPONSE_HEADER_NAME, deriveCsrfToken(workspaceId));
   (req as WorkspaceRequest).workspaceId = workspaceId;
   return workspaceId;
 }
@@ -137,7 +189,7 @@ function getAllowedOrigins(req: Request): Set<string> {
 }
 
 /**
- * Same-origin CORS and CSRF protection for cookie-authenticated API endpoints.
+ * Same-origin CORS and Fetch Metadata guard for cookie-authenticated API endpoints.
  * Never sets wildcard Access-Control-Allow-Origin on authenticated routes.
  */
 export function apiOriginAndCorsGuard(req: Request, res: Response, next: NextFunction): void {
@@ -147,6 +199,8 @@ export function apiOriginAndCorsGuard(req: Request, res: Response, next: NextFun
   if (typeof originHeader === 'string' && originHeader.trim().length > 0) {
     const normalizedOrigin = originHeader.trim().toLowerCase();
     if (!allowedOrigins.has(normalizedOrigin)) {
+      sentinelMetrics.recordOriginRejection();
+      logger.warn('origin_rejected', { method: req.method, path: req.path, origin: normalizedOrigin });
       res.status(403).json({ error: 'Cross-origin request rejected by Sentinel origin policy.' });
       return;
     }
@@ -155,50 +209,188 @@ export function apiOriginAndCorsGuard(req: Request, res: Response, next: NextFun
     res.setHeader('Vary', 'Origin');
 
     if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, X-Requested-With, X-Sentinel-CSRF',
+      );
       res.status(204).end();
       return;
     }
+  }
+
+  // Fetch Metadata defense-in-depth: block cross-site browser mutations unconditionally
+  const fetchSite = (req.headers['sec-fetch-site'] || '').toString().trim().toLowerCase();
+  if (MUTATING_METHODS.has(req.method) && fetchSite === 'cross-site') {
+    sentinelMetrics.recordCsrfRejection();
+    logger.warn('csrf_fetch_site_rejected', { method: req.method, path: req.path, fetchSite });
+    res.status(403).json({
+      error: 'Cross-site state-changing request rejected by Sentinel CSRF protection.',
+    });
+    return;
   }
 
   next();
 }
 
 /**
- * Lightweight sliding-window rate limiter for expensive scan creation routes.
+ * Layered CSRF guard for cookie-authenticated mutating requests (POST, PUT, PATCH, DELETE).
+ * - Validates X-Sentinel-CSRF against the HMAC-derived workspace CSRF token whenever:
+ *   1) A browser Origin or Fetch Metadata header is present on a cookie-authenticated mutation, OR
+ *   2) An X-Sentinel-CSRF header is supplied by any caller (must be valid).
+ * - Never mutates state on GET requests.
+ */
+export function createCsrfProtectionMiddleware(repo: ScanRepository) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!MUTATING_METHODS.has(req.method)) {
+      next();
+      return;
+    }
+
+    const rawToken = extractRawWorkspaceToken(req);
+    const providedCsrf = req.headers[CSRF_HEADER_NAME];
+    const csrfValue = Array.isArray(providedCsrf) ? providedCsrf[0] : providedCsrf;
+    const isBrowserContext = Boolean(
+      req.headers.origin || req.headers['sec-fetch-site'] || req.headers['sec-fetch-mode'],
+    );
+
+    if (!rawToken) {
+      // Anonymous request without an established workspace cookie:
+      // Protected routes (DELETE /api/scan/:id, explain) still require ownership (403),
+      // while initial scan bootstrap establishes a new workspace session cleanly.
+      if (csrfValue) {
+        sentinelMetrics.recordCsrfRejection();
+        res.status(403).json({ error: 'Invalid CSRF token for unauthenticated request.' });
+        return;
+      }
+      next();
+      return;
+    }
+
+    // Reject if caller provided a CSRF token or is in a browser context with a session cookie
+    if (isBrowserContext || typeof csrfValue === 'string') {
+      let workspaceId: string | null = null;
+      try {
+        workspaceId = await resolveWorkspaceId(req, repo);
+      } catch {
+        res.status(503).json({ error: 'Unable to verify workspace CSRF state.' });
+        return;
+      }
+
+      if (!workspaceId) {
+        // Stale/unrecognized cookie: let route handler handle (403 on protected routes or re-bootstrap)
+        if (typeof csrfValue === 'string') {
+          sentinelMetrics.recordCsrfRejection();
+          res.status(403).json({ error: 'CSRF validation failed for expired workspace session.' });
+          return;
+        }
+        next();
+        return;
+      }
+
+      if (!verifyCsrfToken(workspaceId, csrfValue)) {
+        sentinelMetrics.recordCsrfRejection();
+        logger.warn('csrf_token_rejected', {
+          method: req.method,
+          path: req.path,
+          hasToken: Boolean(csrfValue),
+        });
+        res.status(403).json({
+          error: 'Missing or invalid CSRF token. Please reload Sentinel and retry.',
+        });
+        return;
+      }
+
+      (req as WorkspaceRequest).workspaceId = workspaceId;
+    }
+
+    next();
+  };
+}
+
+/**
+ * Sliding-window / shared-store rate limiter for expensive scan creation and AI routes.
+ * Uses PostgreSQL shared rate_limit_buckets when backed by PostgresScanRepository,
+ * falling back to bounded in-memory tracking in single-instance SQLite / dev deployments.
  */
 export function createSlidingWindowRateLimiter(options: {
   windowMs: number;
   maxRequests: number;
+  bucketPrefix?: string;
+  repository?: ScanRepository;
+  errorMessage?: (retryAfterSec: number) => string;
 }) {
   const buckets = new Map<string, number[]>();
+  const prefix = options.bucketPrefix || 'scan';
 
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    let resolvedKey = (req as WorkspaceRequest).workspaceId;
+    if (!resolvedKey && options.repository) {
+      try {
+        resolvedKey = (await resolveWorkspaceId(req, options.repository)) || undefined;
+      } catch {
+        // Fall back to IP key if storage is temporarily unavailable
+      }
+    }
+
+    const identityKey = resolvedKey || req.ip || req.socket.remoteAddress || 'unknown';
+    const fullBucketKey = `${prefix}:${identityKey}`;
+
+    if (options.repository?.consumeRateLimitBucket) {
+      try {
+        const result = await options.repository.consumeRateLimitBucket(
+          fullBucketKey,
+          options.windowMs,
+          options.maxRequests,
+        );
+        if (!result.allowed) {
+          sentinelMetrics.recordRateLimitHit();
+          logger.warn('rate_limit_exceeded', {
+            bucketPrefix: prefix,
+            retryAfterSec: result.retryAfterSec,
+            sharedStore: true,
+          });
+          res.setHeader('Retry-After', String(result.retryAfterSec));
+          res.status(429).json({
+            error: options.errorMessage
+              ? options.errorMessage(result.retryAfterSec)
+              : `Too many requests. Please wait ${result.retryAfterSec} seconds before retrying.`,
+          });
+          return;
+        }
+        next();
+        return;
+      } catch {
+        // Fall through to in-memory limiter if DB bucket query transiently fails
+      }
+    }
+
     const now = Date.now();
     const windowStart = now - options.windowMs;
-    const key =
-      (req as WorkspaceRequest).workspaceId ||
-      req.ip ||
-      req.socket.remoteAddress ||
-      'unknown';
-
-    const existing = buckets.get(key) || [];
+    const existing = buckets.get(fullBucketKey) || [];
     const recent = existing.filter((ts) => ts > windowStart);
 
     if (recent.length >= options.maxRequests) {
       const retryAfterSec = Math.max(1, Math.ceil((recent[0] + options.windowMs - now) / 1000));
+      sentinelMetrics.recordRateLimitHit();
+      logger.warn('rate_limit_exceeded', {
+        bucketPrefix: prefix,
+        retryAfterSec,
+        sharedStore: false,
+      });
       res.setHeader('Retry-After', String(retryAfterSec));
       res.status(429).json({
-        error: `Too many scan requests. Please wait ${retryAfterSec} seconds before starting another analysis.`,
+        error: options.errorMessage
+          ? options.errorMessage(retryAfterSec)
+          : `Too many scan requests. Please wait ${retryAfterSec} seconds before starting another analysis.`,
       });
       return;
     }
 
     recent.push(now);
-    buckets.set(key, recent);
+    buckets.set(fullBucketKey, recent);
 
-    // Prevent unbounded memory growth across many unique IPs
+    // Prevent unbounded memory growth across many unique clients
     if (buckets.size > 2000) {
       for (const [k, timestamps] of buckets.entries()) {
         if (timestamps.length === 0 || timestamps[timestamps.length - 1] <= windowStart) {

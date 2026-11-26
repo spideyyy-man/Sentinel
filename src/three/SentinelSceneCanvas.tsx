@@ -50,18 +50,45 @@ const _pointerNdc = new THREE.Vector2();
 const _raycaster = new THREE.Raycaster();
 _raycaster.layers.set(1);
 
-function detectSoftwareWebGL(): boolean {
+interface WebGLDiagSnapshot {
+  gpuRenderer: string;
+  isSoftwareGl: boolean;
+  fps: number;
+  medianFrameMs: number;
+  p95FrameMs: number;
+  drawCalls: number;
+  geometries: number;
+  textures: number;
+  paused: boolean;
+  sceneMode: SceneMode;
+  contextLostCount: number;
+  framesRecorded: number;
+}
+
+function detectWebGLInfo(): { isSoftwareGl: boolean; gpuRenderer: string } {
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
+    if (!gl) return { isSoftwareGl: true, gpuRenderer: 'unavailable' };
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
+    const gpu = String(gl.getParameter(param) || 'unknown');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return {
+      isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
+      gpuRenderer: gpu,
+    };
   } catch {
-    return true;
+    return { isSoftwareGl: true, gpuRenderer: 'unavailable' };
+  }
+}
+
+function isDevWebGLDiagEnabled(): boolean {
+  if (!import.meta.env.DEV) return false;
+  try {
+    return new URLSearchParams(window.location.search).get('webgl_diag') === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -80,6 +107,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [devDiag, setDevDiag] = useState<WebGLDiagSnapshot | null>(null);
 
   const propsRef = useRef({
     sceneMode,
@@ -230,7 +258,12 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     if (!container) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isSoftwareGl = detectSoftwareWebGL();
+    const { isSoftwareGl, gpuRenderer } = detectWebGLInfo();
+    const diagEnabled = isDevWebGLDiagEnabled();
+    const frameTimesMs: number[] = [];
+    let contextLostCount = 0;
+    let framesRecorded = 0;
+    let lastDiagPublishMs = 0;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -330,6 +363,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     // WebGL context loss & recovery listeners
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      contextLostCount += 1;
       setWebglUnavailable(true);
     };
     const handleContextRestored = () => {
@@ -680,7 +714,39 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       camera.lookAt(_currentLookAt);
       camera.updateMatrixWorld();
 
+      const renderStartMs = diagEnabled ? performance.now() : 0;
       renderer.render(scene, camera);
+
+      if (diagEnabled) {
+        const frameDurationMs = Math.max(0.1, performance.now() - renderStartMs);
+        framesRecorded += 1;
+        frameTimesMs.push(frameDurationMs);
+        if (frameTimesMs.length > 120) frameTimesMs.shift();
+        if (now - lastDiagPublishMs >= 400 || framesRecorded <= 2) {
+          lastDiagPublishMs = now;
+          const sorted = [...frameTimesMs].sort((a, b) => a - b);
+          const median = sorted[Math.floor(sorted.length / 2)] || 0;
+          const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] || 0;
+          const avgDt = dt > 0 ? 1 / dt : 0;
+          const snapshot: WebGLDiagSnapshot = {
+            gpuRenderer,
+            isSoftwareGl,
+            fps: Math.round(avgDt),
+            medianFrameMs: Number(median.toFixed(2)),
+            p95FrameMs: Number(p95.toFixed(2)),
+            drawCalls: renderer.info.render.calls,
+            geometries: renderer.info.memory.geometries,
+            textures: renderer.info.memory.textures,
+            paused: propsRef.current.paused,
+            sceneMode: mode,
+            contextLostCount,
+            framesRecorded,
+          };
+          (window as unknown as { __SENTINEL_WEBGL_DIAG__?: WebGLDiagSnapshot }).__SENTINEL_WEBGL_DIAG__ =
+            snapshot;
+          setDevDiag(snapshot);
+        }
+      }
 
       // Epsilon-gated 3D-to-DOM anchor projection (ZERO idle React re-renders!)
       if (mode === 'overview' && projectCb && now - lastProjectionCheckMs > 120) {
@@ -798,12 +864,32 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
   }
 
   return (
-    <div
-      ref={mountRef}
-      data-testid="sentinel-3d-canvas"
-      data-scene-mode={sceneMode}
-      data-webgl-paused={paused ? 'true' : 'false'}
-      className="fixed inset-0 z-0"
-    />
+    <>
+      <div
+        ref={mountRef}
+        data-testid="sentinel-3d-canvas"
+        data-scene-mode={sceneMode}
+        data-webgl-paused={paused ? 'true' : 'false'}
+        className="fixed inset-0 z-0"
+      />
+      {import.meta.env.DEV && devDiag && (
+        <aside
+          data-testid="sentinel-webgl-diag"
+          aria-label="Development WebGL diagnostics"
+          className="fixed bottom-3 left-3 z-50 rounded-md border border-[#F4F7F6]/15 bg-[#0B1015]/92 px-3 py-2 font-mono text-[10px] leading-relaxed text-[#AAB6BC] shadow-lg backdrop-blur-sm pointer-events-none"
+        >
+          <div className="text-[#69DDA5] font-semibold">
+            DEV WebGL Diag ({devDiag.isSoftwareGl ? 'Software' : 'Hardware'})
+          </div>
+          <div>
+            FPS: {devDiag.fps} · Med: {devDiag.medianFrameMs}ms · P95: {devDiag.p95FrameMs}ms
+          </div>
+          <div>
+            Calls: {devDiag.drawCalls} · Geo: {devDiag.geometries} · Tex: {devDiag.textures} · Mode: {devDiag.sceneMode}
+          </div>
+          <div className="max-w-[280px] truncate">GPU: {devDiag.gpuRenderer}</div>
+        </aside>
+      )}
+    </>
   );
 };

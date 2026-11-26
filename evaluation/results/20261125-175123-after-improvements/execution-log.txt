@@ -1,0 +1,34 @@
+[2026-11-25T17:51:23.861Z] Starting Sentinel Security Evaluation Lab (runId=20261125-175123-after-improvements, profile=regression, seed=20260401)
+[2026-11-25T17:51:23.941Z] External tools detected: none (Sentinel-only static baseline)
+[2026-11-25T17:51:23.941Z] Evaluating 61 controlled synthetic fixtures...
+[2026-11-25T17:51:24.223Z] Synthetic corpus complete: TP=32, FP=0, TN=27, FN=0, Unsupported=2 | Precision=100.0% (32/32), Recall=100.0% (32/32), F1=100.0%
+[2026-11-25T17:51:24.225Z] [acquire] Reusing verified snapshot for OWASP/NodeGoat@c5cb68a708
+[2026-11-25T17:51:24.225Z] [acquire] Reusing verified snapshot for juice-shop/juice-shop@c9f99228d9
+[2026-11-25T17:51:24.226Z] [acquire] Reusing verified snapshot for digininja/DVWA@502ac150ce
+[2026-11-25T17:51:24.227Z] [discover] Reusing 10 recorded random repositories for seed=20260401
+[2026-11-25T17:51:24.249Z] [scan] Running Sentinel production pipeline on OWASP/NodeGoat@c5cb68a708 (86 analyzable files, 25 skipped)
+[2026-11-25T17:51:24.443Z] [scan] Running Sentinel production pipeline on juice-shop/juice-shop@c9f99228d9 (800 analyzable files, 698 skipped)
+[2026-11-25T17:51:29.538Z] [scan] Completed juice-shop/juice-shop: 91 unique finding(s) in 5006ms (security test artifacts: 120)
+[2026-11-25T17:51:29.565Z] [scan] Running Sentinel production pipeline on digininja/DVWA@502ac150ce (228 analyzable files, 22 skipped)
+[2026-11-25T17:51:29.672Z] [scan] Completed OWASP/NodeGoat: 15 unique finding(s) in 5407ms (security test artifacts: 5)
+[2026-11-25T17:51:29.674Z] [scan] Running Sentinel production pipeline on fastify/aws-lambda-fastify@8297e169ef (20 analyzable files, 6 skipped)
+[2026-11-25T17:51:29.677Z] [scan] Completed digininja/DVWA: 8 unique finding(s) in 83ms (security test artifacts: 4)
+[2026-11-25T17:51:29.681Z] [scan] Running Sentinel production pipeline on nestjs/passport@49063f10c0 (42 analyzable files, 8 skipped)
+[2026-11-25T17:51:29.916Z] [scan] Completed fastify/aws-lambda-fastify: 1 unique finding(s) in 239ms (security test artifacts: 3)
+[2026-11-25T17:51:29.946Z] [scan] Running Sentinel production pipeline on recruit-tech/location-state@14b24337e8 (160 analyzable files, 10 skipped)
+[2026-11-25T17:51:30.335Z] [scan] Completed nestjs/passport: 0 unique finding(s) in 649ms (security test artifacts: 10)
+[2026-11-25T17:51:30.364Z] [scan] Running Sentinel production pipeline on surveyjs/surveyjs-nextjs@895840c0f5 (248 analyzable files, 33 skipped)
+[2026-11-25T17:51:31.783Z] [scan] Completed recruit-tech/location-state: 9 unique finding(s) in 1817ms (security test artifacts: 1)
+[2026-11-25T17:51:31.786Z] [scan] Running Sentinel production pipeline on fadhlaouir/mern-workshop@7655dd9be5 (24 analyzable files, 7 skipped)
+[2026-11-25T17:51:31.815Z] [scan] Completed surveyjs/surveyjs-nextjs: 16 unique finding(s) in 1400ms (security test artifacts: 7)
+[2026-11-25T17:51:31.849Z] [scan] Running Sentinel production pipeline on openviess/PyViCare@5e48411f73 (184 analyzable files, 6 skipped)
+[2026-11-25T17:51:31.884Z] [scan] Completed fadhlaouir/mern-workshop: 3 unique finding(s) in 95ms (security test artifacts: 0)
+[2026-11-25T17:51:31.891Z] [scan] Running Sentinel production pipeline on ankurdotio/testdog@33626c3688 (64 analyzable files, 5 skipped)
+[2026-11-25T17:51:32.397Z] [scan] Completed openviess/PyViCare: 1 unique finding(s) in 514ms (security test artifacts: 4)
+[2026-11-25T17:51:32.468Z] [scan] Running Sentinel production pipeline on tokenfunplus/cove@473519cfd7 (696 analyzable files, 70 skipped)
+[2026-11-25T17:51:34.917Z] [scan] Completed ankurdotio/testdog: 8 unique finding(s) in 3018ms (security test artifacts: 5)
+[2026-11-25T17:51:35.054Z] [scan] Running Sentinel production pipeline on 732124645/qiwu-vue-admin@fb4cf4abbf (800 analyzable files, 1723 skipped)
+[2026-11-25T17:51:35.855Z] [scan] Completed tokenfunplus/cove: 23 unique finding(s) in 3316ms (security test artifacts: 40)
+[2026-11-25T17:51:38.126Z] [scan] Running Sentinel production pipeline on Kayange123/ecommerce-dashboard@4da54907a0 (164 analyzable files, 8 skipped)
+[2026-11-25T17:51:38.592Z] [scan] Completed Kayange123/ecommerce-dashboard: 0 unique finding(s) in 447ms (security test artifacts: 12)
+[2026-11-25T17:51:38.594Z] [scan] Completed 732124645/qiwu-vue-admin: 12 unique finding(s) in 3349ms (security test artifacts: 120)

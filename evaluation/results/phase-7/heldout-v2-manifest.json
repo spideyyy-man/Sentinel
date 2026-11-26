@@ -1,0 +1,701 @@
+{
+  "datasetId": "heldout-v2",
+  "version": "2.0.0",
+  "kind": "heldout",
+  "exposureStatus": "blind_heldout",
+  "classificationNote": "Genuinely unseen 32-case multi-file blind held-out corpus created and frozen prior to Phase 7 detection changes. Never used for rule tuning.",
+  "frozen": true,
+  "purpose": "Blind generalisation evaluation corpus (32 multi-file realistic JS/TS applications: 16 vulnerable, 16 clean controls). Frozen prior to Phase 7 scanner changes.",
+  "groundTruthVersion": "gt-heldout-v2.0",
+  "createdAt": "2026-11-25T19:15:00.000Z",
+  "totalCases": 32,
+  "supportedCases": 32,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "4d9d0790f7b8a398607a52c18b706219853828f603e30bea14420fff8dc8b728",
+  "revisions": [
+    {
+      "revision": "2.0.0",
+      "date": "2026-11-25",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial frozen 32-case blind held-out corpus authored independently prior to Phase 7 detection improvements.",
+      "changedCaseIds": [
+        "HO2-01-SQLI-ASYNC-VULN",
+        "HO2-01-SQLI-ASYNC-CLEAN",
+        "HO2-02-NOSQL-SERVICE-VULN",
+        "HO2-02-NOSQL-SERVICE-CLEAN",
+        "HO2-03-CMDI-BRANCH-VULN",
+        "HO2-03-CMDI-BRANCH-CLEAN",
+        "HO2-04-PATH-STREAM-VULN",
+        "HO2-04-PATH-STREAM-CLEAN",
+        "HO2-05-SSRF-PREVIEW-VULN",
+        "HO2-05-SSRF-PREVIEW-CLEAN",
+        "HO2-06-REDIRECT-HELPER-VULN",
+        "HO2-06-REDIRECT-HELPER-CLEAN",
+        "HO2-07-POSTMSG-VULN",
+        "HO2-07-POSTMSG-CLEAN",
+        "HO2-08-DOMXSS-HASH-VULN",
+        "HO2-08-DOMXSS-HASH-CLEAN",
+        "HO2-09-CODEEXEC-PROMISE-VULN",
+        "HO2-09-CODEEXEC-PROMISE-CLEAN",
+        "HO2-10-IDOR-INVOICE-VULN",
+        "HO2-10-IDOR-INVOICE-CLEAN",
+        "HO2-11-JWT-NONE-VULN",
+        "HO2-11-JWT-NONE-CLEAN",
+        "HO2-12-CORS-CREDS-VULN",
+        "HO2-12-CORS-CREDS-CLEAN",
+        "HO2-13-DESER-YAML-VULN",
+        "HO2-13-DESER-YAML-CLEAN",
+        "HO2-14-UPLOAD-UNRESTRICTED-VULN",
+        "HO2-14-UPLOAD-UNRESTRICTED-CLEAN",
+        "HO2-15-STORAGE-TOKEN-VULN",
+        "HO2-15-STORAGE-TOKEN-CLEAN",
+        "HO2-16-SEQUELIZE-RAW-VULN",
+        "HO2-16-LOOKALIKE-ORM-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "HO2-01-SQLI-ASYNC-VULN",
+      "title": "Async Controller to Repository SQL Injection via Promise Return Value",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/repositories/auditRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "this.pool.query(`SELECT * FROM audit_logs WHERE actor = '${actor}'`)",
+      "fileCount": 3,
+      "contentSha256": "117723c5b00bbff8245a713cfb911f5cd7127b90a03eebb46ae2d45cfe91dd98"
+    },
+    {
+      "id": "HO2-01-SQLI-ASYNC-CLEAN",
+      "title": "Async Controller to Repository Parameterized SQL Query (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/repositories/auditRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "this.pool.query(\"SELECT ... WHERE actor = $1\", [actor])",
+      "fileCount": 3,
+      "contentSha256": "57fb47bbfe861fb3058da956da1b56bfe39ab4808ae628d114f36666da3edc94"
+    },
+    {
+      "id": "HO2-02-NOSQL-SERVICE-VULN",
+      "title": "Multi-File MongoDB Operator Injection Through Account Lookup Service",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/services/memberStore.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "members.findOne({ email: lookupEmail, inviteCode: code })",
+      "fileCount": 3,
+      "contentSha256": "4fd7330cb05af161dfb0aebaa12a3cf29dcb99bbcce8bb02ac70f47ea83ce6a5"
+    },
+    {
+      "id": "HO2-02-NOSQL-SERVICE-CLEAN",
+      "title": "Multi-File MongoDB Query with Explicit Scalar Type Guards (Clean Control)",
+      "category": "Injection",
+      "subcategory": "NoSQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/services/memberStore.ts",
+      "expectedRuleIds": [
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "typeof email !== \"string\" -> return 400; members.findOne({ email, inviteCode })",
+      "fileCount": 2,
+      "contentSha256": "6c38c2ac025cd00f082fbbfcb668f9cae3a78657f41eff8671efaae956c0379f"
+    },
+    {
+      "id": "HO2-03-CMDI-BRANCH-VULN",
+      "title": "Command Injection Built Across Conditional Branch Into Imported Runner",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/workers/gitCli.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "exec(fullCmd, cb)",
+      "fileCount": 2,
+      "contentSha256": "a32f0ebff63c45637299461d40ec87d9ea7b8c3504ee5e2a301aa1437e039d3b"
+    },
+    {
+      "id": "HO2-03-CMDI-BRANCH-CLEAN",
+      "title": "Safe execFile() with Allowlisted Git Ref Pattern (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/workers/gitCli.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "execFile(\"git\", args, { shell: false })",
+      "fileCount": 2,
+      "contentSha256": "cf978c88d8f68540f2aea3dfc52be0fe04755dd6169a0c27209c94c1c20124f2"
+    },
+    {
+      "id": "HO2-04-PATH-STREAM-VULN",
+      "title": "Multi-File Path Traversal Into fs.createReadStream via Barrel Helper",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/storage/fileStreamer.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "fs.createReadStream(resolved)",
+      "fileCount": 4,
+      "contentSha256": "3861a1ca812dc63ec1f0ee1f0d8836597cd600be443924c1ec89987fe6c8f2d4"
+    },
+    {
+      "id": "HO2-04-PATH-STREAM-CLEAN",
+      "title": "Multi-File Path Confinement Using path.basename & Prefix Verification (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/exports.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "path.basename(...) + resolved.startsWith(EXPORT_ROOT + path.sep)",
+      "fileCount": 2,
+      "contentSha256": "65153e0551afc0cd4e4ece525af0e9daf88b02881299c98eefe7d3e55214bf23"
+    },
+    {
+      "id": "HO2-05-SSRF-PREVIEW-VULN",
+      "title": "Multi-File SSRF via Link Preview Metadata Fetcher",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/services/linkPreview.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "await fetch(targetUrl)",
+      "fileCount": 2,
+      "contentSha256": "fc5f475db1ce3a91314465c6585ee6a0a4d6b538c357d17311de1985c2d7b3d8"
+    },
+    {
+      "id": "HO2-05-SSRF-PREVIEW-CLEAN",
+      "title": "Multi-File Outbound Fetch Restricted to Allowlisted CDN Hosts (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/controllers/previewController.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "TRUSTED_HOSTS.has(parsed.hostname)",
+      "fileCount": 2,
+      "contentSha256": "7dbd8577c36e50cad429195a707d98a4623e3b55c51207606deff10e386e5561"
+    },
+    {
+      "id": "HO2-06-REDIRECT-HELPER-VULN",
+      "title": "Cross-File Open Redirect Through Imported Redirect Resolver Helper",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/authCallback.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "res.redirect(nextLocation)",
+      "fileCount": 2,
+      "contentSha256": "036f53b83ac020ee9f7dba75fe689a5314c35a591449889632b7bff6237041cb"
+    },
+    {
+      "id": "HO2-06-REDIRECT-HELPER-CLEAN",
+      "title": "Cross-File Open Redirect Blocked by Strict Relative Regex Guard (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Unsafe URL Handling",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/authCallback.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "if (!raw.startsWith(\"/\") || raw.startsWith(\"//\")) return \"/home\"",
+      "fileCount": 2,
+      "contentSha256": "29bd7cd983e229569724ea7e83f3f5899497473cdee41802c49bb51ad7ff6e0a"
+    },
+    {
+      "id": "HO2-07-POSTMSG-VULN",
+      "title": "Cross-Origin postMessage Handler Writing Unvalidated Data to DOM innerHTML",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/embedBridge.ts",
+      "expectedRuleIds": [
+        "FE-POSTMESSAGE-ORIGIN",
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "postmessage-origin",
+        "dom-xss"
+      ],
+      "expectedEvidence": "window.addEventListener(\"message\", (event) => { container.innerHTML = event.data.bannerHtml; })",
+      "fileCount": 2,
+      "contentSha256": "53addaba7c450768f548136f8d3851d29122d0a81ca7137ec0a1ac2fb26a9f44"
+    },
+    {
+      "id": "HO2-07-POSTMSG-CLEAN",
+      "title": "postMessage Listener with Exact Origin Check and textContent Rendering (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/embedBridge.ts",
+      "expectedRuleIds": [
+        "FE-POSTMESSAGE-ORIGIN",
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "postmessage-origin",
+        "dom-xss"
+      ],
+      "expectedEvidence": "if (event.origin !== TRUSTED_ORIGIN) return; container.textContent = ...",
+      "fileCount": 2,
+      "contentSha256": "4e75700fe9cc8d3fbaeaca8c1473e13b2d31a4c5be7c8f6650f6e7ed2424e069"
+    },
+    {
+      "id": "HO2-08-DOMXSS-HASH-VULN",
+      "title": "Multi-File React DOM XSS via Hash Fragment Helper & Markdown Formatter",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/components/ReleaseNotes.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "dangerouslySetInnerHTML={{ __html: rendered }}",
+      "fileCount": 3,
+      "contentSha256": "7f16dca5512640ade600a24203ea18c7b2de0208f609104114a2cdd16a2ea3c4"
+    },
+    {
+      "id": "HO2-08-DOMXSS-HASH-CLEAN",
+      "title": "Multi-File React Component Using Imported DOMPurify Sanitizer Helper (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "DOM-based XSS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/components/ReleaseNotes.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "DOMPurify.sanitize(input) inside imported sanitizer module",
+      "fileCount": 3,
+      "contentSha256": "547b0cf076a47acb4f3cde50649810552c4e9b71826c6d5c88932be512070510"
+    },
+    {
+      "id": "HO2-09-CODEEXEC-PROMISE-VULN",
+      "title": "Dynamic Code Execution Across Promise.then() Chain Into eval()",
+      "category": "Injection",
+      "subcategory": "Code Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/rules.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-DYNAMIC-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "eval(normalizedExpr)",
+      "fileCount": 2,
+      "contentSha256": "9b99dc5e9f41e01e0602246196c850ee737640befa2f3ea0aed63d6fef7f7a40"
+    },
+    {
+      "id": "HO2-09-CODEEXEC-PROMISE-CLEAN",
+      "title": "Safe Operations Lookup Map Without eval() (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Code Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/rules.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-DYNAMIC-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "Static Record<string, (a: number, b: number) => number> dispatch",
+      "fileCount": 2,
+      "contentSha256": "4022d7032c42537f0858c9a32f18ac8fb005c9f1270569cd74fef168750ecae0"
+    },
+    {
+      "id": "HO2-10-IDOR-INVOICE-VULN",
+      "title": "Cross-File BOLA/IDOR Loading Invoice by req.params.id Without Owner Enforcement",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/billing.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "router.get(\"/billing/invoices/:invoiceId\", requireLogin, billingController.getInvoice)",
+      "fileCount": 4,
+      "contentSha256": "5d9eb0a248bf4f9b6cc7d833ee5e7fee4fc6753f64b9b29919d410f5a314b679"
+    },
+    {
+      "id": "HO2-10-IDOR-INVOICE-CLEAN",
+      "title": "Cross-File Owner-Scoped Invoice DAO Enforcing req.session.userId (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/billing.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "findOne({ _id: invoiceId, ownerId: userId })",
+      "fileCount": 4,
+      "contentSha256": "f7120935ed52d713917685b5a40d57f18c1306e5bef25c582a66bed56fa1f508"
+    },
+    {
+      "id": "HO2-11-JWT-NONE-VULN",
+      "title": "JWT Verification Allowing \"none\" Algorithm in Auth Middleware",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Validation Failures",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/auth/jwtVerifier.ts",
+      "expectedRuleIds": [
+        "BE-JWT-ALG-NONE",
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "jwt.verify(token, secret, { algorithms: [\"none\", \"HS256\"] })",
+      "fileCount": 2,
+      "contentSha256": "1f5ed73e8ef22a036ac9c55cec9b097f43e930282424d006b0fd5d0a0188a9e2"
+    },
+    {
+      "id": "HO2-11-JWT-NONE-CLEAN",
+      "title": "Strict RS256 JWT Verification with Environment Key (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Validation Failures",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/auth/jwtVerifier.ts",
+      "expectedRuleIds": [
+        "BE-JWT-ALG-NONE",
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "jwt.verify(token, key, { algorithms: [\"RS256\"] })",
+      "fileCount": 2,
+      "contentSha256": "03e3226dc7433490c250163badaa9b674bb06e7d61310ab182ab1131d5e623d4"
+    },
+    {
+      "id": "HO2-12-CORS-CREDS-VULN",
+      "title": "Express CORS Reflecting Arbitrary Origin with Credentials Enabled",
+      "category": "Configuration",
+      "subcategory": "CORS Misconfiguration",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/config/cors.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS",
+        "CFG-CORS-PERMISSIVE"
+      ],
+      "expectedVulnFamilies": [
+        "cors-misconfiguration"
+      ],
+      "expectedEvidence": "cors({ origin: true, credentials: true })",
+      "fileCount": 2,
+      "contentSha256": "b2f3507bbda500da3e1b50707b3bd968523e3016ad6765a6f37ddb395f380e06"
+    },
+    {
+      "id": "HO2-12-CORS-CREDS-CLEAN",
+      "title": "Express CORS Restricted to Exact Trusted Frontend Origins (Clean Control)",
+      "category": "Configuration",
+      "subcategory": "CORS Misconfiguration",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/config/cors.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS",
+        "CFG-CORS-PERMISSIVE"
+      ],
+      "expectedVulnFamilies": [
+        "cors-misconfiguration"
+      ],
+      "expectedEvidence": "cors({ origin: [\"https://app.acme.example\"], credentials: true })",
+      "fileCount": 2,
+      "contentSha256": "cbb41055b59ca49accd9d8a2cf3b8ea42ba2e3e8b95c5872183e5448757f7383"
+    },
+    {
+      "id": "HO2-13-DESER-YAML-VULN",
+      "title": "Unsafe Deserialization via node-serialize.unserialize on Cookie Payload",
+      "category": "Injection",
+      "subcategory": "Insecure Deserialization",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/services/prefsCodec.ts",
+      "expectedRuleIds": [
+        "BE-UNSAFE-DESERIALIZATION",
+        "TAINT-UNSAFE-DESERIALIZATION"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "serialize.unserialize(rawPayload)",
+      "fileCount": 2,
+      "contentSha256": "d27859541b01099a5d9774c0b520540804bbe26032e509949dd65c8d11ada8fb"
+    },
+    {
+      "id": "HO2-13-DESER-YAML-CLEAN",
+      "title": "Safe JSON.parse with Explicit Schema Allowlist (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Insecure Deserialization",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/services/prefsCodec.ts",
+      "expectedRuleIds": [
+        "BE-UNSAFE-DESERIALIZATION",
+        "TAINT-UNSAFE-DESERIALIZATION"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "JSON.parse(rawPayload) with allowlisted fields",
+      "fileCount": 2,
+      "contentSha256": "9fa3cb6c792fea75737aa51921260c8b8e198885840a0bdfd74164c5e550feeb"
+    },
+    {
+      "id": "HO2-14-UPLOAD-UNRESTRICTED-VULN",
+      "title": "Unrestricted Multer File Upload Without File Type Filter or Size Limit",
+      "category": "API & Backend",
+      "subcategory": "Unrestricted File Upload",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/middleware/upload.ts",
+      "expectedRuleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "unrestricted-file-upload"
+      ],
+      "expectedEvidence": "multer({ dest: \"public/uploads\" }) without fileFilter or limits",
+      "fileCount": 2,
+      "contentSha256": "42dc9771f8076b053f3cc9f6b8512b0d8e3094ad17b0e28860d5374f49c12642"
+    },
+    {
+      "id": "HO2-14-UPLOAD-UNRESTRICTED-CLEAN",
+      "title": "Hardened Multer Upload with MIME Allowlist and Strict Size Cap (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Unrestricted File Upload",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/middleware/upload.ts",
+      "expectedRuleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "unrestricted-file-upload"
+      ],
+      "expectedEvidence": "multer({ storage: multer.memoryStorage(), limits: { fileSize: 2097152 }, fileFilter })",
+      "fileCount": 2,
+      "contentSha256": "6f5c241dc2bed62080ceca96eb2432140498e4f4670e8a0224383bcc9a711200"
+    },
+    {
+      "id": "HO2-15-STORAGE-TOKEN-VULN",
+      "title": "Storing Session Access Token in Browser localStorage Across Client Modules",
+      "category": "Frontend",
+      "subcategory": "Insecure Browser Storage",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/auth/sessionStore.ts",
+      "expectedRuleIds": [
+        "FE-INSECURE-TOKEN-STORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-browser-storage"
+      ],
+      "expectedEvidence": "localStorage.setItem(\"access_token\", token)",
+      "fileCount": 2,
+      "contentSha256": "d74f535bf1607b047ad9a21ea4fb569e96149ecc9514c137c3d919eb2de41931"
+    },
+    {
+      "id": "HO2-15-STORAGE-TOKEN-CLEAN",
+      "title": "Storing Non-Sensitive Theme Preference in localStorage (Clean Control)",
+      "category": "Frontend",
+      "subcategory": "Insecure Browser Storage",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/ui/themeStore.ts",
+      "expectedRuleIds": [
+        "FE-INSECURE-TOKEN-STORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-browser-storage"
+      ],
+      "expectedEvidence": "localStorage.setItem(\"ui_theme\", mode)",
+      "fileCount": 1,
+      "contentSha256": "506641732c6a27832912e094a4ab91c670b49d9f8a35c131c8ddd7d736dad893"
+    },
+    {
+      "id": "HO2-16-SEQUELIZE-RAW-VULN",
+      "title": "Multi-File Sequelize Raw SQL Query Interpolation in Search Service",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/repositories/catalogRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "sequelize.query(`SELECT * FROM products WHERE title LIKE '%${term}%'`)",
+      "fileCount": 2,
+      "contentSha256": "5c5f91f552e5aa035950d80c2f623c551c542a8131c2e06b657daea3feae3285"
+    },
+    {
+      "id": "HO2-16-LOOKALIKE-ORM-CLEAN",
+      "title": "Clean TypeORM, Prisma, Array.find and Constant SQL Lookalike (Negative Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/repositories/catalogRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION",
+        "TAINT-NOSQL-INJECTION",
+        "BE-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection",
+        "nosql-injection"
+      ],
+      "expectedEvidence": "repo.findOne({ where: { slug } }) + CONSTANT_LIST.find(...)",
+      "fileCount": 2,
+      "contentSha256": "3807610b30c0efd699a2130b79b63fea90cfb100b51a0d33c09c3efaa4b086d0"
+    }
+  ]
+}

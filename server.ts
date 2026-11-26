@@ -17,7 +17,12 @@ import type {
   ThreatPerspectiveId,
   VerificationStatus,
 } from './shared/types';
+import {
+  validateRuntimeConfig,
+  type RuntimeConfigSummary,
+} from './server/config/runtimeConfig';
 import { enrichFindingWithGemini, isGeminiConfigured } from './server/engine/geminiExplainer';
+import { getNativeScannerCapabilities } from './server/engine/nativeScanners';
 import {
   createScanSessionManager,
   type ScanSessionManager,
@@ -36,9 +41,13 @@ import {
   type ClientFolderSkipMetadata,
   type GitHubIngestionOptions,
 } from './server/ingestion/safeIngest';
+import { logger } from './server/observability/logger';
+import { sentinelMetrics } from './server/observability/metrics';
 import {
   apiOriginAndCorsGuard,
+  createCsrfProtectionMiddleware,
   createSlidingWindowRateLimiter,
+  deriveCsrfToken,
   ensureWorkspaceSession,
   resolveWorkspaceId,
 } from './server/security/workspaceAuth';
@@ -47,6 +56,7 @@ import {
   type PersistedScanRecord,
   type ScanRepository,
 } from './server/storage/scanRepository';
+import { createConfiguredRepository } from './server/storage/storageFactory';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -79,43 +89,63 @@ function parseJsonField<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function isBinaryOnPath(binaryName: string): boolean {
-  const pathEnv = process.env.PATH || '';
-  for (const dir of pathEnv.split(path.delimiter)) {
-    if (!dir) continue;
-    const candidate = path.join(dir, binaryName);
-    try {
-      fs.accessSync(candidate, fs.constants.X_OK);
-      return true;
-    } catch {
-      // Continue searching PATH
-    }
-  }
-  return false;
-}
-
 export interface CreateAppOptions {
   disableFrontendStatic?: boolean;
   dbPath?: string;
   repository?: ScanRepository;
+  env?: NodeJS.ProcessEnv;
   scanManagerOptions?: ScanSessionManagerOptions;
   rateLimitMax?: number;
   rateLimitWindowMs?: number;
+  geminiRateLimitMax?: number;
+  geminiRateLimitWindowMs?: number;
   githubIngestionOptions?: GitHubIngestionOptions;
   geminiExplainFn?: (finding: Finding) => Promise<NonNullable<Finding['aiEnriched']>>;
 }
 
 export async function createApp(options?: CreateAppOptions): Promise<express.Express> {
   const app = express();
-  const isProd = process.env.NODE_ENV === 'production';
+  const runtimeEnv = options?.env ?? process.env;
+  const runtimeConfig: RuntimeConfigSummary = validateRuntimeConfig(runtimeEnv, {
+    explicitRepositoryOverride: Boolean(options?.repository),
+  });
+  const isProd = runtimeConfig.isProd;
 
-  const repository = options?.repository ?? new SqliteScanRepository(options?.dbPath);
-  const scanManager: ScanSessionManager = createScanSessionManager(
-    repository,
-    options?.scanManagerOptions,
-  );
+  let repository: ScanRepository;
+  if (options?.repository) {
+    repository = options.repository;
+    await repository.initialize?.();
+  } else if (options?.dbPath) {
+    repository = new SqliteScanRepository(options.dbPath);
+  } else {
+    repository = await createConfiguredRepository(runtimeConfig, {
+      dbPath: options?.dbPath,
+      env: runtimeEnv,
+    });
+  }
+
+  const scanManager: ScanSessionManager = await createScanSessionManager(repository, {
+    maxActiveScansPerWorkspace: runtimeConfig.governance.maxActiveScansPerWorkspace,
+    maxGlobalActiveScans: runtimeConfig.governance.maxGlobalActiveScans,
+    ...options?.scanManagerOptions,
+  });
   const explainFinding = options?.geminiExplainFn ?? ((f: Finding) => enrichFindingWithGemini(f));
 
+  if (runtimeConfig.errors.length > 0) {
+    logger.error('runtime_config_invalid', {
+      isProd,
+      storageProvider: runtimeConfig.storageProvider,
+      errors: runtimeConfig.errors,
+    });
+  } else if (runtimeConfig.warnings.length > 0) {
+    logger.warn('runtime_config_warnings', {
+      isProd,
+      storageProvider: runtimeConfig.storageProvider,
+      warnings: runtimeConfig.warnings,
+    });
+  }
+
+  app.locals.runtimeConfig = runtimeConfig;
   app.locals.repository = repository;
   app.locals.scanManager = scanManager;
   app.locals.shutdown = () => scanManager.shutdown();
@@ -133,10 +163,24 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
   app.use('/api', apiOriginAndCorsGuard);
   app.use(express.json({ limit: '20mb' }));
+  app.use('/api', createCsrfProtectionMiddleware(repository));
 
   const scanCreationLimiter = createSlidingWindowRateLimiter({
-    windowMs: options?.rateLimitWindowMs ?? 5 * 60 * 1000,
-    maxRequests: options?.rateLimitMax ?? (Number(process.env.SENTINEL_SCAN_RATE_LIMIT_MAX) || 40),
+    bucketPrefix: 'scan-create',
+    repository,
+    windowMs: options?.rateLimitWindowMs ?? runtimeConfig.governance.scanRateLimitWindowMs,
+    maxRequests: options?.rateLimitMax ?? runtimeConfig.governance.scanRateLimitMax,
+    errorMessage: (retryAfterSec) =>
+      `Too many scan requests. Please wait ${retryAfterSec} seconds before starting another analysis.`,
+  });
+
+  const geminiExplainLimiter = createSlidingWindowRateLimiter({
+    bucketPrefix: 'gemini-explain',
+    repository,
+    windowMs: options?.geminiRateLimitWindowMs ?? runtimeConfig.governance.geminiRateLimitWindowMs,
+    maxRequests: options?.geminiRateLimitMax ?? runtimeConfig.governance.geminiRateLimitMax,
+    errorMessage: (retryAfterSec) =>
+      `AI explanation rate limit reached. Please wait ${retryAfterSec} seconds before requesting another walkthrough.`,
   });
 
   const zipUpload = multer({
@@ -160,11 +204,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
    * Validates scanId syntax, existence, and workspace ownership.
    * Never exposes another workspace's scan metadata, paths, or findings.
    */
-  const authorizeScan = (
+  const authorizeScan = async (
     req: Request,
     res: Response,
     scanId: string,
-  ): PersistedScanRecord | null => {
+  ): Promise<PersistedScanRecord | null> => {
     if (!UUID_REGEX.test(scanId)) {
       res.status(400).json({ error: 'Invalid scan identifier.' });
       return null;
@@ -172,7 +216,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     let session: PersistedScanRecord | null;
     try {
-      session = scanManager.getScanSession(scanId);
+      session = await scanManager.getScanSession(scanId);
     } catch {
       res.status(503).json({ error: 'Scan storage is temporarily unavailable.' });
       return null;
@@ -183,7 +227,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return null;
     }
 
-    const callerWorkspaceId = resolveWorkspaceId(req, repository);
+    const callerWorkspaceId = await resolveWorkspaceId(req, repository);
     if (!callerWorkspaceId || callerWorkspaceId !== session.ownerWorkspaceId) {
       res.status(403).json({
         error: 'Access denied. This scan belongs to another workspace session.',
@@ -194,29 +238,58 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     return session;
   };
 
+  /**
+   * Enforces per-workspace and global active scan concurrency governance.
+   */
+  const enforceScanConcurrency = async (
+    workspaceId: string,
+    res: Response,
+  ): Promise<boolean> => {
+    const check = await scanManager.checkConcurrencyAllowance(workspaceId);
+    if (!check.allowed) {
+      sentinelMetrics.recordConcurrencyLimitHit();
+      logger.warn('scan_concurrency_rejected', { scope: check.scope });
+      res.setHeader('Retry-After', '10');
+      res.status(429).json({
+        error: check.error || 'Too many concurrent scans active. Please retry shortly.',
+      });
+      return false;
+    }
+    return true;
+  };
+
   // Liveness probe: confirms Express server is running and reports non-sensitive runtime status
-  app.get('/api/health', (_req, res) => {
-    const storage = repository.isReady();
+  app.get('/api/health', async (_req, res) => {
+    const storage = await repository.isReady();
     res.json({
       status: 'ok',
       environment: isProd ? 'production' : 'development',
       uptimeSec: Math.round(process.uptime()),
       aiAvailable: isGeminiConfigured(),
-      githubTokenConfigured: Boolean(process.env.GITHUB_TOKEN?.trim()),
+      githubTokenConfigured: runtimeConfig.githubTokenConfigured,
       storageReady: storage.ok,
       storageEngine: storage.engine,
+      configValid: runtimeConfig.ok,
     });
   });
 
-  // Readiness probe: verifies storage connectivity and honestly separates optional external engines
-  app.get('/api/ready', (_req, res) => {
-    const storage = repository.isReady();
-    const semgrepAvailable = isBinaryOnPath('semgrep');
-    const gitleaksAvailable = isBinaryOnPath('gitleaks');
+  // Readiness probe: verifies fail-closed production config, storage connectivity, and honest engine inventory
+  app.get('/api/ready', async (_req, res) => {
+    const storage = await repository.isReady();
+    const nativeCaps = getNativeScannerCapabilities(runtimeEnv);
+    const overallReady = runtimeConfig.ok && storage.ok;
 
     const payload = {
-      status: storage.ok ? 'ready' : 'degraded',
+      status: overallReady ? 'ready' : 'degraded',
       environment: isProd ? 'production' : 'development',
+      config: {
+        ok: runtimeConfig.ok,
+        storageProvider: runtimeConfig.storageProvider,
+        sessionSecretStrength: runtimeConfig.sessionSecretStrength,
+        postgresConnectionMode: runtimeConfig.postgresConnectionMode,
+        errors: runtimeConfig.errors,
+        warnings: runtimeConfig.warnings,
+      },
       storage,
       engines: {
         'layer1-secrets-config': { status: 'available', builtIn: true },
@@ -228,11 +301,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
           detail: 'Queries live OSV.dev over HTTPS; gracefully degrades to partial if offline.',
         },
         'external-semgrep': {
-          status: semgrepAvailable ? 'available' : 'unavailable',
+          status: nativeCaps.semgrep.installed ? 'available' : 'unavailable',
           builtIn: false,
         },
         'external-gitleaks': {
-          status: gitleaksAvailable ? 'available' : 'unavailable',
+          status: nativeCaps.gitleaks.installed ? 'available' : 'unavailable',
           builtIn: false,
         },
         'gemini-explainer': {
@@ -242,17 +315,35 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       },
     };
 
-    res.status(storage.ok ? 200 : 503).json(payload);
+    res.status(overallReady ? 200 : 503).json(payload);
   });
 
-  // Ensure anonymous workspace session cookie and return recent workspace scans
-  app.get('/api/session', (req, res) => {
+  // Operational metrics endpoint (non-sensitive counters & latency stats only — zero PII/secrets/paths)
+  app.get('/api/metrics', async (_req, res) => {
+    const storage = await repository.isReady();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      service: 'sentinel',
+      environment: isProd ? 'production' : 'development',
+      storage: {
+        ready: storage.ok,
+        engine: storage.engine,
+        migrationVersion: storage.migrationVersion ?? null,
+      },
+      metrics: sentinelMetrics.getSnapshot(),
+    });
+  });
+
+  // Ensure anonymous workspace session cookie, issue session-bound CSRF token, and return recent workspace scans
+  app.get('/api/session', async (req, res) => {
     try {
-      const workspaceId = ensureWorkspaceSession(req, res, repository);
-      const recentScans = repository.listScansByOwner(workspaceId, 12);
+      const workspaceId = await ensureWorkspaceSession(req, res, repository);
+      const recentScans = await repository.listScansByOwner(workspaceId, 12);
+      res.setHeader('Cache-Control', 'no-store');
       res.json({
         sessionActive: true,
         sessionMode: 'anonymous-workspace-cookie',
+        csrfToken: deriveCsrfToken(workspaceId),
         recentScans,
       });
     } catch {
@@ -260,15 +351,15 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
   });
 
-  // List scans owned by the caller's workspace
-  app.get('/api/scans', (req, res) => {
+  // List scans owned by the caller's workspace (strictly read-only)
+  app.get('/api/scans', async (req, res) => {
     try {
-      const workspaceId = resolveWorkspaceId(req, repository);
+      const workspaceId = await resolveWorkspaceId(req, repository);
       if (!workspaceId) {
         res.json({ scans: [] });
         return;
       }
-      const scans = repository.listScansByOwner(workspaceId, 20);
+      const scans = await repository.listScansByOwner(workspaceId, 20);
       res.json({ scans });
     } catch {
       res.status(503).json({ error: 'Unable to load scans from storage.' });
@@ -280,6 +371,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     req.setTimeout(INGESTION_LIMITS.uploadTimeoutMs);
     zipUpload.single('archive')(req, res, async (uploadErr) => {
       if (uploadErr) {
+        sentinelMetrics.recordUploadFailure();
         const isTooLarge =
           uploadErr instanceof multer.MulterError && uploadErr.code === 'LIMIT_FILE_SIZE';
         const msg = isTooLarge
@@ -290,32 +382,37 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       }
 
       if (!req.file) {
+        sentinelMetrics.recordUploadFailure();
         res.status(400).json({ error: 'Please select a .zip archive to analyse.' });
         return;
       }
 
       const mode = parseScanMode(req.body?.mode);
       try {
-        const workspaceId = ensureWorkspaceSession(req, res, repository);
+        const workspaceId = await ensureWorkspaceSession(req, res, repository);
+        if (!(await enforceScanConcurrency(workspaceId, res))) return;
         const ingestion = await ingestZipBuffer(req.file.buffer, req.file.originalname, 'zip');
-        const scanId = scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+        const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
         res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
       } catch (err) {
+        sentinelMetrics.recordUploadFailure();
         const msg = err instanceof Error ? err.message : 'Unable to extract ZIP archive safely.';
         const isSizeLimit = /exceeds.*limit|ceiling/i.test(msg);
-        res.status(isSizeLimit ? 413 : 400).json({ error: msg });
+        const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
+        res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
       }
     });
   });
 
   // 2. Local Folder Scan Ingestion (Multipart FormData preferred, JSON fallback preserved)
-  app.post('/api/scan/files', scanCreationLimiter, (req, res) => {
+  app.post('/api/scan/files', scanCreationLimiter, async (req, res) => {
     req.setTimeout(INGESTION_LIMITS.uploadTimeoutMs);
     const contentType = (req.headers['content-type'] || '').toLowerCase();
 
     if (contentType.includes('multipart/form-data')) {
-      folderUpload.array('files', INGESTION_LIMITS.maxFiles)(req, res, (uploadErr) => {
+      folderUpload.array('files', INGESTION_LIMITS.maxFiles)(req, res, async (uploadErr) => {
         if (uploadErr) {
+          sentinelMetrics.recordUploadFailure();
           let status = 400;
           let msg = 'Failed to receive uploaded project folder files.';
           if (uploadErr instanceof multer.MulterError) {
@@ -333,6 +430,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
         const uploadedFiles = (req.files as Express.Multer.File[] | undefined) || [];
         if (uploadedFiles.length === 0) {
+          sentinelMetrics.recordUploadFailure();
           res.status(400).json({ error: 'No readable source files were received from the selected folder.' });
           return;
         }
@@ -346,7 +444,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         const mode = parseScanMode(req.body?.mode);
 
         try {
-          const workspaceId = ensureWorkspaceSession(req, res, repository);
+          const workspaceId = await ensureWorkspaceSession(req, res, repository);
+          if (!(await enforceScanConcurrency(workspaceId, res))) return;
           const ingestion = ingestUploadedFolderFiles(
             uploadedFiles.map((f) => ({
               originalname: f.originalname,
@@ -358,13 +457,14 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
             clientMeta,
           );
           if (ingestion.files.length === 0) {
+            sentinelMetrics.recordUploadFailure();
             res.status(400).json({
               error:
                 'The selected folder contained no analyzable text or source files (binaries, media, and node_modules are automatically excluded).',
             });
             return;
           }
-          const scanId = scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+          const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
           res.status(202).json({
             scanId,
             mode,
@@ -373,9 +473,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
             skippedFiles: ingestion.skippedFiles,
           });
         } catch (err) {
+          sentinelMetrics.recordUploadFailure();
           const msg = err instanceof Error ? err.message : 'Unable to ingest local folder.';
           const isSizeLimit = /exceeds.*limit/i.test(msg);
-          res.status(isSizeLimit ? 413 : 400).json({ error: msg });
+          const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
+          res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
         }
       });
       return;
@@ -390,13 +492,15 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     };
 
     if (!Array.isArray(files) || files.length === 0) {
+      sentinelMetrics.recordUploadFailure();
       res.status(400).json({ error: 'No readable source files were received from the selected folder.' });
       return;
     }
 
     const mode = parseScanMode(rawMode);
     try {
-      const workspaceId = ensureWorkspaceSession(req, res, repository);
+      const workspaceId = await ensureWorkspaceSession(req, res, repository);
+      if (!(await enforceScanConcurrency(workspaceId, res))) return;
       const ingestion = ingestFileBatch(
         files,
         typeof projectName === 'string' ? projectName : 'local-folder',
@@ -405,13 +509,14 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         clientMeta,
       );
       if (ingestion.files.length === 0) {
+        sentinelMetrics.recordUploadFailure();
         res.status(400).json({
           error:
             'The selected folder contained no analyzable text or source files (binaries and node_modules are automatically excluded).',
         });
         return;
       }
-      const scanId = scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
       res.status(202).json({
         scanId,
         mode,
@@ -420,9 +525,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         skippedFiles: ingestion.skippedFiles,
       });
     } catch (err) {
+      sentinelMetrics.recordUploadFailure();
       const msg = err instanceof Error ? err.message : 'Unable to ingest local folder.';
       const isSizeLimit = /exceeds.*limit/i.test(msg);
-      res.status(isSizeLimit ? 413 : 400).json({ error: msg });
+      const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
+      res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
     }
   });
 
@@ -436,7 +543,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     const mode = parseScanMode(rawMode);
     try {
-      const workspaceId = ensureWorkspaceSession(req, res, repository);
+      const workspaceId = await ensureWorkspaceSession(req, res, repository);
+      if (!(await enforceScanConcurrency(workspaceId, res))) return;
       const ingestion = await ingestGitHubRepository(repoUrl, options?.githubIngestionOptions);
       if (ingestion.files.length === 0) {
         res.status(400).json({
@@ -445,22 +553,24 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         });
         return;
       }
-      const scanId = scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
       res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
     } catch (err) {
+      sentinelMetrics.recordUploadFailure();
       const rawMsg = err instanceof Error ? err.message : 'Failed to fetch GitHub repository.';
-      // Never leak GITHUB_TOKEN even if an upstream error message unexpectedly echoed headers
       const token = process.env.GITHUB_TOKEN?.trim();
       const safeMsg = token ? rawMsg.split(token).join('[REDACTED]') : rawMsg;
-      res.status(400).json({ error: safeMsg });
+      const isStorageErr = /Storage is not configured|PostgreSQL/i.test(safeMsg);
+      res.status(isStorageErr ? 503 : 400).json({ error: safeMsg });
     }
   });
 
   // 4. Built-in Vulnerable Test Fixture Real Scan
-  app.post('/api/scan/fixture', scanCreationLimiter, (req, res) => {
+  app.post('/api/scan/fixture', scanCreationLimiter, async (req, res) => {
     const mode = parseScanMode(req.body?.mode);
     try {
-      const workspaceId = ensureWorkspaceSession(req, res, repository);
+      const workspaceId = await ensureWorkspaceSession(req, res, repository);
+      if (!(await enforceScanConcurrency(workspaceId, res))) return;
       const files = getVulnerableFixtureFiles();
       const ingestion = ingestFileBatch(
         files.map((f) => ({ path: f.path, content: f.content })),
@@ -468,7 +578,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         'fixture',
         'Built-in Sentinel V1 Test Fixture (nova-commerce-fixture)',
       );
-      const scanId = scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
       res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
     } catch {
       res.status(503).json({ error: 'Unable to persist scan session. Please retry.' });
@@ -476,8 +586,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   // 5. Fetch Scan Result / Status (Ownership Enforced)
-  app.get('/api/scan/:scanId', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
     res.json({
@@ -494,9 +604,9 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     });
   });
 
-  // 5b. Delete Scan (Ownership Enforced; protects actively running scans)
-  app.delete('/api/scan/:scanId', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  // 5b. Delete Scan (Ownership + CSRF Enforced; protects actively running scans)
+  app.delete('/api/scan/:scanId', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
     if (session.status === 'running' || scanManager.isScanActive(session.scanId)) {
@@ -506,13 +616,14 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return;
     }
 
-    const deleted = repository.deleteScan(session.scanId);
+    const deleted = await repository.deleteScan(session.scanId);
+    logger.info('scan_deleted', { scanId: session.scanId, deleted });
     res.json({ deleted, scanId: session.scanId });
   });
 
   // 6. Real-Time SSE Scan Progress Stream (Ownership Enforced)
-  app.get('/api/scan/:scanId/events', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId/events', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
     const { scanId } = session;
 
@@ -564,6 +675,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }, 15_000);
     keepalive.unref?.();
 
+    let unsubscribe: (() => void) | null = null;
     const cleanup = () => {
       if (closed) return;
       closed = true;
@@ -571,7 +683,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       unsubscribe?.();
     };
 
-    const unsubscribe = scanManager.subscribeToScanSession(scanId, (update) => {
+    unsubscribe = await scanManager.subscribeToScanSession(scanId, (update) => {
       sendEvent(update);
       if (update.type === 'complete' || update.type === 'error') {
         cleanup();
@@ -584,8 +696,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   // 7. Retrieve Findings with Optional Classification / Severity / Verification Filters
-  app.get('/api/scan/:scanId/findings', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId/findings', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
     const perspectiveRaw = typeof req.query.perspective === 'string' ? req.query.perspective.trim() : '';
@@ -606,7 +718,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return;
     }
 
-    const findings = repository.getScanFindings(session.scanId, {
+    const findings = await repository.getScanFindings(session.scanId, {
       perspective: perspectiveRaw ? (perspectiveRaw as ThreatPerspectiveId) : undefined,
       severity: severityRaw ? (severityRaw as Severity) : undefined,
       verificationStatus: verificationRaw ? (verificationRaw as VerificationStatus) : undefined,
@@ -621,16 +733,16 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   // 7b. Retrieve Single Finding by ID
-  app.get('/api/scan/:scanId/findings/:findingId', (req, res) => {
+  app.get('/api/scan/:scanId/findings/:findingId', async (req, res) => {
     const { scanId, findingId } = req.params;
     if (!FINDING_ID_REGEX.test(findingId)) {
       res.status(400).json({ error: 'Invalid finding identifier.' });
       return;
     }
-    const session = authorizeScan(req, res, scanId);
+    const session = await authorizeScan(req, res, scanId);
     if (!session) return;
 
-    const finding = repository.getFinding(session.scanId, findingId);
+    const finding = await repository.getFinding(session.scanId, findingId);
     if (!finding) {
       res.status(404).json({ error: 'Finding not found in this scan.' });
       return;
@@ -639,11 +751,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   // 7c. Retrieve Scan Coverage Summary
-  app.get('/api/scan/:scanId/coverage', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId/coverage', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
-    const coverage = repository.getScanCoverage(session.scanId);
+    const coverage = await repository.getScanCoverage(session.scanId);
     if (!coverage) {
       res.status(409).json({ error: 'Coverage summary is not available for this scan state.' });
       return;
@@ -652,8 +764,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   // 8. Authoritative Report Exports (JSON & Hardened HTML, Ownership Enforced)
-  app.get('/api/scan/:scanId/report.json', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId/report.json', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
     if (!session.result) {
       res.status(409).json({
@@ -670,8 +782,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     res.send(json);
   });
 
-  app.get('/api/scan/:scanId/report.html', (req, res) => {
-    const session = authorizeScan(req, res, req.params.scanId);
+  app.get('/api/scan/:scanId/report.html', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
     if (!session.result) {
       res.status(409).json({
@@ -689,21 +801,21 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     res.send(html);
   });
 
-  // 9. Optional Server-Side Gemini Explanation Enrichment (Ownership Enforced + Persisted)
-  app.post('/api/scan/:scanId/findings/:findingId/explain', async (req, res) => {
+  // 9. Optional Server-Side Gemini Explanation Enrichment (Ownership + CSRF + Rate Limit Enforced)
+  app.post('/api/scan/:scanId/findings/:findingId/explain', geminiExplainLimiter, async (req, res) => {
     const { scanId, findingId } = req.params;
     if (!UUID_REGEX.test(scanId) || !FINDING_ID_REGEX.test(findingId)) {
       res.status(400).json({ error: 'Invalid scan or finding identifier.' });
       return;
     }
-    const session = authorizeScan(req, res, scanId);
+    const session = await authorizeScan(req, res, scanId);
     if (!session) return;
     if (!session.result) {
       res.status(409).json({ error: 'Scan results are not ready for explanation enrichment.' });
       return;
     }
 
-    const finding = repository.getFinding(session.scanId, findingId);
+    const finding = await repository.getFinding(session.scanId, findingId);
     if (!finding) {
       res.status(404).json({ error: 'Finding not found in this scan.' });
       return;
@@ -716,9 +828,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     try {
       const enriched = await explainFinding(finding);
-      repository.updateFindingAiEnrichment(session.scanId, findingId, enriched);
+      await repository.updateFindingAiEnrichment(session.scanId, findingId, enriched);
+      sentinelMetrics.recordGeminiExplain(true);
       res.json({ aiEnriched: enriched });
     } catch (err) {
+      sentinelMetrics.recordGeminiExplain(false);
       const rawMessage =
         err instanceof Error
           ? err.message
@@ -759,6 +873,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         res.status(400).json({ error: 'Malformed JSON request payload.' });
         return;
       }
+      logger.error('api_unhandled_error', { path: req.path, status });
       res.status(status >= 400 && status < 600 ? status : 500).json({
         error: 'An unexpected server error occurred. Please retry.',
       });
@@ -857,13 +972,18 @@ if (checkIsDirectEntry()) {
   createApp()
     .then((app) => {
       const server = app.listen(port, host, () => {
-        console.log(`Sentinel server listening on http://${host}:${port}`);
+        logger.info('server_listening', {
+          host,
+          port,
+          environment: process.env.NODE_ENV === 'production' ? 'production' : 'development',
+          storageProvider: (app.locals.runtimeConfig as RuntimeConfigSummary | undefined)?.storageProvider,
+        });
       });
 
-      server.on('error', (err) => {
-        console.error(`Sentinel server listen error on ${host}:${port}:`, err);
-        const shutdown = app.locals.shutdown as (() => void) | undefined;
-        shutdown?.();
+      server.on('error', async (err) => {
+        logger.error('server_listen_error', { host, port, error: err instanceof Error ? err.message : String(err) });
+        const shutdown = app.locals.shutdown as (() => Promise<void>) | undefined;
+        await shutdown?.();
         process.exit(1);
       });
 
@@ -874,7 +994,7 @@ if (checkIsDirectEntry()) {
 
         const forceExitTimer = setTimeout(() => {
           process.exit(0);
-        }, 2000);
+        }, 2500);
         forceExitTimer.unref();
 
         const finalize = async () => {
@@ -884,8 +1004,8 @@ if (checkIsDirectEntry()) {
           } catch {
             // Ignore Vite close errors during shutdown
           }
-          const shutdown = app.locals.shutdown as (() => void) | undefined;
-          shutdown?.();
+          const shutdown = app.locals.shutdown as (() => Promise<void>) | undefined;
+          await shutdown?.();
           process.exit(0);
         };
 
@@ -900,7 +1020,9 @@ if (checkIsDirectEntry()) {
       process.on('SIGINT', handleShutdown);
     })
     .catch((err) => {
-      console.error('Failed to start Sentinel server:', err);
+      logger.error('server_startup_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
       process.exit(1);
     });
 }

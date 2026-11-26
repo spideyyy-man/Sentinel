@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "bin": {
+    "sentinel": "./evaluation/bin/sentinel.mjs"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "start": "NODE_ENV=production node dist/server.mjs",
@@ -10,13 +13,18 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/engine/scanner.test.ts server/engine/phase1.test.ts server/engine/phase2.test.ts src/three/phase3.test.ts server/engine/phase4.test.ts"
+    "test": "tsx --test server/engine/scanner.test.ts server/engine/phase1.test.ts server/engine/phase2.test.ts src/three/phase3.test.ts server/engine/phase4.test.ts server/engine/phase5.test.ts evaluation/tests/scannerLab.test.ts evaluation/tests/phase6CrossFile.test.ts",
+    "test:live-github": "SENTINEL_RUN_LIVE_GITHUB=1 tsx --test server/engine/githubLive.test.ts",
+    "eval": "tsx evaluation/cli.ts",
+    "sentinel": "node evaluation/bin/sentinel.mjs",
+    "migrate:sqlite-to-pg": "tsx server/storage/migrateSqliteToPostgres.ts"
   },
   "dependencies": {
     "@babel/parser": "^8.1.3",
     "@google/genai": "^3.6.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/multer": "^2.3.0",
+    "@types/pg": "^8.23.1",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
@@ -25,6 +33,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "multer": "^2.5.0",
+    "pg": "^8.23.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "three": "^0.187.0",

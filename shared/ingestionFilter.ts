@@ -173,6 +173,14 @@ export function classifyPathForIngestion(normalizedPath: string): PathFilterDeci
     return { accepted: true };
   }
 
+  if (/\.(?:min|bundle)\.(?:js|mjs|cjs)$/.test(basename)) {
+    return {
+      accepted: false,
+      reason: 'Skipped minified vendor bundle',
+      category: 'unsupported_file',
+    };
+  }
+
   const dotIdx = basename.lastIndexOf('.');
   if (dotIdx <= 0) {
     return {
@@ -200,6 +208,111 @@ export function classifyPathForIngestion(normalizedPath: string): PathFilterDeci
   }
 
   return { accepted: true };
+}
+
+/**
+ * Deterministic security-relevance priority for ingestion ordering (lower = higher priority).
+ * Ensures manifests, routes, backend/auth/lib code, and application source files are always
+ * analyzed before docs, tests, i18n translations, and static data fixtures when a large
+ * repository approaches the analyzable-files safety ceiling.
+ */
+export function computeIngestionPriority(normalizedPath: string): number {
+  const lower = normalizedPath.replace(/\\/g, '/').toLowerCase();
+  const parts = lower.split('/');
+  const basename = parts[parts.length - 1] || lower;
+
+  // 1. Critical dependency manifests, env files & container configs
+  if (
+    basename === 'package.json' ||
+    basename === 'package-lock.json' ||
+    basename === 'pnpm-lock.yaml' ||
+    basename === 'yarn.lock' ||
+    basename.startsWith('.env') ||
+    basename.startsWith('dockerfile') ||
+    basename === 'docker-compose.yml' ||
+    basename === 'docker-compose.yaml' ||
+    basename === 'compose.yml' ||
+    basename === 'compose.yaml' ||
+    basename === 'nginx.conf' ||
+    basename === '.npmrc'
+  ) {
+    return 10;
+  }
+
+  // 6. Documentation & stylesheets lowest priority
+  if (
+    lower.endsWith('.md') ||
+    lower.endsWith('.txt') ||
+    lower.endsWith('.css') ||
+    lower.endsWith('.scss') ||
+    lower.endsWith('.sass') ||
+    lower.endsWith('.less') ||
+    parts.some((p) => p === 'docs' || p === 'doc' || p === 'documentation')
+  ) {
+    return 90;
+  }
+
+  // 5. Tests, specs, static fixture/translation directories
+  if (
+    parts.some(
+      (p) =>
+        p === 'test' ||
+        p === 'tests' ||
+        p === '__tests__' ||
+        p === 'spec' ||
+        p === 'specs' ||
+        p === 'cypress' ||
+        p === 'e2e' ||
+        p === 'i18n' ||
+        p === 'locales' ||
+        p === 'locale' ||
+        p === 'fixtures' ||
+        p === 'mocks' ||
+        p === '__mocks__' ||
+        p === 'codefixes' ||
+        p === 'examples',
+    ) ||
+    lower.startsWith('data/static/') ||
+    /\.(?:test|spec)\.[a-z0-9]+$/.test(basename)
+  ) {
+    return 80;
+  }
+
+  const isJsTs = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(basename);
+
+  // 2. High-value backend/API/route/auth/core JS/TS modules
+  if (
+    isJsTs &&
+    (parts.length <= 2 ||
+      parts.some(
+        (p) =>
+          p === 'routes' ||
+          p === 'route' ||
+          p === 'server' ||
+          p === 'backend' ||
+          p === 'api' ||
+          p === 'controllers' ||
+          p === 'controller' ||
+          p === 'middleware' ||
+          p === 'middlewares' ||
+          p === 'auth' ||
+          p === 'lib' ||
+          p === 'models' ||
+          p === 'services' ||
+          p === 'config' ||
+          p === 'app',
+      ))
+  ) {
+    return 20;
+  }
+
+  // 3. Frontend & remaining JS/TS/Vue/Svelte source files
+  if (isJsTs || /\.(?:vue|svelte|astro)$/.test(basename)) {
+    return 30;
+  }
+
+  // 4. Other configs & source languages
+  return 50;
 }
 
 export function looksLikeBinaryBytes(buffer: Uint8Array): boolean {

@@ -1,0 +1,35 @@
+[2026-11-25T17:27:55.666Z] Starting Sentinel Security Evaluation Lab (runId=20261125-172755-baseline-clean, profile=quick, seed=20260401)
+[2026-11-25T17:27:55.750Z] External tools detected: none (Sentinel-only static baseline)
+[2026-11-25T17:27:55.750Z] Evaluating 54 controlled synthetic fixtures...
+[2026-11-25T17:27:55.986Z] Synthetic corpus complete: TP=27, FP=0, TN=23, FN=2, Unsupported=2 | Precision=100.0% (27/27), Recall=93.1% (27/29), F1=96.4%
+[2026-11-25T17:27:55.987Z] [acquire] Reusing verified snapshot for OWASP/NodeGoat@c5cb68a708
+[2026-11-25T17:27:55.987Z] [acquire] Reusing verified snapshot for juice-shop/juice-shop@c9f99228d9
+[2026-11-25T17:27:56.795Z] [acquire] Downloading digininja/DVWA@502ac150ce ...
+[2026-11-25T17:27:57.598Z] [acquire] Acquired digininja/DVWA@502ac150ce (228 text files, 22 skipped)
+[2026-11-25T17:27:57.600Z] [discover] Reusing 10 recorded random repositories for seed=20260401
+[2026-11-25T17:27:57.619Z] [scan] Running Sentinel production pipeline on OWASP/NodeGoat@c5cb68a708 (86 analyzable files, 25 skipped)
+[2026-11-25T17:27:57.800Z] [scan] Running Sentinel production pipeline on juice-shop/juice-shop@c9f99228d9 (800 analyzable files, 698 skipped)
+[2026-11-25T17:28:00.694Z] [scan] Completed juice-shop/juice-shop: 60 unique finding(s) in 2810ms (security test artifacts: 120)
+[2026-11-25T17:28:00.727Z] [scan] Running Sentinel production pipeline on digininja/DVWA@502ac150ce (228 analyzable files, 22 skipped)
+[2026-11-25T17:28:00.870Z] [scan] Completed OWASP/NodeGoat: 15 unique finding(s) in 3232ms (security test artifacts: 5)
+[2026-11-25T17:28:00.873Z] [scan] Running Sentinel production pipeline on fastify/aws-lambda-fastify@8297e169ef (20 analyzable files, 6 skipped)
+[2026-11-25T17:28:00.875Z] [scan] Completed digininja/DVWA: 8 unique finding(s) in 108ms (security test artifacts: 4)
+[2026-11-25T17:28:00.881Z] [scan] Running Sentinel production pipeline on nestjs/passport@49063f10c0 (42 analyzable files, 8 skipped)
+[2026-11-25T17:28:01.185Z] [scan] Completed fastify/aws-lambda-fastify: 1 unique finding(s) in 310ms (security test artifacts: 3)
+[2026-11-25T17:28:01.210Z] [scan] Running Sentinel production pipeline on recruit-tech/location-state@14b24337e8 (160 analyzable files, 10 skipped)
+[2026-11-25T17:28:01.634Z] [scan] Completed nestjs/passport: 0 unique finding(s) in 747ms (security test artifacts: 10)
+[2026-11-25T17:28:01.705Z] [scan] Running Sentinel production pipeline on surveyjs/surveyjs-nextjs@895840c0f5 (248 analyzable files, 33 skipped)
+[2026-11-25T17:28:03.354Z] [scan] Completed recruit-tech/location-state: 9 unique finding(s) in 2123ms (security test artifacts: 1)
+[2026-11-25T17:28:03.359Z] [scan] Running Sentinel production pipeline on fadhlaouir/mern-workshop@7655dd9be5 (24 analyzable files, 7 skipped)
+[2026-11-25T17:28:03.390Z] [scan] Completed surveyjs/surveyjs-nextjs: 16 unique finding(s) in 1632ms (security test artifacts: 7)
+[2026-11-25T17:28:03.426Z] [scan] Running Sentinel production pipeline on openviess/PyViCare@5e48411f73 (184 analyzable files, 6 skipped)
+[2026-11-25T17:28:03.461Z] [scan] Completed fadhlaouir/mern-workshop: 3 unique finding(s) in 99ms (security test artifacts: 0)
+[2026-11-25T17:28:03.471Z] [scan] Running Sentinel production pipeline on ankurdotio/testdog@33626c3688 (64 analyzable files, 5 skipped)
+[2026-11-25T17:28:04.037Z] [scan] Completed openviess/PyViCare: 1 unique finding(s) in 578ms (security test artifacts: 4)
+[2026-11-25T17:28:04.127Z] [scan] Running Sentinel production pipeline on tokenfunplus/cove@473519cfd7 (696 analyzable files, 70 skipped)
+[2026-11-25T17:28:06.586Z] [scan] Completed ankurdotio/testdog: 8 unique finding(s) in 3107ms (security test artifacts: 5)
+[2026-11-25T17:28:06.753Z] [scan] Running Sentinel production pipeline on 732124645/qiwu-vue-admin@fb4cf4abbf (800 analyzable files, 1723 skipped)
+[2026-11-25T17:28:08.126Z] [scan] Completed tokenfunplus/cove: 23 unique finding(s) in 3917ms (security test artifacts: 40)
+[2026-11-25T17:28:12.520Z] [scan] Running Sentinel production pipeline on Kayange123/ecommerce-dashboard@4da54907a0 (164 analyzable files, 8 skipped)
+[2026-11-25T17:28:12.978Z] [scan] Completed 732124645/qiwu-vue-admin: 7 unique finding(s) in 6050ms (security test artifacts: 120)
+[2026-11-25T17:28:12.980Z] [scan] Completed Kayange123/ecommerce-dashboard: 0 unique finding(s) in 442ms (security test artifacts: 12)

@@ -1,0 +1,36 @@
+[2026-11-25T19:03:27.820Z] Starting Sentinel Security Evaluation Lab (runId=20261125-190327-phase6-verified, profile=regression, seed=20260401)
+[2026-11-25T19:03:27.916Z] External tools detected: none (Sentinel-only static baseline)
+[2026-11-25T19:03:27.956Z] Evaluating 75 controlled synthetic fixtures (synthetic-v2)...
+[2026-11-25T19:03:28.344Z] Synthetic-v2 complete: TP=39, FP=0, TN=34, FN=0, Unsupported=2 | Precision=100.0% (39/39), Recall=100.0% (39/39), F1=100.0%
+[2026-11-25T19:03:28.344Z] Evaluating 16 independent held-out fixtures (heldout-v1)...
+[2026-11-25T19:03:28.396Z] Heldout-v1 complete: TP=7, FP=1, TN=7, FN=1 | Precision=87.5% (7/8), Recall=87.5% (7/8), F1=87.5%
+[2026-11-25T19:03:28.397Z] [acquire] Reusing verified snapshot for OWASP/NodeGoat@c5cb68a708
+[2026-11-25T19:03:28.398Z] [acquire] Reusing verified snapshot for juice-shop/juice-shop@c9f99228d9
+[2026-11-25T19:03:28.398Z] [acquire] Reusing verified snapshot for digininja/DVWA@502ac150ce
+[2026-11-25T19:03:28.399Z] [discover] Reusing 10 recorded random repositories for seed=20260401
+[2026-11-25T19:03:28.422Z] [scan] Running Sentinel production pipeline on OWASP/NodeGoat@c5cb68a708 (86 analyzable files, 25 skipped)
+[2026-11-25T19:03:28.636Z] [scan] Running Sentinel production pipeline on juice-shop/juice-shop@c9f99228d9 (800 analyzable files, 698 skipped)
+[2026-11-25T19:03:33.490Z] [scan] Completed juice-shop/juice-shop: 95 unique finding(s) in 4774ms (security test artifacts: 120)
+[2026-11-25T19:03:33.517Z] [scan] Running Sentinel production pipeline on digininja/DVWA@502ac150ce (228 analyzable files, 22 skipped)
+[2026-11-25T19:03:33.656Z] [scan] Completed OWASP/NodeGoat: 18 unique finding(s) in 5215ms (security test artifacts: 5)
+[2026-11-25T19:03:33.659Z] [scan] Running Sentinel production pipeline on fastify/aws-lambda-fastify@8297e169ef (20 analyzable files, 6 skipped)
+[2026-11-25T19:03:33.663Z] [scan] Completed digininja/DVWA: 8 unique finding(s) in 116ms (security test artifacts: 4)
+[2026-11-25T19:03:33.670Z] [scan] Running Sentinel production pipeline on nestjs/passport@49063f10c0 (42 analyzable files, 8 skipped)
+[2026-11-25T19:03:33.933Z] [scan] Completed fastify/aws-lambda-fastify: 1 unique finding(s) in 270ms (security test artifacts: 3)
+[2026-11-25T19:03:33.960Z] [scan] Running Sentinel production pipeline on recruit-tech/location-state@14b24337e8 (160 analyzable files, 10 skipped)
+[2026-11-25T19:03:34.390Z] [scan] Completed nestjs/passport: 0 unique finding(s) in 716ms (security test artifacts: 10)
+[2026-11-25T19:03:34.451Z] [scan] Running Sentinel production pipeline on surveyjs/surveyjs-nextjs@895840c0f5 (248 analyzable files, 33 skipped)
+[2026-11-25T19:03:36.304Z] [scan] Completed recruit-tech/location-state: 9 unique finding(s) in 2311ms (security test artifacts: 1)
+[2026-11-25T19:03:36.307Z] [scan] Running Sentinel production pipeline on fadhlaouir/mern-workshop@7655dd9be5 (24 analyzable files, 7 skipped)
+[2026-11-25T19:03:36.338Z] [scan] Completed surveyjs/surveyjs-nextjs: 16 unique finding(s) in 1848ms (security test artifacts: 7)
+[2026-11-25T19:03:36.369Z] [scan] Running Sentinel production pipeline on openviess/PyViCare@5e48411f73 (184 analyzable files, 6 skipped)
+[2026-11-25T19:03:36.400Z] [scan] Completed fadhlaouir/mern-workshop: 3 unique finding(s) in 89ms (security test artifacts: 0)
+[2026-11-25T19:03:36.407Z] [scan] Running Sentinel production pipeline on ankurdotio/testdog@33626c3688 (64 analyzable files, 5 skipped)
+[2026-11-25T19:03:36.908Z] [scan] Completed openviess/PyViCare: 1 unique finding(s) in 509ms (security test artifacts: 4)
+[2026-11-25T19:03:36.980Z] [scan] Running Sentinel production pipeline on tokenfunplus/cove@473519cfd7 (696 analyzable files, 70 skipped)
+[2026-11-25T19:03:39.588Z] [scan] Completed ankurdotio/testdog: 9 unique finding(s) in 3174ms (security test artifacts: 5)
+[2026-11-25T19:03:39.729Z] [scan] Running Sentinel production pipeline on 732124645/qiwu-vue-admin@fb4cf4abbf (800 analyzable files, 1723 skipped)
+[2026-11-25T19:03:40.502Z] [scan] Completed tokenfunplus/cove: 23 unique finding(s) in 3432ms (security test artifacts: 40)
+[2026-11-25T19:03:43.242Z] [scan] Running Sentinel production pipeline on Kayange123/ecommerce-dashboard@4da54907a0 (164 analyzable files, 8 skipped)
+[2026-11-25T19:03:43.714Z] [scan] Completed Kayange123/ecommerce-dashboard: 0 unique finding(s) in 455ms (security test artifacts: 12)
+[2026-11-25T19:03:43.716Z] [scan] Completed 732124645/qiwu-vue-admin: 12 unique finding(s) in 3805ms (security test artifacts: 120)

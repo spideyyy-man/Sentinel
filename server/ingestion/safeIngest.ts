@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {
   INGESTION_LIMITS,
   classifyPathForIngestion,
+  computeIngestionPriority,
   looksLikeBinaryBytes,
   sanitizeRelativePath,
 } from '../../shared/ingestionFilter';
@@ -66,6 +67,7 @@ export async function ingestZipBuffer(
     skippedReasonCounts.set(reason, (skippedReasonCounts.get(reason) || 0) + 1);
   };
 
+  const acceptedEntries: Array<{ entry: JSZip.JSZipObject; normalized: string }> = [];
   const entries = Object.values(zip.files);
   for (const entry of entries) {
     if (entry.dir) continue;
@@ -99,6 +101,25 @@ export async function ingestZipBuffer(
       continue;
     }
 
+    acceptedEntries.push({ entry, normalized: sanitized.normalized });
+  }
+
+  // Strip common single archive root segment when computing priority so root configs & routes rank first
+  const firstSegs = acceptedEntries.map((e) => e.normalized.split('/')[0]);
+  const hasSingleRoot =
+    acceptedEntries.length > 0 &&
+    acceptedEntries.every((e) => e.normalized.includes('/')) &&
+    new Set(firstSegs).size === 1;
+  const rootPrefixLen = hasSingleRoot ? firstSegs[0].length + 1 : 0;
+
+  acceptedEntries.sort((a, b) => {
+    const relA = a.normalized.slice(rootPrefixLen);
+    const relB = b.normalized.slice(rootPrefixLen);
+    const prioDiff = computeIngestionPriority(relA) - computeIngestionPriority(relB);
+    return prioDiff !== 0 ? prioDiff : relA.localeCompare(relB);
+  });
+
+  for (const { entry, normalized } of acceptedEntries) {
     if (files.length >= INGESTION_LIMITS.maxFiles) {
       recordSkip(`Exceeded ${INGESTION_LIMITS.maxFiles} analyzable files limit`);
       continue;
@@ -124,7 +145,7 @@ export async function ingestZipBuffer(
 
     const content = Buffer.from(rawBytes).toString('utf8');
     files.push({
-      path: sanitized.normalized,
+      path: normalized,
       content,
       size: rawBytes.byteLength,
     });

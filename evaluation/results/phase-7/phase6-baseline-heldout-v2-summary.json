@@ -1,0 +1,22 @@
+{
+  "capturedAt": "2026-11-25T19:18:50.199Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.1.0-phase6",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "6b254077ab432a5ce06623d3a4c220aff3609ba3d5dafdf2b59b608ddb0e6b33",
+    "engineFilesHashed": 17
+  },
+  "datasetId": "heldout-v2",
+  "manifestSha256": "4d9d0790f7b8a398607a52c18b706219853828f603e30bea14420fff8dc8b728",
+  "aggregate": {
+    "tp": 10,
+    "fp": 1,
+    "tn": 15,
+    "fn": 6
+  },
+  "precision": 0.9090909090909091,
+  "recall": 0.625,
+  "specificity": 0.9375,
+  "note": "Captured on unmodified Phase 6 engine before Phase 7 development; individual failure IDs intentionally withheld during development to preserve blind evaluation integrity."
+}

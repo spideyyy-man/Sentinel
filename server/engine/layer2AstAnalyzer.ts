@@ -151,11 +151,15 @@ export function runLayer2AstAnalysis(
   codeQualitySignals: CodeQualitySignal[];
   frontendFilesAnalyzed: number;
   backendFilesAnalyzed: number;
+  filesParsedSuccessfully: number;
+  filesParsedUnsuccessfully: number;
 } {
   const detections: RawDetection[] = [];
   const codeQualitySignals: CodeQualitySignal[] = [];
   let frontendFilesAnalyzed = 0;
   let backendFilesAnalyzed = 0;
+  let filesParsedSuccessfully = 0;
+  let filesParsedUnsuccessfully = 0;
   let cqSeq = 1;
 
   const blockHashes = new Map<string, { file: string; line: number }>();
@@ -171,7 +175,11 @@ export function runLayer2AstAnalysis(
     if (!runFrontendChecks && !runBackendChecks) continue;
 
     const ast = parseSourceAst(file.content, file.path);
-    if (!ast) continue;
+    if (!ast) {
+      filesParsedUnsuccessfully++;
+      continue;
+    }
+    filesParsedSuccessfully++;
 
     if (runFrontendChecks) frontendFilesAnalyzed++;
     if (runBackendChecks) backendFilesAnalyzed++;
@@ -514,13 +522,13 @@ export function runLayer2AstAnalysis(
           }
         }
 
-        // 3. Storing authentication tokens in localStorage / sessionStorage
+        // 3. Storing authentication tokens in localStorage / sessionStorage (including window.localStorage)
         if (node.type === 'CallExpression') {
           const callee = node.callee as AstNode | undefined;
           const args = (node.arguments as AstNode[] | undefined) || [];
           if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'setItem' && args.length >= 2) {
             const storageObj = nodeText(file.content, callee.object as AstNode);
-            if (/^(localStorage|sessionStorage)$/.test(storageObj)) {
+            if (/^(?:(?:window|globalThis|self)\.)?(?:localStorage|sessionStorage)$/.test(storageObj)) {
               const combined = (nodeText(file.content, args[0]) + ' ' + nodeText(file.content, args[1])).toLowerCase();
               if (/(token|jwt|auth|session|secret|credential|bearer)/.test(combined)) {
                 addDetection({
@@ -558,6 +566,83 @@ export function runLayer2AstAnalysis(
                     { standard: 'OWASP', id: 'ASVS-3.5', label: 'Token-based Session Management' },
                   ],
                   affectedComponents: ['Frontend Authentication'],
+                });
+              }
+            }
+          }
+
+          // 3b. Cross-origin postMessage listener missing strict event.origin validation
+          if (
+            ((callee?.type === 'MemberExpression' && getMemberName(callee) === 'addEventListener') ||
+              (callee?.type === 'Identifier' && callee.name === 'addEventListener')) &&
+            args.length >= 2 &&
+            getStringValue(args[0]) === 'message'
+          ) {
+            const handlerNode = args[1];
+            if (
+              handlerNode.type === 'ArrowFunctionExpression' ||
+              handlerNode.type === 'FunctionExpression'
+            ) {
+              const handlerText = nodeText(file.content, handlerNode);
+              const firstParam = ((handlerNode.params as AstNode[] | undefined) || [])[0];
+              const eventParamName =
+                firstParam?.type === 'Identifier' && typeof firstParam.name === 'string'
+                  ? firstParam.name
+                  : null;
+              const accessesData = eventParamName
+                ? new RegExp(`\\b${eventParamName}\\.data\\b`).test(handlerText)
+                : /\b(?:event|ev|evt|e|msg)\.data\b/.test(handlerText);
+              const hasOriginCheck = eventParamName
+                ? new RegExp(
+                    `\\b${eventParamName}\\.origin\\s*(?:===|!==|==|!=)|(?:includes|has|indexOf)\\s*\\(\\s*${eventParamName}\\.origin\\s*\\)|new\\s+Set\\b[\\s\\S]{0,80}${eventParamName}\\.origin`,
+                  ).test(handlerText)
+                : /\b(?:event|ev|evt|e|msg)\.origin\s*(?:===|!==|==|!=)|(?:includes|has)\s*\(\s*(?:event|ev|evt|e|msg)\.origin\s*\)/.test(
+                    handlerText,
+                  );
+
+              if (accessesData && !hasOriginCheck) {
+                const touchesDomOrNav = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval|location\.href|localStorage|sessionStorage)\b/.test(
+                  handlerText,
+                );
+                addDetection({
+                  node,
+                  ruleId: 'FE-POSTMESSAGE-ORIGIN',
+                  vulnFamily: 'postmessage-origin',
+                  sinkKey: `postmessage:origin:line:${nodeLine(node)}`,
+                  title: 'Window `postMessage` Listener Processes Messages Without Verifying `event.origin`',
+                  description:
+                    'A browser `message` event listener reads `event.data` without validating `event.origin` against an exact trusted origin or allowlist.',
+                  vulnerabilityCategory: 'Origin Validation Error (postMessage)',
+                  cweId: 'CWE-346',
+                  owaspCategory: 'A01:2021 Broken Access Control',
+                  severity: touchesDomOrNav ? 'High' : 'Medium',
+                  confidence: 'High',
+                  verificationStatus: 'Strong Evidence',
+                  verificationRationale:
+                    'AST inspected `addEventListener("message", ...)` handler: reads `event.data` without an `event.origin` equality or allowlist check.',
+                  line: nodeLine(node),
+                  perspectives: getRulePerspectives('FE-POSTMESSAGE-ORIGIN', { isFrontend: true }),
+                  userFriendlyExplanation:
+                    'Any website on the internet can send messages to your page using `window.postMessage()`. Without checking `event.origin`, malicious sites can inject untrusted commands or HTML into your app.',
+                  technicalExplanation:
+                    'Failure to enforce strict `event.origin === TRUSTED_ORIGIN` (or allowlist membership) permits cross-origin message spoofing, often escalating to DOM XSS or unauthorized state mutation.',
+                  attackScenario:
+                    'An attacker embeds or opens your app in a popup and calls `targetWin.postMessage({ bannerHtml: "<img src=x onerror=...>" }, "*")` to execute code in your origin.',
+                  potentialImpact: 'Cross-origin DOM XSS, unauthorized client state changes, or sensitive data leakage.',
+                  recommendedRemediation:
+                    'Immediately verify `if (event.origin !== "https://trusted.example") return;` at the start of every `message` handler, and validate `event.data` structure before rendering safely.',
+                  remediationExample: {
+                    beforeLabel: 'Origin-validated postMessage listener',
+                    afterCode:
+                      'window.addEventListener("message", (event) => {\n  if (event.origin !== "https://trusted.example") return;\n  element.textContent = String(event.data?.text || "");\n});',
+                  },
+                  verificationMethod:
+                    'Dispatch a synthetic `MessageEvent` from an untrusted origin and verify the listener ignores it.',
+                  references: [
+                    { standard: 'CWE', id: 'CWE-346', label: 'Origin Validation Error' },
+                    { standard: 'OWASP', id: 'A01:2021', label: 'Broken Access Control' },
+                  ],
+                  affectedComponents: ['Browser Cross-Origin Messaging'],
                 });
               }
             }
@@ -763,11 +848,11 @@ export function runLayer2AstAnalysis(
             }
           }
 
-          // 2. Weak JWT verification: jwt.decode()
+          // 2. Weak JWT verification: jwt.decode() / jws.decode()
           if (
             callee?.type === 'MemberExpression' &&
             getMemberName(callee) === 'decode' &&
-            /jwt/i.test(nodeText(file.content, callee.object as AstNode))
+            /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode))
           ) {
             addDetection({
               node,
@@ -814,23 +899,73 @@ export function runLayer2AstAnalysis(
             });
           }
 
-          // 3. Permissive CORS with wildcard + credentials
+          // 2b. JWT verify explicitly allowing the "none" algorithm
+          if (
+            callee?.type === 'MemberExpression' &&
+            getMemberName(callee) === 'verify' &&
+            /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode)) &&
+            args.length >= 3
+          ) {
+            const optsText = nodeText(file.content, args[2]);
+            if (/algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(optsText)) {
+              addDetection({
+                node,
+                ruleId: 'BE-JWT-ALG-NONE',
+                vulnFamily: 'weak-jwt-verification',
+                title: 'JWT Verification Explicitly Permits Unsigned "none" Algorithm',
+                description: '`jwt.verify()` options include `"none"` in `algorithms`, allowing forged unsigned JWTs to pass signature verification.',
+                vulnerabilityCategory: 'Broken Authentication',
+                cweId: 'CWE-347',
+                owaspCategory: 'A07:2021 Identification and Authentication Failures',
+                severity: 'Critical',
+                confidence: 'High',
+                verificationStatus: 'Confirmed',
+                verificationRationale: 'AST confirmed `"none"` inside the `algorithms` array passed to `jwt.verify()`.',
+                line: nodeLine(node),
+                perspectives: getRulePerspectives('BE-JWT-ALG-NONE'),
+                userFriendlyExplanation:
+                  'Allowing the `"none"` algorithm tells your JWT library to accept tokens with no signature at all, letting anyone forge an admin token.',
+                technicalExplanation:
+                  'Permitting `"none"` in `jwt.verify()` bypasses cryptographic signature verification (RFC 7519 unsecured JWS).',
+                attackScenario:
+                  'An attacker sets header `{"alg":"none","typ":"JWT"}`, sets `{"role":"admin"}` in the payload, omits the signature, and gains full access.',
+                potentialImpact: 'Complete authentication bypass and privilege escalation.',
+                recommendedRemediation:
+                  'Remove `"none"` from `algorithms` and restrict verification strictly to an approved signing algorithm such as `["RS256"]` or `["HS256"]`.',
+                verificationMethod: 'Submit an unsigned `alg: "none"` JWT and confirm the endpoint rejects it with HTTP 401.',
+                references: [
+                  { standard: 'CWE', id: 'CWE-347', label: 'Improper Verification of Cryptographic Signature' },
+                  { standard: 'OWASP', id: 'A07:2021', label: 'Identification and Authentication Failures' },
+                ],
+                affectedComponents: ['Authentication Middleware / JWT Verifier'],
+              });
+            }
+          }
+
+          // 3. Permissive CORS with wildcard (`*`) or reflected arbitrary origin (`origin: true`) + credentials
           if (callee?.type === 'Identifier' && callee.name === 'cors' && args.length >= 1) {
             const argText = nodeText(file.content, args[0]);
-            if (/origin\s*:\s*["'`]\*["'`]/.test(argText) && /credentials\s*:\s*true/.test(argText)) {
+            if (/origin\s*:\s*(?:["'`]\*["'`]|true\b)/.test(argText) && /credentials\s*:\s*true\b/.test(argText)) {
+              const isReflectedTrue = /origin\s*:\s*true\b/.test(argText);
               addDetection({
                 node,
                 ruleId: 'BE-CORS-WILDCARD-CREDS',
                 vulnFamily: 'insecure-cors',
-                title: 'Overly Permissive CORS Policy With Wildcard Origin and Credentials',
-                description: 'CORS middleware allows wildcard origin `*` together with `credentials: true`.',
+                title: isReflectedTrue
+                  ? 'Overly Permissive CORS Reflects Arbitrary Origin With Credentials'
+                  : 'Overly Permissive CORS Policy With Wildcard Origin and Credentials',
+                description: isReflectedTrue
+                  ? 'CORS middleware sets `origin: true` together with `credentials: true`, reflecting any attacker `Origin` header with credentialed access.'
+                  : 'CORS middleware allows wildcard origin `*` together with `credentials: true`.',
                 vulnerabilityCategory: 'Security Misconfiguration',
                 cweId: 'CWE-942',
                 owaspCategory: 'A05:2021 Security Misconfiguration',
                 severity: 'High',
                 confidence: 'High',
                 verificationStatus: 'Confirmed',
-                verificationRationale: 'Confirmed directly in `cors({ origin: "*", credentials: true })` configuration.',
+                verificationRationale: isReflectedTrue
+                  ? 'Confirmed directly in `cors({ origin: true, credentials: true })` configuration.'
+                  : 'Confirmed directly in `cors({ origin: "*", credentials: true })` configuration.',
                 line: nodeLine(node),
                 perspectives: [
                   { perspective: 'user', categoryCode: 'UT-05', categoryName: 'Unauthorised User Actions' },
@@ -839,11 +974,11 @@ export function runLayer2AstAnalysis(
                   { perspective: 'business', categoryCode: 'BT-06', categoryName: 'Customer & Commercial Confidentiality' },
                 ],
                 userFriendlyExplanation:
-                  'Allowing every website on the internet (`*`) to make credentialed API calls to your backend weakens browser cross-origin protections.',
+                  'Allowing every website on the internet to make credentialed API calls to your backend breaks browser cross-origin protections.',
                 technicalExplanation:
-                  'Combining wildcard origin policies with credential sharing violates strict origin allowlisting and signals absent cross-origin trust boundaries.',
+                  'Combining wildcard or reflected (`origin: true`) CORS policies with `credentials: true` lets malicious origins read authenticated API responses in victims’ browsers.',
                 attackScenario:
-                  'Malicious websites make cross-origin requests against authenticated endpoints when CORS origins are overly permissive.',
+                  'A malicious webpage issues `fetch("https://api.yourapp.example/profile", { credentials: "include" })` and reads the victim’s private data.',
                 potentialImpact: 'Cross-origin data theft and unauthorized state-changing requests.',
                 recommendedRemediation:
                   'Restrict `origin` to an explicit allowlist of trusted frontend origins loaded from configuration.',
@@ -1392,7 +1527,18 @@ export function runLayer2AstAnalysis(
               /\b(?:mongoose|mongodb|MongoClient|Schema|ObjectId|collection|Model)\b/i.test(file.content) ||
               /(?:User|Account|Order|Product|Session|Document|Model|Collection|Db|db|col)\b/.test(objName);
 
-            if (firstArg && !isCallbackArg && !isConstantLiteralExpr(firstArg) && (memberName !== 'find' || fileHasMongoContext)) {
+            const isSqlOrmWhereQuery =
+              firstArg?.type === 'ObjectExpression' &&
+              ((firstArg.properties as AstNode[] | undefined) || []).some(
+                (p) =>
+                  p.type === 'ObjectProperty' &&
+                  ((p.key as AstNode | undefined)?.name === 'where' ||
+                    getStringValue(p.key as AstNode) === 'where'),
+              ) &&
+              !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(file.content) &&
+              !/\$where\b/.test(nodeText(file.content, firstArg));
+
+            if (firstArg && !isCallbackArg && !isSqlOrmWhereQuery && !isConstantLiteralExpr(firstArg) && (memberName !== 'find' || fileHasMongoContext)) {
               const filterText = nodeText(file.content, firstArg);
 
               // Case 1: $where operator with non-literal expression
@@ -1537,7 +1683,7 @@ export function runLayer2AstAnalysis(
           }
         }
 
-        // 10. Broad SELECT * FROM users
+        // 10. Broad SELECT * FROM users OR unprojected User.find() returned directly in API responses
         if (node.type === 'StringLiteral' || node.type === 'TemplateLiteral') {
           const raw = nodeText(file.content, node);
           if (/SELECT\s+\*\s+FROM\s+users\b/i.test(raw)) {
@@ -1576,6 +1722,56 @@ export function runLayer2AstAnalysis(
             });
           }
         }
+
+        if (node.type === 'CallExpression') {
+          const callee = node.callee as AstNode | undefined;
+          const args = (node.arguments as AstNode[] | undefined) || [];
+          if (
+            callee?.type === 'MemberExpression' &&
+            getMemberName(callee) === 'find' &&
+            /^(?:User|Users|UserModel)$/.test(nodeText(file.content, callee.object as AstNode)) &&
+            (args.length === 0 || (args.length === 1 && nodeText(file.content, args[0]).replace(/\s+/g, '') === '{}'))
+          ) {
+            const parentText = parent ? nodeText(file.content, parent) : '';
+            const hasProjection = /\.select\s*\(|\bprojection\b/.test(parentText);
+            const sendsJsonInFile = /\bres\.json\s*\(/.test(file.content);
+            if (!hasProjection && sendsJsonInFile) {
+              addDetection({
+                node,
+                ruleId: 'BE-EXCESSIVE-USER-DATA',
+                vulnFamily: 'excessive-api-data',
+                title: 'Unprojected `User.find()` Query Risks Exposing Sensitive User Fields',
+                description: '`User.find()` retrieves complete user documents without field projection (`.select(...)`) in a route returning JSON responses.',
+                vulnerabilityCategory: 'Excessive Data Exposure',
+                cweId: 'CWE-213',
+                owaspCategory: 'API3:2023 Broken Object Property Level Authorization',
+                severity: 'Medium',
+                confidence: 'Medium',
+                verificationStatus: 'Needs Review',
+                verificationRationale:
+                  'AST detected `User.find()` without explicit projection or `.select()` in a handler sending `res.json()`. Verify password hashes and private attributes are excluded.',
+                line: nodeLine(node),
+                perspectives: [
+                  { perspective: 'user', categoryCode: 'UT-04', categoryName: 'Privacy & Sensitive Data Exposure' },
+                  { perspective: 'data', categoryCode: 'DT-03', categoryName: 'Excessive API Data Exposure' },
+                  { perspective: 'business', categoryCode: 'BT-06', categoryName: 'Customer & Commercial Confidentiality' },
+                ],
+                userFriendlyExplanation:
+                  'Fetching full user documents without choosing specific safe fields often leaks password hashes, tokens, or private metadata in API responses.',
+                technicalExplanation:
+                  'Unprojected ORM/ODM `.find()` queries return every schema attribute unless explicitly constrained via `.select("id name")` or projection arguments.',
+                attackScenario:
+                  'A caller requests `/directory` and receives full user objects containing `passwordHash`, `resetToken`, and internal role flags.',
+                potentialImpact: 'Exposure of credential hashes and personal user data.',
+                recommendedRemediation:
+                  'Explicitly project safe fields (e.g., `User.find({}, "id displayName")` or `.select("id displayName -password")`) before returning JSON.',
+                verificationMethod: 'Inspect the JSON response and confirm sensitive fields are absent.',
+                references: [{ standard: 'CWE', id: 'CWE-213', label: 'Exposure of Sensitive Information Due to Incompatible Policies' }],
+                affectedComponents: ['Database Query / API Response'],
+              });
+            }
+          }
+        }
       }
     });
   }
@@ -1585,5 +1781,7 @@ export function runLayer2AstAnalysis(
     codeQualitySignals,
     frontendFilesAnalyzed,
     backendFilesAnalyzed,
+    filesParsedSuccessfully,
+    filesParsedUnsuccessfully,
   };
 }

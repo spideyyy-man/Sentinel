@@ -1,0 +1,60 @@
+{
+  "phase": 6,
+  "generatedAt": "2026-11-25T19:06:00.000Z",
+  "runs": {
+    "baselineClean": "20261125-172755-baseline-clean",
+    "stageC": "20261125-175123-after-improvements",
+    "phase6Verified": "20261125-190327-phase6-verified"
+  },
+  "scannerIdentity": {
+    "sentinelVersion": "1.1.0-phase6",
+    "gitAvailable": false,
+    "gitCommit": null,
+    "engineSourceSha256": "bf7ca698c2aa3b5cf2f77d011de821ad951e0b76d2b23fe4035eb141105af146",
+    "engineFilesHashed": 17
+  },
+  "datasets": {
+    "syntheticV1": { "frozen": true, "total": 54, "supported": 52, "excluded": 2, "sha256": "02f243fd3bc7d53ae8268fe0de9f1850819d4c946b577bbc93de894f8158844b" },
+    "syntheticV2": { "frozen": false, "total": 75, "supported": 73, "excluded": 2, "sha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3" },
+    "heldoutV1": { "frozen": true, "total": 16, "supported": 16, "excluded": 0, "sha256": "56f745b0567434946aebb2d3941d3e6d1ec66624a41e764c5bad107533bd1195" },
+    "officialBenchmarksV1": { "frozen": true, "total": 23, "supported": 15, "excluded": 8, "sha256": "eb67411b4823f6214cd4549380dce2bfcadd033b6fbc570a37db056fc4d7abc3" }
+  },
+  "metrics": {
+    "matchedSyntheticV1": {
+      "matchedSupportedCases": 52,
+      "baseline": { "tp": 27, "fp": 0, "tn": 23, "fn": 2, "precision": 1.0, "recall": 0.931, "f1": 0.964 },
+      "stageC": { "tp": 29, "fp": 0, "tn": 23, "fn": 0, "precision": 1.0, "recall": 1.0, "f1": 1.0 },
+      "phase6": { "tp": 29, "fp": 0, "tn": 23, "fn": 0, "precision": 1.0, "recall": 1.0, "f1": 1.0 },
+      "comparison2PreStageCOnExpanded": "UNAVAILABLE (no .git history)"
+    },
+    "syntheticV2": { "tp": 39, "fp": 0, "tn": 34, "fn": 0, "unsupported": 2, "precision": 1.0, "recall": 1.0, "f1": 1.0 },
+    "heldoutV1Blind": { "tp": 7, "fp": 1, "tn": 7, "fn": 1, "precision": 0.875, "recall": 0.875, "f1": 0.875, "specificity": 0.875, "tunedOnHeldout": false },
+    "officialBenchmarks": {
+      "supportedStaticTotal": 15,
+      "baselineTp": 3,
+      "stageCTp": 13,
+      "phase6Tp": 15,
+      "phase6Recall": 1.0,
+      "newlyDetectedInPhase6": ["NG-NOSQLI-01", "NG-IDOR-01"],
+      "regressions": []
+    },
+    "realWorldRepos": {
+      "count": 13,
+      "seed": 20260401,
+      "filesAnalyzed": 3516,
+      "findingsStageC": 187,
+      "findingsPhase6": 195,
+      "durationStageCMs": 25340,
+      "durationPhase6Ms": 26714,
+      "durationDeltaMs": 1374,
+      "overheadPct": 5.42
+    }
+  },
+  "stressBenchmarks": [
+    { "name": "Small (5 modules)", "files": 5, "totalMs": 32, "crossFileEdges": 0, "routes": "0/0", "steps": 10 },
+    { "name": "Medium (50 modules)", "files": 50, "totalMs": 47, "crossFileEdges": 279, "routes": "0/0", "steps": 615 },
+    { "name": "Large (250 modules, 120 routes)", "files": 250, "totalMs": 101, "crossFileEdges": 0, "routes": "120/120", "steps": 979 },
+    { "name": "Deep 12-level import chain", "files": 13, "totalMs": 13, "crossFileEdges": 6, "routes": "0/0", "steps": 43 },
+    { "name": "Circular 20-module ring", "files": 20, "totalMs": 7, "crossFileEdges": 120, "routes": "0/0", "steps": 260 }
+  ]
+}

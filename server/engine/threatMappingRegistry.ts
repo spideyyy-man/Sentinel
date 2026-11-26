@@ -130,7 +130,9 @@ export function getRulePerspectives(
     // ── Layer 2 & 3: Frontend / Browser Execution ──────────────────────────
     case 'FE-DANGEROUS-HTML':
     case 'FE-DOM-XSS':
+    case 'FE-POSTMESSAGE-ORIGIN':
     case 'TAINT-DOM-XSS':
+    case 'TAINT-REFLECTED-XSS':
       return [
         tm('user', 'UT-07'),
         tm('user', 'UT-03'),
@@ -271,6 +273,7 @@ export function getRulePerspectives(
       ];
 
     case 'BE-JWT-DECODE-UNVERIFIED':
+    case 'BE-JWT-ALG-NONE':
     case 'BE-JWT-NONE-ALG':
       return [
         tm('user', 'UT-01'),

@@ -52,39 +52,53 @@ export interface FindingQueryFilters {
 
 export interface StorageReadiness {
   ok: boolean;
-  engine: 'sqlite-wal';
+  engine: 'sqlite-wal' | 'postgresql' | 'unconfigured';
   location: string;
   detail: string;
+  migrationVersion?: string | null;
+}
+
+export interface RateLimitConsumeResult {
+  allowed: boolean;
+  retryAfterSec: number;
+  count: number;
 }
 
 export interface ScanRepository {
-  isReady(): StorageReadiness;
-  getOrCreateWorkspaceByTokenHash(tokenHash: string): string;
-  findWorkspaceByTokenHash(tokenHash: string): string | null;
-  createScan(input: CreateScanRecordInput): PersistedScanRecord;
-  updateScanProgress(scanId: string, stages: ScanStageState[], status?: ScanStatus): void;
-  saveScanResult(scanId: string, result: ScanResult): void;
+  initialize?(): Promise<void>;
+  isReady(): Promise<StorageReadiness>;
+  getOrCreateWorkspaceByTokenHash(tokenHash: string): Promise<string>;
+  findWorkspaceByTokenHash(tokenHash: string): Promise<string | null>;
+  createScan(input: CreateScanRecordInput): Promise<PersistedScanRecord>;
+  updateScanProgress(scanId: string, stages: ScanStageState[], status?: ScanStatus): Promise<void>;
+  saveScanResult(scanId: string, result: ScanResult): Promise<void>;
   saveScanFailure(
     scanId: string,
     status: 'failed' | 'interrupted',
     error: string,
     stages: ScanStageState[],
     partialResult?: ScanResult,
-  ): void;
-  markInFlightScansInterrupted(reason?: string): number;
+  ): Promise<void>;
+  markInFlightScansInterrupted(reason?: string): Promise<number>;
   updateFindingAiEnrichment(
     scanId: string,
     findingId: string,
     aiEnriched: NonNullable<Finding['aiEnriched']>,
-  ): boolean;
-  getScan(scanId: string): PersistedScanRecord | null;
-  listScansByOwner(ownerWorkspaceId: string, limit?: number): ScanSummaryItem[];
-  getScanFindings(scanId: string, filters?: FindingQueryFilters): Finding[];
-  getFinding(scanId: string, findingId: string): Finding | null;
-  getScanCoverage(scanId: string): CoverageSummary | null;
-  deleteScan(scanId: string): boolean;
-  deleteExpiredScans(retentionMs: number, maxStoredScans: number): number;
-  close(): void;
+  ): Promise<boolean>;
+  getScan(scanId: string): Promise<PersistedScanRecord | null>;
+  listScansByOwner(ownerWorkspaceId: string, limit?: number): Promise<ScanSummaryItem[]>;
+  getScanFindings(scanId: string, filters?: FindingQueryFilters): Promise<Finding[]>;
+  getFinding(scanId: string, findingId: string): Promise<Finding | null>;
+  getScanCoverage(scanId: string): Promise<CoverageSummary | null>;
+  countActiveScans(ownerWorkspaceId?: string): Promise<number>;
+  deleteScan(scanId: string): Promise<boolean>;
+  deleteExpiredScans(retentionMs: number, maxStoredScans: number): Promise<number>;
+  consumeRateLimitBucket?(
+    bucketKey: string,
+    windowMs: number,
+    maxRequests: number,
+  ): Promise<RateLimitConsumeResult>;
+  close(): Promise<void>;
 }
 
 interface ScanRow {
@@ -111,12 +125,35 @@ interface ScanRow {
   ai_available: number;
 }
 
-function safeJsonParse<T>(raw: string | null | undefined): T | undefined {
+export function safeJsonParse<T>(raw: string | null | undefined): T | undefined {
   if (!raw) return undefined;
   try {
     return JSON.parse(raw) as T;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Performs a WAL-safe, consistent SQLite online backup using SQLite's VACUUM INTO command.
+ * Never copies raw .sqlite/.wal files while writes are active.
+ */
+export function backupSqliteDatabase(sourceDbPath: string, destinationPath: string): void {
+  const resolvedSource = path.resolve(sourceDbPath);
+  const resolvedDest = path.resolve(destinationPath);
+  if (resolvedSource === resolvedDest) {
+    throw new Error('Backup destination path must differ from the source SQLite database path.');
+  }
+  fs.mkdirSync(path.dirname(resolvedDest), { recursive: true });
+  if (fs.existsSync(resolvedDest)) {
+    fs.unlinkSync(resolvedDest);
+  }
+  const db = new DatabaseSync(resolvedSource, { readOnly: true });
+  try {
+    const escapedDest = resolvedDest.replace(/'/g, "''");
+    db.exec(`VACUUM INTO '${escapedDest}'`);
+  } finally {
+    db.close();
   }
 }
 
@@ -131,10 +168,14 @@ export class SqliteScanRepository implements ScanRepository {
       fs.mkdirSync(path.dirname(path.resolve(this.dbPath)), { recursive: true });
     }
     this.db = new DatabaseSync(this.dbPath);
-    this.initialize();
+    this.initSchema();
   }
 
-  private initialize(): void {
+  async initialize(): Promise<void> {
+    // Schema already initialized synchronously in constructor
+  }
+
+  private initSchema(): void {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
@@ -220,13 +261,14 @@ export class SqliteScanRepository implements ScanRepository {
     }
   }
 
-  isReady(): StorageReadiness {
+  async isReady(): Promise<StorageReadiness> {
     if (this.closed) {
       return {
         ok: false,
         engine: 'sqlite-wal',
         location: this.dbPath === ':memory:' ? 'in-memory' : 'local-sqlite',
         detail: 'SQLite storage connection is closed.',
+        migrationVersion: '001',
       };
     }
     try {
@@ -239,6 +281,7 @@ export class SqliteScanRepository implements ScanRepository {
           this.dbPath === ':memory:'
             ? 'In-memory SQLite test database ready.'
             : 'Single-instance SQLite WAL storage ready (local disk; not shared across multi-instance deployments).',
+        migrationVersion: '001',
       };
     } catch (err) {
       return {
@@ -246,11 +289,12 @@ export class SqliteScanRepository implements ScanRepository {
         engine: 'sqlite-wal',
         location: this.dbPath === ':memory:' ? 'in-memory' : 'local-sqlite',
         detail: err instanceof Error ? err.message : 'SQLite readiness probe failed.',
+        migrationVersion: '001',
       };
     }
   }
 
-  getOrCreateWorkspaceByTokenHash(tokenHash: string): string {
+  async getOrCreateWorkspaceByTokenHash(tokenHash: string): Promise<string> {
     const now = new Date().toISOString();
     const existing = this.db
       .prepare('SELECT workspace_id FROM workspace_sessions WHERE token_hash = ?')
@@ -272,7 +316,7 @@ export class SqliteScanRepository implements ScanRepository {
     return workspaceId;
   }
 
-  findWorkspaceByTokenHash(tokenHash: string): string | null {
+  async findWorkspaceByTokenHash(tokenHash: string): Promise<string | null> {
     const existing = this.db
       .prepare('SELECT workspace_id FROM workspace_sessions WHERE token_hash = ?')
       .get(tokenHash) as { workspace_id?: string } | undefined;
@@ -283,7 +327,7 @@ export class SqliteScanRepository implements ScanRepository {
     return existing.workspace_id;
   }
 
-  createScan(input: CreateScanRecordInput): PersistedScanRecord {
+  async createScan(input: CreateScanRecordInput): Promise<PersistedScanRecord> {
     const now = new Date().toISOString();
     this.db
       .prepare(
@@ -316,7 +360,11 @@ export class SqliteScanRepository implements ScanRepository {
     };
   }
 
-  updateScanProgress(scanId: string, stages: ScanStageState[], status?: ScanStatus): void {
+  async updateScanProgress(
+    scanId: string,
+    stages: ScanStageState[],
+    status?: ScanStatus,
+  ): Promise<void> {
     const now = new Date().toISOString();
     if (status) {
       this.db
@@ -329,7 +377,7 @@ export class SqliteScanRepository implements ScanRepository {
     }
   }
 
-  saveScanResult(scanId: string, result: ScanResult): void {
+  async saveScanResult(scanId: string, result: ScanResult): Promise<void> {
     const now = new Date().toISOString();
     const reportMeta = {
       schemaVersion: 'sentinel-report-v1',
@@ -426,15 +474,15 @@ export class SqliteScanRepository implements ScanRepository {
     });
   }
 
-  saveScanFailure(
+  async saveScanFailure(
     scanId: string,
     status: 'failed' | 'interrupted',
     error: string,
     stages: ScanStageState[],
     partialResult?: ScanResult,
-  ): void {
+  ): Promise<void> {
     if (partialResult) {
-      this.saveScanResult(scanId, {
+      await this.saveScanResult(scanId, {
         ...partialResult,
         status,
         error,
@@ -456,9 +504,9 @@ export class SqliteScanRepository implements ScanRepository {
       .run(status, error, JSON.stringify(stages), now, scanId);
   }
 
-  markInFlightScansInterrupted(
+  async markInFlightScansInterrupted(
     reason = 'Analysis was interrupted by a server restart before completion. Please start a new scan.',
-  ): number {
+  ): Promise<number> {
     const now = new Date().toISOString();
     const rows = this.db
       .prepare(`SELECT scan_id, stages_json FROM scans WHERE status = 'running'`)
@@ -483,11 +531,11 @@ export class SqliteScanRepository implements ScanRepository {
     });
   }
 
-  updateFindingAiEnrichment(
+  async updateFindingAiEnrichment(
     scanId: string,
     findingId: string,
     aiEnriched: NonNullable<Finding['aiEnriched']>,
-  ): boolean {
+  ): Promise<boolean> {
     const row = this.db
       .prepare('SELECT finding_json FROM scan_findings WHERE scan_id = ? AND finding_id = ?')
       .get(scanId, findingId) as { finding_json?: string } | undefined;
@@ -506,6 +554,35 @@ export class SqliteScanRepository implements ScanRepository {
     return true;
   }
 
+  private getScanFindingsSync(scanId: string, filters?: FindingQueryFilters): Finding[] {
+    const where: string[] = ['f.scan_id = ?'];
+    const params: (string | number)[] = [scanId];
+    let join = '';
+
+    if (filters?.perspective) {
+      join =
+        'INNER JOIN (SELECT DISTINCT scan_id, finding_id FROM scan_finding_perspectives WHERE scan_id = ? AND perspective_id = ?) p ON p.scan_id = f.scan_id AND p.finding_id = f.finding_id';
+      params.unshift(scanId, filters.perspective);
+    }
+    if (filters?.severity) {
+      where.push('f.severity = ?');
+      params.push(filters.severity);
+    }
+    if (filters?.verificationStatus) {
+      where.push('f.verification_status = ?');
+      params.push(filters.verificationStatus);
+    }
+
+    const sql = `SELECT f.finding_json FROM scan_findings f ${join} WHERE ${where.join(' AND ')} ORDER BY f.sort_order ASC`;
+    const rows = this.db.prepare(sql).all(...params) as { finding_json: string }[];
+    const findings: Finding[] = [];
+    for (const row of rows) {
+      const parsed = safeJsonParse<Finding>(row.finding_json);
+      if (parsed) findings.push(parsed);
+    }
+    return findings;
+  }
+
   private hydrateResult(row: ScanRow): ScanResult | undefined {
     const project = safeJsonParse<ProjectIntelligence>(row.project_json);
     const coverage = safeJsonParse<CoverageSummary>(row.coverage_json);
@@ -521,7 +598,7 @@ export class SqliteScanRepository implements ScanRepository {
       return undefined;
     }
 
-    const findings = this.getScanFindings(row.scan_id);
+    const findings = this.getScanFindingsSync(row.scan_id);
     const stages = safeJsonParse<ScanStageState[]>(row.stages_json) || [];
     const codeQualitySignals = safeJsonParse<CodeQualitySignal[]>(row.code_quality_json) || [];
     const limitations = safeJsonParse<string[]>(row.limitations_json) || [];
@@ -552,7 +629,7 @@ export class SqliteScanRepository implements ScanRepository {
     };
   }
 
-  getScan(scanId: string): PersistedScanRecord | null {
+  async getScan(scanId: string): Promise<PersistedScanRecord | null> {
     const row = this.db
       .prepare('SELECT * FROM scans WHERE scan_id = ?')
       .get(scanId) as ScanRow | undefined;
@@ -578,7 +655,7 @@ export class SqliteScanRepository implements ScanRepository {
     };
   }
 
-  listScansByOwner(ownerWorkspaceId: string, limit = 15): ScanSummaryItem[] {
+  async listScansByOwner(ownerWorkspaceId: string, limit = 15): Promise<ScanSummaryItem[]> {
     const rows = this.db
       .prepare(
         `SELECT scan_id, project_name, source_type, mode, status, created_at, completed_at, severity_totals_json, report_meta_json
@@ -624,36 +701,11 @@ export class SqliteScanRepository implements ScanRepository {
     });
   }
 
-  getScanFindings(scanId: string, filters?: FindingQueryFilters): Finding[] {
-    const where: string[] = ['f.scan_id = ?'];
-    const params: (string | number)[] = [scanId];
-    let join = '';
-
-    if (filters?.perspective) {
-      join =
-        'INNER JOIN (SELECT DISTINCT scan_id, finding_id FROM scan_finding_perspectives WHERE scan_id = ? AND perspective_id = ?) p ON p.scan_id = f.scan_id AND p.finding_id = f.finding_id';
-      params.unshift(scanId, filters.perspective);
-    }
-    if (filters?.severity) {
-      where.push('f.severity = ?');
-      params.push(filters.severity);
-    }
-    if (filters?.verificationStatus) {
-      where.push('f.verification_status = ?');
-      params.push(filters.verificationStatus);
-    }
-
-    const sql = `SELECT f.finding_json FROM scan_findings f ${join} WHERE ${where.join(' AND ')} ORDER BY f.sort_order ASC`;
-    const rows = this.db.prepare(sql).all(...params) as { finding_json: string }[];
-    const findings: Finding[] = [];
-    for (const row of rows) {
-      const parsed = safeJsonParse<Finding>(row.finding_json);
-      if (parsed) findings.push(parsed);
-    }
-    return findings;
+  async getScanFindings(scanId: string, filters?: FindingQueryFilters): Promise<Finding[]> {
+    return this.getScanFindingsSync(scanId, filters);
   }
 
-  getFinding(scanId: string, findingId: string): Finding | null {
+  async getFinding(scanId: string, findingId: string): Promise<Finding | null> {
     const row = this.db
       .prepare('SELECT finding_json FROM scan_findings WHERE scan_id = ? AND finding_id = ?')
       .get(scanId, findingId) as { finding_json?: string } | undefined;
@@ -661,7 +713,7 @@ export class SqliteScanRepository implements ScanRepository {
     return safeJsonParse<Finding>(row.finding_json) || null;
   }
 
-  getScanCoverage(scanId: string): CoverageSummary | null {
+  async getScanCoverage(scanId: string): Promise<CoverageSummary | null> {
     const row = this.db
       .prepare('SELECT coverage_json FROM scans WHERE scan_id = ?')
       .get(scanId) as { coverage_json?: string | null } | undefined;
@@ -669,12 +721,25 @@ export class SqliteScanRepository implements ScanRepository {
     return safeJsonParse<CoverageSummary>(row.coverage_json) || null;
   }
 
-  deleteScan(scanId: string): boolean {
+  async countActiveScans(ownerWorkspaceId?: string): Promise<number> {
+    if (ownerWorkspaceId) {
+      const row = this.db
+        .prepare(`SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running' AND owner_workspace_id = ?`)
+        .get(ownerWorkspaceId) as { cnt?: number } | undefined;
+      return row?.cnt ?? 0;
+    }
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running'`)
+      .get() as { cnt?: number } | undefined;
+    return row?.cnt ?? 0;
+  }
+
+  async deleteScan(scanId: string): Promise<boolean> {
     const res = this.db.prepare('DELETE FROM scans WHERE scan_id = ?').run(scanId);
     return Number(res.changes) > 0;
   }
 
-  deleteExpiredScans(retentionMs: number, maxStoredScans: number): number {
+  async deleteExpiredScans(retentionMs: number, maxStoredScans: number): Promise<number> {
     const cutoffIso = new Date(Date.now() - Math.max(0, retentionMs)).toISOString();
     return this.runInTransaction(() => {
       // Never delete actively running scans
@@ -704,7 +769,7 @@ export class SqliteScanRepository implements ScanRepository {
     });
   }
 
-  close(): void {
+  async close(): Promise<void> {
     if (!this.closed) {
       this.closed = true;
       this.db.close();

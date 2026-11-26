@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { ALL_PERSPECTIVES, THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type {
+  AnalysisCompleteness,
   ClassificationCoverageEntry,
   CoverageSummary,
   EngineExecutionRecord,
@@ -10,6 +11,8 @@ import type {
   ScanStageId,
   ScanStageState,
 } from '../../shared/types';
+import { logger } from '../observability/logger';
+import { sentinelMetrics } from '../observability/metrics';
 import { runAppSecurityContextAnalysis } from './appSecurityContext';
 import { isGeminiConfigured } from './geminiExplainer';
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
@@ -22,6 +25,7 @@ import {
   computeVerificationTotals,
   correlateFindings,
 } from './layer5Correlator';
+import { runOptionalNativeScanners } from './nativeScanners';
 import { analyzeProjectStructure } from './projectUnderstanding';
 import {
   SqliteScanRepository,
@@ -35,6 +39,12 @@ export interface ScanProgressUpdate {
   status?: PersistedScanRecord['status'];
   stages: ScanStageState[];
   result?: ScanResult;
+  error?: string;
+}
+
+export interface ConcurrencyCheckResult {
+  allowed: boolean;
+  scope?: 'workspace' | 'global';
   error?: string;
 }
 
@@ -158,7 +168,18 @@ export async function runScanPipeline(
     );
   }
 
-  const layer2CombinedDetections = [...astResult.detections, ...appCtxResult.detections];
+  const provenSanitizedDomSinkSet = new Set(taintResult.provenSanitizedDomSinks);
+  const filteredAstDetections = astResult.detections.filter((det) => {
+    if (
+      (det.ruleId === 'FE-XSS-DANGEROUS-HTML' || det.ruleId === 'FE-DOM-XSS') &&
+      provenSanitizedDomSinkSet.has(`${det.file}:${det.line}`)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const layer2CombinedDetections = [...filteredAstDetections, ...appCtxResult.detections];
   const layer2FilesAnalyzed = astResult.frontendFilesAnalyzed + astResult.backendFilesAnalyzed;
 
   engines.push({
@@ -171,23 +192,30 @@ export async function runScanPipeline(
     durationMs: astDuration,
     notes:
       layer2FilesAnalyzed > 0 || appCtxResult.filesAnalyzed > 0
-        ? `Executed deterministic AST and application-context rules (NoSQL, deserialization, dynamic execution, DOM XSS, CSRF, security headers, auth/JWT/CORS) for ${mode} mode.`
+        ? `Executed deterministic AST and application-context rules (NoSQL, deserialization, dynamic execution, DOM XSS, postMessage, CSRF, security headers, auth/JWT/CORS) for ${mode} mode.`
         : 'No JS/TS files matched the selected scan scope.',
   });
 
+  const crossFileSummary = `${taintResult.metrics.modulesParsed} module(s) indexed, ${taintResult.metrics.crossFileCallEdgesTraversed} cross-file call edge(s) traced, ${taintResult.metrics.expressRoutesResolved}/${taintResult.metrics.expressRoutesIndexed} Express route(s) resolved`;
+
   engines.push({
     id: 'layer3-taint',
-    name: 'Bounded Inter-Procedural Source-to-Sink Engine',
+    name: 'Bounded Cross-File Source-to-Sink & AuthZ Engine',
     layer: 'Layer 3 — Data-Flow Tracing',
-    status: taintResult.filesAnalyzed > 0 ? 'executed' : 'skipped',
+    status:
+      taintResult.filesAnalyzed === 0
+        ? 'skipped'
+        : taintResult.metrics.budgetExhaustedReasons.length > 0
+          ? 'partial'
+          : 'executed',
     filesAnalyzed: taintResult.filesAnalyzed,
     findingsProduced: taintResult.detections.length,
     durationMs: taintDuration,
     notes:
-      'Traces untrusted HTTP and DOM sources through assignments, object properties, destructuring, and statically resolvable local function/module calls (max depth 4) with context-sensitive sanitizers into SQL, NoSQL, shell, dynamic execution, deserialization, filesystem, SSRF, DOM XSS, and redirect sinks. Dynamic dispatch and third-party packages are not traced.',
+      `Cross-file bounded static taint & Express route authorization analysis (${crossFileSummary}; max depth ${taintResult.metrics.budgetExhaustedReasons.length > 0 ? 'capped' : '6'}). Supports ESM/CJS imports, re-exports, tsconfig path aliases, constructor/class instances, and Express middleware chains. Dynamic dispatch and third-party packages are not traced.`,
   });
 
-  // Stage 6: Config, Secrets & Dependencies
+  // Stage 6: Config, Secrets, Dependencies & Optional Native CLI Scanners
   await emitStage('dependency_config', 'running', 'Inspecting secrets, container config, and OSV dependency advisories');
   const tL1Start = Date.now();
   const layer1 = runLayer1ConfigAndSecrets(ingestion.files, mode);
@@ -196,6 +224,8 @@ export async function runScanPipeline(
   const tL4Start = Date.now();
   const layer4 = await runLayer4Dependencies(ingestion.files, mode, options?.osvOptions);
   const l4Duration = Date.now() - tL4Start;
+
+  const nativeScanners = await runOptionalNativeScanners(ingestion.files);
 
   engines.push({
     id: 'layer1-secrets-config',
@@ -219,18 +249,7 @@ export async function runScanPipeline(
     notes: layer4.osvNote,
   });
 
-  // Honest disclosure of unavailable external binaries in this container runtime
-  engines.push({
-    id: 'external-semgrep-gitleaks',
-    name: 'External Semgrep / Gitleaks CLI Binaries',
-    layer: 'Layer 4 — External CLI Tools',
-    status: 'unavailable',
-    filesAnalyzed: 0,
-    findingsProduced: 0,
-    durationMs: 0,
-    notes:
-      'Semgrep and Gitleaks native binaries are not installed in this runtime environment. Sentinel executed its built-in @babel/parser TypeScript/JSX AST engine, intra-procedural taint tracker, and deterministic secret rules instead.',
-  });
+  engines.push(nativeScanners.engineRecord);
 
   await emitStage(
     'dependency_config',
@@ -247,6 +266,7 @@ export async function runScanPipeline(
     ...layer2CombinedDetections,
     ...taintResult.detections,
     ...layer4.detections,
+    ...nativeScanners.detections,
   ];
   const uniqueFindings = correlateFindings(allRaw);
   const severityTotals = computeSeverityTotals(uniqueFindings);
@@ -266,9 +286,11 @@ export async function runScanPipeline(
   limitations.push(
     'Static analysis only: Sentinel never executes uploaded project code, install scripts, or dynamic exploit probes against your app.',
   );
-  limitations.push(
-    'External CLI scanners (Semgrep, Gitleaks) are unavailable in this runtime; detection relies on Sentinel’s @babel/parser TypeScript/JSX AST engine, bounded inter-procedural source-to-sink tracer (max call depth 4), and deterministic rules.',
-  );
+  if (nativeScanners.engineRecord.status !== 'executed') {
+    limitations.push(
+      'External CLI scanners (Semgrep, Gitleaks) are unavailable in this runtime; detection relies on Sentinel’s @babel/parser TypeScript/JSX AST engine, bounded inter-procedural source-to-sink tracer (max call depth 4), and deterministic rules.',
+    );
+  }
   if (layer4.osvStatus === 'partial' || layer4.osvStatus === 'failed') {
     limitations.push(layer4.osvNote);
   }
@@ -280,6 +302,9 @@ export async function runScanPipeline(
   limitations.push(
     'Infrastructure, Data, and Supply Chain perspectives reflect V1 static file-based checks only; live cloud IAM, reverse-proxy/CDN headers outside scanned files, network firewalls, and runtime database controls are not tested.',
   );
+  if (taintResult.limitations.length > 0) {
+    limitations.push(...taintResult.limitations);
+  }
   if (project.unsupportedEcosystemWarnings.length > 0) {
     limitations.push(...project.unsupportedEcosystemWarnings);
   }
@@ -287,7 +312,7 @@ export async function runScanPipeline(
   const testedAreas: string[] = [];
   const untestedOrLimitedAreas: string[] = [
     'Dynamic runtime exploit verification (DAST)',
-    'Whole-program taint across dynamic dispatch, higher-order callbacks, or third-party node_modules (bounded static depth 4 only)',
+    'Whole-program taint across dynamic dispatch, higher-order callbacks, or third-party node_modules (bounded cross-file static depth 6 only)',
     'Live cloud infrastructure, external CDN/reverse-proxy headers, IAM, and TLS handshakes',
   ];
 
@@ -352,7 +377,6 @@ export async function runScanPipeline(
     if (summary.coverageStatus === 'Skipped for Mode' || summary.coverageStatus === 'Not Tested') {
       activeInMode = 0;
     } else if (mode === 'frontend' && pId === 'infrastructure') {
-      // Only client transport / committed env checks run in frontend mode (1 of 2 implemented infra categories)
       activeInMode = Math.min(implementedCats, 1);
     }
     executedChecks += activeInMode;
@@ -371,6 +395,83 @@ export async function runScanPipeline(
   const triggeredChecks = Math.min(executedChecks, triggeredCategoryCodes.size);
   const passedChecks = Math.max(0, executedChecks - triggeredChecks);
   const notTestedChecks = Math.max(0, applicableChecks - executedChecks);
+
+  // Part 8: Structured Analysis Completeness Report
+  const filesParsedSuccessfully = Math.max(
+    astResult.filesParsedSuccessfully,
+    taintResult.metrics.modulesParsed,
+  );
+  const filesParsedUnsuccessfully = Math.max(
+    astResult.filesParsedUnsuccessfully,
+    taintResult.metrics.modulesParseFailed,
+  );
+  const filesPartiallyAnalyzed =
+    filesParsedUnsuccessfully +
+    (taintResult.metrics.budgetExhaustedReasons.length > 0
+      ? Math.max(0, taintResult.metrics.modulesParsed - taintResult.filesAnalyzed)
+      : 0);
+  const filesFullyAnalyzed = Math.max(0, ingestion.files.length - filesPartiallyAnalyzed - unsupportedFiles);
+
+  const rulesUnavailable: string[] = [];
+  for (const eng of engines) {
+    if (eng.status === 'unavailable' || eng.status === 'failed') {
+      rulesUnavailable.push(`${eng.name} (${eng.status})`);
+    } else if (eng.status === 'partial') {
+      rulesUnavailable.push(`${eng.name} (partial)`);
+    }
+  }
+
+  const unsupportedCategories: string[] = [];
+  for (const pId of ALL_PERSPECTIVES) {
+    const def = THREAT_PERSPECTIVES[pId];
+    for (const sub of def.subcategories) {
+      if (!sub.v1Implemented) {
+        unsupportedCategories.push(`${def.shortName}:${sub.code} (${sub.name})`);
+      }
+    }
+  }
+  for (const lang of project.languages) {
+    if (lang.supported === 'unsupported') {
+      unsupportedCategories.push(`Language:${lang.name} (${lang.fileCount} file(s), static AST unsupported)`);
+    }
+  }
+
+  const completenessReasons: string[] = [
+    'static-analysis-only (no runtime/DAST or live infrastructure verification)',
+  ];
+  if (filesParsedUnsuccessfully > 0) {
+    completenessReasons.push(`${filesParsedUnsuccessfully} file(s) failed JS/TS AST parsing`);
+  }
+  if (taintResult.metrics.unresolvedLocalImports > 0) {
+    completenessReasons.push(`${taintResult.metrics.unresolvedLocalImports} local/aliased import(s) unresolved`);
+  }
+  if (taintResult.metrics.flowsSkippedDueToBudgets > 0 || taintResult.metrics.budgetExhaustedReasons.length > 0) {
+    completenessReasons.push(`${taintResult.metrics.flowsSkippedDueToBudgets} flow(s) skipped due to cross-file analysis budgets`);
+  }
+  if (unsupportedFiles > 0) {
+    completenessReasons.push(`${unsupportedFiles} file(s) in unsupported language ecosystems`);
+  }
+  if (rulesUnavailable.length > 0) {
+    completenessReasons.push(`partial/unavailable engines: ${rulesUnavailable.join(', ')}`);
+  }
+
+  const analysisCompleteness: AnalysisCompleteness = {
+    filesDiscovered: ingestion.totalFilesSeen,
+    filesFiltered: ingestion.skippedFiles,
+    filesParsedSuccessfully,
+    filesParsedUnsuccessfully,
+    filesFullyAnalyzed,
+    filesPartiallyAnalyzed,
+    modulesResolved: taintResult.metrics.resolvedLocalImports,
+    modulesUnresolved: taintResult.metrics.unresolvedLocalImports,
+    functionsAnalyzed: Math.max(taintResult.metrics.functionsAnalyzed, taintResult.metrics.functionsIndexed),
+    crossFileFlowsFollowed: taintResult.metrics.crossFileCallEdgesTraversed,
+    flowsSkippedDueToBudgets: taintResult.metrics.flowsSkippedDueToBudgets,
+    rulesUnavailable,
+    unsupportedCategories,
+    isCompleteAudit: false,
+    completenessStatement: `Incomplete security audit (static scope): analyzed ${filesFullyAnalyzed}/${ingestion.files.length} ingested file(s) (${filesParsedSuccessfully} JS/TS parsed, ${filesParsedUnsuccessfully} parse failures, ${taintResult.metrics.resolvedLocalImports} local imports resolved, ${taintResult.metrics.unresolvedLocalImports} unresolved, ${taintResult.metrics.crossFileCallEdgesTraversed} cross-file flows followed, ${taintResult.metrics.flowsSkippedDueToBudgets} skipped due to budgets). Factors limiting completeness: ${completenessReasons.join('; ')}.`,
+  };
 
   const coverage: CoverageSummary = {
     mode,
@@ -407,6 +508,7 @@ export async function runScanPipeline(
       denominatorLabel: `${executedChecks} of ${applicableChecks} taxonomy categories evaluated in ${mode === 'fullstack' ? 'Full Stack' : mode} mode (V1 static scope)`,
     },
     classificationCoverage,
+    analysisCompleteness,
   };
 
   // Honest overall scan status: any unavailable/partial/failed engine or unsupported ecosystem marks scan as 'partial'
@@ -448,6 +550,8 @@ export interface ScanSessionManagerOptions {
   retentionMs?: number;
   maxStoredScans?: number;
   scanTimeoutMs?: number;
+  maxActiveScansPerWorkspace?: number;
+  maxGlobalActiveScans?: number;
   fastMode?: boolean;
   osvOptions?: OsvQueryOptions;
 }
@@ -456,12 +560,16 @@ export class ScanSessionManager {
   readonly repository: ScanRepository;
   private readonly listeners = new Map<string, Set<(update: ScanProgressUpdate) => void>>();
   private readonly activeScanIds = new Set<string>();
+  private readonly activeScansByWorkspace = new Map<string, Set<string>>();
   private readonly retentionMs: number;
   private readonly maxStoredScans: number;
   private readonly scanTimeoutMs: number;
+  private readonly maxActiveScansPerWorkspace: number;
+  private readonly maxGlobalActiveScans: number;
   private readonly fastMode: boolean;
   private readonly osvOptions?: OsvQueryOptions;
   private cleanupTimer: NodeJS.Timeout | null = null;
+  private initPromise: Promise<void> | null = null;
 
   constructor(repository: ScanRepository, options?: ScanSessionManagerOptions) {
     this.repository = repository;
@@ -471,25 +579,101 @@ export class ScanSessionManager {
       options?.maxStoredScans ?? (Number(process.env.SENTINEL_MAX_STORED_SCANS) || 200);
     this.scanTimeoutMs =
       options?.scanTimeoutMs ?? (Number(process.env.SENTINEL_SCAN_TIMEOUT_MS) || 120_000);
+    this.maxActiveScansPerWorkspace =
+      options?.maxActiveScansPerWorkspace ??
+      (Number(process.env.SENTINEL_MAX_ACTIVE_SCANS_PER_WORKSPACE) || 2);
+    this.maxGlobalActiveScans =
+      options?.maxGlobalActiveScans ?? (Number(process.env.SENTINEL_MAX_GLOBAL_ACTIVE_SCANS) || 6);
     this.fastMode = options?.fastMode ?? false;
     this.osvOptions = options?.osvOptions;
 
-    // On boot, mark any previously in-flight scans as interrupted (never silently completed)
-    this.repository.markInFlightScansInterrupted();
-    this.runRetentionCleanup();
-
     this.cleanupTimer = setInterval(() => {
-      this.runRetentionCleanup();
+      void this.runRetentionCleanup();
     }, 15 * 60 * 1000);
     this.cleanupTimer.unref();
   }
 
-  runRetentionCleanup(): number {
+  async initialize(): Promise<void> {
+    if (!this.initPromise) {
+      this.initPromise = (async () => {
+        try {
+          const interrupted = await this.repository.markInFlightScansInterrupted();
+          if (interrupted > 0) {
+            sentinelMetrics.recordInterruptedRecovery(interrupted);
+            logger.warn('recovered_interrupted_scans', { count: interrupted });
+          }
+        } catch (err) {
+          logger.warn('startup_interrupted_scan_recovery_skipped', {
+            error: err instanceof Error ? err.message : 'storage unavailable',
+          });
+        }
+        await this.runRetentionCleanup();
+      })();
+    }
+    return this.initPromise;
+  }
+
+  async runRetentionCleanup(): Promise<number> {
     try {
-      return this.repository.deleteExpiredScans(this.retentionMs, this.maxStoredScans);
+      return await this.repository.deleteExpiredScans(this.retentionMs, this.maxStoredScans);
     } catch {
       return 0;
     }
+  }
+
+  private trackActiveScan(scanId: string, ownerWorkspaceId: string): void {
+    this.activeScanIds.add(scanId);
+    let set = this.activeScansByWorkspace.get(ownerWorkspaceId);
+    if (!set) {
+      set = new Set();
+      this.activeScansByWorkspace.set(ownerWorkspaceId, set);
+    }
+    set.add(scanId);
+  }
+
+  private untrackActiveScan(scanId: string, ownerWorkspaceId: string): void {
+    this.activeScanIds.delete(scanId);
+    const set = this.activeScansByWorkspace.get(ownerWorkspaceId);
+    if (set) {
+      set.delete(scanId);
+      if (set.size === 0) {
+        this.activeScansByWorkspace.delete(ownerWorkspaceId);
+      }
+    }
+  }
+
+  async checkConcurrencyAllowance(ownerWorkspaceId: string): Promise<ConcurrencyCheckResult> {
+    const localWorkspaceActive = this.activeScansByWorkspace.get(ownerWorkspaceId)?.size ?? 0;
+    if (localWorkspaceActive >= this.maxActiveScansPerWorkspace) {
+      return {
+        allowed: false,
+        scope: 'workspace',
+        error: `Workspace already has ${localWorkspaceActive} active analysis session(s) running (limit: ${this.maxActiveScansPerWorkspace}). Wait for an active scan to finish before starting another.`,
+      };
+    }
+
+    if (this.activeScanIds.size >= this.maxGlobalActiveScans) {
+      return {
+        allowed: false,
+        scope: 'global',
+        error: `Sentinel analysis capacity is temporarily full (${this.maxGlobalActiveScans} concurrent scans active). Please retry shortly.`,
+      };
+    }
+
+    try {
+      const persistedWorkspaceActive = await this.repository.countActiveScans(ownerWorkspaceId);
+      if (persistedWorkspaceActive >= this.maxActiveScansPerWorkspace) {
+        return {
+          allowed: false,
+          scope: 'workspace',
+          error: `Workspace already has ${persistedWorkspaceActive} active analysis session(s) running (limit: ${this.maxActiveScansPerWorkspace}).`,
+        };
+      }
+    } catch {
+      // Rely on local active tracking if DB count transiently fails
+    }
+
+    return { allowed: true };
   }
 
   private broadcast(scanId: string, update: ScanProgressUpdate): void {
@@ -504,17 +688,17 @@ export class ScanSessionManager {
     }
   }
 
-  startAsyncScanSession(
+  async startAsyncScanSession(
     ingestion: IngestionResult,
     mode: ScanMode,
     ownerWorkspaceId: string,
     overrideOptions?: { fastMode?: boolean; osvOptions?: OsvQueryOptions },
-  ): string {
+  ): Promise<string> {
     const scanId = crypto.randomUUID();
     const initialStages = createInitialStages(mode);
 
     // Persist scan creation BEFORE long-running analysis starts
-    this.repository.createScan({
+    await this.repository.createScan({
       scanId,
       ownerWorkspaceId,
       projectName: ingestion.projectName,
@@ -523,10 +707,18 @@ export class ScanSessionManager {
       stages: initialStages,
     });
 
-    this.activeScanIds.add(scanId);
+    this.trackActiveScan(scanId, ownerWorkspaceId);
+    sentinelMetrics.recordScanStarted();
+    logger.info('scan_started', {
+      scanId,
+      sourceType: ingestion.sourceType,
+      mode,
+      filesCount: ingestion.files.length,
+    });
 
     // Run asynchronously so client can connect to SSE /api/scan/:id/events immediately
     const delayMs = overrideOptions?.fastMode || this.fastMode ? 10 : 50;
+    const scanStartMs = Date.now();
     setTimeout(async () => {
       let latestStages = initialStages;
       let timedOut = false;
@@ -537,11 +729,13 @@ export class ScanSessionManager {
         const failedStages = latestStages.map((s) =>
           s.status === 'running' ? { ...s, status: 'failed' as const, detail: message } : s,
         );
-        try {
-          this.repository.saveScanFailure(scanId, 'failed', message, failedStages);
-        } catch {
-          // Best-effort persistence on timeout
-        }
+        void this.repository
+          .saveScanFailure(scanId, 'failed', message, failedStages)
+          .catch(() => {});
+        sentinelMetrics.recordScanFinished('failed', Date.now() - scanStartMs, undefined, {
+          timedOut: true,
+        });
+        logger.warn('scan_timed_out', { scanId, timeoutMs: this.scanTimeoutMs });
         this.broadcast(scanId, {
           type: 'error',
           scanId,
@@ -550,7 +744,7 @@ export class ScanSessionManager {
           error: message,
         });
         this.listeners.delete(scanId);
-        this.activeScanIds.delete(scanId);
+        this.untrackActiveScan(scanId, ownerWorkspaceId);
       }, this.scanTimeoutMs);
       timeoutHandle.unref?.();
 
@@ -562,11 +756,7 @@ export class ScanSessionManager {
           onStageUpdate: (stages) => {
             if (timedOut) return;
             latestStages = stages;
-            try {
-              this.repository.updateScanProgress(scanId, stages);
-            } catch {
-              // Keep SSE streaming even if an intermediate stage write fails
-            }
+            void this.repository.updateScanProgress(scanId, stages).catch(() => {});
             this.broadcast(scanId, { type: 'stage', scanId, status: 'running', stages });
           },
         });
@@ -574,7 +764,14 @@ export class ScanSessionManager {
         clearTimeout(timeoutHandle);
         if (timedOut) return;
 
-        this.repository.saveScanResult(scanId, result);
+        await this.repository.saveScanResult(scanId, result);
+        sentinelMetrics.recordScanFinished(result.status, result.durationMs, result.engines);
+        logger.info('scan_finished', {
+          scanId,
+          status: result.status,
+          durationMs: result.durationMs,
+          uniqueFindings: result.findings.length,
+        });
         this.broadcast(scanId, {
           type: 'complete',
           scanId,
@@ -590,11 +787,11 @@ export class ScanSessionManager {
         const failedStages = latestStages.map((s) =>
           s.status === 'running' ? { ...s, status: 'failed' as const, detail: message } : s,
         );
-        try {
-          this.repository.saveScanFailure(scanId, 'failed', message, failedStages);
-        } catch {
-          // Best-effort persistence on error
-        }
+        await this.repository
+          .saveScanFailure(scanId, 'failed', message, failedStages)
+          .catch(() => {});
+        sentinelMetrics.recordScanFinished('failed', Date.now() - scanStartMs);
+        logger.error('scan_failed', { scanId, error: message });
         this.broadcast(scanId, {
           type: 'error',
           scanId,
@@ -604,23 +801,23 @@ export class ScanSessionManager {
         });
       } finally {
         this.listeners.delete(scanId);
-        this.activeScanIds.delete(scanId);
-        this.runRetentionCleanup();
+        this.untrackActiveScan(scanId, ownerWorkspaceId);
+        void this.runRetentionCleanup();
       }
     }, delayMs);
 
     return scanId;
   }
 
-  getScanSession(scanId: string): PersistedScanRecord | null {
+  async getScanSession(scanId: string): Promise<PersistedScanRecord | null> {
     return this.repository.getScan(scanId);
   }
 
-  subscribeToScanSession(
+  async subscribeToScanSession(
     scanId: string,
     listener: (update: ScanProgressUpdate) => void,
-  ): (() => void) | null {
-    const existing = this.repository.getScan(scanId);
+  ): Promise<(() => void) | null> {
+    const existing = await this.repository.getScan(scanId);
     if (!existing) return null;
     let set = this.listeners.get(scanId);
     if (!set) {
@@ -640,57 +837,69 @@ export class ScanSessionManager {
     return this.activeScanIds.has(scanId);
   }
 
-  shutdown(): void {
+  getActiveScanCount(): number {
+    return this.activeScanIds.size;
+  }
+
+  async shutdown(): Promise<void> {
     if (this.cleanupTimer) {
       clearInterval(this.cleanupTimer);
       this.cleanupTimer = null;
     }
     if (this.activeScanIds.size > 0) {
       try {
-        this.repository.markInFlightScansInterrupted(
+        const marked = await this.repository.markInFlightScansInterrupted(
           'Analysis was interrupted during server shutdown before completion.',
         );
+        sentinelMetrics.recordInterruptedRecovery(marked);
       } catch {
         // Ignore shutdown errors
       }
       this.activeScanIds.clear();
+      this.activeScansByWorkspace.clear();
     }
     this.listeners.clear();
-    this.repository.close();
+    await this.repository.close();
   }
 }
 
 let defaultManager: ScanSessionManager | null = null;
 
-function getDefaultManager(): ScanSessionManager {
+async function getDefaultManager(): Promise<ScanSessionManager> {
   if (!defaultManager) {
     defaultManager = new ScanSessionManager(new SqliteScanRepository());
+    await defaultManager.initialize();
   }
   return defaultManager;
 }
 
-export function createScanSessionManager(
+export async function createScanSessionManager(
   repository: ScanRepository,
   options?: ScanSessionManagerOptions,
-): ScanSessionManager {
-  return new ScanSessionManager(repository, options);
+): Promise<ScanSessionManager> {
+  const manager = new ScanSessionManager(repository, options);
+  await manager.initialize();
+  return manager;
 }
 
-export function startAsyncScanSession(
+export async function startAsyncScanSession(
   ingestion: IngestionResult,
   mode: ScanMode,
   ownerWorkspaceId = 'default-local-workspace',
-): string {
-  return getDefaultManager().startAsyncScanSession(ingestion, mode, ownerWorkspaceId);
+): Promise<string> {
+  const mgr = await getDefaultManager();
+  return mgr.startAsyncScanSession(ingestion, mode, ownerWorkspaceId);
 }
 
-export function getScanSession(scanId: string): PersistedScanRecord | null {
-  return getDefaultManager().getScanSession(scanId);
+export async function getScanSession(scanId: string): Promise<PersistedScanRecord | null> {
+  const mgr = await getDefaultManager();
+  return mgr.getScanSession(scanId);
 }
 
-export function subscribeToScanSession(
+export async function subscribeToScanSession(
   scanId: string,
   listener: (update: ScanProgressUpdate) => void,
-): (() => void) | null {
-  return getDefaultManager().subscribeToScanSession(scanId, listener);
+): Promise<(() => void) | null> {
+  const mgr = await getDefaultManager();
+  return mgr.subscribeToScanSession(scanId, listener);
 }
