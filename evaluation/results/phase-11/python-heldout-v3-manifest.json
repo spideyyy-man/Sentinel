@@ -1,0 +1,846 @@
+{
+  "datasetId": "python-heldout-v3",
+  "version": "3.0.0",
+  "kind": "heldout",
+  "exposureStatus": "blind_heldout",
+  "classificationNote": "Genuinely unseen 40-case multi-file blind held-out Python corpus authored independently for Phase 11 generalisation validation and frozen with SHA-256 BEFORE single-shot evaluation. Never used for rule tuning.",
+  "frozen": true,
+  "purpose": "Independent blind generalisation corpus for Phase 11 Python analysis (40 multi-file realistic Python applications: 20 vulnerable + 20 clean controls across contextual config, Django/Jinja2 templates, XXE, SQLi, CMDi, SSRF, path traversal, redirect, and IDOR).",
+  "groundTruthVersion": "gt-python-heldout-v3.0",
+  "createdAt": "2026-11-27T10:00:00.000Z",
+  "totalCases": 40,
+  "supportedCases": 40,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "629a197d7fb079502dff82298eb0d69ad74b84dce165f6985ebe828c241aa1c5",
+  "revisions": [
+    {
+      "revision": "3.0.0",
+      "date": "2026-11-27",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial frozen 40-case blind Phase 11 Python held-out corpus locked with SHA-256 prior to single-shot evaluation.",
+      "changedCaseIds": [
+        "PYHO3-01-DJANGO-PROD-INHERITED-DEBUG-VULN",
+        "PYHO3-02-FLASK-SECRET-FALLBACK-VULN",
+        "PYHO3-03-FASTAPI-CORS-WILDCARD-CREDS-VULN",
+        "PYHO3-04-DJANGO-COOKIE-FLAGS-VULN",
+        "PYHO3-05-DJANGO-ALLOWED-HOSTS-WILDCARD-VULN",
+        "PYHO3-06-DJANGO-CSRF-OMITTED-VULN",
+        "PYHO3-07-DJANGO-PROD-OVERRIDDEN-DEBUG-CLEAN",
+        "PYHO3-08-FLASK-SECRET-ENV-CLEAN",
+        "PYHO3-09-FASTAPI-CORS-ALLOWLIST-CLEAN",
+        "PYHO3-10-DJANGO-COOKIE-HARDENED-CLEAN",
+        "PYHO3-11-DJANGO-ALLOWED-HOSTS-CLEAN",
+        "PYHO3-12-DJANGO-CSRF-HARDENED-CLEAN",
+        "PYHO3-13-DJANGO-ONCLICK-JS-STRING-VULN",
+        "PYHO3-14-DJANGO-ONLOAD-UNQUOTED-VULN",
+        "PYHO3-15-JINJA-SAFE-FILTER-VULN",
+        "PYHO3-16-JINJA-HREF-URL-VULN",
+        "PYHO3-17-JINJA-AUTOESCAPE-OFF-VULN",
+        "PYHO3-18-DJANGO-ONCLICK-ESCAPEJS-CLEAN",
+        "PYHO3-19-DJANGO-DATA-ATTR-CLEAN",
+        "PYHO3-20-JINJA-AUTOESCAPED-CLEAN",
+        "PYHO3-21-JINJA-STATIC-HREF-CLEAN",
+        "PYHO3-22-JINJA-AUTOESCAPE-ON-CLEAN",
+        "PYHO3-23-LXML-XXE-CROSSFILE-VULN",
+        "PYHO3-24-SAX-XXE-VULN",
+        "PYHO3-25-PULDOM-XXE-VULN",
+        "PYHO3-26-LXML-HARDENED-CLEAN",
+        "PYHO3-27-DEFUSEDXML-CLEAN",
+        "PYHO3-28-LXML-NO-NETWORK-CLEAN",
+        "PYHO3-29-DJANGO-RAW-SQL-FORMAT-VULN",
+        "PYHO3-30-FASTAPI-CMDI-SHELL-VULN",
+        "PYHO3-31-FLASK-SSRF-REQUESTS-VULN",
+        "PYHO3-32-FLASK-PATH-TRAVERSAL-VULN",
+        "PYHO3-33-FLASK-OPEN-REDIRECT-VULN",
+        "PYHO3-34-FASTAPI-IDOR-VULN",
+        "PYHO3-35-DJANGO-PARAM-SQL-CLEAN",
+        "PYHO3-36-FASTAPI-CMDI-ARGV-CLEAN",
+        "PYHO3-37-FLASK-SSRF-ALLOWLIST-CLEAN",
+        "PYHO3-38-FLASK-PATH-CONFINED-CLEAN",
+        "PYHO3-39-FLASK-REDIRECT-SAFE-CLEAN",
+        "PYHO3-40-FASTAPI-IDOR-OWNER-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "PYHO3-01-DJANGO-PROD-INHERITED-DEBUG-VULN",
+      "title": "Django production settings inherits DEBUG=True from common.py",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-inherited-debug",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "config/production.py",
+      "expectedRuleIds": [
+        "CFG-CTX-DEBUG",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "DEBUG",
+      "fileCount": 3,
+      "contentSha256": "126bee1929e01854481250a0ef4c306418bdf87d03f98fd118f8e118faa4f6ef"
+    },
+    {
+      "id": "PYHO3-02-FLASK-SECRET-FALLBACK-VULN",
+      "title": "Flask production config falls back to hardcoded SECRET_KEY",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "flask-secret-fallback",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "billing/prod_config.py",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "SECRET_KEY",
+      "fileCount": 2,
+      "contentSha256": "86c1d5c538390744012d7c44b8842a4f3f56a3f6eab585eff8bded223298b6b2"
+    },
+    {
+      "id": "PYHO3-03-FASTAPI-CORS-WILDCARD-CREDS-VULN",
+      "title": "FastAPI production service enables wildcard CORS with credentials",
+      "category": "Security Misconfiguration",
+      "subcategory": "fastapi-cors-wildcard",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "svc/api.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "allow_origins",
+      "fileCount": 2,
+      "contentSha256": "75646d8bae9dd645517fbbc4223326db9d5ebefc28416964eb50b343027650ff"
+    },
+    {
+      "id": "PYHO3-04-DJANGO-COOKIE-FLAGS-VULN",
+      "title": "Django production disables SESSION_COOKIE_SECURE and SESSION_COOKIE_HTTPONLY",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cookie-flags",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "portal/settings_prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "SESSION_COOKIE_SECURE = False",
+      "fileCount": 2,
+      "contentSha256": "2ef4ac4611ab2264c76db351e5e7db9245954b651ff67799c9dd862498f15182"
+    },
+    {
+      "id": "PYHO3-05-DJANGO-ALLOWED-HOSTS-WILDCARD-VULN",
+      "title": "Django production configures ALLOWED_HOSTS wildcard",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-allowed-hosts",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "core/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-HOSTS",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "ALLOWED_HOSTS = [\"*\"]",
+      "fileCount": 2,
+      "contentSha256": "a44d7782b41de25f45be78a499449370bfdd60ff6ee820e0a73f8cad35824748"
+    },
+    {
+      "id": "PYHO3-06-DJANGO-CSRF-OMITTED-VULN",
+      "title": "Django production MIDDLEWARE omits CsrfViewMiddleware",
+      "category": "Cross-Site Request Forgery (CSRF)",
+      "subcategory": "django-csrf-omitted",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "adminapp/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CSRF"
+      ],
+      "expectedVulnFamilies": [
+        "csrf",
+        "config"
+      ],
+      "expectedEvidence": "MIDDLEWARE",
+      "fileCount": 2,
+      "contentSha256": "7fec5a32fc824eb3ea2b23c7a4f06d0e147bb6edd2461b3f9036046500748d30"
+    },
+    {
+      "id": "PYHO3-07-DJANGO-PROD-OVERRIDDEN-DEBUG-CLEAN",
+      "title": "Django production safely overrides DEBUG=False from base.py",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-overridden-debug-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "config/production.py",
+      "expectedRuleIds": [
+        "CFG-CTX-DEBUG",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "DEBUG = False",
+      "fileCount": 3,
+      "contentSha256": "7b71b3b39388d2b703d14f3df46e222f36f33fde628402c7318605581e1aaebe"
+    },
+    {
+      "id": "PYHO3-08-FLASK-SECRET-ENV-CLEAN",
+      "title": "Flask production requires SECRET_KEY from environment with .env.example placeholder",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "flask-secret-env-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "billing/prod_config.py",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "os.environ[\"BILLING_SECRET_KEY\"]",
+      "fileCount": 2,
+      "contentSha256": "f055c0d4707f8e2710ed6fa760de89a68c467d9f034ad71e2356d2f77eb2426c"
+    },
+    {
+      "id": "PYHO3-09-FASTAPI-CORS-ALLOWLIST-CLEAN",
+      "title": "FastAPI production restricts CORS to explicit trusted origin",
+      "category": "Security Misconfiguration",
+      "subcategory": "fastapi-cors-allowlist-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "svc/api.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "https://console.acme.test",
+      "fileCount": 2,
+      "contentSha256": "5f5106da080c13344aa4494eaee8888b8b4f7de3efe7e9d42baac4a0b9663dbf"
+    },
+    {
+      "id": "PYHO3-10-DJANGO-COOKIE-HARDENED-CLEAN",
+      "title": "Django production hardens all session and CSRF cookie flags",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cookie-hardened-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "portal/settings_prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "SESSION_COOKIE_SECURE = True",
+      "fileCount": 2,
+      "contentSha256": "1e6ac2a228b402e1819336e3a4138e261992d0580a21282388ac27b91119e812"
+    },
+    {
+      "id": "PYHO3-11-DJANGO-ALLOWED-HOSTS-CLEAN",
+      "title": "Django production uses explicit ALLOWED_HOSTS list",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-allowed-hosts-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "core/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-HOSTS"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "api.acme.test",
+      "fileCount": 2,
+      "contentSha256": "abedc48ea37509d5e5702e60cf856f0d203f598b91e24d981322b16143efd08e"
+    },
+    {
+      "id": "PYHO3-12-DJANGO-CSRF-HARDENED-CLEAN",
+      "title": "Django production configures SecurityMiddleware and CsrfViewMiddleware properly",
+      "category": "Cross-Site Request Forgery (CSRF)",
+      "subcategory": "django-csrf-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "adminapp/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CSRF"
+      ],
+      "expectedVulnFamilies": [
+        "csrf",
+        "config"
+      ],
+      "expectedEvidence": "CsrfViewMiddleware",
+      "fileCount": 2,
+      "contentSha256": "d9725641478e479be1ab021c101c93e8c896cf577bf2740a4b514e4754a7d436"
+    },
+    {
+      "id": "PYHO3-13-DJANGO-ONCLICK-JS-STRING-VULN",
+      "title": "Django template injects user SKU into onclick JS string literal",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-onclick-js-string",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/catalog.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "onclick=\"addCart",
+      "fileCount": 2,
+      "contentSha256": "bde1e2451a6d897e258cdbedc256b480fa134f7aac5fee8df8a81e2189188ac4"
+    },
+    {
+      "id": "PYHO3-14-DJANGO-ONLOAD-UNQUOTED-VULN",
+      "title": "Django template interpolates user parameter in unquoted onmouseover handler",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-event-unquoted",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/tooltip.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "onmouseover=",
+      "fileCount": 2,
+      "contentSha256": "4027fe51eb567a61e520f9bac6a495cd2cc1d2b39f74f8b773a5b37d89fd0f26"
+    },
+    {
+      "id": "PYHO3-15-JINJA-SAFE-FILTER-VULN",
+      "title": "Flask Jinja2 template renders untrusted announcement with |safe",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-safe-filter",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/banner.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ banner|safe }}",
+      "fileCount": 2,
+      "contentSha256": "e5d1e9d3b2809776a2e2eb2b69b45e535e5e0be2f853f3f71d52a9cd53402df8"
+    },
+    {
+      "id": "PYHO3-16-JINJA-HREF-URL-VULN",
+      "title": "Flask Jinja2 template binds untrusted URL directly to href attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-href-xss",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/link.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "href=\"{{ website }}\"",
+      "fileCount": 2,
+      "contentSha256": "e820589a2019bc2c2950b51c569531ea97a89b4dc76f45916afd62b835b88a7b"
+    },
+    {
+      "id": "PYHO3-17-JINJA-AUTOESCAPE-OFF-VULN",
+      "title": "Jinja2 Environment explicitly disables autoescape",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-autoescape-off",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "render/engine.py",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS",
+        "PY-TEMPLATE-AUTOESCAPE"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "autoescape=False",
+      "fileCount": 1,
+      "contentSha256": "826437ec4b684ec46478d5d6cca8d4ba951728444e08eb2a0d601d9a7b026d35"
+    },
+    {
+      "id": "PYHO3-18-DJANGO-ONCLICK-ESCAPEJS-CLEAN",
+      "title": "Django template safely escapes SKU with |escapejs inside onclick JS string",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-onclick-escapejs-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/catalog.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ sku|escapejs }}",
+      "fileCount": 2,
+      "contentSha256": "bbdc4ab4213c5d6a44dc30aca19ec81e29eaf93b49e2639a376f3f1369f80127"
+    },
+    {
+      "id": "PYHO3-19-DJANGO-DATA-ATTR-CLEAN",
+      "title": "Django template passes untrusted hint via quoted data attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-data-attr-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/tooltip.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "data-hint=\"{{ hint }}\"",
+      "fileCount": 2,
+      "contentSha256": "e9c271adade4780a8bbdcacb312ec62bcfe32feccb6e9a29e0d725dafc9ed7dd"
+    },
+    {
+      "id": "PYHO3-20-JINJA-AUTOESCAPED-CLEAN",
+      "title": "Flask Jinja2 template relies on default HTML autoescaping",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-autoescaped-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/banner.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ banner }}",
+      "fileCount": 2,
+      "contentSha256": "6efb4b581da685a1e12a02e99ebe74c37f03282ecdd3f55fbcdad6d732246212"
+    },
+    {
+      "id": "PYHO3-21-JINJA-STATIC-HREF-CLEAN",
+      "title": "Flask Jinja2 template uses static path prefix for link",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-static-href-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/link.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "href=\"/docs/",
+      "fileCount": 2,
+      "contentSha256": "a5224a96a4460a41867a302acaefe5725132f957056025cbbf4bfa83e281a786"
+    },
+    {
+      "id": "PYHO3-22-JINJA-AUTOESCAPE-ON-CLEAN",
+      "title": "Jinja2 Environment enables select_autoescape for HTML/XML",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-autoescape-on-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "render/engine.py",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "select_autoescape",
+      "fileCount": 1,
+      "contentSha256": "d99532d4dd00c1a5f869bff101fd95a23a25ce67e52f0c479b7f2b8d33401999"
+    },
+    {
+      "id": "PYHO3-23-LXML-XXE-CROSSFILE-VULN",
+      "title": "Flask route passes uploaded XML to helper using lxml resolve_entities=True",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "lxml-xxe-crossfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "parsers/invoice_xml.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "resolve_entities=True",
+      "fileCount": 2,
+      "contentSha256": "0e928a3640e7d92adc84f6e026e3906f8ed0dced24cde9b3857b5263475601f2"
+    },
+    {
+      "id": "PYHO3-24-SAX-XXE-VULN",
+      "title": "FastAPI endpoint enables external general entities on xml.sax parser",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "sax-xxe",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "ingest/sax_feed.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "feature_external_ges",
+      "fileCount": 1,
+      "contentSha256": "3a69204877cfab9c23c19e9ca2ce8169c2a8e2e018d89fe1d142c79371480d28"
+    },
+    {
+      "id": "PYHO3-25-PULDOM-XXE-VULN",
+      "title": "Django view parses untrusted XML with xml.dom.minidom.parseString",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "minidom-xml-dos",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "feeds/views.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "minidom.parseString",
+      "fileCount": 1,
+      "contentSha256": "4aa8c00d4486497ecfcb4e685f5bf773cae60ff7b567d7c316a47e4b58bff941"
+    },
+    {
+      "id": "PYHO3-26-LXML-HARDENED-CLEAN",
+      "title": "Flask XML helper hardens lxml XMLParser (resolve_entities=False, no_network=True)",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "lxml-hardened-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "parsers/invoice_xml.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "resolve_entities=False",
+      "fileCount": 2,
+      "contentSha256": "a209184b97de5afea4c6541c3f129944acab92a63e9cf4883ba0527309d9d2ce"
+    },
+    {
+      "id": "PYHO3-27-DEFUSEDXML-CLEAN",
+      "title": "FastAPI endpoint uses defusedxml.ElementTree safely",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "defusedxml-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "ingest/safe_feed.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "defusedxml",
+      "fileCount": 1,
+      "contentSha256": "d7f210046f2d4b4f38e2586c5338dc1419368a9934977da65b0aba439d4b56b5"
+    },
+    {
+      "id": "PYHO3-28-LXML-NO-NETWORK-CLEAN",
+      "title": "Django XML view uses defusedxml.minidom safely",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "defusedxml-minidom-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "feeds/views.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "defusedxml.minidom",
+      "fileCount": 1,
+      "contentSha256": "76d0b29bad9648cf53d64f234e622f8f9f14fd9f20831130899ed7cde60cd67a"
+    },
+    {
+      "id": "PYHO3-29-DJANGO-RAW-SQL-FORMAT-VULN",
+      "title": "Django view builds raw SQL query via .format() across service module",
+      "category": "SQL Injection",
+      "subcategory": "django-raw-sql-format",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "ledger/repo.py",
+      "expectedRuleIds": [
+        "PY-SQLI"
+      ],
+      "expectedVulnFamilies": [
+        "sqli"
+      ],
+      "expectedEvidence": "cursor.execute",
+      "fileCount": 2,
+      "contentSha256": "ad6c559f7c8e2c9cf992a482552472fdbf9f2c547ea3adde366c9960280666ff"
+    },
+    {
+      "id": "PYHO3-30-FASTAPI-CMDI-SHELL-VULN",
+      "title": "FastAPI endpoint passes untrusted host to subprocess.run(..., shell=True)",
+      "category": "Command Injection",
+      "subcategory": "fastapi-cmdi-shell",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "ops/net_tools.py",
+      "expectedRuleIds": [
+        "PY-CMDI"
+      ],
+      "expectedVulnFamilies": [
+        "cmdi"
+      ],
+      "expectedEvidence": "shell=True",
+      "fileCount": 2,
+      "contentSha256": "abb9b7990f8bdb84f0f3b78d6cfb93924f427369e15cbdcf528e7157c037de07"
+    },
+    {
+      "id": "PYHO3-31-FLASK-SSRF-REQUESTS-VULN",
+      "title": "Flask route fetches user-supplied webhook URL without allowlist",
+      "category": "Server-Side Request Forgery (SSRF)",
+      "subcategory": "flask-ssrf",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "webhooks/fetcher.py",
+      "expectedRuleIds": [
+        "PY-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "requests.get",
+      "fileCount": 2,
+      "contentSha256": "53f88fd242c3061b999f3312f18d99d27b90700e012295a42492e109716d3131"
+    },
+    {
+      "id": "PYHO3-32-FLASK-PATH-TRAVERSAL-VULN",
+      "title": "Flask download endpoint opens user-supplied filename without boundary check",
+      "category": "Path Traversal",
+      "subcategory": "flask-path-traversal",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "files/routes.py",
+      "expectedRuleIds": [
+        "PY-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "open(",
+      "fileCount": 1,
+      "contentSha256": "4d0179d18650e4fb87b00598a65abd8d3d39a5e9b1ad5380b8ed21d3ae361b67"
+    },
+    {
+      "id": "PYHO3-33-FLASK-OPEN-REDIRECT-VULN",
+      "title": "Flask logout redirects directly to unvalidated next query parameter",
+      "category": "Open Redirect",
+      "subcategory": "flask-open-redirect",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "auth/logout.py",
+      "expectedRuleIds": [
+        "PY-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "redirect(next_url)",
+      "fileCount": 1,
+      "contentSha256": "ecf8adda692eea8306fabfcda0b82ba365facc0fb0189e2191e17239781128ca"
+    },
+    {
+      "id": "PYHO3-34-FASTAPI-IDOR-VULN",
+      "title": "FastAPI document endpoint fetches user record by path ID without ownership check",
+      "category": "Broken Access Control & IDOR",
+      "subcategory": "fastapi-idor",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "billing/routes.py",
+      "expectedRuleIds": [
+        "PY-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "idor",
+        "auth"
+      ],
+      "expectedEvidence": "Invoice",
+      "fileCount": 1,
+      "contentSha256": "0ca0aba89d852b872dfd245b444625d99266a490bf99e58791fa2438cae46a29"
+    },
+    {
+      "id": "PYHO3-35-DJANGO-PARAM-SQL-CLEAN",
+      "title": "Django repo uses parameterized cursor.execute query",
+      "category": "SQL Injection",
+      "subcategory": "django-param-sql-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "ledger/repo.py",
+      "expectedRuleIds": [
+        "PY-SQLI"
+      ],
+      "expectedVulnFamilies": [
+        "sqli"
+      ],
+      "expectedEvidence": "cursor.execute",
+      "fileCount": 2,
+      "contentSha256": "3dd729437a4859e63fb04b3d70c9c8362b2fc95185967734fbdf437e780a9fe5"
+    },
+    {
+      "id": "PYHO3-36-FASTAPI-CMDI-ARGV-CLEAN",
+      "title": "FastAPI endpoint runs subprocess with shell=False and strict hostname regex validation",
+      "category": "Command Injection",
+      "subcategory": "fastapi-cmdi-argv-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "ops/net_tools.py",
+      "expectedRuleIds": [
+        "PY-CMDI"
+      ],
+      "expectedVulnFamilies": [
+        "cmdi"
+      ],
+      "expectedEvidence": "shell=False",
+      "fileCount": 2,
+      "contentSha256": "c40e17c5e5d25a7027c8f989c3ed18fc1089407a3d07f8a825173393cf8ad91a"
+    },
+    {
+      "id": "PYHO3-37-FLASK-SSRF-ALLOWLIST-CLEAN",
+      "title": "Flask webhook route maps user key to static allowlisted endpoint",
+      "category": "Server-Side Request Forgery (SSRF)",
+      "subcategory": "flask-ssrf-allowlist-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "webhooks/fetcher.py",
+      "expectedRuleIds": [
+        "PY-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "ALLOWED_TARGETS",
+      "fileCount": 2,
+      "contentSha256": "69bbe2f30c1223e45190561cbf53de90d9fa50e6e676118ba43684539be2b8b7"
+    },
+    {
+      "id": "PYHO3-38-FLASK-PATH-CONFINED-CLEAN",
+      "title": "Flask export endpoint confines resolved path inside BASE_DIR",
+      "category": "Path Traversal",
+      "subcategory": "flask-path-confined-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "files/routes.py",
+      "expectedRuleIds": [
+        "PY-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "realpath",
+      "fileCount": 1,
+      "contentSha256": "d2dc7db4572e82e00c2b4175dc6fd6e433133f01b70ea6b1cc2f82dd6519de3f"
+    },
+    {
+      "id": "PYHO3-39-FLASK-REDIRECT-SAFE-CLEAN",
+      "title": "Flask logout validates netloc, scheme, and backslash before redirecting",
+      "category": "Open Redirect",
+      "subcategory": "flask-redirect-safe-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "auth/logout.py",
+      "expectedRuleIds": [
+        "PY-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "urlsplit",
+      "fileCount": 1,
+      "contentSha256": "b8f5440779a227393df80670b15d05179e7c32bc52ec6a35a35bbc509e077fb4"
+    },
+    {
+      "id": "PYHO3-40-FASTAPI-IDOR-OWNER-CLEAN",
+      "title": "FastAPI invoice endpoint enforces owner_id == current_user.id",
+      "category": "Broken Access Control & IDOR",
+      "subcategory": "fastapi-idor-owner-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "billing/routes.py",
+      "expectedRuleIds": [
+        "PY-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "idor",
+        "auth"
+      ],
+      "expectedEvidence": "owner_id=current_user",
+      "fileCount": 1,
+      "contentSha256": "405b0d6e7e9873f8b24603f38ae57433a539319a26a9ad5ff6f67e0cce4578bb"
+    }
+  ],
+  "frozenBeforeEvaluation": true,
+  "evaluationRule": "Single-shot blind held-out evaluation; NEVER tune detection rules on this dataset after running."
+}

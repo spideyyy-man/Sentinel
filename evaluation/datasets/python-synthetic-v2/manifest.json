@@ -1,0 +1,730 @@
+{
+  "datasetId": "python-synthetic-v2",
+  "version": "2.0.0",
+  "kind": "synthetic",
+  "exposureStatus": "development",
+  "frozen": false,
+  "purpose": "Phase 10 Python development & regression corpus (38 multi-file Python apps: 23 vulnerable + 15 clean controls covering Django SQLi construction, Jinja2 templates, Django templates, and Python XXE).",
+  "groundTruthVersion": "gt-python-synthetic-v2.0",
+  "createdAt": "2026-11-27T03:45:00.000Z",
+  "totalCases": 38,
+  "supportedCases": 38,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "df6263ce8ba8907377f877633e485a17f3536d4601f66937af7e86d749c7f716",
+  "revisions": [
+    {
+      "revision": "2.0.0",
+      "date": "2026-11-27",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial 38-case Phase 10 development & regression corpus covering generalized Django SQLi, Jinja2 & Django template security, and Python XXE across lxml/sax/ElementTree/minidom/expat/defusedxml.",
+      "changedCaseIds": [
+        "PYS2-01-SQLI-DJANGO-FORMAT-LITERAL-VULN",
+        "PYS2-02-SQLI-DJANGO-CONST-SQL-FORMAT-MAP-VULN",
+        "PYS2-03-SQLI-DJANGO-AUGASSIGN-BRANCH-VULN",
+        "PYS2-04-SQLI-DJANGO-EXTRA-WHERE-VULN",
+        "PYS2-05-SQLI-DJANGO-RAWSQL-MODULO-VULN",
+        "PYS2-06-SQLI-DJANGO-PARAM-CLEAN",
+        "PYS2-07-SQLI-DJANGO-ORM-CLEAN",
+        "PYS2-08-SQLI-DJANGO-RAWSQL-PARAM-CLEAN",
+        "PYS2-09-JINJA-SAFE-FILTER-XFILE-VULN",
+        "PYS2-10-JINJA-ENV-AUTOESCAPE-FALSE-VULN",
+        "PYS2-11-JINJA-URL-HREF-XSS-VULN",
+        "PYS2-12-JINJA-SCRIPT-JS-CONTEXT-VULN",
+        "PYS2-13-JINJA-EXTENDS-INCLUDE-SAFE-VULN",
+        "PYS2-14-JINJA-UNQUOTED-ATTR-VULN",
+        "PYS2-15-JINJA-MARKUP-CROSSFILE-VULN",
+        "PYS2-16-JINJA-AUTOESCAPE-CLEAN",
+        "PYS2-17-JINJA-ENV-SELECT-AUTOESCAPE-CLEAN",
+        "PYS2-18-JINJA-URL-ALLOWLIST-CLEAN",
+        "PYS2-19-JINJA-TOJSON-CLEAN",
+        "PYS2-20-JINJA-BLEACH-CLEAN",
+        "PYS2-21-DJANGO-TMPL-SAFE-FILTER-VULN",
+        "PYS2-22-DJANGO-TMPL-AUTOESCAPE-OFF-VULN",
+        "PYS2-23-DJANGO-TMPL-MARK-SAFE-VULN",
+        "PYS2-24-DJANGO-TMPL-URL-HREF-VULN",
+        "PYS2-25-DJANGO-TMPL-SCRIPT-JS-VULN",
+        "PYS2-26-DJANGO-TMPL-AUTOESCAPE-CLEAN",
+        "PYS2-27-DJANGO-JSON-SCRIPT-CLEAN",
+        "PYS2-28-DJANGO-FORMAT-HTML-CLEAN",
+        "PYS2-29-XXE-LXML-RESOLVE-ENTITIES-XFILE-VULN",
+        "PYS2-30-XXE-LXML-DEFAULT-VULN",
+        "PYS2-31-XXE-SAX-FEATURE-TRUE-VULN",
+        "PYS2-32-XXE-ELEMENTTREE-DOS-VULN",
+        "PYS2-33-XXE-MINIDOM-DOS-VULN",
+        "PYS2-34-XXE-EXPAT-EXT-HANDLER-VULN",
+        "PYS2-35-XXE-LXML-HARDENED-CLEAN",
+        "PYS2-36-XXE-SAX-HARDENED-CLEAN",
+        "PYS2-37-XXE-DEFUSEDXML-CLEAN",
+        "PYS2-38-XXE-STATIC-CONSTANT-XML-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "PYS2-01-SQLI-DJANGO-FORMAT-LITERAL-VULN",
+      "title": "Django cursor.execute with inline string literal .format() across files",
+      "category": "SQL Injection",
+      "subcategory": "django-cursor-inline-format",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "orders/repo.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "cursor.execute(\"SELECT id, total FROM orders WHERE region = '{}'\".format(region))",
+      "fileCount": 3,
+      "contentSha256": "1121f543d9fcde17a6d80d2d6d1c6a9b0c6fdb45f2beae104d42266a4ac730ab"
+    },
+    {
+      "id": "PYS2-02-SQLI-DJANGO-CONST-SQL-FORMAT-MAP-VULN",
+      "title": "Django cursor.execute using imported SQL constant with .format_map()",
+      "category": "SQL Injection",
+      "subcategory": "django-const-sql-format-map",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "billing/service.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "cursor.execute(INVOICE_SQL.format_map({\"status\": status}))",
+      "fileCount": 3,
+      "contentSha256": "cec351df4da15ef923a4bba6605480a07756bf4dfc1ce4be623ff032ab55c9da"
+    },
+    {
+      "id": "PYS2-03-SQLI-DJANGO-AUGASSIGN-BRANCH-VULN",
+      "title": "Django branch-dependent SQL += construction into cursor.execute",
+      "category": "SQL Injection",
+      "subcategory": "django-augassign-branch",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "catalog/search.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "sql += f\" AND category = '{cat}'\"",
+      "fileCount": 2,
+      "contentSha256": "5a2a79571a92727e5b147da4d5f0fcd77068b262f83814424028581422f6e069"
+    },
+    {
+      "id": "PYS2-04-SQLI-DJANGO-EXTRA-WHERE-VULN",
+      "title": "Django ORM QuerySet.extra(where=[...]) SQL injection",
+      "category": "SQL Injection",
+      "subcategory": "django-extra-where",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "crm/views.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "Customer.objects.extra(where=[f\"email = '{email}'\"])",
+      "fileCount": 2,
+      "contentSha256": "5004d04e8e555d66925ac1ceea5bc605fb3b7dcb908ab6603aeed2b359942b26"
+    },
+    {
+      "id": "PYS2-05-SQLI-DJANGO-RAWSQL-MODULO-VULN",
+      "title": "Django RawSQL with % string interpolation",
+      "category": "SQL Injection",
+      "subcategory": "django-rawsql-percent",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "metrics/views.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "RawSQL(\"SELECT score FROM metrics WHERE tag = '%s'\" % tag, [])",
+      "fileCount": 2,
+      "contentSha256": "527f3485f20b8a8d6a242bafa75e92a8fdd6f36359fba0204cae0cd4b5247170"
+    },
+    {
+      "id": "PYS2-06-SQLI-DJANGO-PARAM-CLEAN",
+      "title": "Safe Django cursor.execute with parameterized %s placeholders",
+      "category": "SQL Injection",
+      "subcategory": "django-cursor-param-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "orders/repo.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "cursor.execute(\"SELECT id, total FROM orders WHERE region = %s\", [region])",
+      "fileCount": 2,
+      "contentSha256": "4e086eb55f92d18214ba9cc5ffddc4c06e2da9ab0ab986d580913662cb74785b"
+    },
+    {
+      "id": "PYS2-07-SQLI-DJANGO-ORM-CLEAN",
+      "title": "Safe Django ORM filter() lookup",
+      "category": "SQL Injection",
+      "subcategory": "django-orm-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "crm/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "Customer.objects.filter(email=email)",
+      "fileCount": 1,
+      "contentSha256": "73c68f4d9b51088f3a832eaf473283d2528061880f632ebc2ce14635c142da58"
+    },
+    {
+      "id": "PYS2-08-SQLI-DJANGO-RAWSQL-PARAM-CLEAN",
+      "title": "Safe Django RawSQL using bound parameter list",
+      "category": "SQL Injection",
+      "subcategory": "django-rawsql-param-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "metrics/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "RawSQL(\"SELECT score FROM metrics WHERE tag = %s\", [tag])",
+      "fileCount": 1,
+      "contentSha256": "968eafbc9b6abdb7aee8b933ca96b9ae200afcf0e2db2982a04edb10e6d006b5"
+    },
+    {
+      "id": "PYS2-09-JINJA-SAFE-FILTER-XFILE-VULN",
+      "title": "Flask Jinja2 XSS via |safe filter on cross-file view context",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-safe-filter-xfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/profile.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ bio|safe }}",
+      "fileCount": 3,
+      "contentSha256": "3d1bd520eb5c255d6e135f960b07d08418b4135b6febbbc7938d31a11c588f53"
+    },
+    {
+      "id": "PYS2-10-JINJA-ENV-AUTOESCAPE-FALSE-VULN",
+      "title": "Jinja2 Environment(autoescape=False) rendering untrusted input into HTML",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-env-autoescape-false",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/comment.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS",
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "Environment(loader=FileSystemLoader(\"templates\"), autoescape=False)",
+      "fileCount": 2,
+      "contentSha256": "8d137e58b06c366f480c43e12f8bc6e3047e590e44cd4f7c657074465f7e8a0d"
+    },
+    {
+      "id": "PYS2-11-JINJA-URL-HREF-XSS-VULN",
+      "title": "Flask Jinja2 javascript: URL injection in href attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-url-href",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/link.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "<a href=\"{{ website }}\">Visit</a>",
+      "fileCount": 2,
+      "contentSha256": "ef09e188b0e2b6f7846f54b82b0a3f2ee946fafdbbfce8c66adcb5257af01628"
+    },
+    {
+      "id": "PYS2-12-JINJA-SCRIPT-JS-CONTEXT-VULN",
+      "title": "Flask Jinja2 XSS via untrusted variable inside <script> block",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-js-context",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/search.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "<script>const q = \"{{ query }}\";</script>",
+      "fileCount": 2,
+      "contentSha256": "f9f571e7f6b7a210458e5d279f5ced9051cf5b905a44ddabe03ee0a1b41d3b3d"
+    },
+    {
+      "id": "PYS2-13-JINJA-EXTENDS-INCLUDE-SAFE-VULN",
+      "title": "Flask Jinja2 XSS through extends + include partial using |safe",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-extends-include-safe",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/partials/banner.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ notice|safe }}",
+      "fileCount": 4,
+      "contentSha256": "0c9867c1af7cf753791c5c282485ab9d266a740d15dd7c3f1f132d65aada8e41"
+    },
+    {
+      "id": "PYS2-14-JINJA-UNQUOTED-ATTR-VULN",
+      "title": "Flask Jinja2 XSS in unquoted HTML attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-unquoted-attr",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/badge.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "<div data-label={{ label }}></div>",
+      "fileCount": 2,
+      "contentSha256": "819ee51d7cda494db03b217c331614cc7d3d778d3c9820f93d1553c2ca7265c8"
+    },
+    {
+      "id": "PYS2-15-JINJA-MARKUP-CROSSFILE-VULN",
+      "title": "Flask Jinja2 XSS via Markup() wrapped in helper and rendered in template",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-markup-crossfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/note.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS",
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "Markup(f\"<p>{note}</p>\")",
+      "fileCount": 3,
+      "contentSha256": "cbf5a45e31840ef6a7c4d2303de067f5d184d34160b8383fbc3132296961fa74"
+    },
+    {
+      "id": "PYS2-16-JINJA-AUTOESCAPE-CLEAN",
+      "title": "Safe Flask Jinja2 autoescaped HTML text & quoted attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-autoescape-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/profile.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "<div data-name=\"{{ bio }}\">{{ bio }}</div>",
+      "fileCount": 2,
+      "contentSha256": "a5fdfd97f87d2c7bab7ef3932539750ac58f7ccb99e8f61433d932e309b3bed3"
+    },
+    {
+      "id": "PYS2-17-JINJA-ENV-SELECT-AUTOESCAPE-CLEAN",
+      "title": "Safe Jinja2 Environment with select_autoescape([\"html\"])",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-select-autoescape-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/comment.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "select_autoescape([\"html\", \"xml\"])",
+      "fileCount": 2,
+      "contentSha256": "9cc88d9f62fcedcf218247ea7cb45a153a8ace52d390c48badbc33ace77ef8d1"
+    },
+    {
+      "id": "PYS2-18-JINJA-URL-ALLOWLIST-CLEAN",
+      "title": "Safe Flask Jinja2 href attribute after https:// prefix allowlist",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-url-allowlist-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/link.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if not website.startswith((\"https://\", \"http://\")): return \"\", 400",
+      "fileCount": 2,
+      "contentSha256": "18577c5b1f929cef2be7eb9fb514737c564ed854960ab4a292c9d4d150b3f11a"
+    },
+    {
+      "id": "PYS2-19-JINJA-TOJSON-CLEAN",
+      "title": "Safe Flask Jinja2 JavaScript serialization via |tojson",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-tojson-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/search.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "const q = {{ query|tojson }};",
+      "fileCount": 2,
+      "contentSha256": "6c7d6a9d5d183bee7fc1f29d0bc5c42eb3dd15bdc6e65d10316d052f43bc17af"
+    },
+    {
+      "id": "PYS2-20-JINJA-BLEACH-CLEAN",
+      "title": "Safe Flask Jinja2 |safe after bleach.clean() sanitization",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja2-bleach-clean-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/note.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "bleach.clean(raw)",
+      "fileCount": 2,
+      "contentSha256": "01c07490a1dc2752edaf3f3a3dc0727e7b017539dd1555b521c70fae793a09f9"
+    },
+    {
+      "id": "PYS2-21-DJANGO-TMPL-SAFE-FILTER-VULN",
+      "title": "Django template XSS via {{ announcement|safe }}",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-template-safe-filter",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "portal/templates/portal/banner.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ announcement|safe }}",
+      "fileCount": 3,
+      "contentSha256": "4b417edbf6a102b5e1fb3db8228338d7d74a78c212fd2eae5265b000641c763e"
+    },
+    {
+      "id": "PYS2-22-DJANGO-TMPL-AUTOESCAPE-OFF-VULN",
+      "title": "Django template XSS inside {% autoescape off %} block",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-autoescape-off",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "forum/templates/forum/post.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{% autoescape off %}{{ body }}{% endautoescape %}",
+      "fileCount": 2,
+      "contentSha256": "db1905cda7a83004290ee8fbf9fe00c322b2a4be5f62d9132f97bc4c0815d927"
+    },
+    {
+      "id": "PYS2-23-DJANGO-TMPL-MARK-SAFE-VULN",
+      "title": "Django mark_safe() helper passed to template context",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-mark-safe-template",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "docs/templates/docs/preview.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS",
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "mark_safe(snippet)",
+      "fileCount": 2,
+      "contentSha256": "aa497860172f66b53eed1be538618164ec0dd775df1f04c378d78e75d3a22228"
+    },
+    {
+      "id": "PYS2-24-DJANGO-TMPL-URL-HREF-VULN",
+      "title": "Django template XSS in href attribute with untrusted redirect link",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-href-xss",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "accounts/templates/accounts/done.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "<a href=\"{{ next_url }}\">Continue</a>",
+      "fileCount": 2,
+      "contentSha256": "4efc195325f9629b6174de49d8b67f1f04e2af459719034e02384db124f37bfb"
+    },
+    {
+      "id": "PYS2-25-DJANGO-TMPL-SCRIPT-JS-VULN",
+      "title": "Django template XSS inside inline <script> without json_script",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-script-context",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "dash/templates/dash/index.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "<script>var user = \"{{ username }}\";</script>",
+      "fileCount": 2,
+      "contentSha256": "b8a06e2570c23e5f64c311d5064e0104a0b175aa6e4fdabcd17bf114d9cb3fb8"
+    },
+    {
+      "id": "PYS2-26-DJANGO-TMPL-AUTOESCAPE-CLEAN",
+      "title": "Safe Django autoescaped template output",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-autoescape-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "portal/templates/portal/banner.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "<section class=\"alert\">{{ announcement }}</section>",
+      "fileCount": 2,
+      "contentSha256": "a96afcc5eb299694db48ae565a8084900097aa96a372db8e2fdf7dce302d2d6c"
+    },
+    {
+      "id": "PYS2-27-DJANGO-JSON-SCRIPT-CLEAN",
+      "title": "Safe Django template data passing with |json_script",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-json-script-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "dash/templates/dash/index.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "{{ username|json_script:\"user-data\" }}",
+      "fileCount": 2,
+      "contentSha256": "00fe0372345e7f9b5fd057e22cf5b9d196d3bd2782598e99a403ae30b512b8c9"
+    },
+    {
+      "id": "PYS2-28-DJANGO-FORMAT-HTML-CLEAN",
+      "title": "Safe Django format_html() rendering in template",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-format-html-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "docs/templates/docs/preview.html",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "format_html(\"<b>{}</b>\", snippet)",
+      "fileCount": 2,
+      "contentSha256": "19bd483057b1630187cb048cdcc69f90ce2e432ee329735d93a7d6a8f1c9a8e8"
+    },
+    {
+      "id": "PYS2-29-XXE-LXML-RESOLVE-ENTITIES-XFILE-VULN",
+      "title": "Cross-file lxml.etree XXE with resolve_entities=True parser factory",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "lxml-resolve-entities-xfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "services/xml_importer.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "etree.fromstring(raw_xml, parser=parser)",
+      "fileCount": 3,
+      "contentSha256": "253e891331c833cacac5ec52ed891b5f69597f6c7a856209e4b35c405bf0e9f3"
+    },
+    {
+      "id": "PYS2-30-XXE-LXML-DEFAULT-VULN",
+      "title": "Unhardened lxml.etree.fromstring() on untrusted Django request.body",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "lxml-default-parser",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "feeds/views.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "etree.fromstring(request.body)",
+      "fileCount": 1,
+      "contentSha256": "a19571a2d8f33c0d06a75f45e7f42548b665a9222ca981a2b8e07929141d698c"
+    },
+    {
+      "id": "PYS2-31-XXE-SAX-FEATURE-TRUE-VULN",
+      "title": "xml.sax parser with feature_external_ges explicitly enabled",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "xml-sax-external-ges-true",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "app.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "parser.setFeature(xml.sax.handler.feature_external_ges, True)",
+      "fileCount": 1,
+      "contentSha256": "f29bdd27d5cfc94f70b721ac7271150325c1f66817d3e7161c4ac9be030a25f2"
+    },
+    {
+      "id": "PYS2-32-XXE-ELEMENTTREE-DOS-VULN",
+      "title": "Unsafe stdlib xml.etree.ElementTree.fromstring on untrusted FastAPI payload",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "stdlib-elementtree-dos",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "api/xml_routes.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "ET.fromstring(body)",
+      "fileCount": 1,
+      "contentSha256": "004e6700cd8ad687463d70e9da1603437700539a68b4a8d1770e0f83d65d96c0"
+    },
+    {
+      "id": "PYS2-33-XXE-MINIDOM-DOS-VULN",
+      "title": "Unsafe stdlib xml.dom.minidom.parseString on untrusted Flask request",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "stdlib-minidom-dos",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "app.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "minidom.parseString(xml_text)",
+      "fileCount": 1,
+      "contentSha256": "d21e0e09ce81ca091cbecdbfda1d0879b874a4f597449b862b98a78b5191f460"
+    },
+    {
+      "id": "PYS2-34-XXE-EXPAT-EXT-HANDLER-VULN",
+      "title": "xml.parsers.expat with ExternalEntityRefHandler enabled",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "expat-external-entity-handler",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "app.py",
+      "expectedRuleIds": [
+        "PY-XXE"
+      ],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "expectedEvidence": "parser.ExternalEntityRefHandler = handle_entity",
+      "fileCount": 1,
+      "contentSha256": "f19c7adc39e0c9eb7c69c088fe446d4c7f6f2e3bfc82f926ef33aad3301917a0"
+    },
+    {
+      "id": "PYS2-35-XXE-LXML-HARDENED-CLEAN",
+      "title": "Safe hardened lxml.etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "lxml-hardened-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "services/xml_importer.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)",
+      "fileCount": 2,
+      "contentSha256": "6f4c0a493bbdb0f0a0f9ee73686e77066d59fd49f64fe80d4a1ae12f960ccf89"
+    },
+    {
+      "id": "PYS2-36-XXE-SAX-HARDENED-CLEAN",
+      "title": "Safe xml.sax parser with feature_external_ges=False",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "xml-sax-hardened-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "app.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "parser.setFeature(xml.sax.handler.feature_external_ges, False)",
+      "fileCount": 1,
+      "contentSha256": "49193ef2c71cf43c5da04ae5446e35ba5ad62f2f5a8adec6527c456efd917da4"
+    },
+    {
+      "id": "PYS2-37-XXE-DEFUSEDXML-CLEAN",
+      "title": "Safe XML parsing with defusedxml.ElementTree",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "defusedxml-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "api/xml_routes.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "defusedxml.ElementTree.fromstring(body)",
+      "fileCount": 1,
+      "contentSha256": "229d7db0ed02986ff60964f59eb404f47fb549595f8d22cd3c4a12affc783beb"
+    },
+    {
+      "id": "PYS2-38-XXE-STATIC-CONSTANT-XML-CLEAN",
+      "title": "Safe parsing of hardcoded static XML constant",
+      "category": "XML External Entity (XXE)",
+      "subcategory": "constant-xml-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "config/loader.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "ET.fromstring(\"<config><mode>strict</mode></config>\")",
+      "fileCount": 1,
+      "contentSha256": "a23cfbbb4f85869aaa03acb90f88febf31a3facb3a6ecbdef6fad89dc835d365"
+    }
+  ]
+}

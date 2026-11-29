@@ -10,7 +10,7 @@ const LANGUAGE_MAP: Record<string, { name: string; supported: 'full' | 'partial'
   '.cjs': { name: 'JavaScript (CJS)', supported: 'full' },
   '.json': { name: 'JSON / Config', supported: 'partial' },
   '.sql': { name: 'SQL', supported: 'partial' },
-  '.py': { name: 'Python', supported: 'unsupported' },
+  '.py': { name: 'Python', supported: 'full' },
   '.go': { name: 'Go', supported: 'unsupported' },
   '.java': { name: 'Java', supported: 'unsupported' },
   '.rb': { name: 'Ruby', supported: 'unsupported' },
@@ -69,7 +69,10 @@ export function analyzeProjectStructure(ingestion: IngestionResult): ProjectInte
       basename === 'package-lock.json' ||
       basename === 'yarn.lock' ||
       basename === 'pnpm-lock.yaml' ||
-      basename === 'bun.lock'
+      basename === 'bun.lock' ||
+      basename === 'poetry.lock' ||
+      basename === 'pipfile.lock' ||
+      basename === 'uv.lock'
     ) {
       lockfiles.push(file.path);
     }
@@ -82,7 +85,12 @@ export function analyzeProjectStructure(ingestion: IngestionResult): ProjectInte
       basename.startsWith('vite.config') ||
       basename.startsWith('next.config') ||
       basename === '.npmrc' ||
-      basename === 'package.json'
+      basename === 'package.json' ||
+      basename === 'pyproject.toml' ||
+      basename === 'pipfile' ||
+      basename === 'setup.py' ||
+      basename === 'setup.cfg' ||
+      /^requirements(?:-[a-z0-9_.-]+)?\.txt$/.test(basename)
     ) {
       configFiles.push(file.path);
     }
@@ -205,12 +213,12 @@ export function analyzeProjectStructure(ingestion: IngestionResult): ProjectInte
   const unsupportedLangs = languages.filter((l) => l.supported === 'unsupported');
   if (unsupportedLangs.length > 0) {
     unsupportedEcosystemWarnings.push(
-      `Detected ${unsupportedLangs.map((l) => `${l.name} (${l.fileCount} files)`).join(', ')}. Sentinel V1 deep AST and source-to-sink analysis supports TypeScript/JavaScript (React, Node.js, Express); non-JS/TS files receive secret and configuration checks only.`,
+      `Detected ${unsupportedLangs.map((l) => `${l.name} (${l.fileCount} files)`).join(', ')}. Sentinel deep AST and cross-file taint analysis supports TypeScript/JavaScript (React, Node.js, Express) and Python (Flask, Django, FastAPI); other languages receive secret and configuration checks only.`,
     );
   }
   if (languages.filter((l) => l.supported === 'full').length === 0) {
     unsupportedEcosystemWarnings.push(
-      'No TypeScript or JavaScript source files were found. AST and source-to-sink detection engines had no supported source files to inspect.',
+      'No TypeScript, JavaScript, or Python source files were found. AST and cross-file taint engines had no supported source files to inspect.',
     );
   }
 

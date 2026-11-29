@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   Download,
   Info,
   Layers,
+  ListFilter,
   ShieldAlert,
   X,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ import type {
 } from '../../shared/types';
 import type { ProjectedThreatAnchor } from '../three/SentinelSceneCanvas';
 import { clampContextualPanelPosition } from '../three/sceneLifecycle';
+import { computeCategoryDistribution } from '../utils/findingFilters';
 
 interface SecurityOverviewScreenProps {
   scan: ScanResult;
@@ -37,6 +39,7 @@ interface SecurityOverviewScreenProps {
   onHoverPerspective: (id: ThreatPerspectiveId | null) => void;
   onSelectPerspective: (id: ThreatPerspectiveId) => void;
   onSelectFinding: (finding: Finding, perspective?: ThreatPerspectiveId) => void;
+  onOpenFindingsRegistry: () => void;
   onExportJson: () => void;
   onExportHtml: () => void;
 }
@@ -45,9 +48,19 @@ type DockTab = 'analytics' | 'engines' | 'project' | 'quality';
 type MetricHelpId = 'total' | 'critical' | 'high' | 'coverage' | null;
 
 function coverageStatusColor(status: PerspectiveSummary['coverageStatus']): string {
-  if (status === 'Evaluated') return '#69DDA5';
-  if (status === 'Partial (V1 Scope)') return '#E6B96B';
-  return '#AAB6BC';
+  if (status === 'Evaluated') return '#75DDB1';
+  if (status === 'Partial (V1 Scope)') return '#E5C36D';
+  return '#82939C';
+}
+
+function formatLanguageModeLabel(mode?: ScanResult['languageMode']): string {
+  if (mode === 'javascript_typescript') return 'JS/TS';
+  if (mode === 'python') return 'Python';
+  return 'Auto-detect';
+}
+
+function compactDetectedLanguageLabel(label: string): string {
+  return label.replace('JavaScript / TypeScript', 'JS/TS');
 }
 
 export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
@@ -57,6 +70,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   onHoverPerspective,
   onSelectPerspective,
   onSelectFinding,
+  onOpenFindingsRegistry,
   onExportJson,
   onExportHtml,
 }) => {
@@ -68,11 +82,10 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   const metricsContainerRef = useRef<HTMLElement>(null);
   const dockContainerRef = useRef<HTMLElement>(null);
 
-  // Dynamically measured viewport & safe area bounds (replaces fragile hardcoded pixel offsets)
   const [safeBounds, setSafeBounds] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1440,
     height: typeof window !== 'undefined' ? window.innerHeight : 900,
-    topSafe: 162,
+    topSafe: 158,
     bottomSafe: typeof window !== 'undefined' ? window.innerHeight - 104 : 796,
   }));
 
@@ -143,9 +156,15 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   const criticalCount = scan.severityTotals.Critical;
   const highCount = scan.severityTotals.High;
 
+  const categoryDistribution = useMemo(
+    () => computeCategoryDistribution(scan.findings, 5),
+    [scan.findings],
+  );
+
   const fp = scan.coverage.fileProcessing;
   const ee = scan.coverage.engineExecution;
   const sc = scan.coverage.securityChecks;
+  const langSelection = scan.languageSelection || scan.coverage.languageSelection;
 
   const isCoverageIncomplete =
     scan.status === 'partial' ||
@@ -172,7 +191,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
     hoveredAnchor && hoveredAnchor.visible
       ? clampContextualPanelPosition(
           { x: hoveredAnchor.x, y: hoveredAnchor.y },
-          { width: 288, height: 196 },
+          { width: 292, height: 204 },
           { width: safeBounds.width, height: safeBounds.height },
           {
             top: Math.max(150, safeBounds.topSafe),
@@ -207,7 +226,8 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
       value: `${highCount} high-severity finding(s)`,
       basis: 'Serious weaknesses including XSS, SSRF, path traversal, BOLA/IDOR, unrestricted uploads, permissive CORS, and known vulnerable dependencies.',
       breakdown: `Combined Critical + High: ${criticalCount + highCount} of ${uniqueCount} unique findings`,
-      limitation: 'Review authentication middleware and edge WAF/proxy controls when triaging Needs Review items.',
+      limitation:
+        'Review authentication middleware and edge WAF/proxy controls when triaging Needs Review items.',
     },
     coverage: {
       title: 'Honest Security Coverage & Engine Scope',
@@ -226,14 +246,19 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
     const isPrimary = def.tier === 'primary';
     const hasCrit = summary.severityCounts.Critical > 0;
     const hasHigh = summary.severityCounts.High > 0;
+    const hasMed = summary.severityCounts.Medium > 0;
     const accentColor =
       summary.uniqueFindingCount === 0
-        ? '#69DDA5'
+        ? summary.coverageStatus === 'Evaluated'
+          ? '#75DDB1'
+          : '#82939C'
         : hasCrit
-          ? '#EF7777'
+          ? '#F07178'
           : hasHigh
-            ? '#E6B96B'
-            : '#83B8EC';
+            ? '#E99A68'
+            : hasMed
+              ? '#E5C36D'
+              : '#83B8E5';
 
     return (
       <button
@@ -249,28 +274,38 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
           compact ? 'px-3 py-2' : isPrimary ? 'px-3.5 py-2.5' : 'px-3 py-2'
         } ${
           isHovered
-            ? 'sentinel-glass-card border-[#69DDA5]/60 -translate-y-0.5'
+            ? 'sentinel-glass-card border-[#75DDB1]/65 -translate-y-0.5'
             : isPrimary
-              ? 'sentinel-glass border-[#F4F7F6]/12 hover:border-[#F4F7F6]/28'
-              : 'sentinel-glass-subtle border-[#F4F7F6]/10 hover:border-[#F4F7F6]/24'
+              ? 'sentinel-glass border-[#30404B] hover:border-[#415665]'
+              : 'sentinel-glass-subtle border-[#30404B]/80 hover:border-[#415665]'
         }`}
       >
-        <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2">
           <span
-            className={`font-display font-semibold text-[#F4F7F6] whitespace-nowrap truncate ${
+            className={`font-display font-semibold text-[#F1F5F5] whitespace-nowrap truncate ${
               isPrimary ? 'text-xs sm:text-[13px]' : 'text-xs'
             }`}
           >
             {def.name}
           </span>
-          <span
-            className="font-mono text-xs font-semibold tabular-nums whitespace-nowrap shrink-0"
-            style={{ color: accentColor }}
-          >
-            {summary.uniqueFindingCount}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              className="font-mono text-xs font-semibold tabular-nums whitespace-nowrap"
+              style={{ color: accentColor }}
+            >
+              {summary.uniqueFindingCount}
+            </span>
+            <ArrowUpRight
+              className={`h-3.5 w-3.5 transition-all ${
+                isHovered
+                  ? 'text-[#75DDB1] translate-x-0.5 -translate-y-0.5'
+                  : 'text-[#82939C] group-hover:text-[#F1F5F5]'
+              }`}
+              aria-hidden="true"
+            />
+          </div>
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] text-[#AAB6BC]">
+        <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-[#B3C0C6]">
           <span className="truncate tabular-nums">
             {summary.uniqueFindingCount === 0
               ? 'No findings'
@@ -292,22 +327,23 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   };
 
   return (
-    <main className="relative z-10 flex min-h-[calc(100vh-4rem)] flex-col justify-between px-4 py-3.5 sm:px-6 lg:px-8 pointer-events-none">
-      {/* ================================================================= */}
-      {/* TOP CENTRE: Global Security Status & Glassmorphism Metric Strip   */}
-      {/* ================================================================= */}
+    <main
+      id="sentinel-main"
+      className="relative z-10 flex min-h-[calc(100vh-3.75rem)] flex-col justify-between px-4 py-3.5 sm:px-6 lg:px-8 pointer-events-none"
+    >
+      {/* TOP CENTRE: Global Security Status & Metric Strip */}
       <section
         ref={metricsContainerRef}
         aria-label="Global security summary"
         data-testid="global-metrics-bar"
-        className="mx-auto w-full max-w-[780px] pointer-events-auto relative z-30"
+        className="mx-auto w-full max-w-[1000px] pointer-events-auto relative z-30"
       >
         <div className="sentinel-glass rounded-xl px-4 py-3 sm:px-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-5">
             {/* Truthful Global Status Statement + Project Scope */}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               {uniqueCount === 0 ? (
-                <div className="flex items-center gap-2 text-[#69DDA5]">
+                <div className="flex items-center gap-2 text-[#75DDB1]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.01em]">
                     No findings detected within tested scope
@@ -316,44 +352,53 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               ) : (
                 <div className="flex items-center gap-2">
                   <ShieldAlert
-                    className={`h-4 w-4 shrink-0 ${criticalCount > 0 ? 'text-[#EF7777]' : 'text-[#E6B96B]'}`}
+                    className={`h-4 w-4 shrink-0 ${
+                      criticalCount > 0 ? 'text-[#F07178]' : 'text-[#E99A68]'
+                    }`}
                     aria-hidden="true"
                   />
-                  <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.01em] text-[#F4F7F6] truncate">
-                    {uniqueCount} unique {uniqueCount === 1 ? 'vulnerability' : 'vulnerabilities'} · {fp.supportedFilesAnalyzed} files analyzed
+                  <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#F1F5F5] truncate">
+                    {uniqueCount} unique {uniqueCount === 1 ? 'vulnerability' : 'vulnerabilities'} ·{' '}
+                    {fp.supportedFilesAnalyzed} files analyzed
                   </h1>
                 </div>
               )}
-              <p className="mt-0.5 font-mono text-[11px] text-[#AAB6BC] truncate">
+              <p className="mt-0.5 font-mono text-[11px] text-[#B3C0C6] truncate">
                 {scan.project.projectName} · {scan.mode === 'fullstack' ? 'Full Stack' : scan.mode} ·{' '}
+                {langSelection && langSelection.detectedLanguages.length > 0
+                  ? langSelection.detectedLanguages
+                      .map((l) => compactDetectedLanguageLabel(l.label))
+                      .join(' + ')
+                  : formatLanguageModeLabel(langSelection?.selectedMode ?? scan.languageMode)}{' '}
+                ·{' '}
                 {isCoverageIncomplete
-                  ? `Partial V1 scope (${sc.executedChecks}/${sc.applicableChecks} checks)`
-                  : 'Static analysis complete'}
+                  ? `${sc.executedChecks}/${sc.applicableChecks} checks (partial)`
+                  : 'Evaluated'}
               </p>
             </div>
 
             {/* Interactive Global Metrics (Hover Preview + Click Pin) */}
-            <div className="grid grid-cols-4 gap-1.5 sm:gap-3 shrink-0">
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2 shrink-0 md:border-l md:border-[#30404B] md:pl-4">
               {(
                 [
-                  { id: 'total', label: 'Unique', val: String(uniqueCount), color: '#F4F7F6' },
+                  { id: 'total', label: 'Unique', val: String(uniqueCount), color: '#F1F5F5' },
                   {
                     id: 'critical',
                     label: 'Critical',
                     val: String(criticalCount),
-                    color: criticalCount > 0 ? '#EF7777' : '#AAB6BC',
+                    color: criticalCount > 0 ? '#F07178' : '#82939C',
                   },
                   {
                     id: 'high',
                     label: 'High',
                     val: String(highCount),
-                    color: highCount > 0 ? '#E6B96B' : '#AAB6BC',
+                    color: highCount > 0 ? '#E99A68' : '#82939C',
                   },
                   {
                     id: 'coverage',
                     label: 'Engines',
                     val: `${ee.executedEngines}/${ee.totalEngines}`,
-                    color: isCoverageIncomplete ? '#E6B96B' : '#69DDA5',
+                    color: isCoverageIncomplete ? '#E5C36D' : '#75DDB1',
                   },
                 ] as const
               ).map((m) => {
@@ -384,15 +429,15 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                     aria-expanded={isActive}
                     className={`rounded-lg border px-2.5 py-1 text-left transition-colors cursor-pointer ${
                       isPinned
-                        ? 'border-[#69DDA5]/55 bg-[#19242C]/95'
+                        ? 'border-[#75DDB1]/65 bg-[#192630]'
                         : isActive
-                          ? 'border-[#F4F7F6]/22 bg-[#19242C]/80'
-                          : 'border-transparent hover:border-[#F4F7F6]/16 hover:bg-[#19242C]/70'
+                          ? 'border-[#415665] bg-[#192630]'
+                          : 'border-transparent hover:border-[#30404B] hover:bg-[#192630]/80'
                     }`}
                   >
-                    <div className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.04em] text-[#AAB6BC]">
+                    <div className="flex items-center gap-1 text-[11px] font-mono uppercase tracking-wide text-[#82939C]">
                       <span>{m.label}</span>
-                      <Info className="h-2.5 w-2.5 opacity-65" aria-hidden="true" />
+                      <Info className="h-2.5 w-2.5 opacity-75" aria-hidden="true" />
                     </div>
                     <div
                       className="font-display text-lg sm:text-xl font-bold tabular-nums leading-tight"
@@ -407,7 +452,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
           </div>
         </div>
 
-        {/* Floating Glassmorphism Metric Explanation Card (positioned cleanly in central corridor) */}
+        {/* Floating Metric Explanation Card */}
         {activeMetricHelp && (
           <div
             role="region"
@@ -419,11 +464,11 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-display text-sm font-semibold text-[#F4F7F6]">
+                <span className="font-display text-sm font-semibold text-[#F1F5F5]">
                   {metricExplanations[activeMetricHelp].title}
                 </span>
                 {pinnedMetric === activeMetricHelp && (
-                  <span className="font-mono text-[10px] text-[#83B8EC]">
+                  <span className="font-mono text-[11px] text-[#83B8E5]">
                     Pinned · Esc to dismiss
                   </span>
                 )}
@@ -434,8 +479,8 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                   style={{
                     color:
                       activeMetricHelp === 'coverage' && isCoverageIncomplete
-                        ? '#E6B96B'
-                        : '#69DDA5',
+                        ? '#E5C36D'
+                        : '#75DDB1',
                   }}
                 >
                   {metricExplanations[activeMetricHelp].value}
@@ -448,34 +493,33 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                       setPinnedMetric(null);
                       setHoveredMetric(null);
                     }}
-                    className="rounded p-0.5 text-[#AAB6BC] hover:bg-[#19242C] hover:text-[#F4F7F6] cursor-pointer"
+                    className="rounded p-0.5 text-[#B3C0C6] hover:bg-[#22323D] hover:text-[#F1F5F5] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
             </div>
-            <p className="leading-relaxed text-[#AAB6BC]">{metricExplanations[activeMetricHelp].basis}</p>
-            <p className="font-mono text-[11px] text-[#F4F7F6]/90">
+            <p className="leading-relaxed text-[#B3C0C6]">
+              {metricExplanations[activeMetricHelp].basis}
+            </p>
+            <p className="font-mono text-[11px] text-[#F1F5F5]">
               {metricExplanations[activeMetricHelp].breakdown}
             </p>
-            <p className="text-[11px] text-[#E6B96B]/90 pt-0.5 border-t border-[#F4F7F6]/[0.07]">
+            <p className="text-[11px] text-[#E5C36D] pt-1 border-t border-[#30404B]">
               Scope note: {metricExplanations[activeMetricHelp].limitation}
             </p>
           </div>
         )}
       </section>
 
-      {/* ================================================================= */}
-      {/* LEFT & RIGHT SPATIAL 3D REGIONS (Desktop) + TOUCH GRID (Mobile)   */}
-      {/* ================================================================= */}
-      <div className="relative my-2 flex-1 min-h-[280px] lg:min-h-[380px]">
-        {/* Desktop: Dynamic spatial anchors aligned cleanly to the 6 live 3D threat sculptures */}
+      {/* SPATIAL 3D REGIONS (Desktop) + TOUCH GRID (Mobile/Tablet) */}
+      <div className="relative my-2 flex-1 min-h-[260px] lg:min-h-[360px]">
         <div className="hidden lg:block absolute inset-0 pointer-events-none">
           {projectedAnchors.map((anchor) => {
             if (!anchor.visible) return null;
             const isPrimary = THREAT_PERSPECTIVES[anchor.id].tier === 'primary';
-            const chipWidth = isPrimary ? 210 : 192;
+            const chipWidth = isPrimary ? 214 : 196;
             const halfW = chipWidth / 2 + 14;
             const left = Math.max(halfW, Math.min(safeBounds.width - halfW, anchor.x));
             const maxTop = Math.max(safeBounds.topSafe + 10, safeBounds.bottomSafe - 62);
@@ -498,7 +542,6 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
             );
           })}
 
-          {/* Spatial Contextual Hover Panel — dynamically positioned near active 3D threat environment */}
           {hoveredDef && hoveredSummary && contextualPanelBox && !activeMetricHelp && (
             <aside
               aria-live="polite"
@@ -510,33 +553,35 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               className="fixed z-30 w-72 sentinel-glass-card animate-sentinel-panel rounded-xl p-4 space-y-2.5 pointer-events-none"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-sm font-semibold text-[#F4F7F6]">
+                <span className="font-display text-sm font-semibold text-[#F1F5F5]">
                   {hoveredDef.name}
                 </span>
                 <span
-                  className="font-mono text-[10px]"
+                  className="font-mono text-[11px]"
                   style={{ color: coverageStatusColor(hoveredSummary.coverageStatus) }}
                 >
                   {hoveredSummary.coverageStatus}
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-[#AAB6BC]">{hoveredDef.summary}</p>
+              <p className="text-xs leading-relaxed text-[#B3C0C6]">{hoveredDef.summary}</p>
               <div className="grid grid-cols-3 gap-1.5 pt-1 font-mono text-[11px] tabular-nums">
-                <div className="rounded bg-[#0B1015]/85 px-2 py-1">
-                  <span className="text-[#EF7777]">CRIT</span> {hoveredSummary.severityCounts.Critical}
+                <div className="rounded bg-[#0B1117] border border-[#30404B] px-2 py-1">
+                  <span className="text-[#F07178]">CRIT</span>{' '}
+                  {hoveredSummary.severityCounts.Critical}
                 </div>
-                <div className="rounded bg-[#0B1015]/85 px-2 py-1">
-                  <span className="text-[#E6B96B]">HIGH</span> {hoveredSummary.severityCounts.High}
+                <div className="rounded bg-[#0B1117] border border-[#30404B] px-2 py-1">
+                  <span className="text-[#E99A68]">HIGH</span>{' '}
+                  {hoveredSummary.severityCounts.High}
                 </div>
-                <div className="rounded bg-[#0B1015]/85 px-2 py-1">
-                  <span className="text-[#83B8EC]">OTHER</span>{' '}
+                <div className="rounded bg-[#0B1117] border border-[#30404B] px-2 py-1">
+                  <span className="text-[#83B8E5]">OTHER</span>{' '}
                   {hoveredSummary.severityCounts.Medium +
                     hoveredSummary.severityCounts.Low +
                     hoveredSummary.severityCounts.Informational}
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2 border-t border-[#F4F7F6]/[0.08] pt-2 text-[11px]">
-                <span className="text-[#AAB6BC]/90 truncate">{hoveredSummary.coverageDetail}</span>
+              <div className="flex items-center justify-between gap-2 border-t border-[#30404B] pt-2 text-[11px]">
+                <span className="text-[#B3C0C6] truncate">{hoveredSummary.coverageDetail}</span>
               </div>
             </aside>
           )}
@@ -545,10 +590,10 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         {/* Tablet & Mobile Touch-Friendly Threat Perspective Selector */}
         <section
           aria-label="Threat perspectives"
-          className="lg:hidden pointer-events-auto rounded-xl border border-[#F4F7F6]/[0.08] bg-[#0B1015]/88 p-3.5 space-y-3.5 my-2"
+          className="lg:hidden pointer-events-auto sentinel-panel rounded-xl p-3.5 space-y-3.5 my-2"
         >
           <div className="space-y-2">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#AAB6BC]">
+            <h2 className="font-mono text-[11px] uppercase tracking-wider text-[#82939C]">
               Primary Threat Perspectives
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -556,7 +601,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
             </div>
           </div>
           <div className="space-y-2">
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#AAB6BC]">
+            <h2 className="font-mono text-[11px] uppercase tracking-wider text-[#82939C]">
               Secondary Perspectives (V1 Scope)
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -566,29 +611,27 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         </section>
       </div>
 
-      {/* ================================================================= */}
-      {/* BOTTOM CENTRE: Collapsible Analytical Information Dock            */}
-      {/* ================================================================= */}
+      {/* BOTTOM CENTRE: Collapsible Analytical Information Dock */}
       <section
         ref={dockContainerRef}
         aria-label="Global security analytics"
         data-testid="analytics-dock"
-        className="mx-auto w-full max-w-[860px] pointer-events-auto relative z-30"
+        className="mx-auto w-full max-w-[960px] pointer-events-auto relative z-30"
       >
-        <div className="flex justify-center mb-1">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={() => setDockExpanded((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 border-[#F4F7F6]/14 bg-[#111920]/96 px-3.5 py-1 font-mono text-[11px] text-[#AAB6BC] hover:text-[#F4F7F6] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 border-[#30404B] bg-[#111B23] px-4 py-1 font-mono text-[11px] text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] cursor-pointer"
           >
             {dockExpanded ? (
               <>
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronDown className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
                 <span>Collapse Analytics</span>
               </>
             ) : (
               <>
-                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronUp className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
                 <span>Expand Global Analytics</span>
               </>
             )}
@@ -596,16 +639,28 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         </div>
 
         <div className="sentinel-glass rounded-xl overflow-hidden">
-          {/* Dock Navigation Header + Compact Severity & Scan Timing Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4F7F6]/[0.07] px-4 py-2">
-            <div role="tablist" aria-label="Analytics views" className="flex items-center gap-1 overflow-x-auto">
+          {/* Dock Navigation Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#30404B] px-3 py-2">
+            <div
+              role="tablist"
+              aria-label="Analytics views"
+              className="flex items-center gap-1 overflow-x-auto rounded-lg bg-[#0B1117] p-1 border border-[#30404B]"
+            >
               {(
                 [
-                  { id: 'analytics', label: 'Severity & Priority' },
-                  { id: 'engines', label: `Coverage & Engines (${ee.executedEngines}/${ee.totalEngines})` },
+                  { id: 'analytics', label: 'Severity & Categories' },
+                  {
+                    id: 'engines',
+                    label: `Coverage & Engines (${ee.executedEngines}/${ee.totalEngines})`,
+                  },
                   { id: 'project', label: 'Application Intel' },
                   ...(scan.mode !== 'backend'
-                    ? [{ id: 'quality' as const, label: `Code Quality (${scan.codeQualitySignals.length})` }]
+                    ? [
+                        {
+                          id: 'quality' as const,
+                          label: `Code Quality (${scan.codeQualitySignals.length})`,
+                        },
+                      ]
                     : []),
                 ] as { id: DockTab; label: string }[]
               ).map((tab) => (
@@ -618,10 +673,10 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                     setDockTab(tab.id);
                     setDockExpanded(true);
                   }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     dockTab === tab.id && dockExpanded
-                      ? 'bg-[#19242C] text-[#F4F7F6]'
-                      : 'text-[#AAB6BC] hover:text-[#F4F7F6]'
+                      ? 'bg-[#22323D] text-[#F1F5F5] border border-[#30404B]'
+                      : 'text-[#B3C0C6] hover:text-[#F1F5F5] border border-transparent'
                   }`}
                 >
                   {tab.label}
@@ -629,102 +684,153 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               ))}
             </div>
 
-            <div className="hidden md:flex items-center gap-3 font-mono text-[11px] tabular-nums">
-              <span className="text-[#EF7777]">C:{scan.severityTotals.Critical}</span>
-              <span className="text-[#E6B96B]">H:{scan.severityTotals.High}</span>
-              <span className="text-[#83B8EC]">M:{scan.severityTotals.Medium}</span>
-              <span className="text-[#AAB6BC]">L:{scan.severityTotals.Low}</span>
-              <span aria-hidden="true" className="text-[#AAB6BC]/40">·</span>
-              <span className="text-[#AAB6BC]">{checkCoveragePct}% checks</span>
-              <span aria-hidden="true" className="text-[#AAB6BC]/40">·</span>
-              <span className="text-[#AAB6BC]">{scan.durationMs}ms</span>
+            <div className="flex items-center gap-2.5 pr-1 font-mono text-[11px] tabular-nums">
+              <div className="hidden md:flex items-center gap-2.5">
+                <span className="text-[#F07178]">C:{scan.severityTotals.Critical}</span>
+                <span className="text-[#E99A68]">H:{scan.severityTotals.High}</span>
+                <span className="text-[#E5C36D]">M:{scan.severityTotals.Medium}</span>
+                <span className="text-[#83B8E5]">L:{scan.severityTotals.Low}</span>
+                <span aria-hidden="true" className="text-[#30404B]">·</span>
+                <span className="text-[#B3C0C6]">{checkCoveragePct}% checks</span>
+                <span aria-hidden="true" className="text-[#30404B]">·</span>
+                <span className="text-[#82939C]">{scan.durationMs}ms</span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenFindingsRegistry}
+                className="inline-flex items-center gap-1 rounded-md border border-[#75DDB1]/45 bg-[#18382E] px-2.5 py-1 text-[11px] font-medium text-[#75DDB1] hover:bg-[#1F4A3D] hover:text-[#97EAC6] whitespace-nowrap cursor-pointer"
+              >
+                <ListFilter className="h-3 w-3" aria-hidden="true" />
+                <span>All Findings</span>
+              </button>
             </div>
           </div>
 
           {/* Expandable Dock Body */}
           {dockExpanded && (
-            <div className="p-4 max-h-[220px] overflow-y-auto">
+            <div className="p-4 max-h-[260px] overflow-y-auto">
               {dockTab === 'analytics' && (
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-                  {/* Severity Distribution Chart */}
-                  <div className="md:col-span-5 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-semibold text-[#F4F7F6]">
-                        Severity Distribution (Unique Findings)
-                      </h2>
-                      <span className="font-mono text-[11px] text-[#AAB6BC] tabular-nums">
-                        n = {uniqueCount}
-                      </span>
-                    </div>
+                  {/* Severity & Category Distribution */}
+                  <div className="md:col-span-5 space-y-4">
                     <div className="space-y-2">
-                      {SEVERITY_ORDER.map((sev) => {
-                        const count = scan.severityTotals[sev];
-                        const pct = uniqueCount > 0 ? Math.round((count / uniqueCount) * 100) : 0;
-                        const meta = SEVERITY_META[sev];
-                        return (
-                          <div key={sev} className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="flex items-center gap-2 text-[#F4F7F6]">
-                                <span
-                                  className="font-mono text-[10px] font-semibold"
-                                  style={{ color: meta.color }}
-                                >
-                                  {meta.marker}
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-xs font-semibold text-[#F1F5F5]">
+                          Severity Distribution (Unique Findings)
+                        </h2>
+                        <span className="font-mono text-[11px] text-[#82939C] tabular-nums">
+                          n = {uniqueCount}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {SEVERITY_ORDER.map((sev) => {
+                          const count = scan.severityTotals[sev];
+                          const pct = uniqueCount > 0 ? Math.round((count / uniqueCount) * 100) : 0;
+                          const meta = SEVERITY_META[sev];
+                          return (
+                            <div key={sev} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="flex items-center gap-2 text-[#F1F5F5]">
+                                  <span
+                                    className="font-mono text-[11px] font-semibold"
+                                    style={{ color: meta.color }}
+                                  >
+                                    {meta.marker}
+                                  </span>
+                                  <span>{sev}</span>
                                 </span>
-                                <span>{sev}</span>
-                              </span>
-                              <span className="font-mono text-xs text-[#AAB6BC] tabular-nums">
-                                {count} ({pct}%)
-                              </span>
+                                <span className="font-mono text-xs text-[#B3C0C6] tabular-nums">
+                                  {count} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-[#0B1117] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all"
+                                  style={{ width: `${pct}%`, backgroundColor: meta.color }}
+                                />
+                              </div>
                             </div>
-                            <div className="h-1.5 w-full rounded-full bg-[#0B1015] overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all"
-                                style={{ width: `${pct}%`, backgroundColor: meta.color }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
+
+                    {categoryDistribution.length > 0 && (
+                      <div className="space-y-2 border-t border-[#30404B] pt-3">
+                        <h3 className="text-xs font-semibold text-[#F1F5F5]">
+                          Top Vulnerability Categories
+                        </h3>
+                        <div className="space-y-1.5">
+                          {categoryDistribution.map((item) => {
+                            const pct =
+                              uniqueCount > 0 ? Math.round((item.count / uniqueCount) * 100) : 0;
+                            const color = SEVERITY_META[item.highestSeverity].color;
+                            return (
+                              <div key={item.category} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-[#B3C0C6] truncate">{item.category}</span>
+                                  <span className="font-mono text-[11px] text-[#F1F5F5] tabular-nums shrink-0">
+                                    {item.count}
+                                  </span>
+                                </div>
+                                <div className="h-1 w-full rounded-full bg-[#0B1117] overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{ width: `${Math.max(8, pct)}%`, backgroundColor: color }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Top High-Priority Findings Quick Access */}
                   <div className="md:col-span-7 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-semibold text-[#F4F7F6]">
-                        Priority Findings Registry
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-xs font-semibold text-[#F1F5F5]">
+                        Priority Findings Preview
                       </h2>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={onOpenFindingsRegistry}
+                          className="font-mono text-[11px] text-[#75DDB1] hover:underline cursor-pointer"
+                        >
+                          Open Full Registry ({uniqueCount})
+                        </button>
+                        <span aria-hidden="true" className="text-[#30404B]">·</span>
                         <button
                           type="button"
                           onClick={onExportJson}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#AAB6BC] hover:text-[#F4F7F6] cursor-pointer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#B3C0C6] hover:text-[#F1F5F5] cursor-pointer"
                         >
                           <Download className="h-3 w-3" aria-hidden="true" /> JSON
                         </button>
-                        <span aria-hidden="true" className="text-[#AAB6BC]/40">·</span>
                         <button
                           type="button"
                           onClick={onExportHtml}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#69DDA5] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#B3C0C6] hover:text-[#F1F5F5] cursor-pointer"
                         >
-                          <Download className="h-3 w-3" aria-hidden="true" /> HTML Report
+                          <Download className="h-3 w-3" aria-hidden="true" /> HTML
                         </button>
                       </div>
                     </div>
 
                     {scan.findings.length === 0 ? (
-                      <div className="rounded-lg border border-[#69DDA5]/25 bg-[#69DDA5]/8 p-4 text-xs text-[#AAB6BC]">
-                        <p className="font-medium text-[#69DDA5]">
+                      <div className="rounded-lg border border-[#75DDB1]/35 bg-[#18382E]/50 p-4 text-xs text-[#B3C0C6]">
+                        <p className="font-medium text-[#75DDB1]">
                           No findings detected within the tested scope.
                         </p>
                         <p className="mt-1">
-                          Static checks passed for analyzed files in {scan.mode} mode. Review Coverage &amp; Engines for areas outside static scan scope.
+                          Static checks passed for analyzed files in {scan.mode} mode. Review
+                          Coverage &amp; Engines for areas outside static scan scope.
                         </p>
                       </div>
                     ) : (
-                      <div className="divide-y divide-[#F4F7F6]/[0.07] rounded-lg border border-[#F4F7F6]/[0.08] bg-[#0B1015]/65 overflow-hidden">
+                      <div className="divide-y divide-[#22323D] rounded-lg border border-[#30404B] bg-[#0B1117] overflow-hidden">
                         {scan.findings.slice(0, 5).map((finding) => {
                           const sevMeta = SEVERITY_META[finding.severity];
                           return (
@@ -734,25 +840,29 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                               onClick={() =>
                                 onSelectFinding(finding, finding.perspectives[0]?.perspective)
                               }
-                              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#19242C]/80 cursor-pointer"
+                              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#192630] cursor-pointer"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <span
-                                    className="font-mono text-[10px] font-semibold shrink-0"
+                                    className="font-mono text-[11px] font-semibold shrink-0"
                                     style={{ color: sevMeta.color }}
                                   >
                                     {sevMeta.marker}
                                   </span>
-                                  <span className="truncate text-xs font-medium text-[#F4F7F6]">
+                                  <span className="truncate text-xs font-medium text-[#F1F5F5]">
                                     {finding.title}
                                   </span>
                                 </div>
-                                <p className="mt-0.5 font-mono text-[11px] text-[#AAB6BC] truncate">
-                                  {finding.id} · {finding.primaryFile}:{finding.primaryLine} · {finding.verificationStatus}
+                                <p className="mt-0.5 font-mono text-[11px] text-[#82939C] truncate">
+                                  {finding.id} · {finding.primaryFile}:{finding.primaryLine} ·{' '}
+                                  {finding.verificationStatus}
                                 </p>
                               </div>
-                              <ArrowUpRight className="h-3.5 w-3.5 text-[#AAB6BC] shrink-0" aria-hidden="true" />
+                              <ArrowUpRight
+                                className="h-3.5 w-3.5 text-[#82939C] shrink-0"
+                                aria-hidden="true"
+                              />
                             </button>
                           );
                         })}
@@ -766,48 +876,61 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                 <div className="space-y-4">
                   {/* 4-Dimension Honest Coverage Breakdown */}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
-                    <div className="rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/70 p-2.5 space-y-1">
-                      <p className="font-mono text-[10px] text-[#AAB6BC] uppercase">File Processing</p>
-                      <p className="font-display text-sm font-semibold text-[#F4F7F6] tabular-nums">
+                    <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-2.5 space-y-1">
+                      <p className="font-mono text-[11px] text-[#82939C] uppercase">
+                        File Processing
+                      </p>
+                      <p className="font-display text-sm font-semibold text-[#F1F5F5] tabular-nums">
                         {fp.supportedFilesAnalyzed} / {fp.totalFilesSeen} analyzed
                       </p>
-                      <p className="font-mono text-[11px] text-[#AAB6BC] tabular-nums">
+                      <p className="font-mono text-[11px] text-[#B3C0C6] tabular-nums">
                         {fp.skippedFiles} skipped · {fp.unsupportedFiles} unsupported
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/70 p-2.5 space-y-1">
-                      <p className="font-mono text-[10px] text-[#AAB6BC] uppercase">Engine Execution</p>
+                    <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-2.5 space-y-1">
+                      <p className="font-mono text-[11px] text-[#82939C] uppercase">
+                        Engine Execution
+                      </p>
                       <p
                         className="font-display text-sm font-semibold tabular-nums"
-                        style={{ color: isCoverageIncomplete ? '#E6B96B' : '#69DDA5' }}
+                        style={{ color: isCoverageIncomplete ? '#E5C36D' : '#75DDB1' }}
                       >
                         {ee.executedEngines} / {ee.totalEngines} full
                       </p>
-                      <p className="font-mono text-[11px] text-[#AAB6BC] tabular-nums">
-                        {ee.partialEngines} partial · {ee.unavailableEngines} unavailable · {ee.failedEngines} failed
+                      <p className="font-mono text-[11px] text-[#B3C0C6] tabular-nums">
+                        {ee.partialEngines} partial · {ee.unavailableEngines} unavailable ·{' '}
+                        {ee.failedEngines} failed
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/70 p-2.5 space-y-1">
-                      <p className="font-mono text-[10px] text-[#AAB6BC] uppercase">Security Checks</p>
+                    <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-2.5 space-y-1">
+                      <p className="font-mono text-[11px] text-[#82939C] uppercase">
+                        Security Checks
+                      </p>
                       <p
                         className="font-display text-sm font-semibold tabular-nums"
-                        style={{ color: sc.notTestedChecks > 0 ? '#E6B96B' : '#69DDA5' }}
+                        style={{ color: sc.notTestedChecks > 0 ? '#E5C36D' : '#75DDB1' }}
                       >
                         {sc.executedChecks} / {sc.applicableChecks} ({checkCoveragePct}%)
                       </p>
-                      <p className="font-mono text-[11px] text-[#AAB6BC] tabular-nums">
-                        {sc.triggeredChecks} triggered · {sc.passedChecks} passed · {sc.notTestedChecks} not tested
+                      <p className="font-mono text-[11px] text-[#B3C0C6] tabular-nums">
+                        {sc.triggeredChecks} triggered · {sc.passedChecks} passed ·{' '}
+                        {sc.notTestedChecks} not tested
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/70 p-2.5 space-y-1">
-                      <p className="font-mono text-[10px] text-[#AAB6BC] uppercase">Threat Classifications</p>
-                      <div className="space-y-0.5 font-mono text-[10px]">
+                    <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-2.5 space-y-1">
+                      <p className="font-mono text-[11px] text-[#82939C] uppercase">
+                        Threat Classifications
+                      </p>
+                      <div className="space-y-0.5 font-mono text-[11px]">
                         {scan.coverage.classificationCoverage.map((cls) => (
-                          <div key={cls.perspectiveId} className="flex items-center justify-between gap-2">
-                            <span className="text-[#F4F7F6] truncate">
+                          <div
+                            key={cls.perspectiveId}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="text-[#F1F5F5] truncate">
                               {THREAT_PERSPECTIVES[cls.perspectiveId].shortName}
                             </span>
                             <span
@@ -822,23 +945,130 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                     </div>
                   </div>
 
+                  {/* Language Selection & Adapter Scope Summary */}
+                  {langSelection && (
+                    <div
+                      data-testid="language-selection-summary"
+                      className="rounded-lg border border-[#30404B] bg-[#0B1117] p-3 space-y-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[#F1F5F5]">
+                          Language Selection &amp; Adapter Routing
+                        </span>
+                        <span className="font-mono text-[11px] text-[#83B8E5]">
+                          Mode: {formatLanguageModeLabel(langSelection.selectedMode)} · Confidence:{' '}
+                          {langSelection.confidence}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#B3C0C6] leading-relaxed">
+                        {langSelection.confidenceReason}
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-[#B3C0C6] tabular-nums">
+                        <span>
+                          Active adapters:{' '}
+                          <strong className="text-[#75DDB1]">
+                            {langSelection.activeAdapters.length > 0
+                              ? langSelection.activeAdapters
+                                  .map(
+                                    (id) =>
+                                      `${id} (${langSelection.filesAssignedByAdapter[id] ?? 0} files)`,
+                                  )
+                                  .join(', ')
+                              : 'none'}
+                          </strong>
+                        </span>
+                        {langSelection.skippedAdapters.length > 0 && (
+                          <span>Skipped: {langSelection.skippedAdapters.join(', ')}</span>
+                        )}
+                      </div>
+                      {langSelection.excludedByLanguageSelection.count > 0 && (
+                        <div className="rounded border border-[#E5C36D]/35 bg-[#E5C36D]/10 px-2.5 py-1.5 text-xs text-[#F1F5F5]">
+                          {langSelection.excludedByLanguageSelection.note}
+                        </div>
+                      )}
+                      {langSelection.unsupportedFiles.count > 0 && (
+                        <p className="font-mono text-[11px] text-[#E5C36D]">
+                          Unsupported language files detected (not statically analyzed):{' '}
+                          {langSelection.unsupportedFiles.languages
+                            .map((l) => `${l.name} (${l.fileCount})`)
+                            .join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Per-Language Analysis Completeness */}
+                  {scan.coverage.analysisCompleteness?.languageReports &&
+                    scan.coverage.analysisCompleteness.languageReports.length > 0 && (
+                      <div className="space-y-2">
+                        <h2 className="text-xs font-semibold text-[#F1F5F5]">
+                          Per-Language Analysis Completeness
+                        </h2>
+                        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 text-xs">
+                          {scan.coverage.analysisCompleteness.languageReports.map((lr) => (
+                            <div
+                              key={lr.adapterId}
+                              data-testid={`lang-completeness-${lr.adapterId}`}
+                              className="rounded-lg border border-[#30404B] bg-[#0B1117] p-3 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium text-[#F1F5F5]">
+                                  {lr.language}
+                                  {lr.runtimeVersion ? ` · ${lr.runtimeVersion}` : ''}
+                                </span>
+                                <span
+                                  className="font-mono text-[11px] uppercase"
+                                  style={{
+                                    color:
+                                      lr.status === 'executed'
+                                        ? '#75DDB1'
+                                        : lr.status === 'partial'
+                                          ? '#E5C36D'
+                                          : '#82939C',
+                                  }}
+                                >
+                                  {lr.status}
+                                </span>
+                              </div>
+                              <p className="font-mono text-[11px] text-[#B3C0C6] tabular-nums">
+                                Parsed {lr.filesParsedSuccessfully}/{lr.filesDiscovered} files ·{' '}
+                                {lr.modulesResolved} imports resolved ({lr.modulesUnresolved}{' '}
+                                unresolved) · {lr.crossFileFlowsFollowed} cross-file flows ·{' '}
+                                {lr.routesAnalyzed} routes
+                              </p>
+                              {lr.detectedFrameworks.length > 0 && (
+                                <p className="font-mono text-[11px] text-[#83B8E5]">
+                                  Frameworks: {lr.detectedFrameworks.join(', ')}
+                                </p>
+                              )}
+                              <p className="text-[11px] text-[#82939C] leading-relaxed">
+                                {lr.completenessStatement}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                     <div className="md:col-span-7 space-y-2">
-                      <h2 className="text-xs font-semibold text-[#F4F7F6]">Detection Engines Execution Log</h2>
-                      <div className="divide-y divide-[#F4F7F6]/[0.07] rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/65">
+                      <h2 className="text-xs font-semibold text-[#F1F5F5]">
+                        Detection Engines Execution Log
+                      </h2>
+                      <div className="divide-y divide-[#22323D] rounded-lg border border-[#30404B] bg-[#0B1117]">
                         {scan.engines.map((eng) => {
                           const statusColor =
                             eng.status === 'executed'
-                              ? '#69DDA5'
+                              ? '#75DDB1'
                               : eng.status === 'partial'
-                                ? '#E6B96B'
+                                ? '#E5C36D'
                                 : eng.status === 'failed'
-                                  ? '#EF7777'
-                                  : '#AAB6BC';
+                                  ? '#F07178'
+                                  : '#82939C';
                           return (
                             <div key={eng.id} className="px-3 py-2 text-xs">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-[#F4F7F6]">{eng.name}</span>
+                                <span className="font-medium text-[#F1F5F5]">{eng.name}</span>
                                 <span
                                   className="font-mono text-[11px] uppercase"
                                   style={{ color: statusColor }}
@@ -846,18 +1076,21 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                                   {eng.status}
                                 </span>
                               </div>
-                              <p className="mt-0.5 font-mono text-[11px] text-[#AAB6BC] tabular-nums">
-                                {eng.layer} · {eng.filesAnalyzed} files · {eng.findingsProduced} raw hits · {eng.durationMs}ms
+                              <p className="mt-0.5 font-mono text-[11px] text-[#B3C0C6] tabular-nums">
+                                {eng.layer} · {eng.filesAnalyzed} files · {eng.findingsProduced} raw
+                                hits · {eng.durationMs}ms
                               </p>
-                              <p className="mt-0.5 text-[11px] text-[#AAB6BC]/90">{eng.notes}</p>
+                              <p className="mt-0.5 text-[11px] text-[#82939C]">{eng.notes}</p>
                             </div>
                           );
                         })}
                       </div>
                     </div>
                     <div className="md:col-span-5 space-y-2">
-                      <h2 className="text-xs font-semibold text-[#F4F7F6]">Honest Coverage Limitations</h2>
-                      <ul className="space-y-1.5 text-xs text-[#AAB6BC] list-disc pl-4">
+                      <h2 className="text-xs font-semibold text-[#F1F5F5]">
+                        Honest Coverage Limitations
+                      </h2>
+                      <ul className="space-y-1.5 text-xs text-[#B3C0C6] list-disc pl-4">
                         {scan.limitations.map((lim, i) => (
                           <li key={i} className="leading-relaxed">
                             {lim}
@@ -872,72 +1105,90 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               {dockTab === 'project' && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
                   <div className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-[#F4F7F6] font-semibold">
-                      <Cpu className="h-3.5 w-3.5 text-[#69DDA5]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-[#F1F5F5] font-semibold">
+                      <Cpu className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
                       <span>Stack &amp; Languages</span>
                     </div>
-                    <p className="text-[#AAB6BC]">
+                    <p className="text-[#82939C]">
                       Frameworks:{' '}
-                      <span className="text-[#F4F7F6]">
+                      <span className="text-[#F1F5F5]">
                         {scan.project.frameworks.length > 0
                           ? scan.project.frameworks.map((f) => f.name).join(', ')
                           : 'None detected'}
                       </span>
                     </p>
-                    <p className="text-[#AAB6BC]">
+                    <p className="text-[#82939C]">
                       Languages:{' '}
-                      <span className="text-[#F4F7F6]">
+                      <span className="text-[#F1F5F5]">
                         {scan.project.languages
                           .map((l) => `${l.name} (${l.fileCount})`)
                           .join(', ') || 'None'}
                       </span>
                     </p>
-                    <p className="text-[#AAB6BC]">
+                    <p className="text-[#82939C]">
                       Auth Indicators:{' '}
-                      <span className="text-[#F4F7F6]">
+                      <span className="text-[#F1F5F5]">
                         {scan.project.authMechanisms.join(', ') || 'None detected'}
                       </span>
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-[#F4F7F6] font-semibold">
-                      <Database className="h-3.5 w-3.5 text-[#83B8EC]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-[#F1F5F5] font-semibold">
+                      <Database className="h-3.5 w-3.5 text-[#83B8E5]" aria-hidden="true" />
                       <span>Data &amp; Dependencies</span>
                     </div>
-                    <p className="text-[#AAB6BC]">
+                    <p className="text-[#82939C]">
                       Databases:{' '}
-                      <span className="text-[#F4F7F6]">
+                      <span className="text-[#F1F5F5]">
                         {scan.project.databases.map((d) => d.name).join(', ') || 'None detected'}
                       </span>
                     </p>
-                    <p className="text-[#AAB6BC] tabular-nums">
+                    <p className="text-[#82939C] tabular-nums">
                       Dependencies:{' '}
-                      <span className="text-[#F4F7F6]">
-                        {scan.project.dependencyCount} runtime / {scan.project.devDependencyCount} dev
+                      <span className="text-[#F1F5F5]">
+                        {scan.project.dependencyCount} runtime / {scan.project.devDependencyCount}{' '}
+                        dev
                       </span>
                     </p>
-                    <p className="text-[#AAB6BC]">
+                    <p className="text-[#82939C]">
                       Lockfiles:{' '}
-                      <span className="text-[#F4F7F6]">
-                        {scan.project.lockfiles.length > 0 ? scan.project.lockfiles.join(', ') : 'Missing'}
+                      <span className="text-[#F1F5F5]">
+                        {scan.project.lockfiles.length > 0
+                          ? scan.project.lockfiles.join(', ')
+                          : 'Missing'}
                       </span>
                     </p>
+                    {scan.project.dependencyInventories &&
+                      scan.project.dependencyInventories.map((inv) => (
+                        <div
+                          key={inv.ecosystem}
+                          className="rounded border border-[#30404B] bg-[#0B1117] p-2 text-[11px] text-[#B3C0C6] space-y-0.5"
+                        >
+                          <p className="font-mono text-[#F1F5F5]">
+                            {inv.ecosystem.toUpperCase()} Inventory: {inv.entries.length} pkg(s) (
+                            {inv.directCount} direct, {inv.transitiveCount} transitive)
+                          </p>
+                          <p className="text-[11px] text-[#82939C]">{inv.note}</p>
+                        </div>
+                      ))}
                   </div>
 
                   <div className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-[#F4F7F6] font-semibold">
-                      <Layers className="h-3.5 w-3.5 text-[#E6B96B]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-[#F1F5F5] font-semibold">
+                      <Layers className="h-3.5 w-3.5 text-[#E5C36D]" aria-hidden="true" />
                       <span>Discovered Surface</span>
                     </div>
-                    <p className="text-[#AAB6BC] tabular-nums">
-                      API Routes Mapped: <span className="text-[#F4F7F6]">{scan.project.routes.length}</span>
+                    <p className="text-[#82939C] tabular-nums">
+                      API Routes Mapped:{' '}
+                      <span className="text-[#F1F5F5]">{scan.project.routes.length}</span>
                     </p>
-                    <p className="text-[#AAB6BC] tabular-nums">
-                      File Operations: <span className="text-[#F4F7F6]">{scan.project.fileOperationCount}</span>
+                    <p className="text-[#82939C] tabular-nums">
+                      File Operations:{' '}
+                      <span className="text-[#F1F5F5]">{scan.project.fileOperationCount}</span>
                     </p>
                     {scan.project.unsupportedEcosystemWarnings.length > 0 && (
-                      <div className="rounded border border-[#E6B96B]/30 bg-[#E6B96B]/10 p-2 text-[11px] text-[#E6B96B]">
+                      <div className="rounded border border-[#E5C36D]/35 bg-[#E5C36D]/10 p-2 text-[11px] text-[#E5C36D]">
                         <AlertTriangle className="inline h-3 w-3 mr-1" aria-hidden="true" />
                         {scan.project.unsupportedEcosystemWarnings[0]}
                       </div>
@@ -949,33 +1200,36 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               {dockTab === 'quality' && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-xs font-semibold text-[#F4F7F6]">
+                    <h2 className="text-xs font-semibold text-[#F1F5F5]">
                       Code Quality &amp; Maintainability Signals (Excluded from Security Findings)
                     </h2>
-                    <span className="font-mono text-[11px] text-[#AAB6BC]">
-                      Heuristic maintainability observations · Does not claim AI authorship detection
+                    <span className="font-mono text-[11px] text-[#82939C]">
+                      Heuristic maintainability observations
                     </span>
                   </div>
                   {scan.codeQualitySignals.length === 0 ? (
-                    <p className="text-xs text-[#AAB6BC]">
-                      No maintainability or generic boilerplate signals were flagged in analyzed frontend files.
+                    <p className="text-xs text-[#B3C0C6]">
+                      No maintainability or generic boilerplate signals were flagged in analyzed
+                      frontend files.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                       {scan.codeQualitySignals.map((sig) => (
                         <div
                           key={sig.id}
-                          className="rounded-lg border border-[#F4F7F6]/[0.07] bg-[#0B1015]/65 p-3 text-xs space-y-1"
+                          className="rounded-lg border border-[#30404B] bg-[#0B1117] p-3 text-xs space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-[#F4F7F6]">{sig.title}</span>
-                            <span className="font-mono text-[10px] text-[#83B8EC]">{sig.category}</span>
+                            <span className="font-medium text-[#F1F5F5]">{sig.title}</span>
+                            <span className="font-mono text-[11px] text-[#83B8E5]">
+                              {sig.category}
+                            </span>
                           </div>
-                          <p className="font-mono text-[11px] text-[#AAB6BC]">
+                          <p className="font-mono text-[11px] text-[#82939C]">
                             {sig.file}:{sig.line}
                           </p>
-                          <p className="text-[#AAB6BC]">{sig.explanation}</p>
-                          <p className="text-[#69DDA5]/90">Suggestion: {sig.recommendation}</p>
+                          <p className="text-[#B3C0C6]">{sig.explanation}</p>
+                          <p className="text-[#75DDB1]">Suggestion: {sig.recommendation}</p>
                         </div>
                       ))}
                     </div>

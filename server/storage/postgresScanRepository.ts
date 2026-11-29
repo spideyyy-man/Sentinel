@@ -9,6 +9,7 @@ import type {
   ProjectIntelligence,
   ScanMode,
   ScanResult,
+  ScanSourceType,
   ScanStageState,
   ScanStatus,
   ScanSummaryItem,
@@ -51,7 +52,7 @@ type PgScanRow = {
   scan_id: string;
   owner_workspace_id: string;
   project_name: string;
-  source_type: 'zip' | 'folder' | 'github' | 'fixture';
+  source_type: ScanSourceType;
   mode: ScanMode;
   status: ScanStatus;
   created_at: string | Date;
@@ -397,7 +398,7 @@ export class PostgresScanRepository implements ScanRepository {
 
   async saveScanFailure(
     scanId: string,
-    status: 'failed' | 'interrupted',
+    status: 'failed' | 'interrupted' | 'cancelled',
     error: string,
     stages: ScanStageState[],
     partialResult?: ScanResult,
@@ -497,7 +498,11 @@ export class PostgresScanRepository implements ScanRepository {
     const codeQualitySignals = safeJsonParse<CodeQualitySignal[]>(row.code_quality_json) || [];
     const limitations = safeJsonParse<string[]>(row.limitations_json) || [];
     const resultStatus: ScanResult['status'] =
-      row.status === 'completed' || row.status === 'partial' || row.status === 'failed' || row.status === 'interrupted'
+      row.status === 'completed' ||
+      row.status === 'partial' ||
+      row.status === 'failed' ||
+      row.status === 'interrupted' ||
+      row.status === 'cancelled'
         ? row.status
         : 'partial';
 
@@ -509,6 +514,8 @@ export class PostgresScanRepository implements ScanRepository {
       status: resultStatus,
       error: row.error_message || undefined,
       mode: row.mode,
+      languageMode: coverage.languageSelection?.selectedMode,
+      languageSelection: coverage.languageSelection,
       project,
       findings,
       codeQualitySignals,
@@ -552,7 +559,7 @@ export class PostgresScanRepository implements ScanRepository {
     const res = await this.pool.query<{
       scan_id: string;
       project_name: string;
-      source_type: 'zip' | 'folder' | 'github' | 'fixture';
+      source_type: ScanSourceType;
       mode: ScanMode;
       status: ScanStatus;
       created_at: string | Date;

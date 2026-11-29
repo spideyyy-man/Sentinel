@@ -1,0 +1,2778 @@
+/**
+ * Phase 9 — Python Cross-File Taint Engine & Evidence-Backed Vulnerability Rules (A–L).
+ *
+ * Performs genuine AST-based, inter-procedural, branch-aware taint tracking across
+ * Python modules (Flask, Django, FastAPI, and general Python backends).
+ *
+ * Rules implemented:
+ *  A. PY-CMD-INJECTION   — Command Injection (os.system, os.popen, subprocess.*)
+ *  B. PY-SQL-INJECTION   — SQL Injection (raw cursor/engine/SQLAlchemy text/Django raw/extra)
+ *  C. PY-NOSQL-INJECTION — NoSQL Injection (PyMongo/Motor raw dict/$where queries)
+ *  D. PY-SSRF            — Server-Side Request Forgery (requests, httpx, aiohttp, urllib)
+ *  E. PY-PATH-TRAVERSAL  — Path Traversal & Arbitrary File Read/Write
+ *  F. PY-UNSAFE-DESER    — Unsafe Deserialization (pickle, unsafe yaml.load)
+ *  G. PY-CODE-EXEC       — Dynamic Code Execution (eval, exec, compile)
+ *  H. PY-SSTI            — Server-Side Template Injection (Jinja2/Flask/Django templates)
+ *  I. PY-XSS             — Cross-Site Scripting (mark_safe, Markup, autoescape=False, raw HTML)
+ *  J. PY-OPEN-REDIRECT   — Open Redirect (Flask/Django/FastAPI redirect sinks)
+ *  K. PY-FILE-UPLOAD     — Insecure File Upload Handling (unsanitized filename / missing allowlist)
+ *  L. PY-INSECURE-CONFIG — Insecure Framework & Deployment Configuration
+ */
+
+import type { Confidence, Severity, TaintStep, VerificationStatus } from '../../../shared/types';
+import { buildCodeEvidence } from '../evidenceHelper';
+import type { RawDetection } from '../layer1ConfigSecrets';
+import { getRulePerspectives } from '../threatMappingRegistry';
+import {
+  extractConstBool,
+  extractConstString,
+  extractTargetIdentifiers,
+  getDottedName,
+  getKeywordArg,
+  getPySnippet,
+  walkPyAst,
+  type PyAnnAssign,
+  type PyAssign,
+  type PyAstNode,
+  type PyAugAssign,
+  type PyAwait,
+  type PyBinOp,
+  type PyBoolOp,
+  type PyCall,
+  type PyCompare,
+  type PyDict,
+  type PyDictComp,
+  type PyExprStmt,
+  type PyFor,
+  type PyFormattedValue,
+  type PyIf,
+  type PyIfExp,
+  type PyJoinedStr,
+  type PyListComp,
+  type PyListOrTuple,
+  type PyMatch,
+  type PyName,
+  type PyNamedExpr,
+  type PyReturn,
+  type PySubscript,
+  type PyTry,
+  type PyUnaryOp,
+  type PyWhile,
+  type PyWith,
+} from './pythonAstParser';
+import {
+  resolvePythonCallable,
+  type PyFunctionSymbol,
+  type PyModuleInfo,
+  type PyRouteRecord,
+  type PythonFrameworkKind,
+  type PythonProjectGraph,
+} from './pythonModuleGraph';
+
+// ── Taint Model & Bounds ────────────────────────────────────────────────────
+
+export type PySanitizerTag =
+  | 'int_cast'
+  | 'strict_allowlist'
+  | 'shell_quote'
+  | 'path_confined'
+  | 'path_basename'
+  | 'safe_filename'
+  | 'html_escape'
+  | 'url_allowlist'
+  | 'partial_url_netloc_guard'
+  | 'url_scheme_guard'
+  | 'url_backslash_guard'
+  | 'scalar_coerced';
+
+export interface PyTaintState {
+  certainty: 'definite' | 'potential';
+  sourceLabel: string;
+  sourceFile: string;
+  sourceLine: number;
+  sourceSnippet: string;
+  /** True when the tainted value came from a file upload object (`file.filename` / `UploadFile`) */
+  isUploadFilename?: boolean;
+  /** True when the tainted value represents a structured dict/JSON body (for NoSQL precision) */
+  isStructuredDict?: boolean;
+  /** True when only a query/scalar fragment was appended to a fixed host URL */
+  isFixedHostUrl?: boolean;
+  /** True when this tainted string was constructed with a SQL query clause (e.g. SELECT/INSERT/UPDATE/DELETE) */
+  hasSqlKeyword?: boolean;
+  sanitizers: Set<PySanitizerTag>;
+  steps: TaintStep[];
+  branchCondition?: string;
+}
+
+export interface PythonTaintAnalysisResult {
+  detections: RawDetection[];
+  crossFileFlowsFollowed: number;
+  flowsSkippedDueToBudgets: number;
+  findingsSuppressedBySanitizer: number;
+  functionsAnalyzed: number;
+  budgetExhaustionReasons: string[];
+  taintDurationMs: number;
+}
+
+const MAX_CALL_DEPTH = 6;
+const MAX_CROSS_FILE_FLOWS = 400;
+const MAX_NODE_VISITS = 25_000;
+const MAX_STEPS_PER_TAINT = 12;
+
+// ── Sanitizer & Source Recognition Helpers ──────────────────────────────────
+
+function cloneTaint(t: PyTaintState, extraStep?: TaintStep): PyTaintState {
+  const steps = extraStep
+    ? t.steps.length < MAX_STEPS_PER_TAINT
+      ? [...t.steps, extraStep]
+      : t.steps
+    : [...t.steps];
+  return {
+    certainty: t.certainty,
+    sourceLabel: t.sourceLabel,
+    sourceFile: t.sourceFile,
+    sourceLine: t.sourceLine,
+    sourceSnippet: t.sourceSnippet,
+    isUploadFilename: t.isUploadFilename,
+    isStructuredDict: t.isStructuredDict,
+    isFixedHostUrl: t.isFixedHostUrl,
+    hasSqlKeyword: t.hasSqlKeyword,
+    sanitizers: new Set(t.sanitizers),
+    steps,
+    branchCondition: t.branchCondition,
+  };
+}
+
+function withSanitizer(t: PyTaintState, tag: PySanitizerTag): PyTaintState {
+  const copy = cloneTaint(t);
+  copy.sanitizers.add(tag);
+  return copy;
+}
+
+function mergeTaint(a: PyTaintState | null, b: PyTaintState | null): PyTaintState | null {
+  if (!a) return b;
+  if (!b) return a;
+  // Prefer definite over potential, and keep intersection of sanitizers (only safe if sanitized on ALL paths!)
+  const primary = a.certainty === 'definite' ? a : b;
+  const merged = cloneTaint(primary);
+  const intersection = new Set<PySanitizerTag>();
+  for (const tag of a.sanitizers) {
+    if (b.sanitizers.has(tag)) intersection.add(tag);
+  }
+  merged.sanitizers = intersection;
+  if (a.isUploadFilename || b.isUploadFilename) merged.isUploadFilename = true;
+  if (a.isStructuredDict || b.isStructuredDict) merged.isStructuredDict = true;
+  if (a.hasSqlKeyword || b.hasSqlKeyword) merged.hasSqlKeyword = true;
+  return merged;
+}
+
+function cloneEnv(env: Map<string, PyTaintState>): Map<string, PyTaintState> {
+  const out = new Map<string, PyTaintState>();
+  for (const [k, v] of env.entries()) {
+    out.set(k, cloneTaint(v));
+  }
+  return out;
+}
+
+function mergeEnvs(
+  base: Map<string, PyTaintState>,
+  branchA: Map<string, PyTaintState>,
+  branchB: Map<string, PyTaintState>,
+): Map<string, PyTaintState> {
+  const keys = new Set<string>([...branchA.keys(), ...branchB.keys()]);
+  const out = new Map<string, PyTaintState>();
+  for (const k of keys) {
+    const a = branchA.get(k) || null;
+    const b = branchB.get(k) || null;
+    if (a && b) {
+      const m = mergeTaint(a, b);
+      if (m) out.set(k, m);
+    } else if (a || b) {
+      const only = cloneTaint((a || b)!);
+      // Tainted on one branch only -> mark as potential unless already tainted before branch
+      if (!base.has(k)) {
+        only.certainty = 'potential';
+      }
+      out.set(k, only);
+    }
+  }
+  return out;
+}
+
+function makeSourceTaint(
+  label: string,
+  file: string,
+  line: number,
+  lines: string[],
+  opts?: { certainty?: 'definite' | 'potential'; isUploadFilename?: boolean; isStructuredDict?: boolean },
+): PyTaintState {
+  const snippet = getPySnippet(lines, line);
+  return {
+    certainty: opts?.certainty || 'definite',
+    sourceLabel: label,
+    sourceFile: file,
+    sourceLine: line,
+    sourceSnippet: snippet,
+    isUploadFilename: opts?.isUploadFilename,
+    isStructuredDict: opts?.isStructuredDict,
+    sanitizers: new Set(),
+    steps: [
+      {
+        role: 'source',
+        label,
+        file,
+        line,
+        snippet,
+      },
+    ],
+  };
+}
+
+function isBranchTerminating(stmts: PyAstNode[]): boolean {
+  if (!stmts || stmts.length === 0) return false;
+  const last = stmts[stmts.length - 1];
+  return last._type === 'Return' || last._type === 'Raise' || last._type === 'Continue' || last._type === 'Break';
+}
+
+function isSqlStringLiteral(s: string): boolean {
+  return /\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE|CREATE\s+TABLE|UNION\s+SELECT|WHERE|ORDER\s+BY|GROUP\s+BY|HAVING|VALUES\s*\()/i.test(
+    s,
+  );
+}
+
+function looksLikeHtmlTemplate(s: string): boolean {
+  return /<\s*(?:html|body|div|span|p|h[1-6]|script|a|img|table|tr|td|ul|li|form|input|iframe|svg|style)\b/i.test(s);
+}
+
+// ── Guard & Validation Narrowing ────────────────────────────────────────────
+
+interface GuardEffect {
+  varName: string;
+  tag: PySanitizerTag;
+  /** True if the guard enforces safety when condition is TRUE (e.g. `if x in ALLOWED:`),
+   *  False if condition is FALSE/negated (e.g. `if x not in ALLOWED: raise/return`) */
+  positiveBranchSafe: boolean;
+}
+
+function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
+  const effects: GuardEffect[] = [];
+
+  if (test._type === 'Compare') {
+    const cmp = test as PyCompare;
+    const leftName = getDottedName(cmp.left);
+    const op0 = cmp.ops?.[0];
+    if (op0 === 'In' || op0 === 'NotIn') {
+      const rightNode = cmp.comparators?.[0];
+      const rightName = getDottedName(rightNode) || '';
+      const isAllowlistRight =
+        rightNode?._type === 'Set' ||
+        rightNode?._type === 'List' ||
+        rightNode?._type === 'Tuple' ||
+        rightNode?._type === 'Dict' ||
+        /(?:ALLOW|VALID|SAFE|PERMIT|WHITELIST|SUPPORTED|COMMANDS|HOSTS|DOMAINS|EXT|ROLES|TYPES)/i.test(rightName);
+      if (leftName && isAllowlistRight) {
+        const tag: PySanitizerTag = /(?:HOST|DOMAIN|URL|ORIGIN)/i.test(rightName + '.' + leftName)
+          ? 'url_allowlist'
+          : 'strict_allowlist';
+        // Handle `urlparse(url).hostname in ALLOWED_HOSTS`
+        if (cmp.left._type === 'Attribute') {
+          const base = (cmp.left as { value: PyAstNode; attr: string });
+          if ((base.attr === 'hostname' || base.attr === 'netloc') && base.value._type === 'Call') {
+            const innerCall = base.value as PyCall;
+            const innerArg = getDottedName(innerCall.args[0]);
+            if (innerArg) {
+              effects.push({ varName: innerArg, tag: 'url_allowlist', positiveBranchSafe: op0 === 'In' });
+            }
+          }
+          // `parsed.hostname in ALLOWED_HOSTS` -> also record `parsed`
+          const objBase = getDottedName(base.value);
+          if (objBase && (base.attr === 'hostname' || base.attr === 'netloc')) {
+            effects.push({ varName: objBase, tag: 'url_allowlist', positiveBranchSafe: op0 === 'In' });
+          }
+        }
+        effects.push({ varName: leftName, tag, positiveBranchSafe: op0 === 'In' });
+      }
+      // Check `'\\' in url` / `'\\' not in url` backslash rejection guard
+      const leftLit = extractConstString(cmp.left);
+      const rightVarName = getDottedName(cmp.comparators?.[0]);
+      if (leftLit === '\\' && rightVarName) {
+        effects.push({
+          varName: rightVarName,
+          tag: 'url_backslash_guard',
+          positiveBranchSafe: op0 === 'NotIn',
+        });
+      }
+    }
+    // Check `urlsplit(url).netloc == ''` / `!= ''` and `urlparse(url).scheme == ''` / `!= ''`
+    if ((op0 === 'Eq' || op0 === 'NotEq') && cmp.left._type === 'Attribute') {
+      const rightLit = extractConstString(cmp.comparators?.[0]);
+      if (rightLit === '') {
+        const attrNode = cmp.left as { value: PyAstNode; attr: string };
+        const attrName = attrNode.attr;
+        if (attrName === 'netloc' || attrName === 'scheme') {
+          const tag: PySanitizerTag = attrName === 'netloc' ? 'partial_url_netloc_guard' : 'url_scheme_guard';
+          const positiveBranchSafe = op0 === 'Eq';
+          if (attrNode.value._type === 'Call') {
+            const innerCall = attrNode.value as PyCall;
+            const innerShort = (getDottedName(innerCall.func) || '').split('.').pop() || '';
+            if (innerShort === 'urlsplit' || innerShort === 'urlparse') {
+              const targetVar = getDottedName(innerCall.args[0]);
+              if (targetVar) effects.push({ varName: targetVar, tag, positiveBranchSafe });
+            }
+          } else {
+            const objBase = getDottedName(attrNode.value);
+            if (objBase) effects.push({ varName: objBase, tag, positiveBranchSafe });
+          }
+        }
+      }
+    }
+    // Check `os.path.commonpath([BASE, target]) == BASE`
+    if (cmp.left._type === 'Call' && (op0 === 'Eq' || op0 === 'NotEq')) {
+      const call = cmp.left as PyCall;
+      const fnName = getDottedName(call.func) || '';
+      if (fnName.endsWith('commonpath') && call.args[0]?._type === 'List') {
+        const elts = (call.args[0] as PyListOrTuple).elts || [];
+        for (const e of elts) {
+          const n = getDottedName(e);
+          if (n) effects.push({ varName: n, tag: 'path_confined', positiveBranchSafe: op0 === 'Eq' });
+        }
+      }
+    }
+  } else if (test._type === 'UnaryOp' && (test as PyUnaryOp).op === 'Not') {
+    const inner = inspectGuardCondition((test as PyUnaryOp).operand);
+    for (const eff of inner) {
+      effects.push({ ...eff, positiveBranchSafe: !eff.positiveBranchSafe });
+    }
+  } else if (test._type === 'Call') {
+    const call = test as PyCall;
+    const dotted = getDottedName(call.func) || '';
+    const short = dotted.split('.').pop() || '';
+    // `resolved.startswith(BASE_DIR)` or `resolved.is_relative_to(BASE_DIR)`
+    if (short === 'startswith' || short === 'is_relative_to') {
+      const parts = dotted.split('.');
+      if (parts.length >= 2) {
+        const target = parts.slice(0, -1).join('.');
+        const arg0 = call.args[0];
+        const argStr = extractConstString(arg0);
+        if (argStr && argStr.startsWith('/') && !argStr.startsWith('//')) {
+          effects.push({ varName: target, tag: 'url_allowlist', positiveBranchSafe: true });
+        } else {
+          effects.push({ varName: target, tag: 'path_confined', positiveBranchSafe: true });
+        }
+      }
+    }
+    // `re.fullmatch(...)` / `re.match(r'^[...]+$', x)`
+    if (dotted === 're.fullmatch' || dotted === 're.match' || short === 'fullmatch' || short === 'match') {
+      const targetArg = call.args.length >= 2 ? call.args[1] : call.args[0];
+      const patStr = call.args.length >= 2 ? extractConstString(call.args[0]) : null;
+      const varName = getDottedName(targetArg);
+      const isStrictRegex =
+        short === 'fullmatch' || !patStr || (patStr.startsWith('^') && patStr.endsWith('$'));
+      if (varName && isStrictRegex) {
+        effects.push({ varName, tag: 'strict_allowlist', positiveBranchSafe: true });
+      }
+    }
+    // `url_has_allowed_host_and_scheme(next_url, ...)` / `is_safe_url(next_url)`
+    if (
+      short === 'url_has_allowed_host_and_scheme' ||
+      short === 'is_safe_url' ||
+      short === 'is_valid_redirect' ||
+      short === 'is_allowed_url' ||
+      short === 'validate_url'
+    ) {
+      const varName = getDottedName(call.args[0]);
+      if (varName) {
+        effects.push({ varName, tag: 'url_allowlist', positiveBranchSafe: true });
+      }
+    }
+    // `x.isalnum()` / `x.isdigit()` / `x.isnumeric()`
+    if (short === 'isalnum' || short === 'isdigit' || short === 'isnumeric' || short === 'isdecimal') {
+      const parts = dotted.split('.');
+      if (parts.length >= 2) {
+        effects.push({ varName: parts.slice(0, -1).join('.'), tag: 'strict_allowlist', positiveBranchSafe: true });
+      }
+    }
+  } else if (test._type === 'BoolOp' && (test as PyBoolOp).op === 'And') {
+    for (const v of (test as PyBoolOp).values || []) {
+      // In `A and B`, positive-branch effects from all operands hold in the then-branch
+      for (const eff of inspectGuardCondition(v)) {
+        if (eff.positiveBranchSafe) effects.push(eff);
+      }
+    }
+  } else if (test._type === 'BoolOp' && (test as PyBoolOp).op === 'Or') {
+    // De Morgan: when `A or B` is FALSE (else branch), BOTH A and B are false
+    for (const v of (test as PyBoolOp).values || []) {
+      for (const eff of inspectGuardCondition(v)) {
+        if (!eff.positiveBranchSafe) effects.push(eff);
+      }
+    }
+  }
+
+  return effects;
+}
+
+function applyGuardEffects(
+  env: Map<string, PyTaintState>,
+  effects: GuardEffect[],
+  isPositiveBranch: boolean,
+): void {
+  for (const eff of effects) {
+    if (eff.positiveBranchSafe !== isPositiveBranch) continue;
+    const existing = env.get(eff.varName);
+    if (existing) {
+      env.set(eff.varName, withSanitizer(existing, eff.tag));
+    }
+    // Also apply to aliased base variable if e.g. `parsed` was derived from `url`
+    for (const [k, t] of env.entries()) {
+      if (k === eff.varName) continue;
+      if (eff.tag === 'url_allowlist' && t.steps.some((s) => s.label.includes(eff.varName))) {
+        env.set(k, withSanitizer(t, eff.tag));
+      }
+    }
+  }
+}
+
+// ── Main Taint Analyzer Class ───────────────────────────────────────────────
+
+class PythonTaintSession {
+  readonly graph: PythonProjectGraph;
+  readonly detections: RawDetection[] = [];
+  readonly seenEmissionKeys = new Set<string>();
+  readonly analyzedFunctions = new Set<string>();
+  readonly budgetExhaustionReasons = new Set<string>();
+  /** Tracks local path variables that received uploaded file bytes via `<upload>.save(path_var)` */
+  readonly uploadedContentPaths = new Set<string>();
+
+  crossFileFlowsFollowed = 0;
+  flowsSkippedDueToBudgets = 0;
+  findingsSuppressedBySanitizer = 0;
+  nodeVisits = 0;
+
+  constructor(graph: PythonProjectGraph) {
+    this.graph = graph;
+  }
+
+  private resolveImportedModuleName(mod: PyModuleInfo, dotted: string): string {
+    const parts = dotted.split('.');
+    const imp = mod.imports.get(parts[0]);
+    if (!imp) return dotted;
+    if (imp.importedName) {
+      const fullBase = imp.rawModule ? `${imp.rawModule}.${imp.importedName}` : imp.importedName;
+      return parts.length > 1 ? `${fullBase}.${parts.slice(1).join('.')}` : fullBase;
+    }
+    return parts.length > 1 ? `${imp.rawModule}.${parts.slice(1).join('.')}` : imp.rawModule;
+  }
+
+  analyzeProject(): void {
+    // 1. Analyze every discovered Flask / Django / FastAPI route handler as an entry point
+    const analyzedEntryIds = new Set<string>();
+    for (const route of this.graph.routes) {
+      if (!route.handlerFunction) continue;
+      analyzedEntryIds.add(route.handlerFunction.id);
+      const initEnv = this.buildRouteInitialEnv(route);
+      this.analyzeFunctionBody(route.handlerFunction, initEnv, {
+        framework: route.framework,
+        depth: 0,
+        callStack: new Set([route.handlerFunction.id]),
+        isRouteEntry: true,
+        urlSourceVars: new Map(),
+        constStrings: new Map(),
+      });
+    }
+
+    // 2. Analyze standalone functions & methods that directly read request.* / input() / sys.argv
+    for (const mod of this.graph.modules.values()) {
+      if (!mod.parsed.ok || !mod.parsed.ast) continue;
+      const fw = this.inferModuleFramework(mod);
+      for (const fn of mod.allFunctions) {
+        if (analyzedEntryIds.has(fn.id)) continue;
+        if (this.functionDirectlyReadsWebOrCliInput(fn)) {
+          const initEnv = new Map<string, PyTaintState>();
+          this.analyzeFunctionBody(fn, initEnv, {
+            framework: fw,
+            depth: 0,
+            callStack: new Set([fn.id]),
+            isRouteEntry: false,
+            urlSourceVars: new Map(),
+            constStrings: new Map(),
+          });
+        }
+      }
+
+      // 3. Top-level insecure config & direct module-level dangerous patterns (Rule L + top-level sinks)
+      this.analyzeModuleConfigAndTopLevel(mod, fw);
+    }
+  }
+
+  private inferModuleFramework(mod: PyModuleInfo): PythonFrameworkKind {
+    for (const imp of mod.imports.values()) {
+      const m = imp.rawModule;
+      if (m.startsWith('flask')) return 'Flask';
+      if (m.startsWith('django') || m.startsWith('rest_framework')) return 'Django';
+      if (m.startsWith('fastapi') || m.startsWith('starlette')) return 'FastAPI';
+    }
+    return 'General Python';
+  }
+
+  private functionDirectlyReadsWebOrCliInput(fn: PyFunctionSymbol): boolean {
+    let found = false;
+    walkPyAst(fn.node, (n) => {
+      if (found) return false;
+      if (n._type === 'Attribute') {
+        const d = getDottedName(n) || '';
+        if (
+          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url)\b/.test(
+            d,
+          )
+        ) {
+          found = true;
+          return false;
+        }
+      } else if (n._type === 'Call') {
+        const d = getDottedName((n as PyCall).func) || '';
+        if (d === 'input') {
+          found = true;
+          return false;
+        }
+      }
+    });
+    return found;
+  }
+
+  private buildRouteInitialEnv(route: PyRouteRecord): Map<string, PyTaintState> {
+    const env = new Map<string, PyTaintState>();
+    const fn = route.handlerFunction!;
+    const mod = this.graph.modules.get(fn.file);
+    const lines = mod?.parsed.lines || [];
+
+    const pathParamSet = new Set(route.pathParams);
+
+    for (const param of fn.params) {
+      if (param === 'self' || param === 'cls' || param === 'request' || param === 'req') continue;
+      const ann = (fn.paramAnnotations[param] || '').toLowerCase();
+      const defNode = fn.paramDefaults[param];
+      const defDotted = defNode && defNode._type === 'Call' ? getDottedName((defNode as PyCall).func) || '' : '';
+      const defShort = defDotted.split('.').pop() || '';
+
+      // Skip FastAPI Depends()/Security()/Response/BackgroundTasks/Session params
+      if (
+        defShort === 'Depends' ||
+        defShort === 'Security' ||
+        ann.includes('session') ||
+        ann.includes('backgroundtasks') ||
+        ann.includes('response') ||
+        ann.includes('request')
+      ) {
+        continue;
+      }
+
+      // Check if param is an integer/bool/UUID typed path/query parameter (safe for SQLi/CMDI/path)
+      const isSafeScalarType = ann === 'int' || ann === 'float' || ann === 'bool' || ann === 'uuid' || ann.endsWith('.uuid');
+
+      if (route.framework === 'FastAPI') {
+        const isUpload = ann.includes('uploadfile') || defShort === 'File';
+        const isDictLike =
+          ann === 'dict' ||
+          ann.startsWith('dict') ||
+          ann === 'any' ||
+          defShort === 'Body' ||
+          (/^[A-Z]/.test(fn.paramAnnotations[param] || '') && !isSafeScalarType && !isUpload);
+
+        const taint = makeSourceTaint(
+          `FastAPI parameter \`${param}\` (${route.methods[0]} ${route.path})`,
+          fn.file,
+          fn.line,
+          lines,
+          { isStructuredDict: isDictLike },
+        );
+        if (isSafeScalarType) taint.sanitizers.add('int_cast');
+        if (isUpload) {
+          env.set(`${param}.filename`, makeSourceTaint(`FastAPI UploadFile \`${param}.filename\``, fn.file, fn.line, lines, { isUploadFilename: true }));
+        }
+        env.set(param, taint);
+      } else if (pathParamSet.has(param)) {
+        const isIntRouteParam =
+          route.path.includes(`<int:${param}>`) || route.path.includes(`<uuid:${param}>`) || isSafeScalarType;
+        const taint = makeSourceTaint(
+          `${route.framework} route parameter \`${param}\` (${route.path})`,
+          fn.file,
+          fn.line,
+          lines,
+        );
+        if (isIntRouteParam) taint.sanitizers.add('int_cast');
+        env.set(param, taint);
+      }
+    }
+
+    return env;
+  }
+
+  private resolveConstString(
+    node: PyAstNode | null | undefined,
+    mod: PyModuleInfo,
+    constStrings: Map<string, string>,
+    depth = 0,
+  ): string | null {
+    if (!node || depth > 4) return null;
+    const direct = extractConstString(node);
+    if (direct !== null) return direct;
+
+    if (node._type === 'Name') {
+      const id = (node as PyName).id;
+      if (constStrings.has(id)) return constStrings.get(id)!;
+      const top = mod.topLevelAssigns.get(id);
+      if (top) {
+        const topLit = this.resolveConstString(top.value, mod, new Map(), depth + 1);
+        if (topLit !== null) return topLit;
+      }
+      const imp = mod.imports.get(id);
+      if (imp?.resolvedFile) {
+        const targetMod = this.graph.modules.get(imp.resolvedFile);
+        const symName = imp.resolvedSymbol || imp.importedName;
+        if (targetMod && symName) {
+          const impTop = targetMod.topLevelAssigns.get(symName);
+          if (impTop) {
+            return this.resolveConstString(impTop.value, targetMod, new Map(), depth + 1);
+          }
+        }
+      }
+      return null;
+    }
+
+    if (node._type === 'Attribute') {
+      const dotted = getDottedName(node);
+      if (dotted && dotted.includes('.')) {
+        const parts = dotted.split('.');
+        const modAlias = parts[0];
+        const attrName = parts.slice(1).join('.');
+        const imp = mod.imports.get(modAlias);
+        if (imp?.resolvedFile) {
+          const targetMod = this.graph.modules.get(imp.resolvedFile);
+          const impTop = targetMod?.topLevelAssigns.get(attrName);
+          if (targetMod && impTop) {
+            return this.resolveConstString(impTop.value, targetMod, new Map(), depth + 1);
+          }
+        }
+      }
+      return null;
+    }
+
+    if (node._type === 'BinOp') {
+      const bo = node as PyBinOp;
+      const opType = (bo.op as { _type?: string } | undefined)?._type;
+      if (opType === 'Add') {
+        const left = this.resolveConstString(bo.left, mod, constStrings, depth + 1);
+        const right = this.resolveConstString(bo.right, mod, constStrings, depth + 1);
+        if (left !== null && right !== null) return left + right;
+      }
+    }
+
+    return null;
+  }
+
+  private analyzeFunctionBody(
+    fn: PyFunctionSymbol,
+    env: Map<string, PyTaintState>,
+    ctx: {
+      framework: PythonFrameworkKind;
+      depth: number;
+      callStack: Set<string>;
+      isRouteEntry: boolean;
+      urlSourceVars: Map<string, string>;
+      constStrings: Map<string, string>;
+    },
+  ): PyTaintState | null {
+    this.analyzedFunctions.add(fn.id);
+    const mod = this.graph.modules.get(fn.file);
+    if (!mod) return null;
+
+    // Seed local constant string table with module-level string constants (excluding tainted params)
+    const seededConsts = new Map<string, string>(ctx.constStrings);
+    for (const [k, assign] of mod.topLevelAssigns.entries()) {
+      if (env.has(k) || seededConsts.has(k)) continue;
+      const lit = extractConstString(assign.value);
+      if (lit !== null) seededConsts.set(k, lit);
+    }
+    const localCtx = { ...ctx, constStrings: seededConsts };
+
+    let returnedTaint: PyTaintState | null = null;
+    const retCollector = { value: null as PyTaintState | null };
+
+    this.analyzeStatements(fn.node.body || [], mod, fn, env, localCtx, retCollector);
+    returnedTaint = retCollector.value;
+    return returnedTaint;
+  }
+
+  private analyzeStatements(
+    stmts: PyAstNode[],
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    env: Map<string, PyTaintState>,
+    ctx: {
+      framework: PythonFrameworkKind;
+      depth: number;
+      callStack: Set<string>;
+      isRouteEntry: boolean;
+      urlSourceVars: Map<string, string>;
+      constStrings: Map<string, string>;
+    },
+    retCollector: { value: PyTaintState | null },
+  ): void {
+    for (const stmt of stmts) {
+      this.nodeVisits++;
+      if (this.nodeVisits > MAX_NODE_VISITS) {
+        this.flowsSkippedDueToBudgets++;
+        this.budgetExhaustionReasons.add(
+          `Python taint AST visit budget reached (${MAX_NODE_VISITS} nodes); remaining paths skipped conservatively.`,
+        );
+        return;
+      }
+
+      switch (stmt._type) {
+        case 'Assign': {
+          const a = stmt as PyAssign;
+          const valTaint = this.evalExpr(a.value, mod, fn, env, ctx);
+          const constStr = valTaint ? null : this.resolveConstString(a.value, mod, ctx.constStrings);
+          this.trackUrlParseAlias(a.targets, a.value, ctx);
+          for (const target of a.targets || []) {
+            this.assignTarget(target, valTaint, mod, env, a.lineno || fn.line);
+            const names = extractTargetIdentifiers(target);
+            for (const name of names) {
+              if (constStr !== null) ctx.constStrings.set(name, constStr);
+              else ctx.constStrings.delete(name);
+            }
+          }
+          break;
+        }
+        case 'AnnAssign': {
+          const aa = stmt as PyAnnAssign;
+          if (aa.value) {
+            const valTaint = this.evalExpr(aa.value, mod, fn, env, ctx);
+            const constStr = valTaint ? null : this.resolveConstString(aa.value, mod, ctx.constStrings);
+            this.trackUrlParseAlias([aa.target], aa.value, ctx);
+            this.assignTarget(aa.target, valTaint, mod, env, aa.lineno || fn.line);
+            for (const name of extractTargetIdentifiers(aa.target)) {
+              if (constStr !== null) ctx.constStrings.set(name, constStr);
+              else ctx.constStrings.delete(name);
+            }
+          }
+          break;
+        }
+        case 'AugAssign': {
+          const aug = stmt as PyAugAssign;
+          const targetName = getDottedName(aug.target);
+          const existing = targetName ? env.get(targetName) || null : null;
+          const prevConst = targetName ? ctx.constStrings.get(targetName) || null : null;
+          const rhs = this.evalExpr(aug.value, mod, fn, env, ctx);
+          const rhsConst = rhs ? null : this.resolveConstString(aug.value, mod, ctx.constStrings);
+          let combined = mergeTaint(existing, rhs);
+          if (combined) {
+            const sqlHit =
+              (prevConst !== null && isSqlStringLiteral(prevConst)) ||
+              (rhsConst !== null && isSqlStringLiteral(rhsConst));
+            if (sqlHit && !combined.hasSqlKeyword) {
+              combined = cloneTaint(combined);
+              combined.hasSqlKeyword = true;
+            }
+          }
+          this.assignTarget(aug.target, combined, mod, env, aug.lineno || fn.line);
+          if (targetName) {
+            if (!combined && prevConst !== null && rhsConst !== null) {
+              ctx.constStrings.set(targetName, prevConst + rhsConst);
+            } else {
+              ctx.constStrings.delete(targetName);
+            }
+          }
+          break;
+        }
+        case 'Expr': {
+          this.evalExpr((stmt as PyExprStmt).value, mod, fn, env, ctx);
+          break;
+        }
+        case 'Return': {
+          const ret = stmt as PyReturn;
+          if (ret.value) {
+            const valTaint = this.evalExpr(ret.value, mod, fn, env, ctx);
+            if (valTaint) {
+              retCollector.value = mergeTaint(retCollector.value, valTaint);
+              // Check direct HTML XSS return from Flask/FastAPI/Django route handler
+              if (ctx.isRouteEntry) {
+                this.checkDirectHtmlReturnSink(ret, valTaint, mod, fn, ctx.framework);
+              }
+            }
+          }
+          break;
+        }
+        case 'If': {
+          const ifNode = stmt as PyIf;
+          this.evalExpr(ifNode.test, mod, fn, env, ctx);
+          const guardEffects = inspectGuardCondition(ifNode.test);
+          // Expand guard effects to original URL vars aliased via urlparse(url)
+          const expandedEffects: GuardEffect[] = [...guardEffects];
+          for (const eff of guardEffects) {
+            const origUrl = ctx.urlSourceVars.get(eff.varName);
+            if (origUrl) {
+              expandedEffects.push({ ...eff, varName: origUrl });
+            }
+          }
+
+          const thenEnv = cloneEnv(env);
+          const thenCtx = { ...ctx, constStrings: new Map(ctx.constStrings) };
+          applyGuardEffects(thenEnv, expandedEffects, true);
+          this.analyzeStatements(ifNode.body || [], mod, fn, thenEnv, thenCtx, retCollector);
+
+          const elseEnv = cloneEnv(env);
+          const elseCtx = { ...ctx, constStrings: new Map(ctx.constStrings) };
+          applyGuardEffects(elseEnv, expandedEffects, false);
+          if (ifNode.orelse && ifNode.orelse.length > 0) {
+            this.analyzeStatements(ifNode.orelse, mod, fn, elseEnv, elseCtx, retCollector);
+          }
+
+          const thenTerminates = isBranchTerminating(ifNode.body || []);
+          const elseTerminates = isBranchTerminating(ifNode.orelse || []);
+
+          let merged: Map<string, PyTaintState>;
+          if (thenTerminates && !elseTerminates) {
+            // Post-guard path continues from elseEnv (carries early-return sanitizer narrowing!)
+            merged = elseEnv;
+            ctx.constStrings = elseCtx.constStrings;
+          } else if (!thenTerminates && elseTerminates) {
+            merged = thenEnv;
+            ctx.constStrings = thenCtx.constStrings;
+          } else {
+            merged = mergeEnvs(env, thenEnv, elseEnv);
+            // Keep only constants that agree across branches (or drop tainted ones)
+            const mergedConsts = new Map<string, string>();
+            for (const [k, v] of thenCtx.constStrings.entries()) {
+              if (!merged.has(k) && elseCtx.constStrings.get(k) === v) {
+                mergedConsts.set(k, v);
+              }
+            }
+            ctx.constStrings = mergedConsts;
+          }
+
+          env.clear();
+          for (const [k, v] of merged.entries()) env.set(k, v);
+          break;
+        }
+        case 'Match': {
+          const m = stmt as PyMatch;
+          this.evalExpr(m.subject, mod, fn, env, ctx);
+          const branchEnvs: Map<string, PyTaintState>[] = [];
+          for (const c of m.cases || []) {
+            const caseEnv = cloneEnv(env);
+            if (c.guard) this.evalExpr(c.guard, mod, fn, caseEnv, ctx);
+            this.analyzeStatements(c.body || [], mod, fn, caseEnv, ctx, retCollector);
+            branchEnvs.push(caseEnv);
+          }
+          if (branchEnvs.length > 0) {
+            let acc = branchEnvs[0];
+            for (let i = 1; i < branchEnvs.length; i++) {
+              acc = mergeEnvs(env, acc, branchEnvs[i]);
+            }
+            env.clear();
+            for (const [k, v] of acc.entries()) env.set(k, v);
+          }
+          break;
+        }
+        case 'For':
+        case 'AsyncFor': {
+          const fNode = stmt as PyFor;
+          const iterTaint = this.evalExpr(fNode.iter, mod, fn, env, ctx);
+          if (iterTaint) {
+            this.assignTarget(fNode.target, iterTaint, mod, env, fNode.lineno || fn.line);
+          }
+          this.analyzeStatements(fNode.body || [], mod, fn, env, ctx, retCollector);
+          if (fNode.orelse?.length) {
+            this.analyzeStatements(fNode.orelse, mod, fn, env, ctx, retCollector);
+          }
+          break;
+        }
+        case 'While': {
+          const w = stmt as PyWhile;
+          this.evalExpr(w.test, mod, fn, env, ctx);
+          this.analyzeStatements(w.body || [], mod, fn, env, ctx, retCollector);
+          break;
+        }
+        case 'With':
+        case 'AsyncWith': {
+          const w = stmt as PyWith;
+          for (const item of w.items || []) {
+            const ctxTaint = this.evalExpr(item.context_expr, mod, fn, env, ctx);
+            if (item.optional_vars && ctxTaint) {
+              this.assignTarget(item.optional_vars, ctxTaint, mod, env, w.lineno || fn.line);
+            }
+          }
+          this.analyzeStatements(w.body || [], mod, fn, env, ctx, retCollector);
+          break;
+        }
+        case 'Try':
+        case 'TryStar': {
+          const t = stmt as PyTry;
+          const tryEnv = cloneEnv(env);
+          this.analyzeStatements(t.body || [], mod, fn, tryEnv, ctx, retCollector);
+          if (t.orelse?.length) {
+            this.analyzeStatements(t.orelse, mod, fn, tryEnv, ctx, retCollector);
+          }
+          let merged = tryEnv;
+          for (const h of t.handlers || []) {
+            const hEnv = cloneEnv(env);
+            this.analyzeStatements(h.body || [], mod, fn, hEnv, ctx, retCollector);
+            merged = mergeEnvs(env, merged, hEnv);
+          }
+          env.clear();
+          for (const [k, v] of merged.entries()) env.set(k, v);
+          if (t.finalbody?.length) {
+            this.analyzeStatements(t.finalbody, mod, fn, env, ctx, retCollector);
+          }
+          break;
+        }
+        case 'FunctionDef':
+        case 'AsyncFunctionDef': {
+          // Nested closure function: analyze with snapshot of enclosing env if called later OR right here
+          const nestedName = (stmt as { name: string }).name;
+          const nestedSym = mod.allFunctions.find(
+            (f) => f.name === nestedName && f.line === (stmt.lineno || 0),
+          );
+          if (nestedSym && !ctx.callStack.has(nestedSym.id)) {
+            const closureEnv = cloneEnv(env);
+            const nextStack = new Set(ctx.callStack);
+            nextStack.add(nestedSym.id);
+            this.analyzeFunctionBody(nestedSym, closureEnv, {
+              ...ctx,
+              depth: ctx.depth + 1,
+              callStack: nextStack,
+              isRouteEntry: false,
+            });
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  private trackUrlParseAlias(
+    targets: PyAstNode[],
+    value: PyAstNode,
+    ctx: { urlSourceVars: Map<string, string> },
+  ): void {
+    if (value._type !== 'Call') return;
+    const call = value as PyCall;
+    const dotted = getDottedName(call.func) || '';
+    const short = dotted.split('.').pop() || '';
+    if (short === 'urlparse' || short === 'urlsplit') {
+      const srcVar = getDottedName(call.args[0]);
+      if (!srcVar) return;
+      for (const t of targets) {
+        const tName = getDottedName(t);
+        if (tName) ctx.urlSourceVars.set(tName, srcVar);
+      }
+    }
+  }
+
+  private assignTarget(
+    target: PyAstNode,
+    valTaint: PyTaintState | null,
+    mod: PyModuleInfo,
+    env: Map<string, PyTaintState>,
+    line: number,
+  ): void {
+    const names = extractTargetIdentifiers(target);
+    for (const name of names) {
+      if (valTaint) {
+        const next = cloneTaint(valTaint, {
+          role: 'propagator',
+          label: `Assigned to \`${name}\``,
+          file: mod.file,
+          line,
+          snippet: getPySnippet(mod.parsed.lines, line),
+        });
+        env.set(name, next);
+      } else {
+        // Reassigned to a safe/constant value -> kill prior taint!
+        env.delete(name);
+      }
+    }
+  }
+
+  private evalExpr(
+    node: PyAstNode | null | undefined,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    env: Map<string, PyTaintState>,
+    ctx: {
+      framework: PythonFrameworkKind;
+      depth: number;
+      callStack: Set<string>;
+      isRouteEntry: boolean;
+      urlSourceVars: Map<string, string>;
+      constStrings: Map<string, string>;
+    },
+  ): PyTaintState | null {
+    if (!node) return null;
+    const line = node.lineno || fn.line;
+
+    // 1. Check direct framework request source expressions first
+    const sourceTaint = this.detectDirectSource(node, mod, line);
+    if (sourceTaint) return sourceTaint;
+
+    switch (node._type) {
+      case 'Constant':
+        return null;
+
+      case 'Name': {
+        const id = (node as PyName).id;
+        return env.get(id) || null;
+      }
+
+      case 'Attribute': {
+        const dotted = getDottedName(node);
+        if (dotted && env.has(dotted)) return env.get(dotted)!;
+        const attrNode = node as { value: PyAstNode; attr: string };
+        const baseTaint = this.evalExpr(attrNode.value, mod, fn, env, ctx);
+        if (!baseTaint) return null;
+        if (attrNode.attr === 'filename') {
+          const copy = cloneTaint(baseTaint);
+          copy.isUploadFilename = true;
+          return copy;
+        }
+        return baseTaint;
+      }
+
+      case 'Subscript': {
+        const sub = node as PySubscript;
+        const baseDotted = getDottedName(sub.value);
+        const keyStr = extractConstString(sub.slice);
+        if (baseDotted && keyStr && env.has(`${baseDotted}[${keyStr}]`)) {
+          return env.get(`${baseDotted}[${keyStr}]`)!;
+        }
+        const baseTaint = this.evalExpr(sub.value, mod, fn, env, ctx);
+        this.evalExpr(sub.slice, mod, fn, env, ctx);
+        if (baseTaint) {
+          // Subscripting a JSON dict for a scalar value drops `isStructuredDict` unless value itself is dict
+          const copy = cloneTaint(baseTaint);
+          if (keyStr && /^(?:id|name|email|user|username|code|token|status|slug|title)$/i.test(keyStr)) {
+            copy.isStructuredDict = false;
+          }
+          return copy;
+        }
+        return null;
+      }
+
+      case 'Await':
+        return this.evalExpr((node as PyAwait).value, mod, fn, env, ctx);
+
+      case 'NamedExpr': {
+        const ne = node as PyNamedExpr;
+        const t = this.evalExpr(ne.value, mod, fn, env, ctx);
+        this.assignTarget(ne.target, t, mod, env, line);
+        return t;
+      }
+
+      case 'JoinedStr': {
+        const js = node as PyJoinedStr;
+        let combined: PyTaintState | null = null;
+        const leadingConst =
+          js.values[0]?._type === 'Constant' ? extractConstString(js.values[0]) || '' : '';
+        const hasFixedUrlPrefix = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(leadingConst);
+        let constSqlFragment = '';
+
+        for (const part of js.values || []) {
+          if (part._type === 'Constant') {
+            constSqlFragment += extractConstString(part) || '';
+          } else if (part._type === 'FormattedValue') {
+            const partTaint = this.evalExpr((part as PyFormattedValue).value, mod, fn, env, ctx);
+            if (partTaint) {
+              combined = mergeTaint(combined, partTaint);
+            }
+          }
+        }
+        if (combined && (hasFixedUrlPrefix || isSqlStringLiteral(constSqlFragment))) {
+          combined = cloneTaint(combined);
+          if (hasFixedUrlPrefix) combined.isFixedHostUrl = true;
+          if (isSqlStringLiteral(constSqlFragment)) combined.hasSqlKeyword = true;
+        }
+        return combined;
+      }
+
+      case 'BinOp': {
+        const bo = node as PyBinOp;
+        const leftT = this.evalExpr(bo.left, mod, fn, env, ctx);
+        const rightT = this.evalExpr(bo.right, mod, fn, env, ctx);
+        const merged = mergeTaint(leftT, rightT);
+        if (merged) {
+          const leftLit = this.resolveConstString(bo.left, mod, ctx.constStrings) || '';
+          const rightLit = this.resolveConstString(bo.right, mod, ctx.constStrings) || '';
+          const isFixedUrl = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(leftLit);
+          const hasSql = isSqlStringLiteral(leftLit) || isSqlStringLiteral(rightLit);
+          if (isFixedUrl || hasSql) {
+            const copy = cloneTaint(merged);
+            if (isFixedUrl) copy.isFixedHostUrl = true;
+            if (hasSql) copy.hasSqlKeyword = true;
+            return copy;
+          }
+        }
+        return merged;
+      }
+
+      case 'BoolOp': {
+        let acc: PyTaintState | null = null;
+        for (const v of (node as PyBoolOp).values || []) {
+          acc = mergeTaint(acc, this.evalExpr(v, mod, fn, env, ctx));
+        }
+        return acc;
+      }
+
+      case 'IfExp': {
+        const ie = node as PyIfExp;
+        this.evalExpr(ie.test, mod, fn, env, ctx);
+        const bT = this.evalExpr(ie.body, mod, fn, env, ctx);
+        const eT = this.evalExpr(ie.orelse, mod, fn, env, ctx);
+        return mergeTaint(bT, eT);
+      }
+
+      case 'List':
+      case 'Tuple':
+      case 'Set': {
+        let acc: PyTaintState | null = null;
+        for (const el of (node as PyListOrTuple).elts || []) {
+          acc = mergeTaint(acc, this.evalExpr(el, mod, fn, env, ctx));
+        }
+        return acc;
+      }
+
+      case 'Dict': {
+        const d = node as PyDict;
+        let acc: PyTaintState | null = null;
+        for (let i = 0; i < (d.values || []).length; i++) {
+          const kNode = d.keys?.[i];
+          const kT = kNode ? this.evalExpr(kNode, mod, fn, env, ctx) : null;
+          const vT = this.evalExpr(d.values[i], mod, fn, env, ctx);
+          const keyLit = kNode ? extractConstString(kNode) : null;
+          if (kT) acc = mergeTaint(acc, kT);
+          if (vT) {
+            const copy = cloneTaint(vT);
+            // Only mark as structured NoSQL operator dict if key is `$where` or value is itself a raw dict
+            if (keyLit === '$where') copy.isStructuredDict = true;
+            acc = mergeTaint(acc, copy);
+          }
+        }
+        return acc;
+      }
+
+      case 'ListComp':
+      case 'SetComp':
+      case 'GeneratorExp': {
+        const lc = node as PyListComp;
+        const localEnv = cloneEnv(env);
+        for (const gen of lc.generators || []) {
+          const it = this.evalExpr(gen.iter, mod, fn, localEnv, ctx);
+          if (it) this.assignTarget(gen.target, it, mod, localEnv, line);
+        }
+        return this.evalExpr(lc.elt, mod, fn, localEnv, ctx);
+      }
+
+      case 'DictComp': {
+        const dc = node as PyDictComp;
+        const localEnv = cloneEnv(env);
+        for (const gen of dc.generators || []) {
+          const it = this.evalExpr(gen.iter, mod, fn, localEnv, ctx);
+          if (it) this.assignTarget(gen.target, it, mod, localEnv, line);
+        }
+        return mergeTaint(
+          this.evalExpr(dc.key, mod, fn, localEnv, ctx),
+          this.evalExpr(dc.value, mod, fn, localEnv, ctx),
+        );
+      }
+
+      case 'Call':
+        return this.evalCall(node as PyCall, mod, fn, env, ctx);
+
+      default:
+        return null;
+    }
+  }
+
+  private detectDirectSource(node: PyAstNode, mod: PyModuleInfo, line: number): PyTaintState | null {
+    // Handle `request.args.get('x')`, `request.get_json()`, `request.GET.get('x')`, `request.form['x']`, `request.files['f']`, `input()`
+    if (node._type === 'Call') {
+      const call = node as PyCall;
+      const dotted = getDottedName(call.func) || '';
+
+      if (dotted === 'input') {
+        return makeSourceTaint('stdin `input()`', mod.file, line, mod.parsed.lines, { certainty: 'potential' });
+      }
+      if (/^request\.(?:get_json|json)$/.test(dotted)) {
+        return makeSourceTaint(`HTTP JSON body \`${dotted}()\``, mod.file, line, mod.parsed.lines, {
+          isStructuredDict: true,
+        });
+      }
+      if (/^request\.(?:get_data|body)$/.test(dotted)) {
+        return makeSourceTaint(`HTTP raw body \`${dotted}()\``, mod.file, line, mod.parsed.lines);
+      }
+      if (/^request\.files\.(?:get|getlist)$/.test(dotted)) {
+        return makeSourceTaint(`Uploaded file \`${dotted}()\``, mod.file, line, mod.parsed.lines, {
+          isUploadFilename: true,
+        });
+      }
+      if (/^request\.(?:args|form|values|headers|cookies|GET|POST|META|COOKIES|query_params|data)\.(?:get|getlist|pop)$/.test(dotted)) {
+        const key = extractConstString(call.args[0]);
+        const isDict = dotted.startsWith('request.data.');
+        return makeSourceTaint(
+          `HTTP input \`${dotted}(${key ? `'${key}'` : ''})\``,
+          mod.file,
+          line,
+          mod.parsed.lines,
+          { isStructuredDict: isDict },
+        );
+      }
+      if (/^request\.get_json\(\)\.get$/.test(dotted)) {
+        const key = extractConstString(call.args[0]);
+        return makeSourceTaint(
+          `HTTP JSON field \`request.get_json().get(${key ? `'${key}'` : ''})\``,
+          mod.file,
+          line,
+          mod.parsed.lines,
+        );
+      }
+    }
+
+    if (node._type === 'Subscript') {
+      const sub = node as PySubscript;
+      const base = getDottedName(sub.value) || '';
+      const key = extractConstString(sub.slice);
+      if (/^request\.(?:files|FILES)$/.test(base)) {
+        return makeSourceTaint(`Uploaded file \`${base}[${key || ''}]\``, mod.file, line, mod.parsed.lines, {
+          isUploadFilename: true,
+        });
+      }
+      if (/^request\.(?:args|form|values|json|headers|cookies|GET|POST|META|COOKIES|query_params|data)$/.test(base)) {
+        return makeSourceTaint(`HTTP input \`${base}[${key ? `'${key}'` : ''}]\``, mod.file, line, mod.parsed.lines);
+      }
+    }
+
+    if (node._type === 'Attribute') {
+      const dotted = getDottedName(node) || '';
+      if (/^request\.(?:json|data)$/.test(dotted)) {
+        return makeSourceTaint(`HTTP payload \`${dotted}\``, mod.file, line, mod.parsed.lines, {
+          isStructuredDict: true,
+        });
+      }
+      if (/^request\.(?:args|form|values|headers|cookies|body|GET|POST|META|COOKIES|FILES|files|query_params|full_path|path|url)$/.test(dotted)) {
+        return makeSourceTaint(`HTTP input \`${dotted}\``, mod.file, line, mod.parsed.lines, {
+          isUploadFilename: dotted.endsWith('.files') || dotted.endsWith('.FILES'),
+        });
+      }
+    }
+
+    return null;
+  }
+
+  private evalCall(
+    call: PyCall,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    env: Map<string, PyTaintState>,
+    ctx: {
+      framework: PythonFrameworkKind;
+      depth: number;
+      callStack: Set<string>;
+      isRouteEntry: boolean;
+      urlSourceVars: Map<string, string>;
+      constStrings: Map<string, string>;
+    },
+  ): PyTaintState | null {
+    const rawDotted = getDottedName(call.func) || '';
+    const resolvedDotted = rawDotted ? this.resolveImportedModuleName(mod, rawDotted) : '';
+    // Fallback to Attribute.attr when receiver is a string literal, BinOp, JoinedStr, or Subscript
+    // e.g. `"SELECT ... '{}'".format(region)` or `(a + b).format_map(d)`
+    const attrFallbackName =
+      call.func._type === 'Attribute' ? (call.func as { attr?: string }).attr || '' : '';
+    const shortName = (rawDotted ? rawDotted.split('.').pop() : attrFallbackName) || '';
+    const line = call.lineno || fn.line;
+
+    // Evaluate all arguments first
+    const argTaints: (PyTaintState | null)[] = (call.args || []).map((a) =>
+      this.evalExpr(a, mod, fn, env, ctx),
+    );
+    const kwTaints = new Map<string, PyTaintState | null>();
+    for (const kw of call.keywords || []) {
+      const kt = this.evalExpr(kw.value, mod, fn, env, ctx);
+      if (kw.arg) kwTaints.set(kw.arg, kt);
+    }
+
+    // Evaluate receiver taint if method call (e.g. `template.format(tainted)` or `base_path / user_input`)
+    let receiverTaint: PyTaintState | null = null;
+    if (call.func._type === 'Attribute') {
+      receiverTaint = this.evalExpr((call.func as { value: PyAstNode }).value, mod, fn, env, ctx);
+    }
+
+    // ── Check All Vulnerability Sinks (Rules A–K) ───────────────────────────
+    this.checkAllSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx);
+
+    // ── Built-in & Library Sanitizer / Propagator Semantics ─────────────────
+    // Numeric/UUID casts
+    if (rawDotted === 'int' || rawDotted === 'float' || rawDotted === 'bool' || resolvedDotted === 'uuid.UUID' || shortName === 'UUID') {
+      return argTaints[0] ? withSanitizer(argTaints[0], 'int_cast') : null;
+    }
+    // `str(x)` coerces dict -> scalar (safe for NoSQL operator injection, preserves taint for SQL/CMDI)
+    if (rawDotted === 'str') {
+      if (!argTaints[0]) return null;
+      const copy = withSanitizer(argTaints[0], 'scalar_coerced');
+      copy.isStructuredDict = false;
+      return copy;
+    }
+    // `shlex.quote(x)`
+    if (resolvedDotted === 'shlex.quote' || shortName === 'quote' && resolvedDotted.startsWith('shlex')) {
+      return argTaints[0] ? withSanitizer(argTaints[0], 'shell_quote') : null;
+    }
+    // `os.path.basename(x)` / `ntpath.basename` / `posixpath.basename`
+    if (resolvedDotted.endsWith('.basename') || shortName === 'basename') {
+      return argTaints[0] ? withSanitizer(argTaints[0], 'path_basename') : null;
+    }
+    // `werkzeug.utils.secure_filename(x)`
+    if (shortName === 'secure_filename') {
+      if (!argTaints[0]) return null;
+      const copy = withSanitizer(argTaints[0], 'safe_filename');
+      copy.sanitizers.add('path_basename');
+      return copy;
+    }
+    // `html.escape(x)` / `markupsafe.escape(x)` / `bleach.clean(x)` / `nh3.clean(x)`
+    if (
+      resolvedDotted === 'html.escape' ||
+      resolvedDotted === 'markupsafe.escape' ||
+      resolvedDotted === 'django.utils.html.escape' ||
+      resolvedDotted === 'bleach.clean' ||
+      resolvedDotted === 'nh3.clean' ||
+      shortName === 'escape'
+    ) {
+      return argTaints[0] ? withSanitizer(argTaints[0], 'html_escape') : null;
+    }
+    // `json.loads(x)` -> preserves taint and marks as structured dict
+    if (resolvedDotted === 'json.loads' && argTaints[0]) {
+      const copy = cloneTaint(argTaints[0]);
+      copy.isStructuredDict = true;
+      return copy;
+    }
+    // `os.path.join(...)` / `Path(...)` / `realpath(...)` / `abspath(...)` / `resolve()`
+    if (
+      resolvedDotted === 'os.path.join' ||
+      resolvedDotted === 'os.path.realpath' ||
+      resolvedDotted === 'os.path.abspath' ||
+      resolvedDotted === 'os.path.normpath' ||
+      resolvedDotted === 'pathlib.Path' ||
+      shortName === 'Path' ||
+      shortName === 'resolve' ||
+      shortName === 'joinpath'
+    ) {
+      let acc = receiverTaint;
+      for (const a of argTaints) acc = mergeTaint(acc, a);
+      return acc;
+    }
+    // Track uploaded file bytes written via `<uploaded_file>.save(dest_path)`
+    if (shortName === 'save' && receiverTaint?.isUploadFilename && call.args[0]) {
+      const destVar = getDottedName(call.args[0]);
+      if (destVar) {
+        this.uploadedContentPaths.add(`${fn.id}::${destVar}`);
+      }
+    }
+    // `open(uploaded_file_path)` -> returns a file handle carrying uploaded file content taint
+    if ((rawDotted === 'open' || resolvedDotted === 'io.open') && call.args[0]) {
+      const pathVar = getDottedName(call.args[0]);
+      if (pathVar && this.uploadedContentPaths.has(`${fn.id}::${pathVar}`)) {
+        const uploadContentTaint = makeSourceTaint(
+          `Uploaded file content via \`open(${pathVar})\``,
+          mod.file,
+          line,
+          mod.parsed.lines,
+        );
+        uploadContentTaint.sanitizers.add('path_confined');
+        return uploadContentTaint;
+      }
+    }
+    // Stdlib encoding / decoding / decompression / buffer transforms preserve taint
+    if (
+      resolvedDotted === 'base64.b64decode' ||
+      resolvedDotted === 'base64.urlsafe_b64decode' ||
+      resolvedDotted === 'base64.b64encode' ||
+      resolvedDotted === 'base64.b32decode' ||
+      resolvedDotted === 'base64.b16decode' ||
+      resolvedDotted === 'binascii.unhexlify' ||
+      resolvedDotted === 'bytes.fromhex' ||
+      resolvedDotted === 'zlib.decompress' ||
+      resolvedDotted === 'gzip.decompress' ||
+      resolvedDotted === 'io.BytesIO' ||
+      resolvedDotted === 'io.StringIO' ||
+      rawDotted === 'bytes' ||
+      rawDotted === 'bytearray' ||
+      shortName === 'b64decode' ||
+      shortName === 'urlsafe_b64decode'
+    ) {
+      return argTaints[0]
+        ? cloneTaint(argTaints[0], {
+            role: 'propagator',
+            label: `Transformed via \`${rawDotted}()\``,
+            file: mod.file,
+            line,
+            snippet: getPySnippet(mod.parsed.lines, line),
+          })
+        : null;
+    }
+    // String & stream methods: `.format(...)`, `.format_map(...)`, `.join(...)`, `.strip()`, `.read()`, `.getvalue()`, etc.
+    if (
+      shortName === 'format' ||
+      shortName === 'format_map' ||
+      shortName === 'join' ||
+      shortName === 'strip' ||
+      shortName === 'lstrip' ||
+      shortName === 'rstrip' ||
+      shortName === 'lower' ||
+      shortName === 'upper' ||
+      shortName === 'replace' ||
+      shortName === 'encode' ||
+      shortName === 'decode' ||
+      shortName === 'get' ||
+      shortName === 'pop' ||
+      shortName === 'read' ||
+      shortName === 'readline' ||
+      shortName === 'readlines' ||
+      shortName === 'getvalue' ||
+      shortName === 'mogrify'
+    ) {
+      let acc = receiverTaint;
+      for (const a of argTaints) acc = mergeTaint(acc, a);
+      for (const k of kwTaints.values()) acc = mergeTaint(acc, k);
+      if (acc && (shortName === 'format' || shortName === 'format_map') && call.func._type === 'Attribute') {
+        const tmplLit =
+          this.resolveConstString((call.func as { value: PyAstNode }).value, mod, ctx.constStrings) || '';
+        const isFixedUrl = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(tmplLit);
+        const hasSql = isSqlStringLiteral(tmplLit);
+        if (isFixedUrl || hasSql) {
+          acc = cloneTaint(acc);
+          if (isFixedUrl) acc.isFixedHostUrl = true;
+          if (hasSql) acc.hasSqlKeyword = true;
+        }
+      }
+      return acc;
+    }
+    // `sqlalchemy.text(query)` -> returns tainted SQL expression (sink checked inside checkAllSinks too)
+    if (resolvedDotted === 'sqlalchemy.text' || shortName === 'text' && mod.imports.has('text')) {
+      return argTaints[0] || null;
+    }
+
+    // ── Inter-Procedural Cross-File Call Resolution ─────────────────────────
+    const anyArgTainted =
+      argTaints.some((t) => t !== null) || Array.from(kwTaints.values()).some((t) => t !== null);
+
+    if (rawDotted && (anyArgTainted || receiverTaint)) {
+      const target = resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className);
+      if (target.fn) {
+        const callee = target.fn;
+        if (ctx.depth >= MAX_CALL_DEPTH) {
+          this.flowsSkippedDueToBudgets++;
+          this.budgetExhaustionReasons.add(
+            `Python inter-procedural call depth cap (${MAX_CALL_DEPTH}) reached at ${callee.qualifiedName}.`,
+          );
+          return argTaints.find((t) => t !== null) || receiverTaint;
+        }
+        if (ctx.callStack.has(callee.id)) {
+          return null;
+        }
+        if (callee.file !== mod.file) {
+          if (this.crossFileFlowsFollowed >= MAX_CROSS_FILE_FLOWS) {
+            this.flowsSkippedDueToBudgets++;
+            this.budgetExhaustionReasons.add(
+              `Python cross-file flow budget (${MAX_CROSS_FILE_FLOWS}) reached.`,
+            );
+            return null;
+          }
+          this.crossFileFlowsFollowed++;
+        }
+
+        const calleeEnv = new Map<string, PyTaintState>();
+        const paramList = callee.params;
+        const startIdx =
+          paramList.length > 0 && (paramList[0] === 'self' || paramList[0] === 'cls') ? 1 : 0;
+
+        for (let i = 0; i < argTaints.length; i++) {
+          const pName = paramList[startIdx + i];
+          const t = argTaints[i];
+          if (pName && t) {
+            calleeEnv.set(
+              pName,
+              cloneTaint(t, {
+                role: 'propagator',
+                label: `Passed as \`${pName}\` to \`${callee.qualifiedName}\``,
+                file: mod.file,
+                line,
+                snippet: getPySnippet(mod.parsed.lines, line),
+              }),
+            );
+          }
+        }
+        for (const [kwName, t] of kwTaints.entries()) {
+          if (t) {
+            calleeEnv.set(
+              kwName,
+              cloneTaint(t, {
+                role: 'propagator',
+                label: `Passed as keyword \`${kwName}\` to \`${callee.qualifiedName}\``,
+                file: mod.file,
+                line,
+                snippet: getPySnippet(mod.parsed.lines, line),
+              }),
+            );
+          }
+        }
+
+        const nextStack = new Set(ctx.callStack);
+        nextStack.add(callee.id);
+        const ret = this.analyzeFunctionBody(callee, calleeEnv, {
+          framework: ctx.framework,
+          depth: ctx.depth + 1,
+          callStack: nextStack,
+          isRouteEntry: false,
+          urlSourceVars: new Map(),
+          constStrings: new Map(),
+        });
+        return ret;
+      }
+    }
+
+    return null;
+  }
+
+  // ── Rules A–K Sink Evaluation ─────────────────────────────────────────────
+
+  private checkAllSinks(
+    call: PyCall,
+    rawDotted: string,
+    resolvedDotted: string,
+    shortName: string,
+    argTaints: (PyTaintState | null)[],
+    kwTaints: Map<string, PyTaintState | null>,
+    receiverTaint: PyTaintState | null,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    ctx: { framework: PythonFrameworkKind },
+  ): void {
+    const line = call.lineno || fn.line;
+    const fw = ctx.framework;
+
+    // ── Rule A: Command Injection (`PY-CMD-INJECTION`) ──────────────────────
+    const isOsShell = resolvedDotted === 'os.system' || resolvedDotted === 'os.popen';
+    const isSubprocess =
+      resolvedDotted === 'subprocess.run' ||
+      resolvedDotted === 'subprocess.Popen' ||
+      resolvedDotted === 'subprocess.call' ||
+      resolvedDotted === 'subprocess.check_output' ||
+      resolvedDotted === 'subprocess.check_call';
+
+    if (isOsShell || isSubprocess) {
+      const cmdNode = call.args[0] || getKeywordArg(call, 'args');
+      const cmdTaint = argTaints[0] || kwTaints.get('args') || null;
+      if (cmdTaint) {
+        if (cmdTaint.sanitizers.has('int_cast') || cmdTaint.sanitizers.has('strict_allowlist')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        const shellKw = getKeywordArg(call, 'shell');
+        const shellTrue = isOsShell || extractConstBool(shellKw) === true;
+
+        // Inspect if `subprocess.*` passes an explicit list with fixed non-shell binary and shell=False/omitted
+        if (isSubprocess && !shellTrue && cmdNode) {
+          if (cmdNode._type === 'List' || cmdNode._type === 'Tuple') {
+            const elts = (cmdNode as PyListOrTuple).elts || [];
+            const binLit = extractConstString(elts[0]);
+            const isShellWrapper =
+              binLit !== null &&
+              /^(?:\/bin\/|\/usr\/bin\/)?(?:sh|bash|zsh|dash|ksh|cmd|cmd\.exe|powershell|pwsh)$/i.test(binLit) &&
+              elts.some((e) => {
+                const s = extractConstString(e);
+                return s === '-c' || s === '/c' || s === '-Command';
+              });
+            if (binLit && !isShellWrapper) {
+              // Safe parameterized argument array with shell=False and fixed non-shell executable!
+              this.findingsSuppressedBySanitizer++;
+              return;
+            }
+          }
+        }
+
+        // `shlex.quote` neutralizes shell metacharacters in quoted contexts; treat as sanitized
+        if (cmdTaint.sanitizers.has('shell_quote')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+
+        const isDefinite = cmdTaint.certainty === 'definite';
+        this.emitFinding({
+          ruleId: 'PY-CMD-INJECTION',
+          vulnFamily: 'command-injection',
+          sinkKey: `${resolvedDotted}@${line}`,
+          title: `OS Command Injection via ${resolvedDotted}()`,
+          description: `Attacker-controlled input from ${cmdTaint.sourceLabel} reaches ${resolvedDotted}()${shellTrue ? ' with shell execution enabled' : ' without fixed-binary argument isolation'}, enabling arbitrary OS command execution.`,
+          vulnerabilityCategory: 'Command Injection',
+          cweId: 'CWE-78',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: shellTrue ? 'Critical' : 'High',
+          confidence: isDefinite ? 'High' : 'Medium',
+          verificationStatus: isDefinite ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${cmdTaint.sourceLabel} to ${resolvedDotted}() at ${mod.file}:${line}${shellTrue ? ' (shell invocation)' : ''}.`,
+          file: mod.file,
+          line,
+          taint: cmdTaint,
+          sinkLabel: `${resolvedDotted}()`,
+          framework: fw,
+          remediation:
+            'Use `subprocess.run(["fixed-binary", arg], shell=False, check=True)` with a constant executable name and separate argument list, and enforce a strict allowlist on untrusted inputs.',
+          remediationAfter: `subprocess.run(["ping", "-c", "1", validated_host], shell=False, check=True)`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule B: SQL Injection (`PY-SQL-INJECTION`) ──────────────────────────
+    const isSqlExec =
+      shortName === 'execute' ||
+      shortName === 'executemany' ||
+      shortName === 'raw' ||
+      shortName === 'extra' ||
+      resolvedDotted === 'sqlalchemy.text' ||
+      resolvedDotted === 'django.db.models.expressions.RawSQL' ||
+      shortName === 'RawSQL';
+
+    if (isSqlExec) {
+      const qNode = call.args[0] || getKeywordArg(call, 'sql') || getKeywordArg(call, 'raw_query');
+      const qTaint = argTaints[0] || kwTaints.get('sql') || kwTaints.get('raw_query') || null;
+      // Django `.extra(where=..., select=..., tables=..., order_by=...)`
+      const extraTaint =
+        shortName === 'extra'
+          ? kwTaints.get('where') ||
+            kwTaints.get('select') ||
+            kwTaints.get('tables') ||
+            kwTaints.get('order_by') ||
+            null
+          : null;
+      const activeTaint = qTaint || extraTaint;
+
+      // Safe parameterized query: first arg is a constant string literal or known untainted constant variable
+      const isConstQuery =
+        qNode !== undefined &&
+        !qTaint &&
+        !extraTaint &&
+        (extractConstString(qNode) !== null ||
+          (qNode._type === 'Name' && !activeTaint));
+      if (isConstQuery) {
+        if (argTaints.slice(1).some(Boolean)) this.findingsSuppressedBySanitizer++;
+        return;
+      }
+
+      if (activeTaint) {
+        if (activeTaint.sanitizers.has('int_cast') || activeTaint.sanitizers.has('strict_allowlist')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        // Verify this looks like a SQL sink (avoid false positives on generic `task.execute()` methods)
+        const snippet = getPySnippet(mod.parsed.lines, line);
+        const queryHasSql =
+          resolvedDotted === 'sqlalchemy.text' ||
+          shortName === 'RawSQL' ||
+          shortName === 'raw' ||
+          shortName === 'extra' ||
+          activeTaint.hasSqlKeyword === true ||
+          /(?:cursor|cur|conn|db|session|engine|connection|connections)\.(?:execute|executemany)/i.test(rawDotted) ||
+          isSqlStringLiteral(snippet) ||
+          (qNode ? this.nodeContainsSqlLiteral(qNode) : false) ||
+          activeTaint.steps.some((s) => isSqlStringLiteral(s.snippet));
+
+        if (!queryHasSql) return;
+
+        this.emitFinding({
+          ruleId: 'PY-SQL-INJECTION',
+          vulnFamily: 'sql-injection',
+          sinkKey: `${rawDotted}@${line}`,
+          title: `SQL Injection via dynamic query in ${rawDotted}()`,
+          description: `Untrusted input from ${activeTaint.sourceLabel} is dynamically interpolated into a SQL statement passed to ${rawDotted}() instead of using bound query parameters.`,
+          vulnerabilityCategory: 'SQL Injection',
+          cweId: 'CWE-89',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: 'Critical',
+          confidence: activeTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: activeTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced untrusted input from ${activeTaint.sourceLabel} into a dynamically constructed SQL query at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: activeTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Use parameterized queries (e.g., `cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))` or SQLAlchemy `text("... :id").bindparams(id=user_id)`) or ORM `.filter()` methods.',
+          remediationAfter: `cursor.execute("SELECT * FROM users WHERE username = %s", (username,))`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule C: NoSQL Injection (`PY-NOSQL-INJECTION`) ──────────────────────
+    const isMongoSink =
+      shortName === 'find' ||
+      shortName === 'find_one' ||
+      shortName === 'update_one' ||
+      shortName === 'update_many' ||
+      shortName === 'delete_one' ||
+      shortName === 'delete_many' ||
+      shortName === 'aggregate' ||
+      shortName === 'count_documents';
+
+    if (isMongoSink && argTaints[0]) {
+      const hasMongoContext =
+        Array.from(mod.imports.values()).some((i) =>
+          /^(?:pymongo|motor|mongoengine|beanie|bson)/.test(i.rawModule),
+        ) || /(?:collection|coll|mongo|db\.\w+|users_col|orders_col|invoices_col)\./i.test(rawDotted);
+
+      if (hasMongoContext) {
+        const filterTaint = argTaints[0];
+        if (
+          filterTaint.sanitizers.has('int_cast') ||
+          filterTaint.sanitizers.has('scalar_coerced') ||
+          filterTaint.sanitizers.has('strict_allowlist')
+        ) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        // Only flag when raw untrusted dict/JSON object or `$where` operator reaches Mongo query!
+        const filterNode = call.args[0];
+        const hasDollarWhere =
+          filterNode?._type === 'Dict' &&
+          (filterNode as PyDict).keys.some((k) => extractConstString(k) === '$where');
+        const passesRawUntrustedObj = filterTaint.isStructuredDict || hasDollarWhere;
+
+        if (passesRawUntrustedObj) {
+          this.emitFinding({
+            ruleId: 'PY-NOSQL-INJECTION',
+            vulnFamily: 'nosql-injection',
+            sinkKey: `${rawDotted}@${line}`,
+            title: `NoSQL Operator Injection in MongoDB ${shortName}()`,
+            description: `Unvalidated structured request payload from ${filterTaint.sourceLabel} is passed into MongoDB \`${rawDotted}()\`, allowing attacker-supplied query operators (such as \`$ne\`, \`$gt\`, or \`$where\`).`,
+            vulnerabilityCategory: 'NoSQL Injection',
+            cweId: 'CWE-943',
+            owaspCategory: 'A03:2021 - Injection',
+            severity: 'High',
+            confidence: filterTaint.certainty === 'definite' ? 'High' : 'Medium',
+            verificationStatus: filterTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+            verificationRationale: `Python AST taint analysis traced an uncoerced JSON/dict payload from ${filterTaint.sourceLabel} directly into MongoDB query ${rawDotted}() at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            taint: filterTaint,
+            sinkLabel: `${rawDotted}()`,
+            framework: fw,
+            remediation:
+              'Explicitly extract and coerce expected scalar fields (e.g., `{"username": str(username)}`) or validate payloads with a strict Pydantic schema; never pass raw JSON dicts or `$where` expressions to MongoDB.',
+            remediationAfter: `users_col.find_one({"username": str(username), "active": True})`,
+          });
+        }
+      }
+      return;
+    }
+
+    // ── Rule D: SSRF (`PY-SSRF`) ────────────────────────────────────────────
+    const isHttpClientSink =
+      /^requests\.(?:get|post|put|patch|delete|head|options|request)$/.test(resolvedDotted) ||
+      /^httpx\.(?:get|post|put|patch|delete|head|options|request)$/.test(resolvedDotted) ||
+      /^urllib\.request\.urlopen$/.test(resolvedDotted) ||
+      shortName === 'urlopen' ||
+      (/^(?:session|client|http|http_client|async_client)\.(?:get|post|put|patch|delete|request)$/.test(rawDotted) &&
+        Array.from(mod.imports.values()).some((i) => /^(?:requests|httpx|aiohttp|urllib)/.test(i.rawModule)));
+
+    if (isHttpClientSink) {
+      const urlTaint = argTaints[0] || kwTaints.get('url') || null;
+      if (urlTaint) {
+        if (
+          urlTaint.sanitizers.has('url_allowlist') ||
+          urlTaint.sanitizers.has('strict_allowlist') ||
+          urlTaint.sanitizers.has('int_cast') ||
+          urlTaint.isFixedHostUrl
+        ) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        this.emitFinding({
+          ruleId: 'PY-SSRF',
+          vulnFamily: 'ssrf',
+          sinkKey: `${resolvedDotted || rawDotted}@${line}`,
+          title: `Server-Side Request Forgery (SSRF) via ${rawDotted}()`,
+          description: `Attacker-controlled URL input from ${urlTaint.sourceLabel} reaches outbound HTTP client \`${rawDotted}()\` without host allowlisting or private-IP egress validation.`,
+          vulnerabilityCategory: 'Server-Side Request Forgery (SSRF)',
+          cweId: 'CWE-918',
+          owaspCategory: 'A10:2021 - Server-Side Request Forgery',
+          severity: 'High',
+          confidence: urlTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: urlTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${urlTaint.sourceLabel} to outbound HTTP request ${rawDotted}() at ${mod.file}:${line} with no verified host allowlist.`,
+          file: mod.file,
+          line,
+          taint: urlTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Parse the target URL with `urllib.parse.urlparse()`, verify scheme is `https`, enforce an explicit host allowlist, and block loopback/link-local/RFC1918 IP ranges after DNS resolution.',
+          remediationAfter: `parsed = urlparse(url)\nif parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:\n    raise ValueError("Blocked host")\nrequests.get(url, timeout=5, allow_redirects=False)`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule E & K: Path Traversal (`PY-PATH-TRAVERSAL`) & File Upload (`PY-FILE-UPLOAD`)
+    const isSafeSendFromDir = resolvedDotted === 'flask.send_from_directory' || shortName === 'send_from_directory';
+    if (isSafeSendFromDir) {
+      // Flask's send_from_directory(FIXED_DIR, filename) safely confines filename unless directory arg itself is tainted
+      if (!argTaints[0] && argTaints[1]) {
+        this.findingsSuppressedBySanitizer++;
+        return;
+      }
+    }
+
+    const isFileSaveSink = shortName === 'save' && receiverTaint?.isUploadFilename;
+    const isFileOpenSink =
+      rawDotted === 'open' ||
+      resolvedDotted === 'io.open' ||
+      resolvedDotted === 'flask.send_file' ||
+      shortName === 'send_file' ||
+      resolvedDotted === 'fastapi.responses.FileResponse' ||
+      resolvedDotted === 'starlette.responses.FileResponse' ||
+      resolvedDotted === 'django.http.FileResponse' ||
+      shortName === 'FileResponse' ||
+      shortName === 'read_text' ||
+      shortName === 'read_bytes' ||
+      shortName === 'write_text' ||
+      shortName === 'write_bytes' ||
+      resolvedDotted === 'shutil.copy' ||
+      resolvedDotted === 'shutil.move' ||
+      resolvedDotted === 'os.remove' ||
+      resolvedDotted === 'os.unlink';
+
+    if (isFileSaveSink || isFileOpenSink) {
+      const pathTaint =
+        shortName === 'read_text' || shortName === 'read_bytes' || shortName === 'write_text' || shortName === 'write_bytes'
+          ? receiverTaint
+          : argTaints[0] || kwTaints.get('path') || kwTaints.get('path_or_file') || null;
+
+      if (pathTaint) {
+        if (
+          pathTaint.sanitizers.has('path_confined') ||
+          pathTaint.sanitizers.has('path_basename') ||
+          pathTaint.sanitizers.has('safe_filename') ||
+          pathTaint.sanitizers.has('int_cast') ||
+          pathTaint.sanitizers.has('strict_allowlist')
+        ) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+
+        if (isFileSaveSink || pathTaint.isUploadFilename) {
+          this.emitFinding({
+            ruleId: 'PY-FILE-UPLOAD',
+            vulnFamily: 'file-upload',
+            sinkKey: `upload:${rawDotted}@${line}`,
+            title: `Insecure File Upload Path via unsanitized upload filename in ${rawDotted}()`,
+            description: `Uploaded filename from ${pathTaint.sourceLabel} is used in a filesystem write/save operation without \`secure_filename()\`, \`os.path.basename()\`, or base-directory confinement, risking path traversal and arbitrary file overwrite.`,
+            vulnerabilityCategory: 'Unrestricted File Upload / Path Traversal',
+            cweId: 'CWE-434',
+            owaspCategory: 'A04:2021 - Insecure Design',
+            severity: 'High',
+            confidence: pathTaint.certainty === 'definite' ? 'High' : 'Medium',
+            verificationStatus: pathTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+            verificationRationale: `Python AST taint analysis traced unsanitized upload filename ${pathTaint.sourceLabel} into ${rawDotted}() at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            taint: pathTaint,
+            sinkLabel: `${rawDotted}()`,
+            framework: fw,
+            remediation:
+              'Sanitize uploaded filenames with `werkzeug.utils.secure_filename()` (or generate a UUID filename), enforce an explicit extension allowlist, and verify the resolved path remains inside the upload directory.',
+            remediationAfter: `safe_name = secure_filename(uploaded.filename)\nassert Path(safe_name).suffix.lower() in {".png", ".jpg", ".pdf"}\ndest = (UPLOAD_DIR / safe_name).resolve()\nassert dest.is_relative_to(UPLOAD_DIR.resolve())`,
+          });
+        } else {
+          this.emitFinding({
+            ruleId: 'PY-PATH-TRAVERSAL',
+            vulnFamily: 'path-traversal',
+            sinkKey: `${rawDotted}@${line}`,
+            title: `Path Traversal in filesystem sink ${rawDotted}()`,
+            description: `Attacker-controlled path input from ${pathTaint.sourceLabel} reaches \`${rawDotted}()\` without canonical directory confinement (\`resolve()\` + \`is_relative_to()\`/\`startswith()\`) or \`os.path.basename()\`.`,
+            vulnerabilityCategory: 'Path Traversal',
+            cweId: 'CWE-22',
+            owaspCategory: 'A01:2021 - Broken Access Control',
+            severity: 'High',
+            confidence: pathTaint.certainty === 'definite' ? 'High' : 'Medium',
+            verificationStatus: pathTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+            verificationRationale: `Python AST taint analysis traced ${pathTaint.sourceLabel} to filesystem operation ${rawDotted}() at ${mod.file}:${line} without verified path confinement.`,
+            file: mod.file,
+            line,
+            taint: pathTaint,
+            sinkLabel: `${rawDotted}()`,
+            framework: fw,
+            remediation:
+              'Canonicalize both base directory and target path with `Path.resolve()`, and verify `target.is_relative_to(base)` (or use Flask `send_from_directory(BASE_DIR, filename)`).',
+            remediationAfter: `target = (BASE_DIR / filename).resolve()\nif not target.is_relative_to(BASE_DIR.resolve()):\n    abort(403)`,
+          });
+        }
+      }
+      return;
+    }
+
+    // ── Rule F: Unsafe Deserialization (`PY-UNSAFE-DESER`) ──────────────────
+    const isPickle =
+      resolvedDotted === 'pickle.loads' ||
+      resolvedDotted === 'pickle.load' ||
+      resolvedDotted === 'cPickle.loads' ||
+      resolvedDotted === 'marshal.loads' ||
+      resolvedDotted === 'dill.loads';
+
+    const isYamlUnsafe =
+      resolvedDotted === 'yaml.unsafe_load' ||
+      resolvedDotted === 'yaml.load' ||
+      resolvedDotted === 'yaml.load_all';
+
+    if (isPickle) {
+      const dataTaint = argTaints[0];
+      if (dataTaint) {
+        this.emitFinding({
+          ruleId: 'PY-UNSAFE-DESER',
+          vulnFamily: 'unsafe-deserialization',
+          sinkKey: `${resolvedDotted}@${line}`,
+          title: `Unsafe Deserialization via ${resolvedDotted}()`,
+          description: `Untrusted input from ${dataTaint.sourceLabel} is passed to \`${resolvedDotted}()\`, which executes arbitrary Python callables during unpickling and leads directly to Remote Code Execution.`,
+          vulnerabilityCategory: 'Unsafe Deserialization',
+          cweId: 'CWE-502',
+          owaspCategory: 'A08:2021 - Software and Data Integrity Failures',
+          severity: 'Critical',
+          confidence: dataTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: dataTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${dataTaint.sourceLabel} into ${resolvedDotted}() at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: dataTaint,
+          sinkLabel: `${resolvedDotted}()`,
+          framework: fw,
+          remediation:
+            'Never deserialize untrusted data with `pickle`. Use JSON (`json.loads()`) with explicit schema validation (e.g., Pydantic).',
+          remediationAfter: `payload = json.loads(raw_body)`,
+        });
+      }
+      return;
+    }
+
+    if (isYamlUnsafe) {
+      const loaderNode = getKeywordArg(call, 'Loader') || call.args[1];
+      const loaderName = loaderNode ? getDottedName(loaderNode) || '' : '';
+      const isSafeLoader = /(?:SafeLoader|CSafeLoader|BaseLoader|CBaseLoader)$/.test(loaderName);
+      if (isSafeLoader) {
+        this.findingsSuppressedBySanitizer++;
+        return;
+      }
+      const dataTaint = argTaints[0];
+      if (dataTaint) {
+        this.emitFinding({
+          ruleId: 'PY-UNSAFE-DESER',
+          vulnFamily: 'unsafe-deserialization',
+          sinkKey: `${resolvedDotted}@${line}`,
+          title: `Unsafe YAML Deserialization via ${resolvedDotted}() without SafeLoader`,
+          description: `Untrusted YAML from ${dataTaint.sourceLabel} is parsed with \`${resolvedDotted}()\` using an unsafe or omitted Loader, permitting arbitrary Python object instantiation and code execution.`,
+          vulnerabilityCategory: 'Unsafe Deserialization',
+          cweId: 'CWE-502',
+          owaspCategory: 'A08:2021 - Software and Data Integrity Failures',
+          severity: 'Critical',
+          confidence: dataTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: dataTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${dataTaint.sourceLabel} into ${resolvedDotted}() without SafeLoader at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: dataTaint,
+          sinkLabel: `${resolvedDotted}()`,
+          framework: fw,
+          remediation: 'Replace `yaml.load(...)` with `yaml.safe_load(...)` (or explicitly pass `Loader=yaml.SafeLoader`).',
+          remediationAfter: `data = yaml.safe_load(raw_yaml)`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule G: Dynamic Code Execution (`PY-CODE-EXEC`) ─────────────────────
+    if (rawDotted === 'eval' || rawDotted === 'exec' || rawDotted === 'compile') {
+      const codeTaint = argTaints[0];
+      if (codeTaint) {
+        if (codeTaint.sanitizers.has('int_cast') || codeTaint.sanitizers.has('strict_allowlist')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        this.emitFinding({
+          ruleId: 'PY-CODE-EXEC',
+          vulnFamily: 'code-execution',
+          sinkKey: `${rawDotted}@${line}`,
+          title: `Dynamic Python Code Execution via ${rawDotted}()`,
+          description: `Untrusted input from ${codeTaint.sourceLabel} reaches Python built-in \`${rawDotted}()\`, allowing arbitrary Python code execution on the server.`,
+          vulnerabilityCategory: 'Dynamic Code Execution',
+          cweId: 'CWE-94',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: 'Critical',
+          confidence: codeTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: codeTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${codeTaint.sourceLabel} directly into ${rawDotted}() at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: codeTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Eliminate `eval()`/`exec()` on untrusted data. Use `ast.literal_eval()` for literal parsing or an explicit dictionary dispatch for operations.',
+          remediationAfter: `value = ast.literal_eval(raw_expr)`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule H: Server-Side Template Injection (`PY-SSTI`) ──────────────────
+    const isSstiSink =
+      resolvedDotted === 'flask.render_template_string' ||
+      shortName === 'render_template_string' ||
+      resolvedDotted === 'jinja2.Template' ||
+      resolvedDotted === 'django.template.Template' ||
+      shortName === 'from_string';
+
+    if (isSstiSink) {
+      const tmplTaint = argTaints[0] || kwTaints.get('source') || null;
+      if (tmplTaint) {
+        if (tmplTaint.sanitizers.has('strict_allowlist') || tmplTaint.sanitizers.has('int_cast')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        this.emitFinding({
+          ruleId: 'PY-SSTI',
+          vulnFamily: 'ssti',
+          sinkKey: `${rawDotted}@${line}`,
+          title: `Server-Side Template Injection (SSTI) via ${rawDotted}()`,
+          description: `Untrusted input from ${tmplTaint.sourceLabel} is compiled as template source code inside \`${rawDotted}()\`, allowing template expression injection and server-side code execution.`,
+          vulnerabilityCategory: 'Server-Side Template Injection (SSTI)',
+          cweId: 'CWE-1336',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: 'Critical',
+          confidence: tmplTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: tmplTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${tmplTaint.sourceLabel} into the template source argument of ${rawDotted}() at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: tmplTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Render static template files with `render_template("view.html", user_val=val)` and pass untrusted data exclusively as context variables rather than concatenating it into template strings.',
+          remediationAfter: `return render_template("greeting.html", name=user_name)`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule I: XSS (`PY-XSS`) ──────────────────────────────────────────────
+    const isUnsafeHtmlMark =
+      resolvedDotted === 'django.utils.safestring.mark_safe' ||
+      resolvedDotted === 'django.utils.safestring.SafeString' ||
+      resolvedDotted === 'django.utils.safestring.SafeText' ||
+      shortName === 'mark_safe' ||
+      shortName === 'SafeString' ||
+      shortName === 'SafeText' ||
+      resolvedDotted === 'markupsafe.Markup' ||
+      resolvedDotted === 'flask.Markup' ||
+      shortName === 'Markup';
+
+    const isRawHtmlResponse =
+      resolvedDotted === 'django.http.HttpResponse' ||
+      resolvedDotted === 'fastapi.responses.HTMLResponse' ||
+      resolvedDotted === 'starlette.responses.HTMLResponse' ||
+      shortName === 'HTMLResponse' ||
+      shortName === 'HttpResponse';
+
+    if (isUnsafeHtmlMark) {
+      const htmlTaint = argTaints[0];
+      if (htmlTaint) {
+        if (htmlTaint.sanitizers.has('html_escape') || htmlTaint.sanitizers.has('int_cast')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        this.emitFinding({
+          ruleId: 'PY-XSS',
+          vulnFamily: 'xss',
+          sinkKey: `${rawDotted}@${line}`,
+          title: `Cross-Site Scripting (XSS) via unescaped ${rawDotted}()`,
+          description: `Untrusted input from ${htmlTaint.sourceLabel} is explicitly marked safe for raw HTML rendering via \`${rawDotted}()\` without HTML escaping or sanitization.`,
+          vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+          cweId: 'CWE-79',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: 'High',
+          confidence: htmlTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: htmlTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced unescaped input ${htmlTaint.sourceLabel} into ${rawDotted}() at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          taint: htmlTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Remove `mark_safe()`/`Markup()` on untrusted input, or construct HTML via `django.utils.html.format_html()` / `html.escape()` / `bleach.clean()`.',
+          remediationAfter: `return format_html("<div>{}</div>", user_bio)`,
+        });
+      }
+      return;
+    }
+
+    if (isRawHtmlResponse) {
+      const contentTaint = argTaints[0] || kwTaints.get('content') || null;
+      const contentNode = call.args[0] || getKeywordArg(call, 'content');
+      const contentTypeLit = extractConstString(getKeywordArg(call, 'content_type')) || '';
+      const isPlainOrJson = contentTypeLit && !contentTypeLit.includes('html');
+      if (contentTaint && !isPlainOrJson) {
+        if (contentTaint.sanitizers.has('html_escape') || contentTaint.sanitizers.has('int_cast')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        const looksHtml =
+          shortName === 'HTMLResponse' ||
+          contentTypeLit.includes('html') ||
+          (contentNode ? this.nodeContainsHtmlLiteral(contentNode) : false) ||
+          contentTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet));
+
+        if (looksHtml) {
+          this.emitFinding({
+            ruleId: 'PY-XSS',
+            vulnFamily: 'xss',
+            sinkKey: `${rawDotted}@${line}`,
+            title: `Reflected Cross-Site Scripting (XSS) in ${rawDotted}()`,
+            description: `Untrusted input from ${contentTaint.sourceLabel} is interpolated directly into an HTML response passed to \`${rawDotted}()\` without HTML escaping.`,
+            vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+            cweId: 'CWE-79',
+            owaspCategory: 'A03:2021 - Injection',
+            severity: 'High',
+            confidence: contentTaint.certainty === 'definite' ? 'High' : 'Medium',
+            verificationStatus: contentTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+            verificationRationale: `Python AST taint analysis traced unescaped input ${contentTaint.sourceLabel} into HTML response ${rawDotted}() at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            taint: contentTaint,
+            sinkLabel: `${rawDotted}()`,
+            framework: fw,
+            remediation:
+              'Escape untrusted values with `html.escape()` or render through an auto-escaping Jinja2/Django template.',
+            remediationAfter: `return HTMLResponse(f"<p>{html.escape(name)}</p>")`,
+          });
+        }
+      }
+      return;
+    }
+
+    // Jinja2 `Environment(autoescape=False)`
+    if (resolvedDotted === 'jinja2.Environment' || shortName === 'Environment') {
+      const autoescapeNode = getKeywordArg(call, 'autoescape');
+      if (autoescapeNode && extractConstBool(autoescapeNode) === false) {
+        this.emitConfigFinding({
+          ruleId: 'PY-XSS',
+          vulnFamily: 'xss',
+          sinkKey: `jinja2-autoescape-false@${line}`,
+          title: 'Jinja2 Environment Configured with autoescape=False',
+          description:
+            'Jinja2 `Environment` explicitly disables HTML auto-escaping (`autoescape=False`), exposing all rendered template variables to Cross-Site Scripting.',
+          vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+          cweId: 'CWE-79',
+          owaspCategory: 'A03:2021 - Injection',
+          severity: 'High',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: `Python AST confirmed \`Environment(autoescape=False)\` at ${mod.file}:${line}.`,
+          file: mod.file,
+          line,
+          framework: fw,
+          remediation: 'Enable `autoescape=select_autoescape(["html", "xml"])` or `autoescape=True`.',
+          remediationAfter: `env = Environment(loader=..., autoescape=select_autoescape(["html", "xml"]))`,
+        });
+      }
+      return;
+    }
+
+    // ── Rule J: Open Redirect (`PY-OPEN-REDIRECT`) ──────────────────────────
+    const isRedirectSink =
+      resolvedDotted === 'flask.redirect' ||
+      resolvedDotted === 'django.shortcuts.redirect' ||
+      resolvedDotted === 'django.http.HttpResponseRedirect' ||
+      resolvedDotted === 'fastapi.responses.RedirectResponse' ||
+      resolvedDotted === 'starlette.responses.RedirectResponse' ||
+      shortName === 'HttpResponseRedirect' ||
+      shortName === 'RedirectResponse' ||
+      (shortName === 'redirect' &&
+        Array.from(mod.imports.values()).some((i) => /^(?:flask|django)/.test(i.rawModule)));
+
+    if (isRedirectSink) {
+      const targetTaint = argTaints[0] || kwTaints.get('url') || kwTaints.get('location') || null;
+      if (targetTaint) {
+        const hasFullSafeRedirectGuard =
+          targetTaint.sanitizers.has('url_allowlist') ||
+          targetTaint.sanitizers.has('strict_allowlist') ||
+          targetTaint.sanitizers.has('int_cast') ||
+          (targetTaint.sanitizers.has('partial_url_netloc_guard') &&
+            targetTaint.sanitizers.has('url_scheme_guard') &&
+            targetTaint.sanitizers.has('url_backslash_guard'));
+        if (hasFullSafeRedirectGuard) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
+        const hasPartialNetlocGuard = targetTaint.sanitizers.has('partial_url_netloc_guard');
+        if (hasPartialNetlocGuard) {
+          this.emitFinding({
+            ruleId: 'PY-OPEN-REDIRECT',
+            vulnFamily: 'open-redirect',
+            sinkKey: `${rawDotted}@${line}`,
+            title: `Partial Redirect Validation (netloc-only check) via ${rawDotted}()`,
+            description: `Redirect destination from ${targetTaint.sourceLabel} is checked with \`urlsplit/urlparse(...).netloc\`, which blocks standard external hosts (e.g. \`https://evil.com\`, \`//evil.com\`), but does not also reject backslashes (\`/\\\\evil.com\`) or non-empty schemes (\`https:evil.com\`). Modern browsers normalize backslashes in relative Location headers when Werkzeug \`autocorrect_location_header=False\`.`,
+            vulnerabilityCategory: 'Open Redirect',
+            cweId: 'CWE-601',
+            owaspCategory: 'A01:2021 - Broken Access Control',
+            severity: 'Low',
+            confidence: 'Medium',
+            verificationStatus: 'Needs Review',
+            verificationRationale: `Python AST observed a \`urlsplit/urlparse(...).netloc\` check guarding ${rawDotted}() at ${mod.file}:${line}, but did not observe backslash rejection (\`\\\\\`) and empty-scheme verification. Exploitability depends on Werkzeug/reverse-proxy Location header normalization and browser behavior.`,
+            file: mod.file,
+            line,
+            taint: targetTaint,
+            sinkLabel: `${rawDotted}()`,
+            framework: fw,
+            remediation:
+              'Normalize backslashes and verify both `scheme == ""` and `netloc == ""` (and that the path starts with a single `/` and not `//`), or validate against an explicit host allowlist.',
+            remediationAfter: `candidate = (next_url or "").replace("\\\\", "")\nparsed = urlsplit(candidate)\nif parsed.scheme != "" or parsed.netloc != "" or not candidate.startswith("/") or candidate.startswith("//"):\n    candidate = "/"\nreturn redirect(candidate)`,
+          });
+          return;
+        }
+        this.emitFinding({
+          ruleId: 'PY-OPEN-REDIRECT',
+          vulnFamily: 'open-redirect',
+          sinkKey: `${rawDotted}@${line}`,
+          title: `Unvalidated Open Redirect via ${rawDotted}()`,
+          description: `Attacker-controlled redirect destination from ${targetTaint.sourceLabel} is passed to \`${rawDotted}()\` without host or relative-path validation, enabling phishing and OAuth token theft.`,
+          vulnerabilityCategory: 'Open Redirect',
+          cweId: 'CWE-601',
+          owaspCategory: 'A01:2021 - Broken Access Control',
+          severity: 'Medium',
+          confidence: targetTaint.certainty === 'definite' ? 'High' : 'Medium',
+          verificationStatus: targetTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+          verificationRationale: `Python AST taint analysis traced ${targetTaint.sourceLabel} into redirect sink ${rawDotted}() at ${mod.file}:${line} without an allowed-host check.`,
+          file: mod.file,
+          line,
+          taint: targetTaint,
+          sinkLabel: `${rawDotted}()`,
+          framework: fw,
+          remediation:
+            'Validate redirect URLs against an explicit allowlist or use Django `url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()})` / ensure the parsed URL has empty `scheme` and `netloc` and no backslashes.',
+          remediationAfter: `if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):\n    next_url = "/"\nreturn redirect(next_url)`,
+        });
+      }
+      return;
+    }
+  }
+
+  private checkDirectHtmlReturnSink(
+    ret: PyReturn,
+    valTaint: PyTaintState,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    fw: PythonFrameworkKind,
+  ): void {
+    if (fw !== 'Flask') return;
+    if (valTaint.sanitizers.has('html_escape') || valTaint.sanitizers.has('int_cast')) {
+      this.findingsSuppressedBySanitizer++;
+      return;
+    }
+    const valNode = ret.value;
+    if (!valNode) return;
+    if (this.nodeContainsHtmlLiteral(valNode) || valTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet))) {
+      const line = ret.lineno || fn.line;
+      this.emitFinding({
+        ruleId: 'PY-XSS',
+        vulnFamily: 'xss',
+        sinkKey: `flask-html-return@${line}`,
+        title: 'Reflected Cross-Site Scripting (XSS) via raw HTML return in Flask route',
+        description: `Flask route \`${fn.qualifiedName}\` directly returns an HTML string containing unescaped input from ${valTaint.sourceLabel}.`,
+        vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+        cweId: 'CWE-79',
+        owaspCategory: 'A03:2021 - Injection',
+        severity: 'High',
+        confidence: valTaint.certainty === 'definite' ? 'High' : 'Medium',
+        verificationStatus: valTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+        verificationRationale: `Python AST taint analysis traced unescaped input ${valTaint.sourceLabel} directly into a raw HTML return value at ${mod.file}:${line}.`,
+        file: mod.file,
+        line,
+        taint: valTaint,
+        sinkLabel: `return HTML (${fn.qualifiedName})`,
+        framework: fw,
+        remediation:
+          'Escape user-supplied strings with `markupsafe.escape()` or render through a Jinja2 template file using `render_template()`.',
+        remediationAfter: `return f"<h1>Hello {escape(name)}</h1>"`,
+      });
+    }
+  }
+
+  // ── Rule L: Insecure Configuration Analysis ───────────────────────────────
+
+  private analyzeModuleConfigAndTopLevel(mod: PyModuleInfo, fw: PythonFrameworkKind): void {
+    if (!mod.parsed.ok || !mod.parsed.ast) return;
+    const lowerFile = mod.file.toLowerCase();
+    const isTestFile = /(?:^|\/)(?:tests?|specs?)\/|(?:^|\/)test_[^/]+\.py$|_test\.py$/.test(lowerFile);
+    if (isTestFile) return;
+
+    const isSettingsLike =
+      /(?:settings|config|conf|app|main|wsgi|asgi)\.py$/.test(lowerFile) ||
+      /(?:^|\/)(?:settings|config|conf)\/(?:prod|production|staging|base|common|local|dev|development)\.py$/.test(lowerFile);
+
+    // 1. Django / Flask top-level config constants
+    const debugAssign = mod.topLevelAssigns.get('DEBUG');
+    if (debugAssign && isSettingsLike) {
+      const boolVal = extractConstBool(debugAssign.value);
+      if (boolVal === true) {
+        this.emitConfigFinding({
+          ruleId: 'PY-INSECURE-CONFIG',
+          vulnFamily: 'insecure-config-debug',
+          sinkKey: `DEBUG=True@${debugAssign.line}`,
+          title: 'Hardcoded DEBUG = True in Python Application Settings',
+          description:
+            'Setting `DEBUG = True` unconditionally exposes interactive tracebacks, environment variables, and internal source code in error responses.',
+          vulnerabilityCategory: 'Security Misconfiguration',
+          cweId: 'CWE-489',
+          owaspCategory: 'A05:2021 - Security Misconfiguration',
+          severity: 'Medium',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: `Python AST verified hardcoded \`DEBUG = True\` in ${mod.file}:${debugAssign.line}.`,
+          file: mod.file,
+          line: debugAssign.line,
+          framework: fw,
+          remediation: 'Read DEBUG from an environment variable defaulting to False: `DEBUG = os.environ.get("DEBUG", "false").lower() == "true"`.',
+          remediationAfter: `DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"`,
+        });
+      }
+    }
+
+    const allowedHosts = mod.topLevelAssigns.get('ALLOWED_HOSTS');
+    if (allowedHosts && (allowedHosts.value._type === 'List' || allowedHosts.value._type === 'Tuple')) {
+      const elts = (allowedHosts.value as PyListOrTuple).elts || [];
+      if (elts.some((e) => extractConstString(e) === '*')) {
+        this.emitConfigFinding({
+          ruleId: 'PY-INSECURE-CONFIG',
+          vulnFamily: 'insecure-config-hosts',
+          sinkKey: `ALLOWED_HOSTS=*@${allowedHosts.line}`,
+          title: 'Wildcard Django ALLOWED_HOSTS = ["*"]',
+          description:
+            'Allowing all Host headers (`ALLOWED_HOSTS = ["*"]`) disables Django HTTP Host header validation and enables Host header / password-reset poisoning attacks.',
+          vulnerabilityCategory: 'Security Misconfiguration',
+          cweId: 'CWE-644',
+          owaspCategory: 'A05:2021 - Security Misconfiguration',
+          severity: 'Medium',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: `Python AST verified \`ALLOWED_HOSTS\` contains wildcard \`"*"\` at ${mod.file}:${allowedHosts.line}.`,
+          file: mod.file,
+          line: allowedHosts.line,
+          framework: fw === 'General Python' ? 'Django' : fw,
+          remediation: 'Restrict `ALLOWED_HOSTS` to explicit production domain names loaded from trusted deployment configuration.',
+          remediationAfter: `ALLOWED_HOSTS = ["app.example.com"]`,
+        });
+      }
+    }
+
+    // Django CORS wildcard + credentials
+    const corsAll =
+      mod.topLevelAssigns.get('CORS_ALLOW_ALL_ORIGINS') || mod.topLevelAssigns.get('CORS_ORIGIN_ALLOW_ALL');
+    const corsCreds = mod.topLevelAssigns.get('CORS_ALLOW_CREDENTIALS');
+    if (corsAll && extractConstBool(corsAll.value) === true && corsCreds && extractConstBool(corsCreds.value) === true) {
+      this.emitConfigFinding({
+        ruleId: 'PY-INSECURE-CONFIG',
+        vulnFamily: 'cors-wildcard-creds',
+        sinkKey: `django-cors-wildcard-creds@${corsAll.line}`,
+        title: 'Permissive CORS Wildcard Combined with Credentials Enabled',
+        description:
+          '`CORS_ALLOW_ALL_ORIGINS = True` combined with `CORS_ALLOW_CREDENTIALS = True` allows arbitrary third-party origins to send credentialed cross-origin requests and read authenticated API responses.',
+        vulnerabilityCategory: 'CORS Misconfiguration',
+        cweId: 'CWE-942',
+        owaspCategory: 'A05:2021 - Security Misconfiguration',
+        severity: 'High',
+        confidence: 'High',
+        verificationStatus: 'Confirmed',
+        verificationRationale: `Python AST verified both wildcard origin allowance and credentials enabled in ${mod.file}.`,
+        file: mod.file,
+        line: corsAll.line,
+        framework: fw === 'General Python' ? 'Django' : fw,
+        remediation: 'Replace `CORS_ALLOW_ALL_ORIGINS = True` with an explicit `CORS_ALLOWED_ORIGINS` allowlist.',
+        remediationAfter: `CORS_ALLOWED_ORIGINS = ["https://app.example.com"]\nCORS_ALLOW_CREDENTIALS = True`,
+      });
+    }
+
+    // Django insecure cookie flags
+    for (const cookieFlag of ['SESSION_COOKIE_HTTPONLY', 'SESSION_COOKIE_SECURE', 'CSRF_COOKIE_SECURE']) {
+      const assign = mod.topLevelAssigns.get(cookieFlag);
+      if (assign && extractConstBool(assign.value) === false) {
+        this.emitConfigFinding({
+          ruleId: 'PY-INSECURE-CONFIG',
+          vulnFamily: `insecure-cookie-${cookieFlag.toLowerCase()}`,
+          sinkKey: `${cookieFlag}=False@${assign.line}`,
+          title: `Insecure Cookie Security Flag: ${cookieFlag} = False`,
+          description: `Explicitly setting \`${cookieFlag} = False\` weakens session/CSRF cookie protection against XSS theft or plaintext network interception.`,
+          vulnerabilityCategory: 'Insecure Cookie Configuration',
+          cweId: 'CWE-614',
+          owaspCategory: 'A05:2021 - Security Misconfiguration',
+          severity: 'Medium',
+          confidence: 'High',
+          verificationStatus: 'Confirmed',
+          verificationRationale: `Python AST verified \`${cookieFlag} = False\` at ${mod.file}:${assign.line}.`,
+          file: mod.file,
+          line: assign.line,
+          framework: fw === 'General Python' ? 'Django' : fw,
+          remediation: `Set \`${cookieFlag} = True\` in production settings.`,
+          remediationAfter: `${cookieFlag} = True`,
+        });
+      }
+    }
+
+    // 2. AST call checks across the module for `app.run(debug=True)`, FastAPI/Flask wildcard CORS + credentials, Jinja2 autoescape=False
+    walkPyAst(mod.parsed.ast, (node) => {
+      if (node._type !== 'Call') return;
+      const call = node as PyCall;
+      const dotted = getDottedName(call.func) || '';
+      const short = dotted.split('.').pop() || '';
+      const line = call.lineno || 1;
+
+      // Flask `app.run(debug=True)`
+      if (short === 'run' && dotted.endsWith('.run')) {
+        const dbg = getKeywordArg(call, 'debug');
+        if (dbg && extractConstBool(dbg) === true) {
+          this.emitConfigFinding({
+            ruleId: 'PY-INSECURE-CONFIG',
+            vulnFamily: 'flask-debug-true',
+            sinkKey: `app.run(debug=True)@${line}`,
+            title: 'Flask Application Started with debug=True (Interactive Werkzeug Debugger)',
+            description:
+              'Running Flask with `debug=True` enables the interactive Werkzeug debugger, which can expose arbitrary Python code execution if reachable over the network.',
+            vulnerabilityCategory: 'Security Misconfiguration',
+            cweId: 'CWE-489',
+            owaspCategory: 'A05:2021 - Security Misconfiguration',
+            severity: 'High',
+            confidence: 'High',
+            verificationStatus: 'Strong Evidence',
+            verificationRationale: `Python AST detected \`${dotted}(..., debug=True)\` at ${mod.file}:${line}. Verify this entrypoint is never used in production.`,
+            file: mod.file,
+            line,
+            framework: 'Flask',
+            remediation: 'Remove `debug=True` and serve production Flask apps behind Gunicorn/uWSGI with debug disabled.',
+            remediationAfter: `app.run(host="127.0.0.1", debug=False)`,
+          });
+        }
+      }
+
+      // FastAPI `app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True)`
+      if (short === 'add_middleware' && call.args[0] && (getDottedName(call.args[0]) || '').includes('CORSMiddleware')) {
+        const origins = getKeywordArg(call, 'allow_origins');
+        const creds = getKeywordArg(call, 'allow_credentials');
+        const hasWildcard =
+          extractConstString(origins) === '*' ||
+          (origins &&
+            (origins._type === 'List' || origins._type === 'Tuple') &&
+            ((origins as PyListOrTuple).elts || []).some((e) => extractConstString(e) === '*'));
+        if (hasWildcard && extractConstBool(creds) === true) {
+          this.emitConfigFinding({
+            ruleId: 'PY-INSECURE-CONFIG',
+            vulnFamily: 'cors-wildcard-creds',
+            sinkKey: `fastapi-cors-wildcard-creds@${line}`,
+            title: 'FastAPI CORSMiddleware Configured with Wildcard Origin and Credentials',
+            description:
+              '`CORSMiddleware` enables both `allow_origins=["*"]` and `allow_credentials=True`, permitting untrusted origins to issue credentialed requests.',
+            vulnerabilityCategory: 'CORS Misconfiguration',
+            cweId: 'CWE-942',
+            owaspCategory: 'A05:2021 - Security Misconfiguration',
+            severity: 'High',
+            confidence: 'High',
+            verificationStatus: 'Confirmed',
+            verificationRationale: `Python AST verified \`CORSMiddleware\` with wildcard origin and \`allow_credentials=True\` at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            framework: 'FastAPI',
+            remediation: 'Specify explicit trusted origins in `allow_origins` whenever `allow_credentials=True`.',
+            remediationAfter: `app.add_middleware(CORSMiddleware, allow_origins=["https://app.example.com"], allow_credentials=True)`,
+          });
+        }
+      }
+
+      // Flask-CORS `CORS(app, origins="*", supports_credentials=True)`
+      if (short === 'CORS') {
+        const origins = getKeywordArg(call, 'origins');
+        const creds = getKeywordArg(call, 'supports_credentials');
+        const hasWildcard =
+          !origins ||
+          extractConstString(origins) === '*' ||
+          (origins &&
+            (origins._type === 'List' || origins._type === 'Tuple') &&
+            ((origins as PyListOrTuple).elts || []).some((e) => extractConstString(e) === '*'));
+        if (hasWildcard && extractConstBool(creds) === true) {
+          this.emitConfigFinding({
+            ruleId: 'PY-INSECURE-CONFIG',
+            vulnFamily: 'cors-wildcard-creds',
+            sinkKey: `flask-cors-wildcard-creds@${line}`,
+            title: 'Flask-CORS Configured with Wildcard Origin and supports_credentials=True',
+            description:
+              'Flask-CORS permits wildcard origins while `supports_credentials=True`, allowing cross-site credentialed API reads.',
+            vulnerabilityCategory: 'CORS Misconfiguration',
+            cweId: 'CWE-942',
+            owaspCategory: 'A05:2021 - Security Misconfiguration',
+            severity: 'High',
+            confidence: 'High',
+            verificationStatus: 'Confirmed',
+            verificationRationale: `Python AST verified \`CORS(..., supports_credentials=True)\` with wildcard origin at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            framework: 'Flask',
+            remediation: 'Restrict `origins` to an explicit trusted list when `supports_credentials=True`.',
+            remediationAfter: `CORS(app, origins=["https://app.example.com"], supports_credentials=True)`,
+          });
+        }
+      }
+
+      // Top-level Jinja2 `Environment(autoescape=False)`
+      if (short === 'Environment') {
+        const autoescape = getKeywordArg(call, 'autoescape');
+        if (autoescape && extractConstBool(autoescape) === false) {
+          this.emitConfigFinding({
+            ruleId: 'PY-XSS',
+            vulnFamily: 'xss',
+            sinkKey: `jinja2-autoescape-false@${line}`,
+            title: 'Jinja2 Environment Configured with autoescape=False',
+            description:
+              'Jinja2 `Environment` explicitly disables HTML auto-escaping (`autoescape=False`), exposing rendered HTML templates to XSS.',
+            vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+            cweId: 'CWE-79',
+            owaspCategory: 'A03:2021 - Injection',
+            severity: 'High',
+            confidence: 'High',
+            verificationStatus: 'Confirmed',
+            verificationRationale: `Python AST confirmed \`Environment(autoescape=False)\` at ${mod.file}:${line}.`,
+            file: mod.file,
+            line,
+            framework: fw,
+            remediation: 'Enable `autoescape=select_autoescape(["html", "xml"])` or `autoescape=True`.',
+            remediationAfter: `env = Environment(autoescape=select_autoescape(["html", "xml"]))`,
+          });
+        }
+      }
+    });
+  }
+
+  private nodeContainsSqlLiteral(node: PyAstNode): boolean {
+    let found = false;
+    walkPyAst(node, (n) => {
+      if (found) return false;
+      const lit = extractConstString(n);
+      if (lit && isSqlStringLiteral(lit)) {
+        found = true;
+        return false;
+      }
+    });
+    return found;
+  }
+
+  private nodeContainsHtmlLiteral(node: PyAstNode): boolean {
+    let found = false;
+    walkPyAst(node, (n) => {
+      if (found) return false;
+      const lit = extractConstString(n);
+      if (lit && looksLikeHtmlTemplate(lit)) {
+        found = true;
+        return false;
+      }
+    });
+    return found;
+  }
+
+  private emitFinding(params: {
+    ruleId: string;
+    vulnFamily: string;
+    sinkKey: string;
+    title: string;
+    description: string;
+    vulnerabilityCategory: string;
+    cweId: string;
+    owaspCategory: string;
+    severity: Severity;
+    confidence: Confidence;
+    verificationStatus: VerificationStatus;
+    verificationRationale: string;
+    file: string;
+    line: number;
+    taint: PyTaintState;
+    sinkLabel: string;
+    framework: PythonFrameworkKind;
+    remediation: string;
+    remediationAfter: string;
+  }): void {
+    const dedupKey = `${params.file}::${params.vulnFamily}::${params.sinkKey}`;
+    if (this.seenEmissionKeys.has(dedupKey)) return;
+    this.seenEmissionKeys.add(dedupKey);
+
+    const mod = this.graph.modules.get(params.file);
+    const content = mod?.parsed.content || '';
+    const sinkFileObj = { path: params.file, content, size: Buffer.byteLength(content, 'utf8') };
+    const sinkSnippet = getPySnippet(mod?.parsed.lines || [], params.line);
+
+    const taintPath: TaintStep[] = [
+      ...params.taint.steps,
+      {
+        role: 'sink',
+        label: params.sinkLabel,
+        file: params.file,
+        line: params.line,
+        snippet: sinkSnippet,
+      },
+    ];
+
+    const additionalEvidence = [];
+    if (params.taint.sourceFile !== params.file || params.taint.sourceLine !== params.line) {
+      const srcMod = this.graph.modules.get(params.taint.sourceFile);
+      if (srcMod) {
+        const srcFileObj = {
+          path: params.taint.sourceFile,
+          content: srcMod.parsed.content,
+          size: Buffer.byteLength(srcMod.parsed.content, 'utf8'),
+        };
+        additionalEvidence.push(
+          buildCodeEvidence(srcFileObj, params.taint.sourceLine, 'Python Cross-File Taint Engine', {
+            note: `Untrusted source: ${params.taint.sourceLabel}`,
+          }),
+        );
+      }
+    }
+
+    this.detections.push({
+      ruleId: params.ruleId,
+      vulnFamily: params.vulnFamily,
+      sinkKey: params.sinkKey,
+      title: params.title,
+      description: params.description,
+      vulnerabilityCategory: params.vulnerabilityCategory,
+      cweId: params.cweId,
+      owaspCategory: params.owaspCategory,
+      severity: params.severity,
+      confidence: params.confidence,
+      verificationStatus: params.verificationStatus,
+      verificationRationale: params.verificationRationale,
+      engine: 'Python Cross-File Taint Engine',
+      file: params.file,
+      line: params.line,
+      evidence: buildCodeEvidence(sinkFileObj, params.line, 'Python Cross-File Taint Engine', {
+        note: `Sink: ${params.sinkLabel}`,
+      }),
+      additionalEvidence,
+      perspectives: getRulePerspectives(params.ruleId),
+      userFriendlyExplanation: params.description,
+      technicalExplanation: `Data-flow trace (${taintPath.length} step(s)): ${taintPath.map((s) => `${s.label} (${s.file}:${s.line})`).join(' -> ')}.`,
+      attackScenario: `An attacker supplies a crafted payload via ${params.taint.sourceLabel}, which propagates into ${params.sinkLabel} at ${params.file}:${params.line}.`,
+      potentialImpact: `Exploitation of ${params.vulnerabilityCategory} (${params.cweId}) can compromise application integrity, sensitive data, or server execution.`,
+      recommendedRemediation: params.remediation,
+      remediationExample: {
+        beforeLabel: 'Recommended Python remediation pattern',
+        afterCode: params.remediationAfter,
+      },
+      verificationMethod: 'Python 3 AST inter-procedural cross-file taint analysis',
+      references: [
+        { standard: 'CWE', id: params.cweId, label: `${params.cweId}: ${params.vulnerabilityCategory}` },
+        { standard: 'OWASP', id: params.owaspCategory.split(' ')[0], label: params.owaspCategory },
+      ],
+      affectedComponents: [params.file, ...(params.taint.sourceFile !== params.file ? [params.taint.sourceFile] : [])],
+      taintPath,
+      language: 'python',
+      framework: params.framework,
+    });
+  }
+
+  private emitConfigFinding(params: {
+    ruleId: string;
+    vulnFamily: string;
+    sinkKey: string;
+    title: string;
+    description: string;
+    vulnerabilityCategory: string;
+    cweId: string;
+    owaspCategory: string;
+    severity: Severity;
+    confidence: Confidence;
+    verificationStatus: VerificationStatus;
+    verificationRationale: string;
+    file: string;
+    line: number;
+    framework: PythonFrameworkKind;
+    remediation: string;
+    remediationAfter: string;
+  }): void {
+    const dedupKey = `${params.file}::${params.vulnFamily}::${params.sinkKey}`;
+    if (this.seenEmissionKeys.has(dedupKey)) return;
+    this.seenEmissionKeys.add(dedupKey);
+
+    const mod = this.graph.modules.get(params.file);
+    const content = mod?.parsed.content || '';
+    const cfgFileObj = { path: params.file, content, size: Buffer.byteLength(content, 'utf8') };
+
+    this.detections.push({
+      ruleId: params.ruleId,
+      vulnFamily: params.vulnFamily,
+      sinkKey: params.sinkKey,
+      title: params.title,
+      description: params.description,
+      vulnerabilityCategory: params.vulnerabilityCategory,
+      cweId: params.cweId,
+      owaspCategory: params.owaspCategory,
+      severity: params.severity,
+      confidence: params.confidence,
+      verificationStatus: params.verificationStatus,
+      verificationRationale: params.verificationRationale,
+      engine: 'Python AST Security Engine',
+      file: params.file,
+      line: params.line,
+      evidence: buildCodeEvidence(cfgFileObj, params.line, 'Python AST Security Engine'),
+      perspectives: getRulePerspectives(params.ruleId),
+      userFriendlyExplanation: params.description,
+      technicalExplanation: params.verificationRationale,
+      attackScenario: `An attacker exploits the insecure configuration in ${params.file}:${params.line} (${params.title}).`,
+      potentialImpact: `Weakens application security posture (${params.cweId}) in production deployments.`,
+      recommendedRemediation: params.remediation,
+      remediationExample: {
+        beforeLabel: 'Recommended Python configuration',
+        afterCode: params.remediationAfter,
+      },
+      verificationMethod: 'Python 3 AST static configuration inspection',
+      references: [
+        { standard: 'CWE', id: params.cweId, label: `${params.cweId}: ${params.vulnerabilityCategory}` },
+        { standard: 'OWASP', id: params.owaspCategory.split(' ')[0], label: params.owaspCategory },
+      ],
+      affectedComponents: [params.file],
+      language: 'python',
+      framework: params.framework,
+    });
+  }
+}
+
+export function runPythonTaintAnalysis(graph: PythonProjectGraph): PythonTaintAnalysisResult {
+  const start = Date.now();
+  const session = new PythonTaintSession(graph);
+  session.analyzeProject();
+  return {
+    detections: session.detections,
+    crossFileFlowsFollowed: session.crossFileFlowsFollowed,
+    flowsSkippedDueToBudgets: session.flowsSkippedDueToBudgets,
+    findingsSuppressedBySanitizer: session.findingsSuppressedBySanitizer,
+    functionsAnalyzed: session.analyzedFunctions.size,
+    budgetExhaustionReasons: Array.from(session.budgetExhaustionReasons),
+    taintDurationMs: Date.now() - start,
+  };
+}

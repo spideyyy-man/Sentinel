@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { performance } from 'node:perf_hooks';
 import { ALL_PERSPECTIVES, THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type {
   AnalysisCompleteness,
@@ -6,6 +7,10 @@ import type {
   CoverageSummary,
   EngineExecutionRecord,
   IngestionResult,
+  LanguageCompletenessReport,
+  LanguageSelectionMode,
+  LanguageSelectionSummary,
+  ScanLiveTelemetry,
   ScanMode,
   ScanResult,
   ScanStageId,
@@ -13,8 +18,21 @@ import type {
 } from '../../shared/types';
 import { logger } from '../observability/logger';
 import { sentinelMetrics } from '../observability/metrics';
+import { buildJsTsCompletenessReport, selectJsTsFiles } from './adapters/jsTsLanguageAdapter';
+import {
+  LanguageAdapterRegistry,
+  type LanguageAdapterRunResult,
+} from './adapters/languageAdapter';
+import {
+  PYTHON_ADAPTER_CAPABILITIES,
+  PythonLanguageAdapter,
+} from './adapters/pythonLanguageAdapter';
 import { runAppSecurityContextAnalysis } from './appSecurityContext';
 import { isGeminiConfigured } from './geminiExplainer';
+import {
+  detectProjectLanguagesAndPlan,
+  formatLanguageModeLabel,
+} from './languageDetector';
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
 import { runLayer2AstAnalysis } from './layer2AstAnalyzer';
 import { runLayer3SourceToSink } from './layer3SourceToSink';
@@ -28,16 +46,28 @@ import {
 import { runOptionalNativeScanners } from './nativeScanners';
 import { analyzeProjectStructure } from './projectUnderstanding';
 import {
+  coordinateConfigDetections,
+  runSecurityConfigAnalysis,
+} from './securityConfigAnalyzer';
+import {
   SqliteScanRepository,
   type PersistedScanRecord,
   type ScanRepository,
 } from '../storage/scanRepository';
 
+export class ScanCancelledError extends Error {
+  constructor(message = 'Scan cancelled by user.') {
+    super(message);
+    this.name = 'ScanCancelledError';
+  }
+}
+
 export interface ScanProgressUpdate {
-  type: 'stage' | 'complete' | 'error';
+  type: 'stage' | 'complete' | 'error' | 'cancelled';
   scanId: string;
   status?: PersistedScanRecord['status'];
   stages: ScanStageState[];
+  telemetry?: ScanLiveTelemetry;
   result?: ScanResult;
   error?: string;
 }
@@ -80,35 +110,74 @@ export async function runScanPipeline(
   mode: ScanMode,
   options?: {
     scanId?: string;
-    onStageUpdate?: (stages: ScanStageState[]) => void;
+    onStageUpdate?: (stages: ScanStageState[], telemetry: ScanLiveTelemetry) => void;
     fastMode?: boolean;
     osvOptions?: OsvQueryOptions;
+    languageMode?: LanguageSelectionMode;
+    /** Opt-in online PyPI OSV.dev lookup for exact resolved Python dependencies (default: false / offline). */
+    onlinePyPiOsvLookup?: boolean;
+    /** Abort signal to stop analysis promptly when a user cancels a scan. */
+    signal?: AbortSignal;
   },
 ): Promise<ScanResult> {
   const scanId = options?.scanId || crypto.randomUUID();
   const createdAt = new Date().toISOString();
   const startMs = Date.now();
+  const startPerf = performance.now();
+  const languageMode: LanguageSelectionMode = options?.languageMode ?? 'auto';
   const stages = createInitialStages(mode);
   const engines: EngineExecutionRecord[] = [];
   const limitations: string[] = [];
+
+  const telemetry: ScanLiveTelemetry = {
+    filesDiscovered: ingestion.totalFilesSeen,
+    filesAnalyzed: 0,
+    filesSkipped: ingestion.skippedFiles,
+    detectedLanguages: [],
+    activeEngines: [],
+    startedAtMs: startMs,
+    warnings: [],
+  };
+
+  const checkCancelled = () => {
+    if (options?.signal?.aborted) {
+      throw new ScanCancelledError('Scan cancelled by user before completion.');
+    }
+  };
 
   const emitStage = async (
     id: ScanStageId,
     status: ScanStageState['status'],
     detail: string,
   ) => {
+    checkCancelled();
     const stage = stages.find((s) => s.id === id);
     if (stage) {
       stage.status = status;
       stage.detail = detail;
       if (status === 'running') stage.startedAt = Date.now();
-      if (status === 'completed' || status === 'partial' || status === 'failed' || status === 'skipped') {
+      if (
+        status === 'completed' ||
+        status === 'partial' ||
+        status === 'failed' ||
+        status === 'skipped' ||
+        status === 'cancelled'
+      ) {
         stage.completedAt = Date.now();
       }
     }
-    options?.onStageUpdate?.(stages.map((s) => ({ ...s })));
+    options?.onStageUpdate?.(
+      stages.map((s) => ({ ...s })),
+      {
+        ...telemetry,
+        detectedLanguages: [...telemetry.detectedLanguages],
+        activeEngines: [...telemetry.activeEngines],
+        warnings: [...telemetry.warnings],
+      },
+    );
     if (!options?.fastMode) {
       await yieldEventLoop();
+      checkCancelled();
     }
   };
 
@@ -120,13 +189,36 @@ export async function runScanPipeline(
   );
 
   // Stage 2 & 3: Technology detection & Application structure analysis
-  await emitStage('technology_detection', 'running', 'Inspecting manifests, lockfiles, and source files');
+  await emitStage(
+    'technology_detection',
+    'running',
+    `Inspecting manifests and source files (Language mode: ${formatLanguageModeLabel(languageMode)})`,
+  );
   const tStructStart = Date.now();
+  const languagePlan = detectProjectLanguagesAndPlan(ingestion.files, languageMode);
   const project = analyzeProjectStructure(ingestion);
+  telemetry.detectedLanguages =
+    languagePlan.detectedLanguages.length > 0
+      ? languagePlan.detectedLanguages.map((l) => l.label)
+      : project.languages.map((l) => l.name).slice(0, 4);
+  telemetry.activeEngines = [...languagePlan.activeAdapters];
+  telemetry.filesSkipped = ingestion.skippedFiles + languagePlan.excludedByLanguageSelection.count;
+  if (languagePlan.excludedByLanguageSelection.count > 0) {
+    telemetry.warnings.push(languagePlan.excludedByLanguageSelection.note);
+  }
+  if (project.unsupportedEcosystemWarnings.length > 0) {
+    telemetry.warnings.push(...project.unsupportedEcosystemWarnings.slice(0, 2));
+  }
+  const detectedLangLabels =
+    languagePlan.detectedLanguages.map((l) => l.label).join(', ') ||
+    project.languages.map((l) => l.name).slice(0, 3).join(', ') ||
+    'no supported code languages';
+  const activeAdapterLabel =
+    languagePlan.activeAdapters.length > 0 ? languagePlan.activeAdapters.join(', ') : 'none';
   await emitStage(
     'technology_detection',
     'completed',
-    `Detected ${project.languages.map((l) => l.name).slice(0, 3).join(', ') || 'no supported code languages'}${project.frameworks.length > 0 ? ` · ${project.frameworks.map((f) => f.name).join(', ')}` : ''}`,
+    `Mode: ${formatLanguageModeLabel(languageMode)} · Detected: ${detectedLangLabels} · Active adapters: ${activeAdapterLabel}${project.frameworks.length > 0 ? ` · ${project.frameworks.map((f) => f.name).join(', ')}` : ''}`,
   );
 
   await emitStage('structure_analysis', 'running', 'Mapping API routes, auth handlers, and database indicators');
@@ -136,24 +228,228 @@ export async function runScanPipeline(
     `Mapped ${project.routes.length} routes, ${project.databases.length} database indicator(s), and ${project.configFiles.length} config files (${Date.now() - tStructStart}ms)`,
   );
 
-  // Stage 4 & 5: AST Analysis + Source-to-Sink Taint Tracking
+  // Stage 4 & 5: AST Analysis + Source-to-Sink Taint Tracking (routed via LanguageDetectionPlan)
   if (mode !== 'backend') {
-    await emitStage('frontend_analysis', 'running', 'Analyzing React/JS/TS AST patterns and client trust boundaries');
+    await emitStage(
+      'frontend_analysis',
+      languagePlan.activateJsTs ? 'running' : 'skipped',
+      languagePlan.activateJsTs
+        ? 'Analyzing React/JS/TS AST patterns and client trust boundaries'
+        : languageMode === 'python'
+          ? 'Skipped: explicit Python language selection'
+          : 'Skipped: no JS/TS frontend files detected',
+    );
   }
   if (mode !== 'frontend') {
-    await emitStage('backend_analysis', 'running', 'Analyzing Express/Node AST rules and source-to-sink data flows');
+    await emitStage(
+      'backend_analysis',
+      'running',
+      `Running active adapter(s): ${activeAdapterLabel}`,
+    );
   }
 
-  const tAstStart = Date.now();
-  const astResult = runLayer2AstAnalysis(ingestion.files, mode);
-  const appCtxResult = runAppSecurityContextAnalysis(ingestion.files, mode);
-  const astDuration = Date.now() - tAstStart;
+  let astDuration = 0;
+  let taintDuration = 0;
+  let jsTsParsingMs = 0;
+  let astResult: ReturnType<typeof runLayer2AstAnalysis>;
+  let appCtxResult: ReturnType<typeof runAppSecurityContextAnalysis>;
+  let taintResult: ReturnType<typeof runLayer3SourceToSink>;
 
-  const tTaintStart = Date.now();
-  const taintResult = runLayer3SourceToSink(ingestion.files, mode);
-  const taintDuration = Date.now() - tTaintStart;
+  if (languagePlan.activateJsTs) {
+    checkCancelled();
+    const tJsPerfStart = performance.now();
+    const tAstStart = Date.now();
+    astResult = runLayer2AstAnalysis(ingestion.files, mode);
+    appCtxResult = runAppSecurityContextAnalysis(ingestion.files, mode);
+    astDuration = Date.now() - tAstStart;
 
-  if (mode !== 'backend') {
+    checkCancelled();
+    const tTaintStart = Date.now();
+    taintResult = runLayer3SourceToSink(ingestion.files, mode);
+    taintDuration = Date.now() - tTaintStart;
+    jsTsParsingMs = Math.max(0, Math.round((performance.now() - tJsPerfStart) * 100) / 100);
+    telemetry.filesAnalyzed = Math.min(
+      ingestion.files.length,
+      telemetry.filesAnalyzed +
+        Math.max(astResult.frontendFilesAnalyzed + astResult.backendFilesAnalyzed, taintResult.filesAnalyzed),
+    );
+  } else {
+    astResult = {
+      detections: [],
+      codeQualitySignals: [],
+      frontendFilesAnalyzed: 0,
+      backendFilesAnalyzed: 0,
+      filesParsedSuccessfully: 0,
+      filesParsedUnsuccessfully: 0,
+    };
+    appCtxResult = {
+      detections: [],
+      filesAnalyzed: 0,
+    };
+    taintResult = {
+      detections: [],
+      filesAnalyzed: 0,
+      provenSanitizedDomSinks: [],
+      provenAuthorizedRoutes: [],
+      metrics: {
+        indexingDurationMs: 0,
+        modulesTotalSeen: 0,
+        modulesParsed: 0,
+        modulesParseFailed: 0,
+        modulesSkippedByBudget: 0,
+        resolvedLocalImports: 0,
+        unresolvedLocalImports: 0,
+        unresolvedImportSamples: [],
+        functionsIndexed: 0,
+        reExportsResolved: 0,
+        pathAliasesResolved: 0,
+        constructorInstancesResolved: 0,
+        expressRoutesIndexed: 0,
+        expressRoutesResolved: 0,
+        budgetExhaustedReasons: [],
+        cancelled: false,
+        taintDurationMs: 0,
+        cmdiAnalysisDurationMs: 0,
+        authAnalysisDurationMs: 0,
+        totalDurationMs: 0,
+        callEdgesTraversed: 0,
+        crossFileCallEdgesTraversed: 0,
+        taintStepsEvaluated: 0,
+        functionsAnalyzed: 0,
+        flowsSkippedDueToBudgets: 0,
+        authDetectionsProduced: 0,
+        routesAnalyzed: 0,
+        protectedResourceRelationships: 0,
+        unresolvedAuthHelpers: 0,
+        findingsSuppressedBySanitizer: 0,
+      },
+      limitations: [],
+    };
+  }
+
+  // Phase 9 / 9.5: Polyglot Language Adapter Execution (Python AST + Cross-File Taint + Auth/IDOR)
+  const adapterRegistry = new LanguageAdapterRegistry();
+  const pythonAdapter = new PythonLanguageAdapter();
+  adapterRegistry.register(pythonAdapter);
+
+  let pythonParsingMs = 0;
+  let pythonResult: LanguageAdapterRunResult;
+
+  if (languagePlan.activatePython) {
+    checkCancelled();
+    const tPyPerfStart = performance.now();
+    pythonResult = await pythonAdapter.analyze({
+      files: ingestion.files,
+      mode,
+      onlinePyPiOsvLookup: Boolean(options?.onlinePyPiOsvLookup),
+    });
+    pythonParsingMs = Math.max(0, Math.round((performance.now() - tPyPerfStart) * 100) / 100);
+    telemetry.filesAnalyzed = Math.min(
+      ingestion.files.length,
+      telemetry.filesAnalyzed + pythonResult.completeness.filesParsedSuccessfully,
+    );
+    checkCancelled();
+  } else {
+    const skippedPyCount = languagePlan.pythonFiles.length;
+    const skippedPyNote =
+      skippedPyCount > 0 && languageMode === 'javascript_typescript'
+        ? `Skipped: ${skippedPyCount} Python file(s) excluded by explicit JavaScript / TypeScript language selection (not analyzed; do not assume clean or secure).`
+        : 'Skipped: no Python files or Python manifests detected.';
+    const skippedPyCompleteness: LanguageCompletenessReport = {
+      language: 'Python',
+      adapterId: PYTHON_ADAPTER_CAPABILITIES.adapterId,
+      status: 'skipped',
+      supportedLanguageVersion: PYTHON_ADAPTER_CAPABILITIES.supportedLanguageVersion,
+      supportedFrameworks: [...PYTHON_ADAPTER_CAPABILITIES.supportedFrameworks],
+      detectedFrameworks: [],
+      supportedCategories: [...PYTHON_ADAPTER_CAPABILITIES.supportedVulnerabilityCategories],
+      filesDiscovered: skippedPyCount,
+      filesParsedSuccessfully: 0,
+      filesParsedUnsuccessfully: 0,
+      filesFullyAnalyzed: 0,
+      filesPartiallyAnalyzed: 0,
+      modulesResolved: 0,
+      modulesUnresolved: 0,
+      functionsAnalyzed: 0,
+      routesAnalyzed: 0,
+      crossFileFlowsFollowed: 0,
+      flowsSkippedDueToBudgets: 0,
+      unresolvedAuthHelpers: 0,
+      findingsSuppressedBySanitizer: 0,
+      unsupportedConstructs: [...PYTHON_ADAPTER_CAPABILITIES.unsupportedConstructs],
+      parserFailures: [],
+      budgetExhaustionReasons: [],
+      completenessStatement: skippedPyNote,
+    };
+
+    pythonResult = {
+      adapterId: PYTHON_ADAPTER_CAPABILITIES.adapterId,
+      languageId: 'python',
+      detections: [],
+      engineRecords:
+        skippedPyCount > 0
+          ? [
+              {
+                id: 'python-ast-taint',
+                name: 'Python 3 AST & Cross-File Taint Analyzer',
+                layer: 'Layer 2/3 — Python Analysis',
+                status: 'skipped',
+                filesAnalyzed: 0,
+                findingsProduced: 0,
+                durationMs: 0,
+                notes: skippedPyNote,
+              },
+            ]
+          : [],
+      completeness: skippedPyCompleteness,
+      detectedFrameworks: [],
+      detectedDatabases: [],
+      detectedAuthMechanisms: [],
+      routes: [],
+      limitations: [],
+    };
+  }
+
+  // Merge Python-discovered frameworks, databases, auth mechanisms, routes, and dependency inventory
+  if (pythonResult.detectedFrameworks.length > 0) {
+    const existingFw = new Set(project.frameworks.map((f) => f.name));
+    for (const fw of pythonResult.detectedFrameworks) {
+      if (!existingFw.has(fw.name)) {
+        existingFw.add(fw.name);
+        project.frameworks.push(fw);
+      }
+    }
+  }
+  if (pythonResult.detectedDatabases.length > 0) {
+    const existingDb = new Set(project.databases.map((d) => d.name));
+    for (const db of pythonResult.detectedDatabases) {
+      if (!existingDb.has(db.name)) {
+        existingDb.add(db.name);
+        project.databases.push(db);
+      }
+    }
+  }
+  if (pythonResult.detectedAuthMechanisms.length > 0) {
+    const existingAuth = new Set(project.authMechanisms);
+    for (const a of pythonResult.detectedAuthMechanisms) {
+      if (!existingAuth.has(a)) {
+        existingAuth.add(a);
+        project.authMechanisms.push(a);
+      }
+    }
+  }
+  if (pythonResult.routes.length > 0) {
+    project.routes.push(...pythonResult.routes);
+  }
+  if (pythonResult.dependencyInventory) {
+    project.dependencyInventories = [
+      ...(project.dependencyInventories || []),
+      pythonResult.dependencyInventory,
+    ];
+    project.dependencyCount += pythonResult.dependencyInventory.directCount;
+  }
+
+  if (mode !== 'backend' && languagePlan.activateJsTs) {
     await emitStage(
       'frontend_analysis',
       'completed',
@@ -161,14 +457,42 @@ export async function runScanPipeline(
     );
   }
   if (mode !== 'frontend') {
+    const pyCount = pythonResult.completeness.filesDiscovered;
+    const pySegment =
+      languagePlan.activatePython && pyCount > 0
+        ? ` and ${pythonResult.completeness.filesParsedSuccessfully}/${pyCount} Python file(s)`
+        : pyCount > 0 && !languagePlan.activatePython
+          ? ` (${pyCount} Python file(s) excluded by language selection)`
+          : '';
+    const jsSegment = languagePlan.activateJsTs
+      ? `${astResult.backendFilesAnalyzed} backend/shared JS/TS file(s)`
+      : languagePlan.jsTsFiles.length > 0
+        ? `0 JS/TS files (${languagePlan.jsTsFiles.length} excluded by language selection)`
+        : '0 JS/TS files';
     await emitStage(
       'backend_analysis',
       'completed',
-      `Inspected ${astResult.backendFilesAnalyzed} backend/shared JS/TS file(s) with AST, app-context (CSRF/headers), and bounded inter-procedural taint tracing`,
+      `Inspected ${jsSegment}${pySegment} with AST, app-context, and cross-file taint analysis`,
     );
   }
 
   const provenSanitizedDomSinkSet = new Set(taintResult.provenSanitizedDomSinks);
+  const provenAuthorizedRouteSet = new Set(taintResult.provenAuthorizedRoutes);
+  const layer3IdorLocations = new Set<string>();
+  const layer3IdorByFile = new Map<string, number[]>();
+  for (const d of taintResult.detections) {
+    if (d.ruleId !== 'BE-BOLA-IDOR') continue;
+    layer3IdorLocations.add(`${d.file}:${d.line}`);
+    const arr = layer3IdorByFile.get(d.file) || [];
+    arr.push(d.line);
+    layer3IdorByFile.set(d.file, arr);
+    for (const ev of d.additionalEvidence || []) {
+      layer3IdorLocations.add(`${ev.file}:${ev.line}`);
+      const evArr = layer3IdorByFile.get(ev.file) || [];
+      evArr.push(ev.line);
+      layer3IdorByFile.set(ev.file, evArr);
+    }
+  }
   const filteredAstDetections = astResult.detections.filter((det) => {
     if (
       (det.ruleId === 'FE-XSS-DANGEROUS-HTML' || det.ruleId === 'FE-DOM-XSS') &&
@@ -176,24 +500,46 @@ export async function runScanPipeline(
     ) {
       return false;
     }
+    if (det.ruleId === 'BE-BOLA-IDOR') {
+      if (provenAuthorizedRouteSet.has(`${det.file}:${det.line}`)) {
+        return false;
+      }
+      if (layer3IdorLocations.has(`${det.file}:${det.line}`)) {
+        return false;
+      }
+      const l3Lines = layer3IdorByFile.get(det.file);
+      if (l3Lines && l3Lines.some((l) => Math.abs(l - det.line) <= 15)) {
+        return false;
+      }
+    }
     return true;
   });
 
   const layer2CombinedDetections = [...filteredAstDetections, ...appCtxResult.detections];
   const layer2FilesAnalyzed = astResult.frontendFilesAnalyzed + astResult.backendFilesAnalyzed;
 
+  const jsSkippedReason =
+    !languagePlan.activateJsTs && languageMode === 'python'
+      ? languagePlan.jsTsFiles.length > 0
+        ? `Skipped: ${languagePlan.jsTsFiles.length} JS/TS file(s) excluded by explicit Python language selection (not analyzed; do not assume clean or secure).`
+        : 'Skipped: explicit Python language selection.'
+      : 'No JS/TS files matched the selected scan scope.';
+
   engines.push({
     id: 'layer2-ts-ast',
     name: 'Babel TypeScript/JSX AST & App-Context Analyzer',
     layer: 'Layer 2 — AST Analysis',
-    status: layer2FilesAnalyzed > 0 || appCtxResult.filesAnalyzed > 0 ? 'executed' : 'skipped',
+    status:
+      languagePlan.activateJsTs && (layer2FilesAnalyzed > 0 || appCtxResult.filesAnalyzed > 0)
+        ? 'executed'
+        : 'skipped',
     filesAnalyzed: Math.max(layer2FilesAnalyzed, appCtxResult.filesAnalyzed),
     findingsProduced: layer2CombinedDetections.length,
     durationMs: astDuration,
     notes:
-      layer2FilesAnalyzed > 0 || appCtxResult.filesAnalyzed > 0
+      languagePlan.activateJsTs && (layer2FilesAnalyzed > 0 || appCtxResult.filesAnalyzed > 0)
         ? `Executed deterministic AST and application-context rules (NoSQL, deserialization, dynamic execution, DOM XSS, postMessage, CSRF, security headers, auth/JWT/CORS) for ${mode} mode.`
-        : 'No JS/TS files matched the selected scan scope.',
+        : jsSkippedReason,
   });
 
   const crossFileSummary = `${taintResult.metrics.modulesParsed} module(s) indexed, ${taintResult.metrics.crossFileCallEdgesTraversed} cross-file call edge(s) traced, ${taintResult.metrics.expressRoutesResolved}/${taintResult.metrics.expressRoutesIndexed} Express route(s) resolved`;
@@ -203,7 +549,7 @@ export async function runScanPipeline(
     name: 'Bounded Cross-File Source-to-Sink & AuthZ Engine',
     layer: 'Layer 3 — Data-Flow Tracing',
     status:
-      taintResult.filesAnalyzed === 0
+      !languagePlan.activateJsTs || taintResult.filesAnalyzed === 0
         ? 'skipped'
         : taintResult.metrics.budgetExhaustedReasons.length > 0
           ? 'partial'
@@ -211,9 +557,14 @@ export async function runScanPipeline(
     filesAnalyzed: taintResult.filesAnalyzed,
     findingsProduced: taintResult.detections.length,
     durationMs: taintDuration,
-    notes:
-      `Cross-file bounded static taint & Express route authorization analysis (${crossFileSummary}; max depth ${taintResult.metrics.budgetExhaustedReasons.length > 0 ? 'capped' : '6'}). Supports ESM/CJS imports, re-exports, tsconfig path aliases, constructor/class instances, and Express middleware chains. Dynamic dispatch and third-party packages are not traced.`,
+    notes: !languagePlan.activateJsTs
+      ? jsSkippedReason
+      : `Cross-file bounded static taint & Express route authorization analysis (${crossFileSummary}; max depth ${taintResult.metrics.budgetExhaustedReasons.length > 0 ? 'capped' : '6'}). Supports ESM/CJS imports, re-exports, tsconfig path aliases, constructor/class instances, and Express middleware chains. Dynamic dispatch and third-party packages are not traced.`,
   });
+
+  if (pythonResult.engineRecords.length > 0) {
+    engines.push(...pythonResult.engineRecords);
+  }
 
   // Stage 6: Config, Secrets, Dependencies & Optional Native CLI Scanners
   await emitStage('dependency_config', 'running', 'Inspecting secrets, container config, and OSV dependency advisories');
@@ -221,11 +572,30 @@ export async function runScanPipeline(
   const layer1 = runLayer1ConfigAndSecrets(ingestion.files, mode);
   const l1Duration = Date.now() - tL1Start;
 
+  checkCancelled();
   const tL4Start = Date.now();
   const layer4 = await runLayer4Dependencies(ingestion.files, mode, options?.osvOptions);
   const l4Duration = Date.now() - tL4Start;
 
+  checkCancelled();
   const nativeScanners = await runOptionalNativeScanners(ingestion.files);
+
+  const securityConfig = runSecurityConfigAnalysis(ingestion.files, mode, {
+    activateJsTs: languagePlan.activateJsTs,
+    activatePython: languagePlan.activatePython,
+  });
+  telemetry.filesAnalyzed = Math.max(
+    telemetry.filesAnalyzed,
+    Math.max(0, ingestion.files.length - languagePlan.excludedByLanguageSelection.count),
+  );
+  telemetry.activeEngines = Array.from(
+    new Set([
+      ...telemetry.activeEngines,
+      'Config & Secrets',
+      'Contextual Security Config',
+      ...(layer4.osvStatus === 'executed' ? ['OSV Dependency Intelligence'] : []),
+    ]),
+  );
 
   engines.push({
     id: 'layer1-secrets-config',
@@ -237,6 +607,8 @@ export async function runScanPipeline(
     durationMs: l1Duration,
     notes: 'Deterministic secret pattern scanner (Gitleaks CLI fallback), dotenv, TLS, Dockerfile, and npm lifecycle checks.',
   });
+
+  engines.push(securityConfig.engineRecord);
 
   engines.push({
     id: 'layer4-osv',
@@ -256,18 +628,20 @@ export async function runScanPipeline(
     layer4.osvStatus === 'partial' || layer4.osvStatus === 'failed' ? 'partial' : 'completed',
     layer4.osvStatus === 'partial' || layer4.osvStatus === 'failed'
       ? `Config & secret checks completed; dependency intelligence partial (${layer4.osvNote})`
-      : `Scanned ${layer1.filesAnalyzed} config/source files and ${layer4.filesAnalyzed} manifest/lockfile(s)`,
+      : `Scanned ${layer1.filesAnalyzed} config/source files, ${securityConfig.coverage.configFilesAnalyzed} contextual config module(s), and ${layer4.filesAnalyzed} manifest/lockfile(s)`,
   );
 
   // Stage 7: Correlation & Threat Classification
   await emitStage('threat_classification', 'running', 'Deduplicating overlapping detections and mapping to 6 threat perspectives');
-  const allRaw = [
+  const baseRaw = [
     ...layer1.detections,
     ...layer2CombinedDetections,
     ...taintResult.detections,
+    ...pythonResult.detections,
     ...layer4.detections,
     ...nativeScanners.detections,
   ];
+  const allRaw = coordinateConfigDetections(baseRaw, securityConfig, ingestion.files);
   const uniqueFindings = correlateFindings(allRaw);
   const severityTotals = computeSeverityTotals(uniqueFindings);
   const verificationTotals = computeVerificationTotals(uniqueFindings);
@@ -305,8 +679,17 @@ export async function runScanPipeline(
   if (taintResult.limitations.length > 0) {
     limitations.push(...taintResult.limitations);
   }
+  if (pythonResult.limitations.length > 0) {
+    limitations.push(...pythonResult.limitations);
+  }
+  if (securityConfig.limitations.length > 0) {
+    limitations.push(...securityConfig.limitations);
+  }
   if (project.unsupportedEcosystemWarnings.length > 0) {
     limitations.push(...project.unsupportedEcosystemWarnings);
+  }
+  if (languagePlan.excludedByLanguageSelection.count > 0) {
+    limitations.push(languagePlan.excludedByLanguageSelection.note);
   }
 
   const testedAreas: string[] = [];
@@ -315,6 +698,9 @@ export async function runScanPipeline(
     'Whole-program taint across dynamic dispatch, higher-order callbacks, or third-party node_modules (bounded cross-file static depth 6 only)',
     'Live cloud infrastructure, external CDN/reverse-proxy headers, IAM, and TLS handshakes',
   ];
+  if (languagePlan.excludedByLanguageSelection.count > 0) {
+    untestedOrLimitedAreas.push(languagePlan.excludedByLanguageSelection.note);
+  }
 
   if (mode === 'frontend' || mode === 'fullstack') {
     testedAreas.push('Client-side DOM XSS (innerHTML/outerHTML/insertAdjacentHTML/document.write/dangerouslySetInnerHTML), open redirect, token storage, and exposed frontend secrets');
@@ -396,21 +782,71 @@ export async function runScanPipeline(
   const passedChecks = Math.max(0, executedChecks - triggeredChecks);
   const notTestedChecks = Math.max(0, applicableChecks - executedChecks);
 
-  // Part 8: Structured Analysis Completeness Report
-  const filesParsedSuccessfully = Math.max(
-    astResult.filesParsedSuccessfully,
-    taintResult.metrics.modulesParsed,
+  // Part 8 & Phase 9 / 9.5: Structured Analysis Completeness Report (with strictly separated per-language reports)
+  const pyComp = pythonResult.completeness;
+  const jsFilesCount = selectJsTsFiles(ingestion.files).length;
+  const jsParsedOk = languagePlan.activateJsTs
+    ? Math.max(astResult.filesParsedSuccessfully, taintResult.metrics.modulesParsed)
+    : 0;
+  const jsParsedFail = languagePlan.activateJsTs
+    ? Math.max(astResult.filesParsedUnsuccessfully, taintResult.metrics.modulesParseFailed)
+    : 0;
+  const jsPartiallyAnalyzed = languagePlan.activateJsTs
+    ? jsParsedFail +
+      (taintResult.metrics.budgetExhaustedReasons.length > 0
+        ? Math.max(0, taintResult.metrics.modulesParsed - taintResult.filesAnalyzed)
+        : 0)
+    : 0;
+
+  const excludedByLangCount = languagePlan.excludedByLanguageSelection.count;
+  const filesParsedSuccessfully = jsParsedOk + pyComp.filesParsedSuccessfully;
+  const filesParsedUnsuccessfully = jsParsedFail + pyComp.filesParsedUnsuccessfully;
+  const filesPartiallyAnalyzed = jsPartiallyAnalyzed + pyComp.filesPartiallyAnalyzed + pyComp.filesParsedUnsuccessfully;
+  const filesFullyAnalyzed = Math.max(
+    0,
+    ingestion.files.length - filesPartiallyAnalyzed - unsupportedFiles - excludedByLangCount,
   );
-  const filesParsedUnsuccessfully = Math.max(
-    astResult.filesParsedUnsuccessfully,
-    taintResult.metrics.modulesParseFailed,
-  );
-  const filesPartiallyAnalyzed =
-    filesParsedUnsuccessfully +
-    (taintResult.metrics.budgetExhaustedReasons.length > 0
-      ? Math.max(0, taintResult.metrics.modulesParsed - taintResult.filesAnalyzed)
-      : 0);
-  const filesFullyAnalyzed = Math.max(0, ingestion.files.length - filesPartiallyAnalyzed - unsupportedFiles);
+
+  const jsLanguageReport = buildJsTsCompletenessReport({
+    files: ingestion.files,
+    project,
+    status:
+      !languagePlan.activateJsTs || jsFilesCount === 0
+        ? 'skipped'
+        : taintResult.metrics.budgetExhaustedReasons.length > 0 || jsParsedFail > 0
+          ? 'partial'
+          : 'executed',
+    layer3Summary: {
+      filesParsedSuccessfully: jsParsedOk,
+      filesParsedUnsuccessfully: jsParsedFail,
+      filesFullyAnalyzed: languagePlan.activateJsTs ? Math.max(0, jsFilesCount - jsPartiallyAnalyzed) : 0,
+      filesPartiallyAnalyzed: jsPartiallyAnalyzed,
+      modulesResolved: taintResult.metrics.resolvedLocalImports,
+      modulesUnresolved: taintResult.metrics.unresolvedLocalImports,
+      functionsAnalyzed: Math.max(taintResult.metrics.functionsAnalyzed, taintResult.metrics.functionsIndexed),
+      routesAnalyzed: taintResult.metrics.routesAnalyzed,
+      crossFileFlowsFollowed: taintResult.metrics.crossFileCallEdgesTraversed,
+      flowsSkippedDueToBudgets: taintResult.metrics.flowsSkippedDueToBudgets,
+      unresolvedAuthHelpers: taintResult.metrics.unresolvedAuthHelpers,
+      findingsSuppressedBySanitizer: taintResult.metrics.findingsSuppressedBySanitizer,
+      budgetExhaustionReasons: [...taintResult.metrics.budgetExhaustedReasons],
+      stageTimingsMs: {
+        indexingMs: taintResult.metrics.indexingDurationMs,
+        taintControlFlowMs: taintResult.metrics.taintDurationMs,
+        cmdiAnalysisMs: taintResult.metrics.cmdiAnalysisDurationMs,
+        authAnalysisMs: taintResult.metrics.authAnalysisDurationMs,
+        totalLayer3Ms: taintResult.metrics.totalDurationMs,
+      },
+    },
+  });
+  if (!languagePlan.activateJsTs && jsFilesCount > 0) {
+    jsLanguageReport.completenessStatement = `Skipped: ${jsFilesCount} JavaScript/TypeScript file(s) were outside the explicit ${formatLanguageModeLabel(languageMode)} scan scope and were not analyzed.`;
+  }
+
+  const languageReports = [
+    ...(jsFilesCount > 0 ? [jsLanguageReport] : []),
+    ...(pyComp.filesDiscovered > 0 ? [pyComp] : []),
+  ];
 
   const rulesUnavailable: string[] = [];
   for (const eng of engines) {
@@ -436,17 +872,42 @@ export async function runScanPipeline(
     }
   }
 
+  const totalModulesResolved = taintResult.metrics.resolvedLocalImports + pyComp.modulesResolved;
+  const totalModulesUnresolved = taintResult.metrics.unresolvedLocalImports + pyComp.modulesUnresolved;
+  const totalFunctionsAnalyzed =
+    Math.max(taintResult.metrics.functionsAnalyzed, taintResult.metrics.functionsIndexed) + pyComp.functionsAnalyzed;
+  const totalCrossFileFlows = taintResult.metrics.crossFileCallEdgesTraversed + pyComp.crossFileFlowsFollowed;
+  const totalFlowsSkipped = taintResult.metrics.flowsSkippedDueToBudgets + pyComp.flowsSkippedDueToBudgets;
+  const totalRoutesAnalyzed = taintResult.metrics.routesAnalyzed + pyComp.routesAnalyzed;
+  const totalUnresolvedAuthHelpers = taintResult.metrics.unresolvedAuthHelpers + pyComp.unresolvedAuthHelpers;
+  const totalSanitizerSuppressions =
+    taintResult.metrics.findingsSuppressedBySanitizer + pyComp.findingsSuppressedBySanitizer;
+  const combinedBudgetReasons = [
+    ...taintResult.metrics.budgetExhaustedReasons,
+    ...pyComp.budgetExhaustionReasons,
+  ];
+
   const completenessReasons: string[] = [
     'static-analysis-only (no runtime/DAST or live infrastructure verification)',
   ];
+  if (excludedByLangCount > 0) {
+    completenessReasons.push(
+      `${excludedByLangCount} source file(s) excluded by explicit ${formatLanguageModeLabel(languageMode)} language selection`,
+    );
+  }
   if (filesParsedUnsuccessfully > 0) {
-    completenessReasons.push(`${filesParsedUnsuccessfully} file(s) failed JS/TS AST parsing`);
+    completenessReasons.push(`${filesParsedUnsuccessfully} source file(s) failed AST parsing`);
   }
-  if (taintResult.metrics.unresolvedLocalImports > 0) {
-    completenessReasons.push(`${taintResult.metrics.unresolvedLocalImports} local/aliased import(s) unresolved`);
+  if (totalModulesUnresolved > 0) {
+    completenessReasons.push(`${totalModulesUnresolved} local/aliased import(s) unresolved`);
   }
-  if (taintResult.metrics.flowsSkippedDueToBudgets > 0 || taintResult.metrics.budgetExhaustedReasons.length > 0) {
-    completenessReasons.push(`${taintResult.metrics.flowsSkippedDueToBudgets} flow(s) skipped due to cross-file analysis budgets`);
+  if (totalFlowsSkipped > 0 || combinedBudgetReasons.length > 0) {
+    completenessReasons.push(`${totalFlowsSkipped} flow(s) skipped due to cross-file analysis budgets`);
+  }
+  if (totalUnresolvedAuthHelpers > 0) {
+    completenessReasons.push(
+      `${totalUnresolvedAuthHelpers} authorization helper(s)/middleware(s) unresolved statically`,
+    );
   }
   if (unsupportedFiles > 0) {
     completenessReasons.push(`${unsupportedFiles} file(s) in unsupported language ecosystems`);
@@ -462,20 +923,55 @@ export async function runScanPipeline(
     filesParsedUnsuccessfully,
     filesFullyAnalyzed,
     filesPartiallyAnalyzed,
-    modulesResolved: taintResult.metrics.resolvedLocalImports,
-    modulesUnresolved: taintResult.metrics.unresolvedLocalImports,
-    functionsAnalyzed: Math.max(taintResult.metrics.functionsAnalyzed, taintResult.metrics.functionsIndexed),
-    crossFileFlowsFollowed: taintResult.metrics.crossFileCallEdgesTraversed,
-    flowsSkippedDueToBudgets: taintResult.metrics.flowsSkippedDueToBudgets,
+    modulesResolved: totalModulesResolved,
+    modulesUnresolved: totalModulesUnresolved,
+    functionsAnalyzed: totalFunctionsAnalyzed,
+    crossFileFlowsFollowed: totalCrossFileFlows,
+    flowsSkippedDueToBudgets: totalFlowsSkipped,
+    routesAnalyzed: totalRoutesAnalyzed,
+    protectedResourceRelationships: taintResult.metrics.protectedResourceRelationships,
+    unresolvedAuthHelpers: totalUnresolvedAuthHelpers,
+    findingsSuppressedBySanitizer: totalSanitizerSuppressions,
+    budgetExhaustionReasons: combinedBudgetReasons,
+    stageTimingsMs: {
+      indexingMs: taintResult.metrics.indexingDurationMs + (pyComp.stageTimingsMs?.indexingMs || 0),
+      taintControlFlowMs: taintResult.metrics.taintDurationMs + (pyComp.stageTimingsMs?.taintAnalysisMs || 0),
+      cmdiAnalysisMs: taintResult.metrics.cmdiAnalysisDurationMs,
+      authAnalysisMs: taintResult.metrics.authAnalysisDurationMs + (pyComp.stageTimingsMs?.authAnalysisMs || 0),
+      totalLayer3Ms: taintResult.metrics.totalDurationMs + (pyComp.stageTimingsMs?.totalPythonMs || 0),
+    },
+    languageReports,
+    configurationCoverage: securityConfig.coverage,
     rulesUnavailable,
     unsupportedCategories,
     isCompleteAudit: false,
-    completenessStatement: `Incomplete security audit (static scope): analyzed ${filesFullyAnalyzed}/${ingestion.files.length} ingested file(s) (${filesParsedSuccessfully} JS/TS parsed, ${filesParsedUnsuccessfully} parse failures, ${taintResult.metrics.resolvedLocalImports} local imports resolved, ${taintResult.metrics.unresolvedLocalImports} unresolved, ${taintResult.metrics.crossFileCallEdgesTraversed} cross-file flows followed, ${taintResult.metrics.flowsSkippedDueToBudgets} skipped due to budgets). Factors limiting completeness: ${completenessReasons.join('; ')}.`,
+    completenessStatement: `Incomplete security audit (static scope, language mode: ${formatLanguageModeLabel(languageMode)}): analyzed ${filesFullyAnalyzed}/${ingestion.files.length} ingested file(s) (${jsParsedOk} JS/TS parsed${pyComp.filesDiscovered > 0 ? `, ${pyComp.filesParsedSuccessfully}/${pyComp.filesDiscovered} Python parsed` : ''}${excludedByLangCount > 0 ? `, ${excludedByLangCount} excluded by language selection` : ''}, ${filesParsedUnsuccessfully} parse failures, ${totalModulesResolved} local imports resolved, ${totalModulesUnresolved} unresolved, ${totalCrossFileFlows} cross-file flows followed, ${totalRoutesAnalyzed} routes analyzed, ${totalUnresolvedAuthHelpers} unresolved auth helpers, ${totalFlowsSkipped} skipped due to budgets). Factors limiting completeness: ${completenessReasons.join('; ')}.`,
+  };
+
+  const totalScanMs = Math.max(0.1, Math.round((performance.now() - startPerf) * 100) / 100);
+  const languageSelection: LanguageSelectionSummary = {
+    selectedMode: languagePlan.selectedMode,
+    detectedLanguages: languagePlan.detectedLanguages,
+    isMixedProject: languagePlan.isMixedProject,
+    confidence: languagePlan.confidence,
+    confidenceReason: languagePlan.confidenceReason,
+    activeAdapters: languagePlan.activeAdapters,
+    skippedAdapters: languagePlan.skippedAdapters,
+    filesAssignedByAdapter: languagePlan.filesAssignedByAdapter,
+    excludedByLanguageSelection: languagePlan.excludedByLanguageSelection,
+    unsupportedFiles: languagePlan.unsupportedFiles,
+    timingsMs: {
+      fileDiscoveryMs: ingestion.discoveryDurationMs ?? 0,
+      languageDetectionMs: languagePlan.detectionDurationMs,
+      jsTsParsingMs,
+      pythonParsingMs,
+      totalScanMs,
+    },
   };
 
   const coverage: CoverageSummary = {
     mode,
-    analyzableFilesScanned: ingestion.files.length,
+    analyzableFilesScanned: Math.max(0, ingestion.files.length - excludedByLangCount),
     totalFilesIngested: ingestion.totalFilesSeen,
     enginesExecuted: executedEngines,
     enginesTotal: engines.length,
@@ -484,10 +980,16 @@ export async function runScanPipeline(
     untestedOrLimitedAreas,
     fileProcessing: {
       totalFilesSeen: ingestion.totalFilesSeen,
-      supportedFilesAnalyzed: ingestion.files.length,
-      skippedFiles: ingestion.skippedFiles,
+      supportedFilesAnalyzed: Math.max(0, ingestion.files.length - excludedByLangCount),
+      skippedFiles: ingestion.skippedFiles + excludedByLangCount,
       unsupportedFiles,
-      skippedReasons: ingestion.skippedReasons,
+      skippedReasons:
+        excludedByLangCount > 0
+          ? [
+              ...ingestion.skippedReasons,
+              `Excluded by explicit ${formatLanguageModeLabel(languageMode)} selection (${excludedByLangCount})`,
+            ]
+          : ingestion.skippedReasons,
     },
     engineExecution: {
       totalEngines: engines.length,
@@ -509,13 +1011,15 @@ export async function runScanPipeline(
     },
     classificationCoverage,
     analysisCompleteness,
+    languageSelection,
   };
 
-  // Honest overall scan status: any unavailable/partial/failed engine or unsupported ecosystem marks scan as 'partial'
+  // Honest overall scan status: any unavailable/partial/failed engine, excluded language files, or unsupported ecosystem marks scan as 'partial'
   const hasPartial =
     unavailableEngines > 0 ||
     partialEngines > 0 ||
     failedEngines > 0 ||
+    excludedByLangCount > 0 ||
     project.unsupportedEcosystemWarnings.length > 0 ||
     layer4.unresolvedRangeCount > 0 ||
     layer4.lockfileIssues.length > 0;
@@ -527,6 +1031,8 @@ export async function runScanPipeline(
     durationMs: Math.max(1, Date.now() - startMs),
     status: hasPartial ? 'partial' : 'completed',
     mode,
+    languageMode,
+    languageSelection,
     project,
     findings: uniqueFindings,
     codeQualitySignals: mode === 'backend' ? [] : astResult.codeQualitySignals,
@@ -561,6 +1067,12 @@ export class ScanSessionManager {
   private readonly listeners = new Map<string, Set<(update: ScanProgressUpdate) => void>>();
   private readonly activeScanIds = new Set<string>();
   private readonly activeScansByWorkspace = new Map<string, Set<string>>();
+  private readonly activeControllers = new Map<string, AbortController>();
+  private readonly activeOwners = new Map<string, string>();
+  private readonly latestStagesByScan = new Map<string, ScanStageState[]>();
+  private readonly liveTelemetryByScan = new Map<string, ScanLiveTelemetry>();
+  private readonly ingestionSnapshots = new Map<string, IngestionResult>();
+  private readonly maxIngestionSnapshots = 32;
   private readonly retentionMs: number;
   private readonly maxStoredScans: number;
   private readonly scanTimeoutMs: number;
@@ -621,8 +1133,10 @@ export class ScanSessionManager {
     }
   }
 
-  private trackActiveScan(scanId: string, ownerWorkspaceId: string): void {
+  private trackActiveScan(scanId: string, ownerWorkspaceId: string, controller: AbortController): void {
     this.activeScanIds.add(scanId);
+    this.activeControllers.set(scanId, controller);
+    this.activeOwners.set(scanId, ownerWorkspaceId);
     let set = this.activeScansByWorkspace.get(ownerWorkspaceId);
     if (!set) {
       set = new Set();
@@ -633,6 +1147,10 @@ export class ScanSessionManager {
 
   private untrackActiveScan(scanId: string, ownerWorkspaceId: string): void {
     this.activeScanIds.delete(scanId);
+    this.activeControllers.delete(scanId);
+    this.activeOwners.delete(scanId);
+    this.latestStagesByScan.delete(scanId);
+    this.liveTelemetryByScan.delete(scanId);
     const set = this.activeScansByWorkspace.get(ownerWorkspaceId);
     if (set) {
       set.delete(scanId);
@@ -692,7 +1210,11 @@ export class ScanSessionManager {
     ingestion: IngestionResult,
     mode: ScanMode,
     ownerWorkspaceId: string,
-    overrideOptions?: { fastMode?: boolean; osvOptions?: OsvQueryOptions },
+    overrideOptions?: {
+      fastMode?: boolean;
+      osvOptions?: OsvQueryOptions;
+      languageMode?: LanguageSelectionMode;
+    },
   ): Promise<string> {
     const scanId = crypto.randomUUID();
     const initialStages = createInitialStages(mode);
@@ -707,24 +1229,44 @@ export class ScanSessionManager {
       stages: initialStages,
     });
 
-    this.trackActiveScan(scanId, ownerWorkspaceId);
+    const controller = new AbortController();
+    const scanStartMs = Date.now();
+    const initialTelemetry: ScanLiveTelemetry = {
+      filesDiscovered: ingestion.totalFilesSeen,
+      filesAnalyzed: 0,
+      filesSkipped: ingestion.skippedFiles,
+      detectedLanguages: [],
+      activeEngines: [],
+      startedAtMs: scanStartMs,
+      warnings: [],
+    };
+    this.latestStagesByScan.set(scanId, initialStages);
+    this.liveTelemetryByScan.set(scanId, initialTelemetry);
+    this.cacheIngestionSnapshot(scanId, ingestion);
+    this.trackActiveScan(scanId, ownerWorkspaceId, controller);
     sentinelMetrics.recordScanStarted();
     logger.info('scan_started', {
       scanId,
       sourceType: ingestion.sourceType,
       mode,
+      languageMode: overrideOptions?.languageMode ?? 'auto',
       filesCount: ingestion.files.length,
     });
 
     // Run asynchronously so client can connect to SSE /api/scan/:id/events immediately
     const delayMs = overrideOptions?.fastMode || this.fastMode ? 10 : 50;
-    const scanStartMs = Date.now();
     setTimeout(async () => {
       let latestStages = initialStages;
+      let latestTelemetry = initialTelemetry;
       let timedOut = false;
+
+      if (controller.signal.aborted) {
+        return;
+      }
 
       const timeoutHandle = setTimeout(() => {
         timedOut = true;
+        controller.abort();
         const message = `Scan exceeded the ${Math.round(this.scanTimeoutMs / 1000)}s execution timeout.`;
         const failedStages = latestStages.map((s) =>
           s.status === 'running' ? { ...s, status: 'failed' as const, detail: message } : s,
@@ -741,6 +1283,7 @@ export class ScanSessionManager {
           scanId,
           status: 'failed',
           stages: failedStages,
+          telemetry: latestTelemetry,
           error: message,
         });
         this.listeners.delete(scanId);
@@ -753,16 +1296,27 @@ export class ScanSessionManager {
           scanId,
           fastMode: overrideOptions?.fastMode ?? this.fastMode,
           osvOptions: overrideOptions?.osvOptions ?? this.osvOptions,
-          onStageUpdate: (stages) => {
-            if (timedOut) return;
+          languageMode: overrideOptions?.languageMode ?? 'auto',
+          signal: controller.signal,
+          onStageUpdate: (stages, telemetry) => {
+            if (timedOut || controller.signal.aborted) return;
             latestStages = stages;
+            latestTelemetry = telemetry;
+            this.latestStagesByScan.set(scanId, stages);
+            this.liveTelemetryByScan.set(scanId, telemetry);
             void this.repository.updateScanProgress(scanId, stages).catch(() => {});
-            this.broadcast(scanId, { type: 'stage', scanId, status: 'running', stages });
+            this.broadcast(scanId, {
+              type: 'stage',
+              scanId,
+              status: 'running',
+              stages,
+              telemetry,
+            });
           },
         });
 
         clearTimeout(timeoutHandle);
-        if (timedOut) return;
+        if (timedOut || controller.signal.aborted) return;
 
         await this.repository.saveScanResult(scanId, result);
         sentinelMetrics.recordScanFinished(result.status, result.durationMs, result.engines);
@@ -777,11 +1331,16 @@ export class ScanSessionManager {
           scanId,
           status: result.status,
           stages: result.stages,
+          telemetry: latestTelemetry,
           result,
         });
       } catch (err) {
         clearTimeout(timeoutHandle);
         if (timedOut) return;
+
+        if (err instanceof ScanCancelledError || controller.signal.aborted) {
+          return;
+        }
 
         const message = err instanceof Error ? err.message : 'Scan execution failed unexpectedly.';
         const failedStages = latestStages.map((s) =>
@@ -797,16 +1356,74 @@ export class ScanSessionManager {
           scanId,
           status: 'failed',
           stages: failedStages,
+          telemetry: latestTelemetry,
           error: message,
         });
       } finally {
-        this.listeners.delete(scanId);
-        this.untrackActiveScan(scanId, ownerWorkspaceId);
+        if (!controller.signal.aborted) {
+          this.listeners.delete(scanId);
+          this.untrackActiveScan(scanId, ownerWorkspaceId);
+        }
         void this.runRetentionCleanup();
       }
     }, delayMs);
 
     return scanId;
+  }
+
+  async cancelScanSession(
+    scanId: string,
+    reason = 'Scan cancelled by user.',
+  ): Promise<{ cancelled: boolean; status: PersistedScanRecord['status']; stages: ScanStageState[] }> {
+    const controller = this.activeControllers.get(scanId);
+    const existing = await this.repository.getScan(scanId);
+    if (!existing) {
+      return { cancelled: false, status: 'failed', stages: [] };
+    }
+
+    if (!controller && existing.status !== 'running') {
+      return { cancelled: false, status: existing.status, stages: existing.stages };
+    }
+
+    const latestStages = this.latestStagesByScan.get(scanId) || existing.stages;
+    const latestTelemetry = this.liveTelemetryByScan.get(scanId);
+    const cancelledStages: ScanStageState[] = latestStages.map((s) =>
+      s.status === 'running' || s.status === 'pending'
+        ? {
+            ...s,
+            status: s.status === 'running' ? 'cancelled' : 'skipped',
+            detail: s.status === 'running' ? reason : 'Not executed after cancellation',
+            completedAt: Date.now(),
+          }
+        : s,
+    );
+
+    controller?.abort();
+
+    const ownerWorkspaceId = this.activeOwners.get(scanId) || existing.ownerWorkspaceId;
+    await this.repository
+      .saveScanFailure(scanId, 'cancelled', reason, cancelledStages)
+      .catch(() => {});
+    sentinelMetrics.recordScanFinished(
+      'cancelled',
+      latestTelemetry ? Math.max(0, Date.now() - latestTelemetry.startedAtMs) : undefined,
+    );
+    logger.info('scan_cancelled', { scanId, reason });
+    this.broadcast(scanId, {
+      type: 'cancelled',
+      scanId,
+      status: 'cancelled',
+      stages: cancelledStages,
+      telemetry: latestTelemetry,
+      error: reason,
+    });
+    this.listeners.delete(scanId);
+    this.untrackActiveScan(scanId, ownerWorkspaceId);
+    return { cancelled: true, status: 'cancelled', stages: cancelledStages };
+  }
+
+  getLiveTelemetry(scanId: string): ScanLiveTelemetry | undefined {
+    return this.liveTelemetryByScan.get(scanId);
   }
 
   async getScanSession(scanId: string): Promise<PersistedScanRecord | null> {
@@ -831,6 +1448,26 @@ export class ScanSessionManager {
         this.listeners.delete(scanId);
       }
     };
+  }
+
+  cacheIngestionSnapshot(scanId: string, ingestion: IngestionResult): void {
+    if (this.ingestionSnapshots.has(scanId)) {
+      this.ingestionSnapshots.delete(scanId);
+    }
+    this.ingestionSnapshots.set(scanId, ingestion);
+    while (this.ingestionSnapshots.size > this.maxIngestionSnapshots) {
+      const oldestKey = this.ingestionSnapshots.keys().next().value;
+      if (oldestKey) this.ingestionSnapshots.delete(oldestKey);
+      else break;
+    }
+  }
+
+  getIngestionSnapshot(scanId: string): IngestionResult | undefined {
+    return this.ingestionSnapshots.get(scanId);
+  }
+
+  deleteIngestionSnapshot(scanId: string): void {
+    this.ingestionSnapshots.delete(scanId);
   }
 
   isScanActive(scanId: string): boolean {
@@ -886,9 +1523,10 @@ export async function startAsyncScanSession(
   ingestion: IngestionResult,
   mode: ScanMode,
   ownerWorkspaceId = 'default-local-workspace',
+  languageMode: LanguageSelectionMode = 'auto',
 ): Promise<string> {
   const mgr = await getDefaultManager();
-  return mgr.startAsyncScanSession(ingestion, mode, ownerWorkspaceId);
+  return mgr.startAsyncScanSession(ingestion, mode, ownerWorkspaceId, { languageMode });
 }
 
 export async function getScanSession(scanId: string): Promise<PersistedScanRecord | null> {

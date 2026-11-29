@@ -48,17 +48,17 @@ export interface ContextualPanelBox {
 }
 
 export const PHASE3_COLORS = {
-  bg: 0x0b1015,
-  metalDark: 0x16212a,
-  metalMid: 0x293b49,
-  metalLight: 0x455d6e,
+  bg: 0x0b1117,
+  metalDark: 0x192630,
+  metalMid: 0x22323d,
+  metalLight: 0x3b4f5e,
   glassTint: 0x8fb4c8,
-  mint: 0x34d399,
-  emerald: 0x2ec48e,
-  red: 0xd94854,
-  amber: 0xd99b38,
-  blue: 0x5c9ee2,
-  muted: 0x5c6e78,
+  mint: 0x75ddb1,
+  emerald: 0x5bc69a,
+  red: 0xf07178,
+  amber: 0xe99a68,
+  blue: 0x83b8e5,
+  muted: 0x82939c,
 } as const;
 
 export const MAX_FINDING_MARKERS_PER_SCENE = 12;
@@ -68,7 +68,7 @@ export const MAX_FINDING_MARKERS_PER_SCENE = 12;
  * Suspends rendering whenever Screen 04 (Finding Detail) is active or the browser tab is hidden.
  */
 export function shouldSuspendWebGL(screen: ActiveScreen, documentHidden: boolean): boolean {
-  return documentHidden || screen === 'finding';
+  return documentHidden || screen === 'finding' || screen === 'findings';
 }
 
 /**
@@ -192,46 +192,46 @@ export function computeThreatVisualState(summary?: PerspectiveSummary): ThreatVi
  */
 export function computeOverviewLayout3D(aspect: number): Record<ThreatPerspectiveId, OverviewNodeLayout> {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.5 ? aspect : 1.6;
-  const xSpread = Math.min(1.06, Math.max(0.76, safeAspect / 1.62));
+  const xSpread = Math.min(1.04, Math.max(0.76, safeAspect / 1.62));
 
   return {
-    // Primary perspectives: larger, foreground prominence
+    // Primary perspectives: larger, foreground prominence — framed cleanly inside viewport edges
     user: {
-      pos: [-5.55 * xSpread, 1.75, 0.35],
-      scale: 0.94,
+      pos: [-4.78 * xSpread, 1.56, 0.25],
+      scale: 0.85,
       tier: 'primary',
-      labelYOffset: 1.24,
+      labelYOffset: 1.18,
     },
     hacker: {
-      pos: [-2.72 * xSpread, -0.04, 0.65],
-      scale: 1.0,
-      tier: 'primary',
-      labelYOffset: 1.3,
-    },
-    business: {
-      pos: [5.55 * xSpread, 1.75, 0.35],
-      scale: 0.94,
+      pos: [-2.05 * xSpread, -0.06, 0.55],
+      scale: 0.92,
       tier: 'primary',
       labelYOffset: 1.24,
+    },
+    business: {
+      pos: [4.78 * xSpread, 1.56, 0.25],
+      scale: 0.85,
+      tier: 'primary',
+      labelYOffset: 1.18,
     },
     // Secondary perspectives: compact, balanced lower/outer wings
     infrastructure: {
-      pos: [-5.62 * xSpread, -1.72, -0.22],
-      scale: 0.68,
+      pos: [-4.82 * xSpread, -1.64, -0.18],
+      scale: 0.65,
       tier: 'secondary',
-      labelYOffset: 0.96,
+      labelYOffset: 0.94,
     },
     data: {
-      pos: [2.72 * xSpread, -0.06, 0.32],
+      pos: [2.05 * xSpread, -0.06, 0.34],
       scale: 0.72,
       tier: 'secondary',
-      labelYOffset: 1.02,
+      labelYOffset: 1.0,
     },
     supply_chain: {
-      pos: [5.62 * xSpread, -1.72, -0.22],
-      scale: 0.68,
+      pos: [4.82 * xSpread, -1.64, -0.18],
+      scale: 0.65,
       tier: 'secondary',
-      labelYOffset: 0.96,
+      labelYOffset: 0.94,
     },
   };
 }

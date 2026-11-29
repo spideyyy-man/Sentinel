@@ -84,6 +84,8 @@ export interface ExpressRouteMiddlewareRef {
   line: number;
   resolved: ResolvedFunctionRef | null;
   inlineNode?: AstNode;
+  rawNode?: AstNode;
+  routerObject?: string;
 }
 
 export interface ExpressRouteRecord {
@@ -704,16 +706,25 @@ function collectExpressRoutesFromAst(mod: ParsedModule): void {
     const objNode = callee.object as AstNode | undefined;
     const objText = objNode ? nodeText(mod.file.content, objNode).trim() : '';
 
-    // Track router-level `.use(...)` middlewares
+    // Track router-level `.use(...)` middlewares (skip sub-router mounts like `app.use('/api', billingRouter)`)
     if (method === 'use' && /^(?:app|router|[a-zA-Z_$][a-zA-Z0-9_$]*Router)$/i.test(objText) && args.length >= 1) {
-      for (const a of args) {
+      const hasMountPath = args[0].type === 'StringLiteral';
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i];
         if (a.type === 'StringLiteral') continue;
+        const aText = nodeText(mod.file.content, a).slice(0, 120).trim();
+        // If mounting a sub-router as the final arg (`app.use('/api', invoiceRouter)`), do not treat it as an auth middleware
+        if (hasMountPath && i === args.length - 1 && /(?:Router|Routes|App)$/i.test(aText)) {
+          continue;
+        }
         mod.routerUseMiddlewares.push({
-          exprText: nodeText(mod.file.content, a).slice(0, 120),
+          exprText: aText,
           line: nodeLine(a),
           resolved: null,
           inlineNode:
             a.type === 'ArrowFunctionExpression' || a.type === 'FunctionExpression' ? a : undefined,
+          rawNode: a,
+          routerObject: objText,
         });
       }
       return;
@@ -1491,7 +1502,7 @@ export function buildProjectTaintGraph(
       }
     }
 
-    // Resolve router-level `.use(...)` middlewares
+    // Resolve router-level `.use(...)` middlewares (inline functions, imported refs, and factory calls)
     for (const mw of mod.routerUseMiddlewares) {
       if (mw.inlineNode) {
         mw.resolved = {
@@ -1508,6 +1519,12 @@ export function buildProjectTaintGraph(
             isDefaultExport: false,
           },
         };
+      } else if (mw.rawNode) {
+        if (mw.rawNode.type === 'CallExpression') {
+          mw.resolved = resolveStaticCallee(graph, mod, mw.rawNode.callee as AstNode | undefined);
+        } else {
+          mw.resolved = resolveStaticCallee(graph, mod, mw.rawNode);
+        }
       }
     }
 

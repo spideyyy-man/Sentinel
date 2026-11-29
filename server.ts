@@ -12,6 +12,7 @@ import {
 } from './shared/reportBuilder';
 import type {
   Finding,
+  LanguageSelectionMode,
   ScanMode,
   Severity,
   ThreatPerspectiveId,
@@ -23,6 +24,8 @@ import {
 } from './server/config/runtimeConfig';
 import { enrichFindingWithGemini, isGeminiConfigured } from './server/engine/geminiExplainer';
 import { getNativeScannerCapabilities } from './server/engine/nativeScanners';
+import { generateRemediationPlan } from './server/engine/remediationIntelligence';
+import { verifyRemediationWorkflow } from './server/engine/remediationVerifier';
 import {
   createScanSessionManager,
   type ScanSessionManager,
@@ -44,12 +47,19 @@ import {
 import { logger } from './server/observability/logger';
 import { sentinelMetrics } from './server/observability/metrics';
 import {
+  getSampleProjectDetail,
+  listSampleProjects,
+  loadSampleProjectForScan,
+  SampleProjectError,
+} from './server/samples/sampleRegistry';
+import {
   apiOriginAndCorsGuard,
   createCsrfProtectionMiddleware,
   createSlidingWindowRateLimiter,
   deriveCsrfToken,
   ensureWorkspaceSession,
   resolveWorkspaceId,
+  type WorkspaceRequest,
 } from './server/security/workspaceAuth';
 import {
   SqliteScanRepository,
@@ -62,6 +72,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const VALID_MODES = new Set<ScanMode>(['frontend', 'backend', 'fullstack']);
+const VALID_LANGUAGE_MODES = new Set<LanguageSelectionMode>([
+  'auto',
+  'javascript_typescript',
+  'python',
+]);
 const VALID_PERSPECTIVES = new Set<string>(ALL_PERSPECTIVES);
 const VALID_SEVERITIES = new Set<string>(SEVERITY_ORDER);
 const VALID_VERIFICATION = new Set<string>([
@@ -78,6 +93,13 @@ function parseScanMode(raw: unknown): ScanMode {
     return raw as ScanMode;
   }
   return 'fullstack';
+}
+
+function parseLanguageMode(raw: unknown): LanguageSelectionMode {
+  if (typeof raw === 'string' && VALID_LANGUAGE_MODES.has(raw as LanguageSelectionMode)) {
+    return raw as LanguageSelectionMode;
+  }
+  return 'auto';
 }
 
 function parseJsonField<T>(raw: unknown, fallback: T): T {
@@ -344,6 +366,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         sessionActive: true,
         sessionMode: 'anonymous-workspace-cookie',
         csrfToken: deriveCsrfToken(workspaceId),
+        workspaceToken: (req as WorkspaceRequest).workspaceToken,
         recentScans,
       });
     } catch {
@@ -363,6 +386,35 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.json({ scans });
     } catch {
       res.status(503).json({ error: 'Unable to load scans from storage.' });
+    }
+  });
+
+  // Built-in Sample Project Library (strictly allowlisted, read-only)
+  app.get('/api/samples', (_req, res) => {
+    try {
+      const samples = listSampleProjects();
+      res.json({ samples });
+    } catch (err) {
+      const status = err instanceof SampleProjectError ? err.statusCode : 500;
+      const msg =
+        err instanceof SampleProjectError
+          ? err.message
+          : 'Unable to load built-in sample project library.';
+      res.status(status).json({ error: msg });
+    }
+  });
+
+  app.get('/api/samples/:sampleId', (req, res) => {
+    try {
+      const detail = getSampleProjectDetail(req.params.sampleId);
+      res.json(detail);
+    } catch (err) {
+      const status = err instanceof SampleProjectError ? err.statusCode : 500;
+      const msg =
+        err instanceof SampleProjectError
+          ? err.message
+          : 'Unable to read built-in sample project files.';
+      res.status(status).json({ error: msg });
     }
   });
 
@@ -388,12 +440,15 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       }
 
       const mode = parseScanMode(req.body?.mode);
+      const languageMode = parseLanguageMode(req.body?.languageMode);
       try {
         const workspaceId = await ensureWorkspaceSession(req, res, repository);
         if (!(await enforceScanConcurrency(workspaceId, res))) return;
         const ingestion = await ingestZipBuffer(req.file.buffer, req.file.originalname, 'zip');
-        const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
-        res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
+        const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+          languageMode,
+        });
+        res.status(202).json({ scanId, mode, languageMode, projectName: ingestion.projectName });
       } catch (err) {
         sentinelMetrics.recordUploadFailure();
         const msg = err instanceof Error ? err.message : 'Unable to extract ZIP archive safely.';
@@ -442,6 +497,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
             ? req.body.projectName
             : 'local-folder';
         const mode = parseScanMode(req.body?.mode);
+        const languageMode = parseLanguageMode(req.body?.languageMode);
 
         try {
           const workspaceId = await ensureWorkspaceSession(req, res, repository);
@@ -464,10 +520,13 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
             });
             return;
           }
-          const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+          const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+            languageMode,
+          });
           res.status(202).json({
             scanId,
             mode,
+            languageMode,
             projectName: ingestion.projectName,
             acceptedFiles: ingestion.files.length,
             skippedFiles: ingestion.skippedFiles,
@@ -484,10 +543,17 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     // Safe JSON fallback for direct API clients / tests
-    const { files, projectName, mode: rawMode, clientMeta } = (req.body || {}) as {
+    const {
+      files,
+      projectName,
+      mode: rawMode,
+      languageMode: rawLanguageMode,
+      clientMeta,
+    } = (req.body || {}) as {
       files?: { path: string; content: string }[];
       projectName?: string;
       mode?: string;
+      languageMode?: string;
       clientMeta?: ClientFolderSkipMetadata;
     };
 
@@ -498,6 +564,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     const mode = parseScanMode(rawMode);
+    const languageMode = parseLanguageMode(rawLanguageMode);
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
       if (!(await enforceScanConcurrency(workspaceId, res))) return;
@@ -516,10 +583,13 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         });
         return;
       }
-      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+        languageMode,
+      });
       res.status(202).json({
         scanId,
         mode,
+        languageMode,
         projectName: ingestion.projectName,
         acceptedFiles: ingestion.files.length,
         skippedFiles: ingestion.skippedFiles,
@@ -535,13 +605,18 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
   // 3. GitHub Public Repository Scan Ingestion
   app.post('/api/scan/github', scanCreationLimiter, async (req, res) => {
-    const { repoUrl, mode: rawMode } = (req.body || {}) as { repoUrl?: string; mode?: string };
+    const {
+      repoUrl,
+      mode: rawMode,
+      languageMode: rawLanguageMode,
+    } = (req.body || {}) as { repoUrl?: string; mode?: string; languageMode?: string };
     if (typeof repoUrl !== 'string' || !repoUrl.trim()) {
       res.status(400).json({ error: 'Please enter a GitHub repository URL.' });
       return;
     }
 
     const mode = parseScanMode(rawMode);
+    const languageMode = parseLanguageMode(rawLanguageMode);
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
       if (!(await enforceScanConcurrency(workspaceId, res))) return;
@@ -553,8 +628,10 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         });
         return;
       }
-      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
-      res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+        languageMode,
+      });
+      res.status(202).json({ scanId, mode, languageMode, projectName: ingestion.projectName });
     } catch (err) {
       sentinelMetrics.recordUploadFailure();
       const rawMsg = err instanceof Error ? err.message : 'Failed to fetch GitHub repository.';
@@ -568,6 +645,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   // 4. Built-in Vulnerable Test Fixture Real Scan
   app.post('/api/scan/fixture', scanCreationLimiter, async (req, res) => {
     const mode = parseScanMode(req.body?.mode);
+    const languageMode = parseLanguageMode(req.body?.languageMode);
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
       if (!(await enforceScanConcurrency(workspaceId, res))) return;
@@ -578,10 +656,53 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         'fixture',
         'Built-in Sentinel V1 Test Fixture (nova-commerce-fixture)',
       );
-      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId);
-      res.status(202).json({ scanId, mode, projectName: ingestion.projectName });
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+        languageMode,
+      });
+      res.status(202).json({ scanId, mode, languageMode, projectName: ingestion.projectName });
     } catch {
       res.status(503).json({ error: 'Unable to persist scan session. Please retry.' });
+    }
+  });
+
+  // 4b. Built-in Sample Project Library Real Scan (Allowlisted, Server-Side Direct Load)
+  app.post('/api/scan/sample', scanCreationLimiter, async (req, res) => {
+    const {
+      sampleId,
+      mode: rawMode,
+      languageMode: rawLanguageMode,
+    } = (req.body || {}) as { sampleId?: unknown; mode?: unknown; languageMode?: unknown };
+
+    if (typeof sampleId !== 'string' || !sampleId.trim()) {
+      res.status(400).json({ error: 'Please select a valid built-in sample project.' });
+      return;
+    }
+
+    const mode = parseScanMode(rawMode);
+    const languageMode = parseLanguageMode(rawLanguageMode);
+
+    try {
+      const ingestion = loadSampleProjectForScan(sampleId.trim());
+      const workspaceId = await ensureWorkspaceSession(req, res, repository);
+      if (!(await enforceScanConcurrency(workspaceId, res))) return;
+      const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
+        languageMode,
+      });
+      res.status(202).json({
+        scanId,
+        sampleId: sampleId.trim(),
+        mode,
+        languageMode,
+        projectName: ingestion.projectName,
+      });
+    } catch (err) {
+      if (err instanceof SampleProjectError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const msg = err instanceof Error ? err.message : 'Unable to start sample project scan.';
+      const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
+      res.status(isStorageErr ? 503 : 400).json({ error: msg });
     }
   });
 
@@ -599,8 +720,36 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       createdAt: session.createdAt,
       completedAt: session.completedAt,
       stages: session.stages,
+      telemetry: scanManager.getLiveTelemetry(session.scanId),
       result: session.result,
       error: session.error,
+    });
+  });
+
+  // 5a. Cancel Running Scan (Ownership + CSRF Enforced)
+  app.post('/api/scan/:scanId/cancel', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
+    if (!session) return;
+
+    if (session.status !== 'running' && !scanManager.isScanActive(session.scanId)) {
+      res.status(409).json({
+        cancelled: false,
+        scanId: session.scanId,
+        status: session.status,
+        error: `Scan is already in "${session.status}" state and cannot be cancelled.`,
+      });
+      return;
+    }
+
+    const cancelled = await scanManager.cancelScanSession(
+      session.scanId,
+      'Scan cancelled by user.',
+    );
+    res.json({
+      cancelled: cancelled.cancelled,
+      scanId: session.scanId,
+      status: cancelled.status,
+      stages: cancelled.stages,
     });
   });
 
@@ -617,6 +766,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     const deleted = await repository.deleteScan(session.scanId);
+    scanManager.deleteIngestionSnapshot(session.scanId);
     logger.info('scan_deleted', { scanId: session.scanId, deleted });
     res.json({ deleted, scanId: session.scanId });
   });
@@ -650,6 +800,17 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.end();
       return;
     }
+    if (session.status === 'cancelled') {
+      sendEvent({
+        type: 'cancelled',
+        scanId,
+        status: 'cancelled',
+        stages: session.stages,
+        error: session.error || 'Scan cancelled by user.',
+      });
+      res.end();
+      return;
+    }
     if (session.status === 'failed' || session.status === 'interrupted') {
       sendEvent({
         type: 'error',
@@ -666,7 +827,13 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return;
     }
 
-    sendEvent({ type: 'stage', scanId, status: session.status, stages: session.stages });
+    sendEvent({
+      type: 'stage',
+      scanId,
+      status: session.status,
+      stages: session.stages,
+      telemetry: scanManager.getLiveTelemetry(scanId),
+    });
 
     const keepalive = setInterval(() => {
       if (!closed && !res.writableEnded) {
@@ -685,7 +852,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     unsubscribe = await scanManager.subscribeToScanSession(scanId, (update) => {
       sendEvent(update);
-      if (update.type === 'complete' || update.type === 'error') {
+      if (update.type === 'complete' || update.type === 'error' || update.type === 'cancelled') {
         cleanup();
         if (!res.writableEnded) res.end();
       }
@@ -846,6 +1013,176 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
   });
 
+  // Helper: Resolve in-memory scan file snapshot for remediation & rescan verification
+  // (Reloads allowlisted built-in sample or fixture deterministically if evicted from LRU cache.)
+  function resolveScanIngestionSnapshot(
+    scanId: string,
+    scanResult: NonNullable<Awaited<ReturnType<typeof authorizeScan>>>['result'],
+  ) {
+    const cached = scanManager.getIngestionSnapshot(scanId);
+    if (cached) return cached;
+    if (!scanResult) return null;
+
+    if (scanResult.project.sourceType === 'sample') {
+      const matchedSample = listSampleProjects().find(
+        (sample) =>
+          sample.name === scanResult.project.projectName ||
+          scanResult.project.sourceLabel.includes(sample.id) ||
+          scanResult.project.sourceLabel.includes(sample.name),
+      );
+      if (matchedSample) {
+        try {
+          const reloaded = loadSampleProjectForScan(matchedSample.id);
+          scanManager.cacheIngestionSnapshot(scanId, reloaded);
+          return reloaded;
+        } catch {
+          return null;
+        }
+      }
+    } else if (scanResult.project.sourceType === 'fixture') {
+      const files = getVulnerableFixtureFiles();
+      const reloaded = ingestFileBatch(
+        files.map((f) => ({ path: f.path, content: f.content })),
+        VULNERABLE_FIXTURE_PROJECT_NAME,
+        'fixture',
+        'Built-in Sentinel V1 Test Fixture (nova-commerce-fixture)',
+      );
+      scanManager.cacheIngestionSnapshot(scanId, reloaded);
+      return reloaded;
+    }
+
+    return null;
+  }
+
+  // 10. Evidence-Backed Remediation Intelligence Plan (Read-only, Ownership Enforced)
+  app.get('/api/scan/:scanId/findings/:findingId/remediation', async (req, res) => {
+    const { scanId, findingId } = req.params;
+    if (!UUID_REGEX.test(scanId) || !FINDING_ID_REGEX.test(findingId)) {
+      res.status(400).json({ error: 'Invalid scan or finding identifier.' });
+      return;
+    }
+    const session = await authorizeScan(req, res, scanId);
+    if (!session) return;
+    if (!session.result) {
+      res.status(409).json({ error: 'Scan results are not ready for remediation analysis.' });
+      return;
+    }
+
+    const finding = await repository.getFinding(session.scanId, findingId);
+    if (!finding) {
+      res.status(404).json({ error: 'Finding not found in this scan.' });
+      return;
+    }
+
+    const snapshot = resolveScanIngestionSnapshot(session.scanId, session.result);
+    const remediationPlan = generateRemediationPlan(finding, snapshot?.files ?? []);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      remediationPlan,
+      snapshotAvailable: Boolean(snapshot),
+    });
+  });
+
+  // 11. Approval-Gated Verified Remediation Workflow (Ownership + CSRF + Explicit Approval Required)
+  // Applies patches strictly to an in-memory copy of the scan snapshot — NEVER mutates files on disk.
+  app.post('/api/scan/:scanId/findings/:findingId/remediation/apply-and-verify', async (req, res) => {
+    const { scanId, findingId } = req.params;
+    if (!UUID_REGEX.test(scanId) || !FINDING_ID_REGEX.test(findingId)) {
+      res.status(400).json({ error: 'Invalid scan or finding identifier.' });
+      return;
+    }
+    const session = await authorizeScan(req, res, scanId);
+    if (!session) return;
+    if (!session.result) {
+      res.status(409).json({ error: 'Scan results are not ready for remediation verification.' });
+      return;
+    }
+
+    const finding = await repository.getFinding(session.scanId, findingId);
+    if (!finding) {
+      res.status(404).json({ error: 'Finding not found in this scan.' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      approved?: unknown;
+      patches?: unknown;
+    };
+
+    const approved = body.approved === true;
+    const snapshot = resolveScanIngestionSnapshot(session.scanId, session.result);
+
+    if (!snapshot) {
+      res.status(409).json({
+        error:
+          'In-memory source snapshot for this scan is no longer cached. Re-run the scan to execute live remediation verification.',
+      });
+      return;
+    }
+
+    // Build proposed patches either from explicit validated request patches or deterministic plan
+    let patches: { file: string; proposedCode: string }[] = [];
+    if (Array.isArray(body.patches) && body.patches.length > 0) {
+      if (body.patches.length > 10) {
+        res.status(400).json({ error: 'Remediation verification accepts at most 10 file patches per request.' });
+        return;
+      }
+      for (const rawPatch of body.patches) {
+        if (
+          !rawPatch ||
+          typeof rawPatch !== 'object' ||
+          typeof (rawPatch as { file?: unknown }).file !== 'string' ||
+          typeof (rawPatch as { proposedCode?: unknown }).proposedCode !== 'string'
+        ) {
+          res.status(400).json({ error: 'Each patch must include string "file" and "proposedCode" fields.' });
+          return;
+        }
+        const patchFile = (rawPatch as { file: string }).file.trim();
+        const proposedCode = (rawPatch as { proposedCode: string }).proposedCode;
+        if (!patchFile || patchFile.includes('..') || path.isAbsolute(patchFile)) {
+          res.status(400).json({ error: 'Patch file path must be a safe relative project path.' });
+          return;
+        }
+        if (Buffer.byteLength(proposedCode, 'utf8') > 512 * 1024) {
+          res.status(400).json({ error: 'Patched file content exceeds the 512 KB safety limit.' });
+          return;
+        }
+        patches.push({ file: patchFile, proposedCode });
+      }
+    } else {
+      const plan = generateRemediationPlan(finding, snapshot.files);
+      if (plan.patchProposal?.canAutoPatch) {
+        patches = [
+          {
+            file: plan.patchProposal.file,
+            proposedCode: plan.patchProposal.proposedCode,
+          },
+        ];
+      }
+    }
+
+    try {
+      const verification = await verifyRemediationWorkflow({
+        scanFiles: snapshot,
+        originalResult: session.result,
+        targetFinding: finding,
+        approved,
+        patches,
+        mode: session.result.mode,
+        languageMode: session.result.languageMode ?? 'auto',
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ verification });
+    } catch (err) {
+      logger.error('remediation.verify.error', {
+        scanId: session.scanId,
+        findingId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      res.status(500).json({ error: 'Remediation verification encountered an unexpected error.' });
+    }
+  });
+
   // Ensure unknown /api/* routes ALWAYS return JSON 404 and are never swallowed by SPA fallback
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
@@ -892,6 +1229,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       const vite = await createViteServer({
         server: {
           middlewareMode: true,
+          allowedHosts: true,
           hmr: !hmrDisabled,
           watch: hmrDisabled ? null : undefined,
         },

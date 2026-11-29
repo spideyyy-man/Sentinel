@@ -1,0 +1,538 @@
+{
+  "generatedAt": "2026-11-27T12:14:35.750Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.5.0-phase10",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "0453d607d3a93091a3acd828beee7c7e1cef6e9f3b258aa9da67b22744283908",
+    "engineFilesHashed": 30
+  },
+  "targetHistoricalMiss": {
+    "caseId": "PYHO-03-SQLI-DJANGO-FORMAT-VULN",
+    "dataset": "python-heldout-v1",
+    "datasetExposureStatusInPhase10": "exposed_validation",
+    "manifestSha256": "c99768a6751e476ea81254a9c4389e754d15d40da856f6438bb8e263a783e804",
+    "phase9Classification": "FN",
+    "phase10Classification": "TP",
+    "rootCauseInPhase9": [
+      "In pythonTaintAnalyzer.ts, shortName(call.func) returned \"format\" ONLY when call.func.value was a Name/Attribute node, returning \"\" when str.format() was called directly on a Constant SQL string literal (e.g. \"SELECT ... WHERE email = '{}'\".format(term)).",
+      "Additionally, constant SQL strings bound to local variables (sql_tpl = \"SELECT ... %s\") were not tracked in a constant-string map, and augmented assignment (+=), .format_map(), psycopg2 cursor.mogrify(), Django .extra() clauses, and django.db.connections[] cursors needed generalized tracking."
+    ],
+    "generalizedFixSummary": [
+      "Updated shortName() to resolve attribute method calls on string Constant literals (\"SELECT ...\".format(...), .replace(), etc.).",
+      "Added per-scope constant string tracking (`constStrings`) so multi-line / variable-assigned SQL templates used with `.format()`, `.format_map()`, or `%` propagate taint accurately.",
+      "Added `AugAssign` (`+=`) SQL string accumulation and `cursor.mogrify()` propagation.",
+      "Expanded Django SQL sinks to cover `connections[\"alias\"].cursor().execute(...)`, `RawSQL(...)`, `Model.objects.raw(...)`, and `QuerySet.extra(where=[...], select={...}, tables=[...], order_by=[...])`, while preserving parameterized `execute(sql, [params])`, `RawSQL(sql, [params])`, and safe ORM `filter()`/`Q()` suppression."
+    ],
+    "matchedFindingsOnPyho03": [
+      {
+        "id": "SNT-0001",
+        "title": "SQL Injection via dynamic query in cursor.execute()",
+        "severity": "Critical",
+        "confidence": "High",
+        "verificationStatus": "Confirmed",
+        "cweId": "CWE-89",
+        "file": "analytics/queries.py",
+        "line": 6
+      }
+    ]
+  },
+  "pythonHeldoutV1ExposedValidationComparison": {
+    "note": "python-heldout-v1 was reclassified to exposed_validation in Phase 10 because PYHO-03 was inspected to diagnose the str.format() root cause. Blind generalisation is measured exclusively on python-heldout-v2.",
+    "phase9Blind": {
+      "tp": 11,
+      "fp": 0,
+      "tn": 12,
+      "fn": 1,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 0.9167,
+      "f1": 0.9565,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0.0833,
+      "precisionDisplay": "100.0% (11/11)",
+      "recallDisplay": "91.7% (11/12)",
+      "f1Display": "95.7%",
+      "specificityDisplay": "100.0% (12/12)",
+      "fprDisplay": "0.0% (0/12)",
+      "fnrDisplay": "8.3% (1/12)"
+    },
+    "phase10Exposed": {
+      "tp": 12,
+      "fp": 0,
+      "tn": 12,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (12/12)",
+      "recallDisplay": "100.0% (12/12)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (12/12)",
+      "fprDisplay": "0.0% (0/12)",
+      "fnrDisplay": "0.0% (0/12)"
+    }
+  },
+  "djangoSqliSyntheticV2Development": {
+    "metrics": {
+      "tp": 5,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (5/5)",
+      "recallDisplay": "100.0% (5/5)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (3/3)",
+      "fprDisplay": "0.0% (0/3)",
+      "fnrDisplay": "0.0% (0/5)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYS2-01-SQLI-DJANGO-FORMAT-LITERAL-VULN",
+        "title": "Django cursor.execute with inline string literal .format() across files",
+        "category": "SQL Injection",
+        "subcategory": "django-cursor-inline-format",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "file": "orders/repo.py",
+            "line": 5,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "orders/repo.py::sql-injection::cursor.execute@5"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 90,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in cursor.execute() at orders/repo.py:5).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "orders/repo.py",
+            "line": 5
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-02-SQLI-DJANGO-CONST-SQL-FORMAT-MAP-VULN",
+        "title": "Django cursor.execute using imported SQL constant with .format_map()",
+        "category": "SQL Injection",
+        "subcategory": "django-const-sql-format-map",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "file": "billing/service.py",
+            "line": 7,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "billing/service.py::sql-injection::cursor.execute@7"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 86,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in cursor.execute() at billing/service.py:7).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "billing/service.py",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-03-SQLI-DJANGO-AUGASSIGN-BRANCH-VULN",
+        "title": "Django branch-dependent SQL += construction into cursor.execute",
+        "category": "SQL Injection",
+        "subcategory": "django-augassign-branch",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "file": "catalog/search.py",
+            "line": 8,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "catalog/search.py::sql-injection::cursor.execute@8"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 89,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in cursor.execute() at catalog/search.py:8).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "severity": "Critical",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-89",
+            "file": "catalog/search.py",
+            "line": 8
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-04-SQLI-DJANGO-EXTRA-WHERE-VULN",
+        "title": "Django ORM QuerySet.extra(where=[...]) SQL injection",
+        "category": "SQL Injection",
+        "subcategory": "django-extra-where",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in Customer.objects.extra()",
+            "file": "crm/views.py",
+            "line": 6,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "crm/views.py::sql-injection::Customer.objects.extra@6"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 78,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in Customer.objects.extra() at crm/views.py:6).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in Customer.objects.extra()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "crm/views.py",
+            "line": 6
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-05-SQLI-DJANGO-RAWSQL-MODULO-VULN",
+        "title": "Django RawSQL with % string interpolation",
+        "category": "SQL Injection",
+        "subcategory": "django-rawsql-percent",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in RawSQL()",
+            "file": "metrics/views.py",
+            "line": 7,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "metrics/views.py::sql-injection::RawSQL@7"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 58,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in RawSQL() at metrics/views.py:7).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in RawSQL()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "metrics/views.py",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-06-SQLI-DJANGO-PARAM-CLEAN",
+        "title": "Safe Django cursor.execute with parameterized %s placeholders",
+        "category": "SQL Injection",
+        "subcategory": "django-cursor-param-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 52,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-07-SQLI-DJANGO-ORM-CLEAN",
+        "title": "Safe Django ORM filter() lookup",
+        "category": "SQL Injection",
+        "subcategory": "django-orm-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-08-SQLI-DJANGO-RAWSQL-PARAM-CLEAN",
+        "title": "Safe Django RawSQL using bound parameter list",
+        "category": "SQL Injection",
+        "subcategory": "django-rawsql-param-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      }
+    ]
+  },
+  "djangoSqliHeldoutV2Blind": {
+    "metrics": {
+      "tp": 3,
+      "fp": 0,
+      "tn": 3,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (3/3)",
+      "recallDisplay": "100.0% (3/3)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (3/3)",
+      "fprDisplay": "0.0% (0/3)",
+      "fnrDisplay": "0.0% (0/3)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYHO2-23-SQLI-DJANGO-IMPORTED-BUILDER-VULN",
+        "title": "Django cross-file SQLi via imported query builder using .format()",
+        "category": "SQL Injection",
+        "subcategory": "django-imported-builder-format",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "file": "ledger/repo.py",
+            "line": 7,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "ledger/repo.py::sql-injection::cursor.execute@7"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in cursor.execute() at ledger/repo.py:7).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in cursor.execute()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "ledger/repo.py",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-24-SQLI-DJANGO-RAW-PERCENT-VULN",
+        "title": "Django Model.objects.raw() with % string formatting",
+        "category": "SQL Injection",
+        "subcategory": "django-model-raw-percent",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in Warehouse.objects.raw()",
+            "file": "inventory/views.py",
+            "line": 6,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "inventory/views.py::sql-injection::Warehouse.objects.raw@6"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 45,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in Warehouse.objects.raw() at inventory/views.py:6).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in Warehouse.objects.raw()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-89",
+            "file": "inventory/views.py",
+            "line": 6
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-25-SQLI-FLASK-SQLALCHEMY-AUGASSIGN-VULN",
+        "title": "Flask SQLAlchemy text() SQLi built via += across branches",
+        "category": "SQL Injection",
+        "subcategory": "flask-sqlalchemy-augassign",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in db.session.execute()",
+            "file": "reports/dao.py",
+            "line": 8,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "reports/dao.py::sql-injection::db.session.execute@8"
+          },
+          {
+            "id": "SNT-0002",
+            "title": "SQL Injection via dynamic query in text()",
+            "file": "reports/dao.py",
+            "line": 8,
+            "cweId": "CWE-89",
+            "severity": "Critical",
+            "fingerprint": "reports/dao.py::sql-injection::text@8"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 48,
+        "notes": "Detected expected vulnerability (SQL Injection via dynamic query in db.session.execute() at reports/dao.py:8).",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "SQL Injection via dynamic query in db.session.execute()",
+            "severity": "Critical",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-89",
+            "file": "reports/dao.py",
+            "line": 8
+          },
+          {
+            "id": "SNT-0002",
+            "title": "SQL Injection via dynamic query in text()",
+            "severity": "Critical",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-89",
+            "file": "reports/dao.py",
+            "line": 8
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-26-SQLI-DJANGO-PARAM-REPO-CLEAN",
+        "title": "Safe Django cross-file cursor.execute with bind parameters",
+        "category": "SQL Injection",
+        "subcategory": "django-param-repo-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-27-SQLI-DJANGO-RAW-PARAM-CLEAN",
+        "title": "Safe Django Model.objects.raw() with bind params",
+        "category": "SQL Injection",
+        "subcategory": "django-raw-param-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 51,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-28-SQLI-FLASK-SQLALCHEMY-PARAM-CLEAN",
+        "title": "Safe Flask SQLAlchemy text() with bound named parameter",
+        "category": "SQL Injection",
+        "subcategory": "flask-sqlalchemy-param-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 63,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_sqli",
+        "matchedFindingsSummary": []
+      }
+    ]
+  }
+}

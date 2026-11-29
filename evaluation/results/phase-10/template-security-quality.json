@@ -1,0 +1,1315 @@
+{
+  "generatedAt": "2026-11-27T12:14:35.750Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.5.0-phase10",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "0453d607d3a93091a3acd828beee7c7e1cef6e9f3b258aa9da67b22744283908",
+    "engineFilesHashed": 30
+  },
+  "supportedEngines": [
+    "Jinja2",
+    "Django Templates"
+  ],
+  "metricsSeparationNote": "Development corpus (python-synthetic-v2) and single-shot blind corpus (python-heldout-v2) are reported strictly separately, and split by Jinja2 vs Django Templates.",
+  "developmentPythonSyntheticV2": {
+    "combinedTemplates": {
+      "tp": 12,
+      "fp": 0,
+      "tn": 6,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (12/12)",
+      "recallDisplay": "100.0% (12/12)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (6/6)",
+      "fprDisplay": "0.0% (0/6)",
+      "fnrDisplay": "0.0% (0/12)"
+    },
+    "jinja2": {
+      "tp": 7,
+      "fp": 0,
+      "tn": 5,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (7/7)",
+      "recallDisplay": "100.0% (7/7)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (5/5)",
+      "fprDisplay": "0.0% (0/5)",
+      "fnrDisplay": "0.0% (0/7)"
+    },
+    "djangoTemplates": {
+      "tp": 5,
+      "fp": 0,
+      "tn": 1,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (5/5)",
+      "recallDisplay": "100.0% (5/5)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (1/1)",
+      "fprDisplay": "0.0% (0/1)",
+      "fnrDisplay": "0.0% (0/5)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYS2-09-JINJA-SAFE-FILTER-XFILE-VULN",
+        "title": "Flask Jinja2 XSS via |safe filter on cross-file view context",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-safe-filter-xfile",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "file": "templates/profile.html",
+            "line": 5,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/profile.html::xss::template-xss:templates/profile.html@5:bio"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 51,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter at templates/profile.html:5).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/profile.html",
+            "line": 5,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/profile.html",
+              "templateLine": 5,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Template explicitly bypasses auto-escaping with `|safe` filter at templates/profile.html:5.",
+              "inheritanceChain": [
+                "templates/profile.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 8
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-10-JINJA-ENV-AUTOESCAPE-FALSE-VULN",
+        "title": "Jinja2 Environment(autoescape=False) rendering untrusted input into HTML",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-env-autoescape-false",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled",
+            "file": "templates/comment.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/comment.html::xss::template-xss:templates/comment.html@1:comment"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 50,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled at templates/comment.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Environment Configured with autoescape=False",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "app.py",
+            "line": 5
+          },
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/comment.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/comment.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "disabled",
+              "autoescapeEvidence": "jinja2.Environment(autoescape=False) explicitly disables autoescaping at app.py:5.",
+              "inheritanceChain": [
+                "templates/comment.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 9
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-11-JINJA-URL-HREF-XSS-VULN",
+        "title": "Flask Jinja2 javascript: URL injection in href attribute",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-url-href",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unsafe URL Attribute Injection (`href`)",
+            "file": "templates/link.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/link.html::xss::template-xss:templates/link.html@1:website"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 50,
+        "notes": "Detected expected vulnerability (Jinja2 Unsafe URL Attribute Injection (`href`) at templates/link.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unsafe URL Attribute Injection (`href`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/link.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/link.html",
+              "templateLine": 1,
+              "context": "url_attribute",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "Flask Jinja2 default select_autoescape enabled for HTML/XML templates.",
+              "inheritanceChain": [
+                "templates/link.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 7
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-12-JINJA-SCRIPT-JS-CONTEXT-VULN",
+        "title": "Flask Jinja2 XSS via untrusted variable inside <script> block",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-js-context",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) in JavaScript Context",
+            "file": "templates/search.html",
+            "line": 2,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/search.html::xss::template-xss:templates/search.html@2:query"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 60,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) in JavaScript Context at templates/search.html:2).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) in JavaScript Context",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/search.html",
+            "line": 2,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/search.html",
+              "templateLine": 2,
+              "context": "javascript",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "Flask Jinja2 default select_autoescape enabled for HTML/XML templates.",
+              "inheritanceChain": [
+                "templates/search.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 7
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-13-JINJA-EXTENDS-INCLUDE-SAFE-VULN",
+        "title": "Flask Jinja2 XSS through extends + include partial using |safe",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-extends-include-safe",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "file": "templates/partials/banner.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/partials/banner.html::xss::template-xss:templates/partials/banner.html@1:notice"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 54,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter at templates/partials/banner.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/partials/banner.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/partials/banner.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Template explicitly bypasses auto-escaping with `|safe` filter at templates/partials/banner.html:1.",
+              "inheritanceChain": [
+                "templates/home.html",
+                "templates/partials/banner.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 7
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-14-JINJA-UNQUOTED-ATTR-VULN",
+        "title": "Flask Jinja2 XSS in unquoted HTML attribute",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-unquoted-attr",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unquoted HTML Attribute Injection (`data-label`)",
+            "file": "templates/badge.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/badge.html::xss::template-xss:templates/badge.html@1:label"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 50,
+        "notes": "Detected expected vulnerability (Jinja2 Unquoted HTML Attribute Injection (`data-label`) at templates/badge.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unquoted HTML Attribute Injection (`data-label`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-79",
+            "file": "templates/badge.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/badge.html",
+              "templateLine": 1,
+              "context": "html_attribute",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "Flask Jinja2 default select_autoescape enabled for HTML/XML templates.",
+              "inheritanceChain": [
+                "templates/badge.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 6
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-15-JINJA-MARKUP-CROSSFILE-VULN",
+        "title": "Flask Jinja2 XSS via Markup() wrapped in helper and rendered in template",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-markup-crossfile",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template",
+            "file": "templates/note.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/note.html::xss::template-xss:templates/note.html@1:body"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template at templates/note.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Cross-Site Scripting (XSS) via unescaped Markup()",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "formatter.py",
+            "line": 4
+          },
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/note.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/note.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Python code marks value safe via `Markup()` before template rendering (formatter.py:4).",
+              "inheritanceChain": [
+                "templates/note.html"
+              ],
+              "sourceFile": "app.py",
+              "sourceLine": 8
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-16-JINJA-AUTOESCAPE-CLEAN",
+        "title": "Safe Flask Jinja2 autoescaped HTML text & quoted attribute",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-autoescape-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 65,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-17-JINJA-ENV-SELECT-AUTOESCAPE-CLEAN",
+        "title": "Safe Jinja2 Environment with select_autoescape([\"html\"])",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-select-autoescape-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-18-JINJA-URL-ALLOWLIST-CLEAN",
+        "title": "Safe Flask Jinja2 href attribute after https:// prefix allowlist",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-url-allowlist-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-19-JINJA-TOJSON-CLEAN",
+        "title": "Safe Flask Jinja2 JavaScript serialization via |tojson",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-tojson-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-20-JINJA-BLEACH-CLEAN",
+        "title": "Safe Flask Jinja2 |safe after bleach.clean() sanitization",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-bleach-clean-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-21-DJANGO-TMPL-SAFE-FILTER-VULN",
+        "title": "Django template XSS via {{ announcement|safe }}",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-template-safe-filter",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via `|safe` Filter",
+            "file": "portal/templates/portal/banner.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "portal/templates/portal/banner.html::xss::template-xss:portal/templates/portal/banner.html@1:announcement"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 48,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) via `|safe` Filter at portal/templates/portal/banner.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via `|safe` Filter",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "portal/templates/portal/banner.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "portal/templates/portal/banner.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Template explicitly bypasses auto-escaping with `|safe` filter at portal/templates/portal/banner.html:1.",
+              "inheritanceChain": [
+                "portal/templates/portal/banner.html"
+              ],
+              "sourceFile": "portal/views.py",
+              "sourceLine": 4
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-22-DJANGO-TMPL-AUTOESCAPE-OFF-VULN",
+        "title": "Django template XSS inside {% autoescape off %} block",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-autoescape-off",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block",
+            "file": "forum/templates/forum/post.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "forum/templates/forum/post.html::xss::template-xss:forum/templates/forum/post.html@1:body"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block at forum/templates/forum/post.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "forum/templates/forum/post.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "forum/templates/forum/post.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "disabled",
+              "autoescapeEvidence": "Template disables auto-escaping inside `{% autoescape off/false %}` block at forum/templates/forum/post.html:1.",
+              "inheritanceChain": [
+                "forum/templates/forum/post.html"
+              ],
+              "sourceFile": "forum/views.py",
+              "sourceLine": 4
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-23-DJANGO-TMPL-MARK-SAFE-VULN",
+        "title": "Django mark_safe() helper passed to template context",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-mark-safe-template",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template",
+            "file": "docs/templates/docs/preview.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "docs/templates/docs/preview.html::xss::template-xss:docs/templates/docs/preview.html@1:html_preview"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template at docs/templates/docs/preview.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via Pre-Marked Raw HTML in Template",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "docs/templates/docs/preview.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "docs/templates/docs/preview.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Python code marks value safe via `mark_safe()` before template rendering (docs/views.py:6).",
+              "inheritanceChain": [
+                "docs/templates/docs/preview.html"
+              ],
+              "sourceFile": "docs/views.py",
+              "sourceLine": 5
+            }
+          },
+          {
+            "id": "SNT-0002",
+            "title": "Cross-Site Scripting (XSS) via unescaped mark_safe()",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "docs/views.py",
+            "line": 6
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-24-DJANGO-TMPL-URL-HREF-VULN",
+        "title": "Django template XSS in href attribute with untrusted redirect link",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-href-xss",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Unsafe URL Attribute Injection (`href`)",
+            "file": "accounts/templates/accounts/done.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "accounts/templates/accounts/done.html::xss::template-xss:accounts/templates/accounts/done.html@1:next_url"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Detected expected vulnerability (Django Templates Unsafe URL Attribute Injection (`href`) at accounts/templates/accounts/done.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Unsafe URL Attribute Injection (`href`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "accounts/templates/accounts/done.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "accounts/templates/accounts/done.html",
+              "templateLine": 1,
+              "context": "url_attribute",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).",
+              "inheritanceChain": [
+                "accounts/templates/accounts/done.html"
+              ],
+              "sourceFile": "accounts/views.py",
+              "sourceLine": 4
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-25-DJANGO-TMPL-SCRIPT-JS-VULN",
+        "title": "Django template XSS inside inline <script> without json_script",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-script-context",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) in JavaScript Context",
+            "file": "dash/templates/dash/index.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "dash/templates/dash/index.html::xss::template-xss:dash/templates/dash/index.html@1:username"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 54,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) in JavaScript Context at dash/templates/dash/index.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) in JavaScript Context",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "dash/templates/dash/index.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "dash/templates/dash/index.html",
+              "templateLine": 1,
+              "context": "javascript",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).",
+              "inheritanceChain": [
+                "dash/templates/dash/index.html"
+              ],
+              "sourceFile": "dash/views.py",
+              "sourceLine": 4
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-26-DJANGO-TMPL-AUTOESCAPE-CLEAN",
+        "title": "Safe Django autoescaped template output",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-autoescape-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 45,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": []
+      }
+    ]
+  },
+  "blindPythonHeldoutV2": {
+    "frozenManifestSha256": "16e8c8454e1f6509c9f772d8b69a46e1c74e8e2b6c1275bfffbe9c03281fae99",
+    "tunedAfterEvaluation": false,
+    "combinedTemplates": {
+      "tp": 6,
+      "fp": 0,
+      "tn": 7,
+      "fn": 1,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 0.8571,
+      "f1": 0.9231,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0.1429,
+      "precisionDisplay": "100.0% (6/6)",
+      "recallDisplay": "85.7% (6/7)",
+      "f1Display": "92.3%",
+      "specificityDisplay": "100.0% (7/7)",
+      "fprDisplay": "0.0% (0/7)",
+      "fnrDisplay": "14.3% (1/7)"
+    },
+    "jinja2": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (4/4)",
+      "recallDisplay": "100.0% (4/4)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (4/4)",
+      "fprDisplay": "0.0% (0/4)",
+      "fnrDisplay": "0.0% (0/4)"
+    },
+    "djangoTemplates": {
+      "tp": 2,
+      "fp": 0,
+      "tn": 3,
+      "fn": 1,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 0.6667,
+      "f1": 0.8,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0.3333,
+      "precisionDisplay": "100.0% (2/2)",
+      "recallDisplay": "66.7% (2/3)",
+      "f1Display": "80.0%",
+      "specificityDisplay": "100.0% (3/3)",
+      "fprDisplay": "0.0% (0/3)",
+      "fnrDisplay": "33.3% (1/3)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYHO2-01-JINJA-SAFE-MACRO-VULN",
+        "title": "Flask Jinja2 XSS through included macro rendering |safe",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-macro-safe-xfile",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "file": "templates/summary.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/summary.html::xss::template-xss:templates/summary.html@1:val"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 50,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter at templates/summary.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) via `|safe` Filter",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/summary.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/summary.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Template explicitly bypasses auto-escaping with `|safe` filter at templates/summary.html:1.",
+              "inheritanceChain": [
+                "templates/summary.html",
+                "templates/summary.html#macro:render_box"
+              ],
+              "sourceFile": "tickets/routes.py",
+              "sourceLine": 8
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-02-JINJA-ENV-DISABLED-AUTOESCAPE-VULN",
+        "title": "Jinja2 Environment(autoescape=False) in multi-file email renderer",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-env-autoescape-off",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled",
+            "file": "templates/invite.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/invite.html::xss::template-xss:templates/invite.html@1:guest"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 54,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled at templates/invite.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Environment Configured with autoescape=False",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "mailer/render.py",
+            "line": 3
+          },
+          {
+            "id": "SNT-0002",
+            "title": "Jinja2 Cross-Site Scripting (XSS) with Autoescaping Disabled",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/invite.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/invite.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "disabled",
+              "autoescapeEvidence": "jinja2.Environment(autoescape=False) explicitly disables autoescaping at mailer/render.py:3.",
+              "inheritanceChain": [
+                "templates/invite.html"
+              ],
+              "sourceFile": "web/views.py",
+              "sourceLine": 8
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-03-JINJA-HREF-UNVALIDATED-VULN",
+        "title": "Flask Jinja2 URL XSS via unvalidated callback link in <a href>",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-url-attr",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unsafe URL Attribute Injection (`href`)",
+            "file": "templates/help.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/help.html::xss::template-xss:templates/help.html@1:docs_url"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 44,
+        "notes": "Detected expected vulnerability (Jinja2 Unsafe URL Attribute Injection (`href`) at templates/help.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Unsafe URL Attribute Injection (`href`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/help.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/help.html",
+              "templateLine": 1,
+              "context": "url_attribute",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "Flask Jinja2 default select_autoescape enabled for HTML/XML templates.",
+              "inheritanceChain": [
+                "templates/help.html"
+              ],
+              "sourceFile": "helpdesk/app.py",
+              "sourceLine": 7
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-04-JINJA-INLINE-SCRIPT-VULN",
+        "title": "Flask Jinja2 JS context XSS inside inline <script> config",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-inline-script",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) in JavaScript Context",
+            "file": "templates/analytics.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "templates/analytics.html::xss::template-xss:templates/analytics.html@1:filter_term"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 43,
+        "notes": "Detected expected vulnerability (Jinja2 Cross-Site Scripting (XSS) in JavaScript Context at templates/analytics.html:1).",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Jinja2 Cross-Site Scripting (XSS) in JavaScript Context",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "templates/analytics.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Jinja2",
+              "templateFile": "templates/analytics.html",
+              "templateLine": 1,
+              "context": "javascript",
+              "autoescapeState": "enabled",
+              "autoescapeEvidence": "Flask Jinja2 default select_autoescape enabled for HTML/XML templates.",
+              "inheritanceChain": [
+                "templates/analytics.html"
+              ],
+              "sourceFile": "analytics/app.py",
+              "sourceLine": 7
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-05-JINJA-AUTOESCAPE-CLEAN",
+        "title": "Safe Flask Jinja2 template with default HTML autoescaping",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-autoescape-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-06-JINJA-ENV-AUTOESCAPE-TRUE-CLEAN",
+        "title": "Safe Jinja2 Environment(autoescape=True) email renderer",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-env-autoescape-true-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 43,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-07-JINJA-HREF-VALIDATED-CLEAN",
+        "title": "Safe Flask Jinja2 href after https:// scheme validation",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-href-validated-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-08-JINJA-TOJSON-CLEAN",
+        "title": "Safe Flask Jinja2 inline script variable using |tojson",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "jinja2-tojson-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 49,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "jinja2_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-09-DJANGO-TMPL-AUTOESCAPE-OFF-XFILE-VULN",
+        "title": "Django template XSS via extends + {% autoescape off %}",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-extends-autoescape-off",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block",
+            "file": "reviews/templates/reviews/detail.html",
+            "line": 3,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "reviews/templates/reviews/detail.html::xss::template-xss:reviews/templates/reviews/detail.html@3:comment"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 55,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block at reviews/templates/reviews/detail.html:3).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) Inside `{% autoescape off %}` Block",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "reviews/templates/reviews/detail.html",
+            "line": 3,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "reviews/templates/reviews/detail.html",
+              "templateLine": 3,
+              "context": "raw_html",
+              "autoescapeState": "disabled",
+              "autoescapeEvidence": "Template disables auto-escaping inside `{% autoescape off/false %}` block at reviews/templates/reviews/detail.html:3.",
+              "inheritanceChain": [
+                "reviews/templates/reviews/detail.html"
+              ],
+              "sourceFile": "reviews/views.py",
+              "sourceLine": 5
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-10-DJANGO-TMPL-SAFE-FILTER-VULN",
+        "title": "Django template XSS via {{ changelog|safe }}",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-safe-filter",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via `|safe` Filter",
+            "file": "releases/templates/releases/notes.html",
+            "line": 1,
+            "cweId": "CWE-79",
+            "severity": "High",
+            "fingerprint": "releases/templates/releases/notes.html::xss::template-xss:releases/templates/releases/notes.html@1:changelog"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Detected expected vulnerability (Django Templates Cross-Site Scripting (XSS) via `|safe` Filter at releases/templates/releases/notes.html:1).",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Django Templates Cross-Site Scripting (XSS) via `|safe` Filter",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-79",
+            "file": "releases/templates/releases/notes.html",
+            "line": 1,
+            "templateMetadata": {
+              "engine": "Django Templates",
+              "templateFile": "releases/templates/releases/notes.html",
+              "templateLine": 1,
+              "context": "raw_html",
+              "autoescapeState": "bypassed",
+              "autoescapeEvidence": "Template explicitly bypasses auto-escaping with `|safe` filter at releases/templates/releases/notes.html:1.",
+              "inheritanceChain": [
+                "releases/templates/releases/notes.html"
+              ],
+              "sourceFile": "releases/views.py",
+              "sourceLine": 4
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-11-DJANGO-TMPL-EVENT-HANDLER-VULN",
+        "title": "Django template XSS inside inline onclick event handler",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-onclick-handler",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "FN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Missed expected vulnerability (xss) in shop/templates/shop/item.html. Total findings produced: 0.",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-12-DJANGO-TMPL-SAFE-AUTOESCAPE-CLEAN",
+        "title": "Safe Django template rendering untrusted comment with default autoescape",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-autoescape-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 44,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-13-DJANGO-TMPL-JSON-SCRIPT-CLEAN",
+        "title": "Safe Django template using json_script filter for JS data",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-json-script-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 45,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-14-DJANGO-TMPL-HTML-ESCAPE-CLEAN",
+        "title": "Safe Django view using html.escape() prior to mark_safe()",
+        "category": "Cross-Site Scripting (XSS)",
+        "subcategory": "django-html-escape-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 55,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "django_template_xss",
+        "matchedFindingsSummary": []
+      }
+    ]
+  },
+  "realWorldTemplateCoverage": {
+    "repositoriesWithTemplates": 8,
+    "totalTemplatesDiscovered": 261,
+    "totalTemplatesParsed": 261,
+    "totalTemplatesUnparsed": 0,
+    "totalRenderLinksResolved": 479,
+    "totalRenderLinksUnresolved": 12,
+    "totalUnresolvedAutoescapeConfigs": 0,
+    "totalTemplateCandidateFindings": 4
+  }
+}

@@ -23,6 +23,7 @@ export type FixtureComplexity =
   | 'sanitizer_invalid_context'
   | 'false_positive_control'
   | 'config_manifest'
+  | 'single_file'
   | 'regression';
 
 export interface SyntheticFixtureFile {

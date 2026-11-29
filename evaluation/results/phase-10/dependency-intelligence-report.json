@@ -1,0 +1,482 @@
+{
+  "generatedAt": "2026-11-27T12:14:35.750Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.5.0-phase10",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "0453d607d3a93091a3acd828beee7c7e1cef6e9f3b258aa9da67b22744283908",
+    "engineFilesHashed": 30
+  },
+  "policy": {
+    "defaultMode": "offline_deterministic",
+    "optInOnlineProvider": "OSV.dev batch API (ecosystem: PyPI)",
+    "unresolvedVersionHandling": "Unresolved version ranges (e.g. requests>=2.31.0 without lockfile pin) are explicitly skipped from advisory queries and counted in skippedUnresolvedConstraints; Sentinel never fabricates CVE matches for unresolved ranges.",
+    "offlineAndFailureHonesty": "When offline or on network failure, advisoryLookup.completed is false and advisoryLookup.error discloses the failure explicitly."
+  },
+  "offlineDefaultValidation": {
+    "sampleProject": "py-vulnerable-flask-api",
+    "manifestFiles": [
+      "requirements.txt"
+    ],
+    "entriesCount": 3,
+    "advisoryLookup": {
+      "mode": "offline",
+      "attempted": false,
+      "completed": false,
+      "queriedPackages": 0,
+      "skippedUnresolvedConstraints": 0,
+      "advisoriesFound": 0
+    }
+  },
+  "optInLiveOsvProbe": {
+    "probeManifest": "Flask==2.0.1, Jinja2==3.0.3, lxml==4.6.5, requests>=2.31.0 (unresolved)",
+    "advisoryLookup": {
+      "mode": "online_osv",
+      "attempted": true,
+      "completed": true,
+      "checkedAt": "2026-11-27T12:14:35.676Z",
+      "queriedPackages": 3,
+      "skippedUnresolvedConstraints": 1,
+      "advisoriesFound": 18,
+      "advisories": [
+        {
+          "advisoryId": "GHSA-68rp-wp8r-4726",
+          "packageName": "Flask",
+          "resolvedVersion": "2.0.1",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-m2qf-hxjv-5gpq",
+          "packageName": "Flask",
+          "resolvedVersion": "2.0.1",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2023-62",
+          "packageName": "Flask",
+          "resolvedVersion": "2.0.1",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-2151",
+          "packageName": "Flask",
+          "resolvedVersion": "2.0.1",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-cpwx-vrp4-4pq7",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-gmj6-6f8f-6699",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-h5c8-rqwp-cp95",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-h75v-3vvj-5mfj",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-q2x7-8rv6-6q7h",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-1471",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-1472",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-1473",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-1474",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-1475",
+          "packageName": "Jinja2",
+          "resolvedVersion": "3.0.3",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-vfmq-68hx-4jfw",
+          "packageName": "lxml",
+          "resolvedVersion": "4.6.5",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "GHSA-wrxv-2j5q-m38w",
+          "packageName": "lxml",
+          "resolvedVersion": "4.6.5",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2022-230",
+          "packageName": "lxml",
+          "resolvedVersion": "4.6.5",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        },
+        {
+          "advisoryId": "PYSEC-2026-87",
+          "packageName": "lxml",
+          "resolvedVersion": "4.6.5",
+          "summary": "PyPI advisory matched in OSV.dev",
+          "severity": "UNKNOWN",
+          "fixedVersions": [],
+          "sourceFile": "requirements.txt"
+        }
+      ]
+    },
+    "advisoriesMatched": [
+      {
+        "packageName": "Flask",
+        "resolvedVersion": "2.0.1",
+        "advisoryId": "GHSA-68rp-wp8r-4726",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Flask",
+        "resolvedVersion": "2.0.1",
+        "advisoryId": "GHSA-m2qf-hxjv-5gpq",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Flask",
+        "resolvedVersion": "2.0.1",
+        "advisoryId": "PYSEC-2023-62",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Flask",
+        "resolvedVersion": "2.0.1",
+        "advisoryId": "PYSEC-2026-2151",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "GHSA-cpwx-vrp4-4pq7",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "GHSA-gmj6-6f8f-6699",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "GHSA-h5c8-rqwp-cp95",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "GHSA-h75v-3vvj-5mfj",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "GHSA-q2x7-8rv6-6q7h",
+        "severity": "UNKNOWN"
+      },
+      {
+        "packageName": "Jinja2",
+        "resolvedVersion": "3.0.3",
+        "advisoryId": "PYSEC-2026-1471",
+        "severity": "UNKNOWN"
+      }
+    ],
+    "skippedUnresolvedPackages": [
+      {
+        "packageName": "requests",
+        "declaredSpec": ">=2.31.0"
+      }
+    ]
+  },
+  "simulatedNetworkFailureHonestyCheck": {
+    "advisoryLookup": {
+      "mode": "online_osv",
+      "attempted": true,
+      "completed": false,
+      "queriedPackages": 0,
+      "skippedUnresolvedConstraints": 1,
+      "advisoriesFound": 0,
+      "error": "OSV.dev PyPI lookup failed: simulated-network-unreachable"
+    }
+  },
+  "realWorldInventorySummary": {
+    "repositoriesWithManifests": 12,
+    "totalDependenciesInventoried": 630,
+    "totalPinnedDependencies": 601,
+    "totalUnresolvedConstraints": 29,
+    "repositories": [
+      {
+        "repository": "gothinkster/flask-realworld-example-app",
+        "manifestsFound": 3,
+        "manifestPaths": [
+          "Pipfile",
+          "requirements.txt",
+          "Pipfile.lock"
+        ],
+        "totalDependencies": 45,
+        "directDependencies": 20,
+        "transitiveDependencies": 25,
+        "pinnedCount": 45,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "miguelgrinberg/microblog",
+        "manifestsFound": 1,
+        "manifestPaths": [
+          "requirements.txt"
+        ],
+        "totalDependencies": 54,
+        "directDependencies": 54,
+        "transitiveDependencies": 0,
+        "pinnedCount": 54,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "pallets/flask",
+        "manifestsFound": 6,
+        "manifestPaths": [
+          "examples/celery/pyproject.toml",
+          "examples/celery/requirements.txt",
+          "examples/javascript/pyproject.toml",
+          "examples/tutorial/pyproject.toml",
+          "pyproject.toml",
+          "uv.lock"
+        ],
+        "totalDependencies": 93,
+        "directDependencies": 24,
+        "transitiveDependencies": 69,
+        "pinnedCount": 92,
+        "unresolvedSpecCount": 1,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "gothinkster/django-realworld-example-app",
+        "manifestsFound": 1,
+        "manifestPaths": [
+          "requirements.txt"
+        ],
+        "totalDependencies": 6,
+        "directDependencies": 6,
+        "transitiveDependencies": 0,
+        "pinnedCount": 6,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "healthchecks/healthchecks",
+        "manifestsFound": 2,
+        "manifestPaths": [
+          "requirements-dev.txt",
+          "requirements.txt"
+        ],
+        "totalDependencies": 25,
+        "directDependencies": 25,
+        "transitiveDependencies": 0,
+        "pinnedCount": 22,
+        "unresolvedSpecCount": 3,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "django-oauth/django-oauth-toolkit",
+        "manifestsFound": 5,
+        "manifestPaths": [
+          "docs/requirements.txt",
+          "pyproject.toml",
+          "tests/app/idp/pyproject.toml",
+          "tests/app/idp/requirements.txt",
+          "uv.lock"
+        ],
+        "totalDependencies": 62,
+        "directDependencies": 22,
+        "transitiveDependencies": 40,
+        "pinnedCount": 60,
+        "unresolvedSpecCount": 2,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "fastapi/full-stack-fastapi-template",
+        "manifestsFound": 3,
+        "manifestPaths": [
+          "backend/pyproject.toml",
+          "pyproject.toml",
+          "uv.lock"
+        ],
+        "totalDependencies": 80,
+        "directDependencies": 1,
+        "transitiveDependencies": 79,
+        "pinnedCount": 80,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "nsidnev/fastapi-realworld-example-app",
+        "manifestsFound": 2,
+        "manifestPaths": [
+          "pyproject.toml",
+          "poetry.lock"
+        ],
+        "totalDependencies": 99,
+        "directDependencies": 27,
+        "transitiveDependencies": 72,
+        "pinnedCount": 99,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "Kludex/starlette",
+        "manifestsFound": 2,
+        "manifestPaths": [
+          "pyproject.toml",
+          "uv.lock"
+        ],
+        "totalDependencies": 88,
+        "directDependencies": 9,
+        "transitiveDependencies": 79,
+        "pinnedCount": 88,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "psf/requests",
+        "manifestsFound": 3,
+        "manifestPaths": [
+          "docs/requirements.txt",
+          "pyproject.toml",
+          "requirements-dev.txt"
+        ],
+        "totalDependencies": 13,
+        "directDependencies": 13,
+        "transitiveDependencies": 0,
+        "pinnedCount": 2,
+        "unresolvedSpecCount": 11,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "encode/httpx",
+        "manifestsFound": 2,
+        "manifestPaths": [
+          "pyproject.toml",
+          "requirements.txt"
+        ],
+        "totalDependencies": 27,
+        "directDependencies": 27,
+        "transitiveDependencies": 0,
+        "pinnedCount": 15,
+        "unresolvedSpecCount": 12,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      },
+      {
+        "repository": "openviess/PyViCare",
+        "manifestsFound": 2,
+        "manifestPaths": [
+          "pyproject.toml",
+          "uv.lock"
+        ],
+        "totalDependencies": 38,
+        "directDependencies": 3,
+        "transitiveDependencies": 35,
+        "pinnedCount": 38,
+        "unresolvedSpecCount": 0,
+        "advisoryLookupMode": "offline",
+        "advisoryLookupAttempted": false
+      }
+    ]
+  }
+}

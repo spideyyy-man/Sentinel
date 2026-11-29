@@ -362,6 +362,167 @@ export function getRulePerspectives(
     case 'SC-MALFORMED-PACKAGE-JSON':
       return [tm('supply_chain', 'SC-04')];
 
+    // ── Phase 9: Python Security Engine Rules ──────────────────────────────
+    case 'PY-CMD-INJECTION':
+      return [
+        tm('hacker', 'HT-06'),
+        tm('hacker', 'HT-07'),
+        tm('infrastructure', 'IT-03'),
+        tm('business', 'BT-04'),
+      ];
+
+    case 'PY-SQL-INJECTION':
+      return [
+        tm('hacker', 'HT-05'),
+        tm('data', 'DT-01'),
+        tm('data', 'DT-02'),
+        tm('user', 'UT-04'),
+        tm('business', 'BT-05'),
+      ];
+
+    case 'PY-NOSQL-INJECTION':
+      return [
+        tm('hacker', 'HT-05'),
+        tm('data', 'DT-01'),
+        tm('data', 'DT-02'),
+        tm('user', 'UT-04'),
+      ];
+
+    case 'PY-SSRF':
+      return [
+        tm('hacker', 'HT-08'),
+        tm('infrastructure', 'IT-02'),
+        tm('infrastructure', 'IT-04'),
+        tm('data', 'DT-01'),
+      ];
+
+    case 'PY-PATH-TRAVERSAL':
+      return [
+        tm('hacker', 'HT-09'),
+        tm('data', 'DT-01'),
+        tm('infrastructure', 'IT-03'),
+      ];
+
+    case 'PY-UNSAFE-DESER':
+    case 'PY-CODE-EXEC':
+      return [
+        tm('hacker', 'HT-07'),
+        tm('hacker', 'HT-06'),
+        tm('infrastructure', 'IT-03'),
+        tm('business', 'BT-04'),
+      ];
+
+    case 'PY-SSTI':
+      return [
+        tm('hacker', 'HT-07'),
+        tm('hacker', 'HT-06'),
+        tm('user', 'UT-07'),
+        tm('infrastructure', 'IT-03'),
+      ];
+
+    case 'PY-XSS':
+    case 'PY-TEMPLATE-XSS':
+      return [
+        tm('user', 'UT-03'),
+        tm('user', 'UT-07'),
+        tm('hacker', 'HT-04'),
+      ];
+
+    case 'PY-XXE':
+      return [
+        tm('hacker', 'HT-09'),
+        tm('data', 'DT-01'),
+        tm('infrastructure', 'IT-02'),
+        tm('infrastructure', 'IT-04'),
+        tm('business', 'BT-05'),
+      ];
+
+    case 'PY-OPEN-REDIRECT':
+      return [
+        tm('user', 'UT-07'),
+        tm('user', 'UT-09'),
+        tm('hacker', 'HT-04'),
+      ];
+
+    case 'PY-FILE-UPLOAD':
+      return [
+        tm('user', 'UT-08'),
+        tm('user', 'UT-09'),
+        tm('hacker', 'HT-07'),
+        tm('hacker', 'HT-09'),
+        tm('business', 'BT-03'),
+      ];
+
+    case 'PY-INSECURE-CONFIG':
+      return [
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-02'),
+        tm('infrastructure', 'IT-05'),
+      ];
+
+    case 'PY-IDOR-BOLA':
+      return [
+        tm('user', 'UT-02'),
+        tm('hacker', 'HT-03'),
+        tm('data', 'DT-05'),
+        tm('business', 'BT-06'),
+      ];
+
+    // ── Phase 11: Contextual Security Configuration Rules ──────────────────
+    case 'CFG-CTX-DEBUG':
+      return [
+        tm('hacker', 'HT-01'),
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-02'),
+      ];
+
+    case 'CFG-CTX-SECRET':
+      return [
+        tm('hacker', 'HT-11'),
+        tm('data', 'DT-04'),
+        tm('infrastructure', 'IT-01'),
+        tm('business', 'BT-07'),
+      ];
+
+    case 'CFG-CTX-CORS':
+      return [
+        tm('user', 'UT-03'),
+        tm('user', 'UT-04'),
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-02'),
+      ];
+
+    case 'CFG-CTX-COOKIE':
+      return [
+        tm('user', 'UT-03'),
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-05'),
+      ];
+
+    case 'CFG-CTX-HEADERS':
+      return [
+        tm('user', 'UT-07'),
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-02'),
+      ];
+
+    case 'CFG-CTX-HOSTS':
+    case 'CFG-CTX-PROXY':
+    case 'CFG-CTX-HTTPS':
+    case 'CFG-CTX-MIDDLEWARE':
+      return [
+        tm('hacker', 'HT-12'),
+        tm('infrastructure', 'IT-02'),
+        tm('infrastructure', 'IT-05'),
+      ];
+
+    case 'CFG-CTX-CSRF':
+      return [
+        tm('user', 'UT-05'),
+        tm('hacker', 'HT-03'),
+        tm('hacker', 'HT-12'),
+      ];
+
     default:
       return [tm('hacker', 'HT-12')];
   }

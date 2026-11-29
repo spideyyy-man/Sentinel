@@ -1,0 +1,13 @@
+{
+  "name": "sentinel-sample-secure-express-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight secure Express API control sample for static security analysis demonstration",
+  "main": "src/app.js",
+  "dependencies": {
+    "cors": "2.8.5",
+    "express": "4.21.2",
+    "helmet": "8.0.0",
+    "pg": "8.13.1"
+  }
+}

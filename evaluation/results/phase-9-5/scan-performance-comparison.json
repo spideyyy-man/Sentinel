@@ -1,0 +1,539 @@
+{
+  "phase": "9.5",
+  "generatedAt": "2026-11-27T10:33:38.654Z",
+  "methodology": "Each scenario was executed 3 times using the real production runScanPipeline (fastMode: true, offline OSV) on the same host environment. Medians and individual run timings are recorded without extrapolation.",
+  "honestInterpretation": {
+    "singleLanguageProjects": "On single-language repositories, Auto-detect already skips the unused adapter once manifest/extension classification finishes (~0.1ms), so explicit language selection yields nearly identical total duration to Auto-detect.",
+    "mixedLanguageProjects": {
+      "autoTotalMedianMs": 64.61,
+      "explicitJsTotalMedianMs": 13.28,
+      "explicitPyTotalMedianMs": 56.68,
+      "explicitJsSavedMsVsAuto": 51.33,
+      "explicitPySavedMsVsAuto": 7.93,
+      "note": "On mixed repositories, explicit language selection measurably reduces scan duration by skipping the unselected language parser (especially the Python subprocess bridge when scanning JS/TS only), at the explicit trade-off of excluding files in the other language (which Sentinel marks partial and discloses as unanalyzed)."
+    }
+  },
+  "measurements": [
+    {
+      "project": "Express API (JS/TS only)",
+      "languageMode": "auto",
+      "iterations": 3,
+      "filesAnalyzed": 7,
+      "filesExcludedByLanguage": 0,
+      "activeAdapters": [
+        "js-ts-adapter"
+      ],
+      "skippedAdapters": [
+        "python-adapter"
+      ],
+      "uniqueFindings": 5,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 4.99,
+        "languageDetectionMs": 0.06,
+        "jsTsParsingMs": 10.93,
+        "pythonParsingMs": 0,
+        "totalScanMs": 17.23
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.06,
+          "jsTsParsingMs": 7.94,
+          "pythonParsingMs": 0,
+          "totalScanMs": 12.84,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.09,
+          "jsTsParsingMs": 10.93,
+          "pythonParsingMs": 0,
+          "totalScanMs": 18.31,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.06,
+          "jsTsParsingMs": 11.2,
+          "pythonParsingMs": 0,
+          "totalScanMs": 17.23,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Express API (JS/TS only)",
+      "languageMode": "javascript_typescript",
+      "iterations": 3,
+      "filesAnalyzed": 7,
+      "filesExcludedByLanguage": 0,
+      "activeAdapters": [
+        "js-ts-adapter"
+      ],
+      "skippedAdapters": [
+        "python-adapter"
+      ],
+      "uniqueFindings": 5,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 4.99,
+        "languageDetectionMs": 0.05,
+        "jsTsParsingMs": 8.5,
+        "pythonParsingMs": 0,
+        "totalScanMs": 13.97
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.07,
+          "jsTsParsingMs": 8.5,
+          "pythonParsingMs": 0,
+          "totalScanMs": 14.66,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.05,
+          "jsTsParsingMs": 8.5,
+          "pythonParsingMs": 0,
+          "totalScanMs": 13.97,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 4,
+          "pythonParsingMs": 0,
+          "totalScanMs": 6.45,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Flask API (Python only)",
+      "languageMode": "auto",
+      "iterations": 3,
+      "filesAnalyzed": 7,
+      "filesExcludedByLanguage": 0,
+      "activeAdapters": [
+        "python-adapter"
+      ],
+      "skippedAdapters": [
+        "js-ts-adapter"
+      ],
+      "uniqueFindings": 4,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 2.07,
+        "languageDetectionMs": 0.03,
+        "jsTsParsingMs": 0,
+        "pythonParsingMs": 51.29,
+        "totalScanMs": 52.77
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.03,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 48.39,
+          "totalScanMs": 49.46,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.03,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 57.87,
+          "totalScanMs": 59.57,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 51.29,
+          "totalScanMs": 52.77,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Flask API (Python only)",
+      "languageMode": "python",
+      "iterations": 3,
+      "filesAnalyzed": 7,
+      "filesExcludedByLanguage": 0,
+      "activeAdapters": [
+        "python-adapter"
+      ],
+      "skippedAdapters": [
+        "js-ts-adapter"
+      ],
+      "uniqueFindings": 4,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 2.07,
+        "languageDetectionMs": 0.04,
+        "jsTsParsingMs": 0,
+        "pythonParsingMs": 55.66,
+        "totalScanMs": 57.16
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 58.49,
+          "totalScanMs": 59.89,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 50.33,
+          "totalScanMs": 51.39,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.03,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 55.66,
+          "totalScanMs": 57.16,
+          "filesAnalyzed": 7,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 4,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Mixed JS/TS + Python + PHP",
+      "languageMode": "auto",
+      "iterations": 3,
+      "filesAnalyzed": 15,
+      "filesExcludedByLanguage": 0,
+      "activeAdapters": [
+        "js-ts-adapter",
+        "python-adapter"
+      ],
+      "skippedAdapters": [],
+      "uniqueFindings": 7,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.1,
+        "jsTsParsingMs": 8.56,
+        "pythonParsingMs": 51.79,
+        "totalScanMs": 64.61
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.09,
+          "jsTsParsingMs": 4.96,
+          "pythonParsingMs": 52.3,
+          "totalScanMs": 62.69,
+          "filesAnalyzed": 15,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter",
+            "python-adapter"
+          ],
+          "skippedAdapters": [],
+          "uniqueFindings": 7,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.22,
+          "jsTsParsingMs": 8.56,
+          "pythonParsingMs": 50.51,
+          "totalScanMs": 64.61,
+          "filesAnalyzed": 15,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter",
+            "python-adapter"
+          ],
+          "skippedAdapters": [],
+          "uniqueFindings": 7,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.1,
+          "jsTsParsingMs": 8.59,
+          "pythonParsingMs": 51.79,
+          "totalScanMs": 65.25,
+          "filesAnalyzed": 15,
+          "filesExcludedByLanguage": 0,
+          "activeAdapters": [
+            "js-ts-adapter",
+            "python-adapter"
+          ],
+          "skippedAdapters": [],
+          "uniqueFindings": 7,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Mixed JS/TS + Python + PHP",
+      "languageMode": "javascript_typescript",
+      "iterations": 3,
+      "filesAnalyzed": 10,
+      "filesExcludedByLanguage": 5,
+      "activeAdapters": [
+        "js-ts-adapter"
+      ],
+      "skippedAdapters": [
+        "python-adapter"
+      ],
+      "uniqueFindings": 5,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.13,
+        "jsTsParsingMs": 9.38,
+        "pythonParsingMs": 0,
+        "totalScanMs": 13.28
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.13,
+          "jsTsParsingMs": 11.03,
+          "pythonParsingMs": 0,
+          "totalScanMs": 17.31,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.13,
+          "jsTsParsingMs": 9.38,
+          "pythonParsingMs": 0,
+          "totalScanMs": 13.28,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.06,
+          "jsTsParsingMs": 3.66,
+          "pythonParsingMs": 0,
+          "totalScanMs": 7.25,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "js-ts-adapter"
+          ],
+          "skippedAdapters": [
+            "python-adapter"
+          ],
+          "uniqueFindings": 5,
+          "status": "partial"
+        }
+      ]
+    },
+    {
+      "project": "Mixed JS/TS + Python + PHP",
+      "languageMode": "python",
+      "iterations": 3,
+      "filesAnalyzed": 10,
+      "filesExcludedByLanguage": 5,
+      "activeAdapters": [
+        "python-adapter"
+      ],
+      "skippedAdapters": [
+        "js-ts-adapter"
+      ],
+      "uniqueFindings": 3,
+      "status": "partial",
+      "medianMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.06,
+        "jsTsParsingMs": 0,
+        "pythonParsingMs": 52.98,
+        "totalScanMs": 56.68
+      },
+      "runs": [
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.09,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 58.18,
+          "totalScanMs": 61.44,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 3,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.06,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 52.98,
+          "totalScanMs": 56.68,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 3,
+          "status": "partial"
+        },
+        {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.06,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 49.53,
+          "totalScanMs": 52.18,
+          "filesAnalyzed": 10,
+          "filesExcludedByLanguage": 5,
+          "activeAdapters": [
+            "python-adapter"
+          ],
+          "skippedAdapters": [
+            "js-ts-adapter"
+          ],
+          "uniqueFindings": 3,
+          "status": "partial"
+        }
+      ]
+    }
+  ]
+}

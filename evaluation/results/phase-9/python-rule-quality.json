@@ -1,0 +1,3455 @@
+{
+  "generatedAt": "2026-11-27T06:22:38.361Z",
+  "language": "Python",
+  "scannerIdentity": {
+    "sentinelVersion": "1.4.0-phase9",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "b25c9a648f56b584d5780ca357988b4687d819a26839b6dc9743533c9a08bb4f",
+    "engineFilesHashed": 27
+  },
+  "syntheticDevelopmentSuite": {
+    "generatedAt": "2026-11-27T06:22:37.136Z",
+    "scannerVersion": "1.4.0-phase9",
+    "datasetsIncluded": [
+      "python-synthetic-v1"
+    ],
+    "totalCasesEvaluated": 48,
+    "totalRuleFamiliesEvaluated": 39,
+    "summary": {
+      "rulesWithSufficientGroundTruth": 0,
+      "rulesWithFalsePositives": 0,
+      "rulesWithMissedPositives": 0,
+      "rulesWithInsufficientNegatives": 39,
+      "overallMicroPrecision": 1,
+      "overallMicroRecall": 1,
+      "overallMicroF1": 1
+    },
+    "rules": [
+      {
+        "ruleFamily": "code-execution",
+        "ruleIds": [
+          "PY-CODE-EXEC"
+        ],
+        "category": "Dynamic Code Execution",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.44,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-25-CODE-EXEC-EVAL-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "command-injection",
+        "ruleIds": [
+          "PY-CMD-INJECTION"
+        ],
+        "category": "Command Injection",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 2,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 1,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 1,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.05,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-01-CMDI-FLASK-VULN",
+          "PY-SYN-03-CMDI-BRANCH-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "cors-wildcard-creds",
+        "ruleIds": [
+          "PY-INSECURE-CONFIG"
+        ],
+        "category": "Insecure Configuration",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 45.71,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-39-CONFIG-FASTAPI-CORS-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "django-hardened-settings",
+        "ruleIds": [],
+        "category": "Insecure Configuration",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.47,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-38-CONFIG-DJANGO-SAFE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-html-escape",
+        "ruleIds": [],
+        "category": "XSS",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.05,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-30-XSS-DJANGO-ESCAPED-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-orm-filter",
+        "ruleIds": [],
+        "category": "SQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.82,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-08-SQLI-DJANGO-ORM-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-owner-scoped",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.02,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-44-IDOR-DJANGO-OWNER-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-redirect-validated",
+        "ruleIds": [],
+        "category": "Open Redirect",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.67,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-34-REDIRECT-DJANGO-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-admin-guard",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.22,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-46-IDOR-FASTAPI-ADMIN-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-allowlist-guard",
+        "ruleIds": [],
+        "category": "Command Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 50.81,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-04-CMDI-ALLOWLIST-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-cors-explicit",
+        "ruleIds": [],
+        "category": "Insecure Configuration",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.93,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-40-CONFIG-FASTAPI-CORS-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-html-escaped",
+        "ruleIds": [],
+        "category": "XSS",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.36,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-32-XSS-FASTAPI-ESCAPED-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-sqlalchemy-bindparams",
+        "ruleIds": [],
+        "category": "SQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.4,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-10-SQLI-SQLALCHEMY-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-ssrf-allowlist",
+        "ruleIds": [],
+        "category": "SSRF",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.46,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-14-SSRF-ALLOWLIST-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-yaml-safe-load",
+        "ruleIds": [],
+        "category": "Unsafe Deserialization",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.42,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-24-DESER-YAML-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "file-upload",
+        "ruleIds": [
+          "PY-FILE-UPLOAD"
+        ],
+        "category": "File Upload",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.49,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-35-UPLOAD-FLASK-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-fixed-host",
+        "ruleIds": [],
+        "category": "SSRF",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.1,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-16-SSRF-FIXED-HOST-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-json-loads",
+        "ruleIds": [],
+        "category": "Unsafe Deserialization",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.62,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-22-DESER-JSON-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-literal-eval",
+        "ruleIds": [],
+        "category": "Dynamic Code Execution",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.77,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-26-CODE-EXEC-LITERAL-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-owner-verified",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.05,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-42-IDOR-FLASK-OWNER-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-path-resolve-confined",
+        "ruleIds": [],
+        "category": "Path Traversal",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.34,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-18-PATH-CONFINED-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-pymongo-coerced",
+        "ruleIds": [],
+        "category": "NoSQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.21,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-12-NOSQLI-PYMONGO-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-render-template-safe",
+        "ruleIds": [],
+        "category": "SSTI",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 53.86,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-28-SSTI-RENDER-TEMPLATE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-safe-arg-list",
+        "ruleIds": [],
+        "category": "Command Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 56.6,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-02-CMDI-FLASK-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-secure-filename",
+        "ruleIds": [],
+        "category": "File Upload",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.61,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-36-UPLOAD-FLASK-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-send-from-directory",
+        "ruleIds": [],
+        "category": "Path Traversal",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.75,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-20-PATH-SENDFROMDIR-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-sqlite-parameterized",
+        "ruleIds": [],
+        "category": "SQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.84,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-06-SQLI-FLASK-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "idor-bola",
+        "ruleIds": [
+          "PY-IDOR-BOLA"
+        ],
+        "category": "IDOR / BOLA",
+        "positiveCases": 3,
+        "tp": 3,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 2,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 3,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 3,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.05,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-41-IDOR-FLASK-CROSSFILE-VULN",
+          "PY-SYN-43-IDOR-DJANGO-VULN",
+          "PY-SYN-45-IDOR-FASTAPI-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "insecure-config-debug",
+        "ruleIds": [
+          "PY-INSECURE-CONFIG"
+        ],
+        "category": "Insecure Configuration",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 2,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.92,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-37-CONFIG-DJANGO-DEBUG-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "nosql-injection",
+        "ruleIds": [
+          "PY-NOSQL-INJECTION"
+        ],
+        "category": "NoSQL Injection",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.55,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-11-NOSQLI-PYMONGO-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "open-redirect",
+        "ruleIds": [
+          "PY-OPEN-REDIRECT"
+        ],
+        "category": "Open Redirect",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.48,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-33-REDIRECT-DJANGO-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "path-traversal",
+        "ruleIds": [
+          "PY-PATH-TRAVERSAL"
+        ],
+        "category": "Path Traversal",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 2,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 53.04,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-17-PATH-FLASK-OPEN-VULN",
+          "PY-SYN-19-PATH-SENDFILE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "public-catalog-control",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 53.32,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-47-IDOR-PUBLIC-CATALOG-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "sql-injection",
+        "ruleIds": [
+          "PY-SQL-INJECTION"
+        ],
+        "category": "SQL Injection",
+        "positiveCases": 3,
+        "tp": 3,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 4,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 4,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 4,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.78,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-05-SQLI-FLASK-VULN",
+          "PY-SYN-07-SQLI-DJANGO-RAW-VULN",
+          "PY-SYN-09-SQLI-SQLALCHEMY-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "ssrf",
+        "ruleIds": [
+          "PY-SSRF"
+        ],
+        "category": "SSRF",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 2,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.05,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-13-SSRF-REQUESTS-VULN",
+          "PY-SYN-15-SSRF-HTTPX-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "ssti",
+        "ruleIds": [
+          "PY-SSTI"
+        ],
+        "category": "SSTI",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.87,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-27-SSTI-FLASK-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "syntax-error-isolation",
+        "ruleIds": [],
+        "category": "Parser Resilience",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.1,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-48-MALFORMED-RESILIENCE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "unsafe-deserialization",
+        "ruleIds": [
+          "PY-UNSAFE-DESER"
+        ],
+        "category": "Unsafe Deserialization",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 2,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.29,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-21-DESER-PICKLE-VULN",
+          "PY-SYN-23-DESER-YAML-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "xss",
+        "ruleIds": [
+          "PY-XSS"
+        ],
+        "category": "XSS",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 2,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.77,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PY-SYN-29-XSS-DJANGO-MARKSAFE-VULN",
+          "PY-SYN-31-XSS-FASTAPI-HTML-VULN"
+        ]
+      }
+    ]
+  },
+  "blindHeldoutV1Suite": {
+    "generatedAt": "2026-11-27T06:22:38.361Z",
+    "scannerVersion": "1.4.0-phase9",
+    "datasetsIncluded": [
+      "python-heldout-v1 (blind)"
+    ],
+    "totalCasesEvaluated": 24,
+    "totalRuleFamiliesEvaluated": 23,
+    "summary": {
+      "rulesWithSufficientGroundTruth": 0,
+      "rulesWithFalsePositives": 0,
+      "rulesWithMissedPositives": 1,
+      "rulesWithInsufficientNegatives": 23,
+      "overallMicroPrecision": 1,
+      "overallMicroRecall": 0.9166666666666666,
+      "overallMicroF1": 0.9565217391304348
+    },
+    "rules": [
+      {
+        "ruleFamily": "code-execution",
+        "ruleIds": [
+          "PY-CODE-EXEC"
+        ],
+        "category": "Dynamic Code Execution",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.8,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-13-EXEC-FASTAPI-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "command-injection",
+        "ruleIds": [
+          "PY-CMD-INJECTION"
+        ],
+        "category": "Command Injection",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 59.01,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-01-CMDI-FLASK-REEXPORT-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "django-cursor-parameterized",
+        "ruleIds": [],
+        "category": "SQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 53.68,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-04-SQLI-DJANGO-PARAM-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-tenant-scoped",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.33,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-20-IDOR-DJANGO-TENANT-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "django-yaml-safeloader",
+        "ruleIds": [],
+        "category": "Unsafe Deserialization",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.21,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-12-DESER-DJANGO-YAML-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-delete-owner-scoped",
+        "ruleIds": [],
+        "category": "IDOR / BOLA",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.79,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-22-IDOR-FASTAPI-OWNER-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-fileresponse-basename",
+        "ruleIds": [],
+        "category": "Path Traversal",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.66,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-08-PATH-FASTAPI-BASENAME-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-pymongo-safe",
+        "ruleIds": [],
+        "category": "NoSQL Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.28,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-18-NOSQLI-FASTAPI-SAFE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-safe-dispatch",
+        "ruleIds": [],
+        "category": "Dynamic Code Execution",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 51.95,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-14-EXEC-CONST-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "fastapi-urllib-allowlist",
+        "ruleIds": [],
+        "category": "SSRF",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.06,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-06-SSRF-FASTAPI-GUARD-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-escape-safe",
+        "ruleIds": [],
+        "category": "XSS",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 50.7,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-24-XSS-FLASK-ESCAPE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-jinja2-context-safe",
+        "ruleIds": [],
+        "category": "SSTI",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.12,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-10-SSTI-JINJA2-STATIC-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-redirect-allowlist",
+        "ruleIds": [],
+        "category": "Open Redirect",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.03,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-16-REDIRECT-FLASK-SAFE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "flask-reexport-safe-list",
+        "ruleIds": [],
+        "category": "Command Injection",
+        "positiveCases": 0,
+        "tp": 0,
+        "fn": 0,
+        "negativeCases": 1,
+        "tn": 1,
+        "fp": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "N/A",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 55.72,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-02-CMDI-FLASK-SAFE-CLEAN"
+        ]
+      },
+      {
+        "ruleFamily": "idor-bola",
+        "ruleIds": [
+          "PY-IDOR-BOLA"
+        ],
+        "category": "IDOR / BOLA",
+        "positiveCases": 2,
+        "tp": 2,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 2,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 2,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 2,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 46.24,
+        "diagnosticFlags": [
+          "insufficient_negative_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-19-IDOR-DJANGO-BILLING-VULN",
+          "PYHO-21-IDOR-FASTAPI-DELETE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "nosql-injection",
+        "ruleIds": [
+          "PY-NOSQL-INJECTION"
+        ],
+        "category": "NoSQL Injection",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 49.35,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-17-NOSQLI-FASTAPI-WHERE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "open-redirect",
+        "ruleIds": [
+          "PY-OPEN-REDIRECT"
+        ],
+        "category": "Open Redirect",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 48.23,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-15-REDIRECT-FLASK-CROSSFILE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "path-traversal",
+        "ruleIds": [
+          "PY-PATH-TRAVERSAL"
+        ],
+        "category": "Path Traversal",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 52.67,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-07-PATH-FASTAPI-FILERESPONSE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "sql-injection",
+        "ruleIds": [
+          "PY-SQL-INJECTION"
+        ],
+        "category": "SQL Injection",
+        "positiveCases": 1,
+        "tp": 0,
+        "fn": 1,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": null,
+        "recall": 0,
+        "f1": null,
+        "precisionDisplay": "N/A",
+        "recallDisplay": "0.0%",
+        "f1Display": "N/A",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": null,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 0,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 0,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 54.24,
+        "diagnosticFlags": [
+          "misses_positive_variations",
+          "insufficient_negative_tests",
+          "insufficient_positive_tests",
+          "cross_file_gap"
+        ],
+        "missedCaseIds": [
+          "PYHO-03-SQLI-DJANGO-FORMAT-VULN"
+        ],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-03-SQLI-DJANGO-FORMAT-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "ssrf",
+        "ruleIds": [
+          "PY-SSRF"
+        ],
+        "category": "SSRF",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 53.91,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-05-SSRF-FASTAPI-URLLIB-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "ssti",
+        "ruleIds": [
+          "PY-SSTI"
+        ],
+        "category": "SSTI",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 50.81,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-09-SSTI-JINJA2-CROSSFILE-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "unsafe-deserialization",
+        "ruleIds": [
+          "PY-UNSAFE-DESER"
+        ],
+        "category": "Unsafe Deserialization",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 47.17,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-11-DESER-DJANGO-YAML-VULN"
+        ]
+      },
+      {
+        "ruleFamily": "xss",
+        "ruleIds": [
+          "PY-XSS"
+        ],
+        "category": "XSS",
+        "positiveCases": 1,
+        "tp": 1,
+        "fn": 0,
+        "negativeCases": 0,
+        "tn": 0,
+        "fp": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "precisionDisplay": "100.0%",
+        "recallDisplay": "100.0%",
+        "f1Display": "100.0%",
+        "sufficientGroundTruth": false,
+        "evidenceQualityRate": 1,
+        "severityCalibration": {
+          "expectedMatches": 0,
+          "expectedTotal": 0,
+          "matchRate": null,
+          "emittedDistribution": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          }
+        },
+        "confidenceCalibration": {
+          "confidenceDistribution": {
+            "High": 1,
+            "Medium": 0,
+            "Low": 0
+          },
+          "verificationDistribution": {
+            "Confirmed": 1,
+            "Strong Evidence": 0,
+            "Needs Review": 0,
+            "Not Tested": 0
+          }
+        },
+        "avgAttributableDurationMs": 58.73,
+        "diagnosticFlags": [
+          "insufficient_negative_tests",
+          "insufficient_positive_tests"
+        ],
+        "missedCaseIds": [],
+        "falsePositiveCaseIds": [],
+        "sampleCaseIds": [
+          "PYHO-23-XSS-FLASK-MARKUP-VULN"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-11-28T10:27:01.371Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "totalCasesEvaluated": 12,
+  "autoPatchProposalsGenerated": 12,
+  "autoPatchCasesTested": 8,
+  "autoPatchVerifiedFixedCount": 7,
+  "autoPatchSuccessRate": 0.875,
+  "avgPlanGenerationMs": 1.1,
+  "honestStructuralRefactorRefusal": {
+    "findingTitle": "SQL Injection: Untrusted Input Flows into Database .query()",
+    "canAutoPatch": false,
+    "uncertaintyReason": "This finding requires context-specific structural refactoring (such as query parameterization, authorization middleware wiring, or multi-file data-flow redesign) that cannot be safely synthesized by an automated single-line patch without developer review.",
+    "evidenceBackedStepsCount": 1,
+    "hasFrameworkGuidance": true
+  },
+  "remediationSafetyGuarantees": [
+    "Explicit user approval (approved === true) is enforced before applying any patch.",
+    "Patches execute strictly against an in-memory session copy; repository files on disk are never modified.",
+    "Uploaded repositories are never executed; verification uses static rescanning + parser/coverage/regression guards.",
+    "Complex structural fixes (SQL parameterization, authorization redesign) honestly return canAutoPatch: false."
+  ]
+}

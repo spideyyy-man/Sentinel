@@ -52,6 +52,19 @@ export function correlateFindings(rawDetections: RawDetection[]): Finding[] {
     const existing = grouped.get(fp);
 
     if (!existing) {
+      const initialEvidence = [det.evidence];
+      if (det.additionalEvidence && det.additionalEvidence.length > 0) {
+        for (const extra of det.additionalEvidence) {
+          const dup = initialEvidence.some(
+            (e) =>
+              normalizeFilePath(e.file) === normalizeFilePath(extra.file) &&
+              e.line === extra.line &&
+              e.engine === extra.engine &&
+              (e.note || '') === (extra.note || ''),
+          );
+          if (!dup) initialEvidence.push(extra);
+        }
+      }
       grouped.set(fp, {
         id: '', // Assigned cleanly after deterministic sort
         fingerprint: fp,
@@ -68,7 +81,7 @@ export function correlateFindings(rawDetections: RawDetection[]): Finding[] {
         detectionMethods: [det.engine],
         primaryFile: normalizeFilePath(det.file),
         primaryLine: det.line,
-        evidence: [det.evidence],
+        evidence: initialEvidence,
         taintPath: det.taintPath,
         advisory: det.advisory,
         userFriendlyExplanation: det.userFriendlyExplanation,
@@ -81,24 +94,58 @@ export function correlateFindings(rawDetections: RawDetection[]): Finding[] {
         references: [...det.references],
         affectedComponents: [...det.affectedComponents],
         relatedFindingIds: [],
+        ...(det.ruleId ? { ruleId: det.ruleId } : {}),
+        ...(det.language ? { language: det.language } : {}),
+        ...(det.framework ? { framework: det.framework } : {}),
+        ...(det.templateMetadata ? { templateMetadata: det.templateMetadata } : {}),
+        ...(det.xmlMetadata ? { xmlMetadata: det.xmlMetadata } : {}),
+        ...(det.configContext ? { configContext: det.configContext } : {}),
+        ...(det.analysisLimitations && det.analysisLimitations.length > 0
+          ? { analysisLimitations: [...det.analysisLimitations] }
+          : {}),
       });
     } else {
       // Merge genuine duplicate detection for the same semantic sink into one unique global finding
       existing.perspectives = mergePerspectives(existing.perspectives, det.perspectives);
+      if (det.ruleId && !existing.ruleId) {
+        existing.ruleId = det.ruleId;
+      }
+      if (det.language && !existing.language) {
+        existing.language = det.language;
+      }
+      if (det.framework && !existing.framework) {
+        existing.framework = det.framework;
+      }
+      if (det.templateMetadata && !existing.templateMetadata) {
+        existing.templateMetadata = det.templateMetadata;
+      }
+      if (det.xmlMetadata && !existing.xmlMetadata) {
+        existing.xmlMetadata = det.xmlMetadata;
+      }
+      if (det.configContext && !existing.configContext) {
+        existing.configContext = det.configContext;
+      }
+      if (det.analysisLimitations && det.analysisLimitations.length > 0) {
+        const mergedLim = new Set([...(existing.analysisLimitations || []), ...det.analysisLimitations]);
+        existing.analysisLimitations = Array.from(mergedLim);
+      }
 
       if (!existing.detectionMethods.includes(det.engine)) {
         existing.detectionMethods.push(det.engine);
       }
 
-      const dupLoc = existing.evidence.some(
-        (e) =>
-          normalizeFilePath(e.file) === normalizeFilePath(det.evidence.file) &&
-          e.line === det.evidence.line &&
-          e.engine === det.evidence.engine &&
-          (e.note || '') === (det.evidence.note || ''),
-      );
-      if (!dupLoc) {
-        existing.evidence.push(det.evidence);
+      const incomingEvs = [det.evidence, ...(det.additionalEvidence || [])];
+      for (const incomingEv of incomingEvs) {
+        const dupLoc = existing.evidence.some(
+          (e) =>
+            normalizeFilePath(e.file) === normalizeFilePath(incomingEv.file) &&
+            e.line === incomingEv.line &&
+            e.engine === incomingEv.engine &&
+            (e.note || '') === (incomingEv.note || ''),
+        );
+        if (!dupLoc) {
+          existing.evidence.push(incomingEv);
+        }
       }
 
       // Prefer richer taint path (prefer more detailed cross-step flow)

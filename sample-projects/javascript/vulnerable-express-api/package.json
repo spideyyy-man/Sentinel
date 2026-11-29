@@ -1,0 +1,11 @@
+{
+  "name": "sentinel-sample-vulnerable-express-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight multi-file Express API sample for static security analysis demonstration",
+  "main": "src/app.js",
+  "dependencies": {
+    "express": "4.21.2",
+    "pg": "8.13.1"
+  }
+}

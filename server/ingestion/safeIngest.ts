@@ -294,7 +294,7 @@ export function ingestUploadedFolderFiles(
 export function ingestFileBatch(
   rawFiles: { path: string; content: string }[],
   projectName: string,
-  sourceType: 'folder' | 'fixture' = 'folder',
+  sourceType: 'folder' | 'fixture' | 'sample' = 'folder',
   sourceLabel?: string,
   clientMeta?: ClientFolderSkipMetadata,
 ): IngestionResult {

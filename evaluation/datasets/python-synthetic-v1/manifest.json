@@ -1,0 +1,888 @@
+{
+  "datasetId": "python-synthetic-v1",
+  "version": "1.0.0",
+  "kind": "synthetic",
+  "exposureStatus": "development",
+  "frozen": false,
+  "purpose": "Phase 9 Python development & regression synthetic corpus (48 multi-file Python apps: 24 vulnerable + 24 clean controls across Flask, Django, FastAPI, General Python, and Rules A–L + IDOR/BOLA).",
+  "groundTruthVersion": "gt-python-synthetic-v1.0",
+  "createdAt": "2026-11-26T21:55:00.000Z",
+  "totalCases": 48,
+  "supportedCases": 48,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "9f409e1f27594c873f3e8d97e851e5be02958cd50794a9b6233f4911f2a19a40",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-26",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial 48-case Phase 9 Python synthetic corpus covering Flask, Django, FastAPI, General Python, and cross-file taint/auth.",
+      "changedCaseIds": [
+        "PY-SYN-01-CMDI-FLASK-VULN",
+        "PY-SYN-02-CMDI-FLASK-CLEAN",
+        "PY-SYN-03-CMDI-BRANCH-VULN",
+        "PY-SYN-04-CMDI-ALLOWLIST-CLEAN",
+        "PY-SYN-05-SQLI-FLASK-VULN",
+        "PY-SYN-06-SQLI-FLASK-CLEAN",
+        "PY-SYN-07-SQLI-DJANGO-RAW-VULN",
+        "PY-SYN-08-SQLI-DJANGO-ORM-CLEAN",
+        "PY-SYN-09-SQLI-SQLALCHEMY-VULN",
+        "PY-SYN-10-SQLI-SQLALCHEMY-CLEAN",
+        "PY-SYN-11-NOSQLI-PYMONGO-VULN",
+        "PY-SYN-12-NOSQLI-PYMONGO-CLEAN",
+        "PY-SYN-13-SSRF-REQUESTS-VULN",
+        "PY-SYN-14-SSRF-ALLOWLIST-CLEAN",
+        "PY-SYN-15-SSRF-HTTPX-VULN",
+        "PY-SYN-16-SSRF-FIXED-HOST-CLEAN",
+        "PY-SYN-17-PATH-FLASK-OPEN-VULN",
+        "PY-SYN-18-PATH-CONFINED-CLEAN",
+        "PY-SYN-19-PATH-SENDFILE-VULN",
+        "PY-SYN-20-PATH-SENDFROMDIR-CLEAN",
+        "PY-SYN-21-DESER-PICKLE-VULN",
+        "PY-SYN-22-DESER-JSON-CLEAN",
+        "PY-SYN-23-DESER-YAML-VULN",
+        "PY-SYN-24-DESER-YAML-CLEAN",
+        "PY-SYN-25-CODE-EXEC-EVAL-VULN",
+        "PY-SYN-26-CODE-EXEC-LITERAL-CLEAN",
+        "PY-SYN-27-SSTI-FLASK-VULN",
+        "PY-SYN-28-SSTI-RENDER-TEMPLATE-CLEAN",
+        "PY-SYN-29-XSS-DJANGO-MARKSAFE-VULN",
+        "PY-SYN-30-XSS-DJANGO-ESCAPED-CLEAN",
+        "PY-SYN-31-XSS-FASTAPI-HTML-VULN",
+        "PY-SYN-32-XSS-FASTAPI-ESCAPED-CLEAN",
+        "PY-SYN-33-REDIRECT-DJANGO-VULN",
+        "PY-SYN-34-REDIRECT-DJANGO-CLEAN",
+        "PY-SYN-35-UPLOAD-FLASK-VULN",
+        "PY-SYN-36-UPLOAD-FLASK-CLEAN",
+        "PY-SYN-37-CONFIG-DJANGO-DEBUG-VULN",
+        "PY-SYN-38-CONFIG-DJANGO-SAFE-CLEAN",
+        "PY-SYN-39-CONFIG-FASTAPI-CORS-VULN",
+        "PY-SYN-40-CONFIG-FASTAPI-CORS-CLEAN",
+        "PY-SYN-41-IDOR-FLASK-CROSSFILE-VULN",
+        "PY-SYN-42-IDOR-FLASK-OWNER-CLEAN",
+        "PY-SYN-43-IDOR-DJANGO-VULN",
+        "PY-SYN-44-IDOR-DJANGO-OWNER-CLEAN",
+        "PY-SYN-45-IDOR-FASTAPI-VULN",
+        "PY-SYN-46-IDOR-FASTAPI-ADMIN-CLEAN",
+        "PY-SYN-47-IDOR-PUBLIC-CATALOG-CLEAN",
+        "PY-SYN-48-MALFORMED-RESILIENCE-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "PY-SYN-01-CMDI-FLASK-VULN",
+      "title": "Flask cross-file command injection via subprocess shell=True",
+      "category": "Command Injection",
+      "subcategory": "flask-cross-file-shell",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "services/net_tools.py",
+      "expectedRuleIds": [
+        "PY-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "subprocess.run(f\"ping -c 1 {target}\", shell=True)",
+      "fileCount": 3,
+      "contentSha256": "cf63643e887d5e65240a3d1fc2675d9f0270a8f927fc5041f3cfd79f777a5e0b"
+    },
+    {
+      "id": "PY-SYN-02-CMDI-FLASK-CLEAN",
+      "title": "Flask command execution safe fixed binary list with shell=False",
+      "category": "Command Injection",
+      "subcategory": "flask-safe-arg-list",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "services/net_tools.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "subprocess.run([\"ping\", \"-c\", \"1\", target], shell=False)",
+      "fileCount": 2,
+      "contentSha256": "7c7f019fbb963f98b48020cfe21036d22027b6b89f91d7733d67a25afdd66758"
+    },
+    {
+      "id": "PY-SYN-03-CMDI-BRANCH-VULN",
+      "title": "FastAPI branch-dependent os.system command injection",
+      "category": "Command Injection",
+      "subcategory": "fastapi-branch-cmdi",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "main.py",
+      "expectedRuleIds": [
+        "PY-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "os.system(cmd)",
+      "fileCount": 1,
+      "contentSha256": "8d6d337e884b7e2417c55613a4151081a7ccefdc43dff0902061ad5e1be69830"
+    },
+    {
+      "id": "PY-SYN-04-CMDI-ALLOWLIST-CLEAN",
+      "title": "FastAPI command execution guarded by strict allowlist early return",
+      "category": "Command Injection",
+      "subcategory": "fastapi-allowlist-guard",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "main.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if action not in ALLOWED_ACTIONS: raise HTTPException(400)",
+      "fileCount": 1,
+      "contentSha256": "f8194c73a90b96c72c59c6bfd92c30e4f7e3943f2b48848d654fafcad8bce8df"
+    },
+    {
+      "id": "PY-SYN-05-SQLI-FLASK-VULN",
+      "title": "Flask cross-file SQL injection via f-string in cursor.execute",
+      "category": "SQL Injection",
+      "subcategory": "flask-sqlite-fstring",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "repos/user_repo.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "cursor.execute(f\"SELECT id, email FROM users WHERE username = '{username}'\")",
+      "fileCount": 2,
+      "contentSha256": "83ab3c2d9c42ee7ec7abdb7daeb78890a62f4724b1c65af8027f4cb8d1a4589e"
+    },
+    {
+      "id": "PY-SYN-06-SQLI-FLASK-CLEAN",
+      "title": "Flask parameterized SQL query via sqlite3 placeholders",
+      "category": "SQL Injection",
+      "subcategory": "flask-sqlite-parameterized",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "repos/user_repo.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "cursor.execute(\"SELECT id, email FROM users WHERE username = ?\", (username,))",
+      "fileCount": 2,
+      "contentSha256": "91f244d5e915d13967303e49a1ee537ba6e7a0034406783957cae5620676b745"
+    },
+    {
+      "id": "PY-SYN-07-SQLI-DJANGO-RAW-VULN",
+      "title": "Django Model.objects.raw SQL injection from request.GET",
+      "category": "SQL Injection",
+      "subcategory": "django-orm-raw",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "shop/views.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "Product.objects.raw(\"SELECT * FROM shop_product WHERE sku = '%s'\" % sku)",
+      "fileCount": 2,
+      "contentSha256": "7fe9ac001d08dec37017f62069b927a9a6d08e992a2db4f5eb31cb25e5fb2864"
+    },
+    {
+      "id": "PY-SYN-08-SQLI-DJANGO-ORM-CLEAN",
+      "title": "Django ORM safe parameterized filter query",
+      "category": "SQL Injection",
+      "subcategory": "django-orm-filter",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "shop/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "Product.objects.filter(sku=sku)",
+      "fileCount": 2,
+      "contentSha256": "436d5e524a5d05df691fc65f05685556e6f5b6e527b7a661fb8b038d324d4be4"
+    },
+    {
+      "id": "PY-SYN-09-SQLI-SQLALCHEMY-VULN",
+      "title": "FastAPI SQLAlchemy text() SQL injection via string concatenation",
+      "category": "SQL Injection",
+      "subcategory": "fastapi-sqlalchemy-text",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "api.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "text(\"SELECT * FROM items WHERE tag = '\" + tag + \"'\")",
+      "fileCount": 1,
+      "contentSha256": "6950b2326eca1348ba5ee1c958490a965413c487fd4f6d234dd0c20eabdb8207"
+    },
+    {
+      "id": "PY-SYN-10-SQLI-SQLALCHEMY-CLEAN",
+      "title": "FastAPI SQLAlchemy parameterized text() with bound params",
+      "category": "SQL Injection",
+      "subcategory": "fastapi-sqlalchemy-bindparams",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "api.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "db.execute(text(\"SELECT * FROM items WHERE tag = :tag\"), {\"tag\": tag})",
+      "fileCount": 1,
+      "contentSha256": "859b304132e41f583c6000d91c4ec5608743d0b015234a1135412a4b4bd8a06e"
+    },
+    {
+      "id": "PY-SYN-11-NOSQLI-PYMONGO-VULN",
+      "title": "Flask PyMongo NoSQL operator injection from request.get_json()",
+      "category": "NoSQL Injection",
+      "subcategory": "flask-pymongo-raw-dict",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "auth_mongo.py",
+      "expectedRuleIds": [
+        "PY-NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosql-injection"
+      ],
+      "expectedEvidence": "users_col.find_one(payload)",
+      "fileCount": 1,
+      "contentSha256": "425594cd105abb678fda94477871349fb831452659fefd8e3a629b7399613093"
+    },
+    {
+      "id": "PY-SYN-12-NOSQLI-PYMONGO-CLEAN",
+      "title": "Flask PyMongo safe query with explicit str() scalar coercion",
+      "category": "NoSQL Injection",
+      "subcategory": "flask-pymongo-coerced",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "auth_mongo.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "users_col.find_one({\"username\": str(data.get(\"username\", \"\"))})",
+      "fileCount": 1,
+      "contentSha256": "2bfe3dce3e8f09999b952ec7656c9003af14874ebe19ffcb5018c274f2f2d2ee"
+    },
+    {
+      "id": "PY-SYN-13-SSRF-REQUESTS-VULN",
+      "title": "FastAPI cross-file SSRF via requests.get on untrusted webhook URL",
+      "category": "SSRF",
+      "subcategory": "fastapi-requests-cross-file",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "clients/fetcher.py",
+      "expectedRuleIds": [
+        "PY-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "requests.get(target_url, timeout=5)",
+      "fileCount": 2,
+      "contentSha256": "5e15e082e2c4f15dd65a0ad30469334cfadf46fd6c07284d3a56d854b6a47893"
+    },
+    {
+      "id": "PY-SYN-14-SSRF-ALLOWLIST-CLEAN",
+      "title": "FastAPI outbound request guarded by strict hostname allowlist",
+      "category": "SSRF",
+      "subcategory": "fastapi-ssrf-allowlist",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "routes.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if parsed.hostname not in ALLOWED_HOSTS: raise HTTPException(400)",
+      "fileCount": 1,
+      "contentSha256": "963cc6521f92fef49f815206efb924a3ac5e6d0a3068debbd0b8199200b8d895"
+    },
+    {
+      "id": "PY-SYN-15-SSRF-HTTPX-VULN",
+      "title": "Flask SSRF via httpx.get with untrusted callback URL",
+      "category": "SSRF",
+      "subcategory": "flask-httpx",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "webhook.py",
+      "expectedRuleIds": [
+        "PY-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "httpx.get(callback_url)",
+      "fileCount": 1,
+      "contentSha256": "b56c183aa7362ffa78d304a918d1c593b49c5d4185ea90a4832ccda3f3273c7c"
+    },
+    {
+      "id": "PY-SYN-16-SSRF-FIXED-HOST-CLEAN",
+      "title": "Flask outbound HTTP client to fixed internal host with int ID",
+      "category": "SSRF",
+      "subcategory": "flask-fixed-host",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "webhook.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "httpx.get(f\"https://api.example.com/v1/orders/{item_id}\")",
+      "fileCount": 1,
+      "contentSha256": "2ec946f36d8e270299c5203ec2bcad3f051853edef102c2244b3c58109e41a52"
+    },
+    {
+      "id": "PY-SYN-17-PATH-FLASK-OPEN-VULN",
+      "title": "Flask cross-file path traversal via open() without directory confinement",
+      "category": "Path Traversal",
+      "subcategory": "flask-open-cross-file",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "storage/reader.py",
+      "expectedRuleIds": [
+        "PY-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "with open(full_path, \"r\") as f:",
+      "fileCount": 2,
+      "contentSha256": "f2b1f1b0d79c82be60a85f8612ff9ec83de006bb13dde4e0e3a50be0b10abcac"
+    },
+    {
+      "id": "PY-SYN-18-PATH-CONFINED-CLEAN",
+      "title": "Flask path read safely confined with Path.resolve() and is_relative_to()",
+      "category": "Path Traversal",
+      "subcategory": "flask-path-resolve-confined",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "storage/reader.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if not target.is_relative_to(BASE_DIR): raise PermissionError()",
+      "fileCount": 2,
+      "contentSha256": "051b014c0a3c0fc848d0ee05851ba4c741cf9fbade93a3f4014bf88040f6ee42"
+    },
+    {
+      "id": "PY-SYN-19-PATH-SENDFILE-VULN",
+      "title": "Flask send_file path traversal with raw route parameter",
+      "category": "Path Traversal",
+      "subcategory": "flask-send-file",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "downloads.py",
+      "expectedRuleIds": [
+        "PY-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "return send_file(os.path.join(\"/srv/exports\", filename))",
+      "fileCount": 1,
+      "contentSha256": "025ae98d4c1b74a4a0040d853af00ff63d9384c332b6587d492d0431ab113ff7"
+    },
+    {
+      "id": "PY-SYN-20-PATH-SENDFROMDIR-CLEAN",
+      "title": "Flask safe send_from_directory download",
+      "category": "Path Traversal",
+      "subcategory": "flask-send-from-directory",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "downloads.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "return send_from_directory(\"/srv/exports\", filename)",
+      "fileCount": 1,
+      "contentSha256": "439600129b60ff3d2d1e4be0e57ed325badc35dba12b584c5f1b5d3747fc83c1"
+    },
+    {
+      "id": "PY-SYN-21-DESER-PICKLE-VULN",
+      "title": "Flask unsafe pickle.loads deserialization of HTTP request body",
+      "category": "Unsafe Deserialization",
+      "subcategory": "flask-pickle-loads",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "importer.py",
+      "expectedRuleIds": [
+        "PY-UNSAFE-DESER"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "obj = pickle.loads(raw)",
+      "fileCount": 1,
+      "contentSha256": "efa4bbcbfd3402ebcaf492e7f437f33b7361a0a245907c8347bebf510657495e"
+    },
+    {
+      "id": "PY-SYN-22-DESER-JSON-CLEAN",
+      "title": "Flask safe JSON deserialization of request body",
+      "category": "Unsafe Deserialization",
+      "subcategory": "flask-json-loads",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "importer.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "obj = json.loads(raw)",
+      "fileCount": 1,
+      "contentSha256": "e5e66d1f27de71d0dfd08370e502e7b000de83140ded0dffb2d77e6158af87ec"
+    },
+    {
+      "id": "PY-SYN-23-DESER-YAML-VULN",
+      "title": "FastAPI unsafe yaml.load without SafeLoader",
+      "category": "Unsafe Deserialization",
+      "subcategory": "fastapi-yaml-load",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "config_api.py",
+      "expectedRuleIds": [
+        "PY-UNSAFE-DESER"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "yaml.load(config_text, Loader=yaml.Loader)",
+      "fileCount": 1,
+      "contentSha256": "6b2a194cd72cd24b3193d06330cfb202291f2bc9f29d64c872a8525891114467"
+    },
+    {
+      "id": "PY-SYN-24-DESER-YAML-CLEAN",
+      "title": "FastAPI safe yaml.safe_load deserialization",
+      "category": "Unsafe Deserialization",
+      "subcategory": "fastapi-yaml-safe-load",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "config_api.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "yaml.safe_load(config_text)",
+      "fileCount": 1,
+      "contentSha256": "17007f96e3b7c8522f17b89095b24f547f15917d513a9ad919d73b43f9a6b8a1"
+    },
+    {
+      "id": "PY-SYN-25-CODE-EXEC-EVAL-VULN",
+      "title": "Flask dynamic code execution via eval() on query expression",
+      "category": "Dynamic Code Execution",
+      "subcategory": "flask-eval",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "calc.py",
+      "expectedRuleIds": [
+        "PY-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "code-execution"
+      ],
+      "expectedEvidence": "result = eval(expr)",
+      "fileCount": 1,
+      "contentSha256": "ebc6bafbc17ca33fef081715a126344428df7b1412b3a13b9fe65366c3c36404"
+    },
+    {
+      "id": "PY-SYN-26-CODE-EXEC-LITERAL-CLEAN",
+      "title": "Flask safe ast.literal_eval parsing",
+      "category": "Dynamic Code Execution",
+      "subcategory": "flask-literal-eval",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "calc.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "ast.literal_eval(expr)",
+      "fileCount": 1,
+      "contentSha256": "9cfe290a5d8cd346fe69ab8e39afb793d329162ca5e2b43c95f2639bcab4835b"
+    },
+    {
+      "id": "PY-SYN-27-SSTI-FLASK-VULN",
+      "title": "Flask SSTI via render_template_string with f-string user input",
+      "category": "SSTI",
+      "subcategory": "flask-render-template-string",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "greet.py",
+      "expectedRuleIds": [
+        "PY-SSTI"
+      ],
+      "expectedVulnFamilies": [
+        "ssti"
+      ],
+      "expectedEvidence": "render_template_string(f\"<h1>Hello {name}</h1>\")",
+      "fileCount": 1,
+      "contentSha256": "4042fe3a4df4ea410aa599c6cba740aef61ac71c23345d5806f0ce6df3b54fe1"
+    },
+    {
+      "id": "PY-SYN-28-SSTI-RENDER-TEMPLATE-CLEAN",
+      "title": "Flask safe render_template with context variable binding",
+      "category": "SSTI",
+      "subcategory": "flask-render-template-safe",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "greet.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "render_template(\"greet.html\", name=name)",
+      "fileCount": 1,
+      "contentSha256": "65633130bff60cd81c68969e43b020517fc81a987ded831a8731e6575579ccb4"
+    },
+    {
+      "id": "PY-SYN-29-XSS-DJANGO-MARKSAFE-VULN",
+      "title": "Django XSS via mark_safe on untrusted query parameter",
+      "category": "XSS",
+      "subcategory": "django-mark-safe",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "profiles/views.py",
+      "expectedRuleIds": [
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "mark_safe(f\"<p>{bio}</p>\")",
+      "fileCount": 2,
+      "contentSha256": "cd7837700626fccf0c3b9280c9228f69e430af141f50139d418d3cb086991ecd"
+    },
+    {
+      "id": "PY-SYN-30-XSS-DJANGO-ESCAPED-CLEAN",
+      "title": "Django XSS prevented by html.escape before HttpResponse",
+      "category": "XSS",
+      "subcategory": "django-html-escape",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "profiles/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "safe_bio = html.escape(bio)",
+      "fileCount": 2,
+      "contentSha256": "fc5fccba36d535bf1681ac8596eaca47b9fa99e0a9c7d1b3f005d6ae14708189"
+    },
+    {
+      "id": "PY-SYN-31-XSS-FASTAPI-HTML-VULN",
+      "title": "FastAPI reflected XSS via unescaped HTMLResponse",
+      "category": "XSS",
+      "subcategory": "fastapi-html-response",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "search.py",
+      "expectedRuleIds": [
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "HTMLResponse(f\"<h2>Results for {q}</h2>\")",
+      "fileCount": 1,
+      "contentSha256": "1cb7fadaeb3932c565f2dc4c8e7ed7331ae90fc10f39ed049b1f584cb682bf5e"
+    },
+    {
+      "id": "PY-SYN-32-XSS-FASTAPI-ESCAPED-CLEAN",
+      "title": "FastAPI HTMLResponse safely escaped with html.escape",
+      "category": "XSS",
+      "subcategory": "fastapi-html-escaped",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "search.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "HTMLResponse(f\"<h2>Results for {html.escape(q)}</h2>\")",
+      "fileCount": 1,
+      "contentSha256": "e3154d3a383beaac4ab823c5a97e4a9c7dde108cb5df6436f704e275e9616cbf"
+    },
+    {
+      "id": "PY-SYN-33-REDIRECT-DJANGO-VULN",
+      "title": "Django open redirect from unvalidated request.GET next parameter",
+      "category": "Open Redirect",
+      "subcategory": "django-redirect",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "accounts/views.py",
+      "expectedRuleIds": [
+        "PY-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "return redirect(next_url)",
+      "fileCount": 2,
+      "contentSha256": "f22879893b4fe2e50b4323ae8ce6728575352ec3ace8c8ec8b95eda6c0804965"
+    },
+    {
+      "id": "PY-SYN-34-REDIRECT-DJANGO-CLEAN",
+      "title": "Django redirect validated with url_has_allowed_host_and_scheme",
+      "category": "Open Redirect",
+      "subcategory": "django-redirect-validated",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "accounts/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):",
+      "fileCount": 2,
+      "contentSha256": "e66bd5687555a1529d3d1de9122887145b8d87aaf7bd0ad02e8964f074329613"
+    },
+    {
+      "id": "PY-SYN-35-UPLOAD-FLASK-VULN",
+      "title": "Flask insecure file upload saving raw uploaded filename",
+      "category": "File Upload",
+      "subcategory": "flask-raw-filename",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "uploads.py",
+      "expectedRuleIds": [
+        "PY-FILE-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "file-upload"
+      ],
+      "expectedEvidence": "uploaded.save(os.path.join(\"/srv/uploads\", uploaded.filename))",
+      "fileCount": 1,
+      "contentSha256": "1732709bf4f9a8b2d45e9427269caf4f80fb7605d2b486709d77552c7ed0dce3"
+    },
+    {
+      "id": "PY-SYN-36-UPLOAD-FLASK-CLEAN",
+      "title": "Flask safe file upload using werkzeug secure_filename",
+      "category": "File Upload",
+      "subcategory": "flask-secure-filename",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "uploads.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "safe_name = secure_filename(uploaded.filename)",
+      "fileCount": 1,
+      "contentSha256": "e1b05f9d93c56cb4d82d122f9190f41efd8d197eb222f1ff402ed32455108b6b"
+    },
+    {
+      "id": "PY-SYN-37-CONFIG-DJANGO-DEBUG-VULN",
+      "title": "Django settings.py hardcoded DEBUG=True and ALLOWED_HOSTS=[\"*\"]",
+      "category": "Insecure Configuration",
+      "subcategory": "django-debug-hosts",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "project/settings.py",
+      "expectedRuleIds": [
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-config-debug",
+        "insecure-config-hosts"
+      ],
+      "expectedEvidence": "DEBUG = True",
+      "fileCount": 1,
+      "contentSha256": "bb6d4845a54519b48e44890b0d61c5c70a254bb38eb90b82e1ac78422c3af314"
+    },
+    {
+      "id": "PY-SYN-38-CONFIG-DJANGO-SAFE-CLEAN",
+      "title": "Django hardened production settings.py",
+      "category": "Insecure Configuration",
+      "subcategory": "django-hardened-settings",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "project/settings.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "DEBUG = False",
+      "fileCount": 1,
+      "contentSha256": "9d83b498158c32e1e3440b25fe8cc269699ffec28011e2d56989c0382844bf8e"
+    },
+    {
+      "id": "PY-SYN-39-CONFIG-FASTAPI-CORS-VULN",
+      "title": "FastAPI CORSMiddleware wildcard origin with allow_credentials=True",
+      "category": "Insecure Configuration",
+      "subcategory": "fastapi-cors-wildcard-creds",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "main.py",
+      "expectedRuleIds": [
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "cors-wildcard-creds"
+      ],
+      "expectedEvidence": "allow_origins=[\"*\"], allow_credentials=True",
+      "fileCount": 1,
+      "contentSha256": "f5162d0d5eb8eec61059dbc4dd4314c126d409534a2612b7e9c0f850b80f7891"
+    },
+    {
+      "id": "PY-SYN-40-CONFIG-FASTAPI-CORS-CLEAN",
+      "title": "FastAPI CORSMiddleware with explicit trusted origin allowlist",
+      "category": "Insecure Configuration",
+      "subcategory": "fastapi-cors-explicit",
+      "complexity": "config_manifest",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "main.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "allow_origins=[\"https://portal.example.com\"]",
+      "fileCount": 1,
+      "contentSha256": "f13afbf1834e170d3c1c35ee2c7b01a3d534df631f16713d4876e2016c374e6e"
+    },
+    {
+      "id": "PY-SYN-41-IDOR-FLASK-CROSSFILE-VULN",
+      "title": "Flask cross-file IDOR on authenticated invoice endpoint",
+      "category": "IDOR / BOLA",
+      "subcategory": "flask-cross-file-idor",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "routes/invoices.py",
+      "expectedRuleIds": [
+        "PY-IDOR-BOLA"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "get_invoice_by_id(invoice_id)",
+      "fileCount": 2,
+      "contentSha256": "942dce4f9bc43649839464e382621ff16859f594a522a553e1226820f8ba73f1"
+    },
+    {
+      "id": "PY-SYN-42-IDOR-FLASK-OWNER-CLEAN",
+      "title": "Flask cross-file invoice endpoint with explicit ownership check",
+      "category": "IDOR / BOLA",
+      "subcategory": "flask-owner-verified",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "routes/invoices.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if inv.owner_id != current_user.id: abort(403)",
+      "fileCount": 2,
+      "contentSha256": "b63cb37ad623fb9b67bbe829e408dd157099a3aedadca677b8193ad62928f5eb"
+    },
+    {
+      "id": "PY-SYN-43-IDOR-DJANGO-VULN",
+      "title": "Django authenticated view missing owner scoping on get_object_or_404",
+      "category": "IDOR / BOLA",
+      "subcategory": "django-idor",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "orders/views.py",
+      "expectedRuleIds": [
+        "PY-IDOR-BOLA"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "get_object_or_404(Order, pk=order_id)",
+      "fileCount": 2,
+      "contentSha256": "a3aeefa25ee28c31b7dfe6745882f46ef5242fd39e558d10b67a3d78f848c7c7"
+    },
+    {
+      "id": "PY-SYN-44-IDOR-DJANGO-OWNER-CLEAN",
+      "title": "Django view properly scoped by owner=request.user",
+      "category": "IDOR / BOLA",
+      "subcategory": "django-owner-scoped",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "orders/views.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "get_object_or_404(Order, pk=order_id, owner=request.user)",
+      "fileCount": 2,
+      "contentSha256": "71c814baa870c3ac516af0ebd38d7dee6bdc05dcbf382e4ac5cc727325080fc6"
+    },
+    {
+      "id": "PY-SYN-45-IDOR-FASTAPI-VULN",
+      "title": "FastAPI Depends(get_current_user) endpoint lacking tenant/owner check",
+      "category": "IDOR / BOLA",
+      "subcategory": "fastapi-depends-idor",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "routers/docs.py",
+      "expectedRuleIds": [
+        "PY-IDOR-BOLA"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "db.get(Document, doc_id)",
+      "fileCount": 2,
+      "contentSha256": "61d2e4c4279ddf8b12219ac66b693fff640ba45fb13ef1e08cacfae82f98e6cf"
+    },
+    {
+      "id": "PY-SYN-46-IDOR-FASTAPI-ADMIN-CLEAN",
+      "title": "FastAPI endpoint protected by cross-file Depends(require_admin)",
+      "category": "IDOR / BOLA",
+      "subcategory": "fastapi-admin-guard",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "routers/docs.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "if not user.is_admin: raise HTTPException(403)",
+      "fileCount": 2,
+      "contentSha256": "c6b7ccd91e886db62f68aecdc1a003bf7ae0fd12169254d08eb581a4dc800ab9"
+    },
+    {
+      "id": "PY-SYN-47-IDOR-PUBLIC-CATALOG-CLEAN",
+      "title": "Public product catalog :id endpoint must not trigger IDOR false positive",
+      "category": "IDOR / BOLA",
+      "subcategory": "public-catalog-control",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "catalog.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "GET /products/<int:product_id>",
+      "fileCount": 1,
+      "contentSha256": "2906479620fb247cfb96182b8581e26fa24b60f1abfebd035406bf0d57976ae4"
+    },
+    {
+      "id": "PY-SYN-48-MALFORMED-RESILIENCE-CLEAN",
+      "title": "Malformed Python file gracefully handled while valid sibling file still analyzed",
+      "category": "Parser Resilience",
+      "subcategory": "syntax-error-isolation",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "app.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [],
+      "expectedEvidence": "SyntaxError isolated per file",
+      "fileCount": 2,
+      "contentSha256": "439d6a100c763ede652d4dfa2c627d7e2dc03a8676ff5ae0f80d35cac1658669"
+    }
+  ]
+}

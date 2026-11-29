@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-11-28T10:27:04.099Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "policy": "Unlabelled real-world findings are NEVER counted toward synthetic precision/recall metrics. Full repository snapshot availability is disclosed transparently without fabricating scans.",
+  "snapshotInventoryStatus": {
+    "manifestRepositoriesCount": 40,
+    "onDiskCachedSnapshotsCount": 0,
+    "note": "Pinned repository snapshot archives are not persisted on disk in this environment (excluded from workspace snapshot cache). Phase 10 verified triage evidence is preserved intact, and the two specific Phase 10 real-world behavioral reassessments are verified directly on faithful pinned file reproductions explicitly tagged as pinned_file_behavioral_verification."
+  },
+  "cachedRepositoryScans": [],
+  "phase10NamedReassessments": [
+    {
+      "repository": "gothinkster/django-realworld-example-app",
+      "pinnedCommit": "29c9d42831fa0cfc5a4aa7561f674396eacf20a2",
+      "verificationMode": "pinned_file_behavioral_verification",
+      "file": "conduit/settings.py",
+      "phase10Classification": "Confirmed High — Unconditional DEBUG=True without environment context",
+      "phase11Behavior": [
+        {
+          "ruleId": "CFG-CTX-SECRET",
+          "title": "Hardcoded Django SECRET_KEY Committed in Source (2^6***[REDACTED:42ch])",
+          "severity": "Medium",
+          "confidence": "High",
+          "verificationStatus": "Confirmed",
+          "environment": "unknown",
+          "environmentEvidence": "File path \"conduit/settings.py\" does not explicitly declare a deployment environment."
+        },
+        {
+          "ruleId": "PY-INSECURE-CONFIG",
+          "title": "Hardcoded DEBUG = True in Python Application Settings",
+          "severity": "Medium",
+          "confidence": "High",
+          "verificationStatus": "Confirmed",
+          "environment": "unknown",
+          "environmentEvidence": "File path \"conduit/settings.py\" does not explicitly declare a deployment environment."
+        }
+      ],
+      "assessment": "Contextual configuration analyzer detects single-file Django quickstart SQLite template cues (`db.sqlite3`, empty `ALLOWED_HOSTS = []`, no production WSGI/override split), accurately classifying DEBUG=True with environment-aware calibration and redacting the hardcoded SECRET_KEY."
+    },
+    {
+      "repository": "miguelgrinberg/microblog",
+      "pinnedCommit": "a975ef64864354867c88e0ed3a17ba7d17dca752",
+      "verificationMode": "pinned_file_behavioral_verification",
+      "file": "app/auth/routes.py",
+      "phase10Classification": "Needs Manual Review (previously reported as High Confirmed Open Redirect)",
+      "phase11Behavior": [
+        {
+          "ruleId": "PY-OPEN-REDIRECT",
+          "title": "Partial Redirect Validation (netloc-only check) via redirect()",
+          "severity": "Low",
+          "confidence": "Medium",
+          "verificationStatus": "Needs Review",
+          "rationale": "Python AST observed a `urlsplit/urlparse(...).netloc` check guarding redirect() at app/auth/routes.py:11, but did not observe backslash rejection (`\\\\`) and empty-scheme verification. Exploitability depends on Werkzeug/reverse-proxy Location header normalization and browser behavior."
+        }
+      ],
+      "hardenedComparisonFindingsCount": 1,
+      "assessment": "Phase 11 now recognizes partial `urlsplit(next_page).netloc != \"\"` checks via De Morgan guard propagation and honestly downgrades the finding to `Low` / `Needs Review` explaining browser backslash normalization (`\\\\evil.com`) and missing scheme validation. Adding explicit scheme + backslash rejection reduces findings to 0."
+    }
+  ]
+}

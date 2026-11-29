@@ -1,0 +1,94 @@
+{
+  "phase": "12",
+  "executedAt": "2026-11-29T13:48:04.667Z",
+  "summary": {
+    "totalChecks": 15,
+    "passed": 15,
+    "failed": 0,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "server5xxResponses": 0
+  },
+  "checks": [
+    {
+      "name": "home_sample_library_loaded",
+      "passed": true,
+      "detail": "Found 4 built-in sample cards"
+    },
+    {
+      "name": "sample_code_preview_modal",
+      "passed": true,
+      "detail": "opened=true, escapeClosed=true"
+    },
+    {
+      "name": "github_validation_inline_error",
+      "passed": true,
+      "detail": "Inline [role=alert] displayed: URL must be a valid public https://github.com/<owner>/<repo> address."
+    },
+    {
+      "name": "scan_vulnerable_express_completes",
+      "passed": true,
+      "detail": "scanId=9e6b2c78-076c-47ac-ad18-9f91598612bd, durationMs=2566"
+    },
+    {
+      "name": "overview_analytics_charts",
+      "passed": true,
+      "detail": "Top Vulnerability Categories visible=true"
+    },
+    {
+      "name": "export_json_and_html_downloads",
+      "passed": true,
+      "detail": "json=sentinel-report-Express_API_Sample_Vulnerable_-9e6b2c78.json, html=sentinel-report-Express_API_Sample_Vulnerable_-9e6b2c78.html"
+    },
+    {
+      "name": "finding_registry_search_filter",
+      "passed": true,
+      "detail": "SQL filtered rows=1"
+    },
+    {
+      "name": "finding_registry_filter_preserved_on_back",
+      "passed": true,
+      "detail": "preserved search value=\"SQL\""
+    },
+    {
+      "name": "finding_registry_clear_filters",
+      "passed": true,
+      "detail": "cleared search value=\"\""
+    },
+    {
+      "name": "remediation_approval_and_verification_rescan",
+      "passed": true,
+      "detail": "VERIFICATION RESULT: VERIFIED FIXED"
+    },
+    {
+      "name": "classification_detail_screen_loads",
+      "passed": true,
+      "detail": "url=http://localhost:3000/scan/9e6b2c78-076c-47ac-ad18-9f91598612bd/perspective/hacker"
+    },
+    {
+      "name": "scan_vulnerable_flask_python",
+      "passed": true,
+      "detail": "durationMs=5263"
+    },
+    {
+      "name": "scan_secure_express_honest_empty_state",
+      "passed": true,
+      "detail": "durationMs=4776"
+    },
+    {
+      "name": "scan_history_lists_completed_scans",
+      "passed": true,
+      "detail": "historyRows=3"
+    },
+    {
+      "name": "scan_history_delete_works",
+      "passed": true,
+      "detail": "before=3, after=2"
+    }
+  ],
+  "errors": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": []
+  }
+}

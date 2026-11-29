@@ -189,7 +189,7 @@ export function buildHtmlReport(scan: ScanResult): string {
               ? `<div class="ai-box"><strong>AI-Assisted Context (${escapeHtml(f.aiEnriched.model)}):</strong><p>${escapeHtml(f.aiEnriched.plainEnglish)}</p></div>`
               : '';
             return `<article class="finding">
-              <div class="meta">${escapeHtml(f.id)} · <strong>${escapeHtml(f.severity)}</strong> · Confidence: ${escapeHtml(f.confidence)} · Status: ${escapeHtml(f.verificationStatus)}${f.cweId ? ` · ${escapeHtml(f.cweId)}` : ''}${f.owaspCategory ? ` · ${escapeHtml(f.owaspCategory)}` : ''}</div>
+              <div class="meta">${escapeHtml(f.id)} · <strong>${escapeHtml(f.severity)}</strong> · Confidence: ${escapeHtml(f.confidence)} · Status: ${escapeHtml(f.verificationStatus)}${f.language ? ` · ${escapeHtml(f.language.toUpperCase())}` : ''}${f.framework ? ` (${escapeHtml(f.framework)})` : ''}${f.cweId ? ` · ${escapeHtml(f.cweId)}` : ''}${f.owaspCategory ? ` · ${escapeHtml(f.owaspCategory)}` : ''}</div>
               <h3>${escapeHtml(f.title)}</h3>
               <p class="path">Location: <code>${escapeHtml(f.primaryFile)}:${f.primaryLine}</code> · Perspectives: ${escapeHtml(perspList)}</p>
               ${ev ? `<pre><code>${escapeHtml(ev.snippet)}</code></pre>` : ''}
@@ -216,34 +216,34 @@ export function buildHtmlReport(scan: ScanResult): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
 <title>Sentinel Security Report — ${escapeHtml(scan.project.projectName)}</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; background:#0B1015; color:#F4F7F6; margin:0; padding:32px; line-height:1.55; }
+  body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#0B1117; color:#F1F5F5; margin:0; padding:32px; line-height:1.55; }
   .wrap { max-width:980px; margin:0 auto; }
   h1,h2,h3 { font-weight:600; letter-spacing:-0.01em; }
-  h2 { margin-top:32px; border-bottom:1px solid #202D35; padding-bottom:8px; }
-  .muted { color:#AAB6BC; font-size:13px; }
-  .notice { background:#241D12; border:1px solid #E6B96B; color:#F4F7F6; padding:14px 16px; border-radius:8px; margin:18px 0; font-size:13px; }
+  h2 { margin-top:32px; border-bottom:1px solid #30404B; padding-bottom:8px; }
+  .muted { color:#B3C0C6; font-size:13px; }
+  .notice { background:#231E13; border:1px solid #E5C36D; color:#F1F5F5; padding:14px 16px; border-radius:8px; margin:18px 0; font-size:13px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:20px 0 28px; }
-  .stat { background:#111920; border:1px solid #202D35; padding:14px 16px; border-radius:8px; }
+  .stat { background:#111B23; border:1px solid #30404B; padding:14px 16px; border-radius:8px; }
   .stat .val { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:4px; }
   .split { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
-  table { width:100%; border-collapse:collapse; margin:14px 0 24px; background:#111920; border:1px solid #202D35; }
-  th,td { text-align:left; padding:10px 12px; border-bottom:1px solid #202D35; font-size:13px; vertical-align:top; }
-  td.num { font-family:ui-monospace, SFMono-Regular, monospace; font-variant-numeric:tabular-nums; }
-  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-family:ui-monospace, monospace; font-size:11px; text-transform:uppercase; }
-  .badge-executed { background:#102922; color:#69DDA5; }
-  .badge-partial { background:#2A2213; color:#E6B96B; }
-  .badge-unavailable, .badge-skipped { background:#1A232B; color:#AAB6BC; }
-  .badge-failed { background:#2C1417; color:#EF7777; }
-  .finding { background:#111920; border:1px solid #202D35; border-radius:8px; padding:18px; margin-bottom:14px; }
-  .meta { font-family:ui-monospace, SFMono-Regular, monospace; font-size:12px; color:#AAB6BC; margin-bottom:6px; }
-  .path { font-size:13px; color:#AAB6BC; }
-  pre { background:#0B1015; border:1px solid #202D35; padding:10px 12px; overflow-x:auto; border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
-  code { font-family:ui-monospace, SFMono-Regular, monospace; color:#69DDA5; }
-  .taint { background:#0E151B; border:1px solid #202D35; border-radius:6px; padding:10px 14px; margin:10px 0; font-size:12px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0 24px; background:#111B23; border:1px solid #30404B; }
+  th,td { text-align:left; padding:10px 12px; border-bottom:1px solid #30404B; font-size:13px; vertical-align:top; }
+  td.num { font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; font-variant-numeric:tabular-nums; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-family:"IBM Plex Mono", ui-monospace, monospace; font-size:11px; text-transform:uppercase; }
+  .badge-executed { background:#18382E; color:#75DDB1; }
+  .badge-partial { background:#2A2213; color:#E5C36D; }
+  .badge-unavailable, .badge-skipped { background:#192630; color:#82939C; }
+  .badge-failed { background:#2C1417; color:#F07178; }
+  .finding { background:#111B23; border:1px solid #30404B; border-radius:8px; padding:18px; margin-bottom:14px; }
+  .meta { font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; font-size:12px; color:#B3C0C6; margin-bottom:6px; }
+  .path { font-size:13px; color:#B3C0C6; }
+  pre { background:#0B1117; border:1px solid #30404B; padding:10px 12px; overflow-x:auto; border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
+  code { font-family:"IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; color:#75DDB1; }
+  .taint { background:#192630; border:1px solid #30404B; border-radius:6px; padding:10px 14px; margin:10px 0; font-size:12px; }
   .taint ol { margin:6px 0 0 18px; padding:0; }
-  .role { font-family:ui-monospace, monospace; color:#83B8EC; }
-  .ai-box { background:#0E171D; border-left:3px solid #83B8EC; padding:10px 14px; margin-top:12px; font-size:13px; }
-  .clean { background:#111920; border:1px solid #69DDA5; padding:16px; border-radius:8px; color:#69DDA5; }
+  .role { font-family:"IBM Plex Mono", ui-monospace, monospace; color:#83B8E5; }
+  .ai-box { background:#161626; border-left:3px solid #A99CEB; padding:10px 14px; margin-top:12px; font-size:13px; }
+  .clean { background:#18382E; border:1px solid #75DDB1; padding:16px; border-radius:8px; color:#75DDB1; }
 </style>
 </head>
 <body>
@@ -253,9 +253,9 @@ export function buildHtmlReport(scan: ScanResult): string {
     ${partialNotice}
     <div class="grid">
       <div class="stat"><div class="muted">Unique Findings</div><div class="val">${uniqueFindings.length}</div></div>
-      <div class="stat"><div class="muted">Critical</div><div class="val" style="color:#EF7777">${scan.severityTotals.Critical ?? 0}</div></div>
-      <div class="stat"><div class="muted">High</div><div class="val" style="color:#E6B96B">${scan.severityTotals.High ?? 0}</div></div>
-      <div class="stat"><div class="muted">Engines Full / Total</div><div class="val" style="color:${scan.coverage.engineExecution.unavailableEngines > 0 || scan.coverage.engineExecution.partialEngines > 0 ? '#E6B96B' : '#69DDA5'}">${scan.coverage.engineExecution.executedEngines} / ${scan.coverage.engineExecution.totalEngines}</div></div>
+      <div class="stat"><div class="muted">Critical</div><div class="val" style="color:#F07178">${scan.severityTotals.Critical ?? 0}</div></div>
+      <div class="stat"><div class="muted">High</div><div class="val" style="color:#E99A68">${scan.severityTotals.High ?? 0}</div></div>
+      <div class="stat"><div class="muted">Engines Full / Total</div><div class="val" style="color:${scan.coverage.engineExecution.unavailableEngines > 0 || scan.coverage.engineExecution.partialEngines > 0 ? '#E5C36D' : '#75DDB1'}">${scan.coverage.engineExecution.executedEngines} / ${scan.coverage.engineExecution.totalEngines}</div></div>
     </div>
 
     <h2>Honest Security Coverage Breakdown</h2>
@@ -267,6 +267,24 @@ export function buildHtmlReport(scan: ScanResult): string {
         <tr><td>Security Checks</td><td class="num">${scan.coverage.securityChecks.executedChecks} / ${scan.coverage.securityChecks.applicableChecks}</td><td>${escapeHtml(scan.coverage.securityChecks.denominatorLabel)} (${scan.coverage.securityChecks.triggeredChecks} triggered, ${scan.coverage.securityChecks.passedChecks} passed, ${scan.coverage.securityChecks.notTestedChecks} not tested)</td></tr>
       </tbody>
     </table>
+    ${
+      scan.coverage.analysisCompleteness
+        ? `<h2>Analysis Completeness</h2>
+    <div class="notice">${escapeHtml(scan.coverage.analysisCompleteness.completenessStatement)}</div>
+    <table>
+      <thead><tr><th>Completeness Metric</th><th>Value</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Files Discovered / Filtered</td><td class="num">${scan.coverage.analysisCompleteness.filesDiscovered} / ${scan.coverage.analysisCompleteness.filesFiltered}</td><td>Ingested analyzable files: ${scan.coverage.fileProcessing.supportedFilesAnalyzed}</td></tr>
+        <tr><td>JS/TS Files Parsed / Parse Failures</td><td class="num">${scan.coverage.analysisCompleteness.filesParsedSuccessfully} / ${scan.coverage.analysisCompleteness.filesParsedUnsuccessfully}</td><td>Fully analyzed: ${scan.coverage.analysisCompleteness.filesFullyAnalyzed} · Partially analyzed: ${scan.coverage.analysisCompleteness.filesPartiallyAnalyzed}</td></tr>
+        <tr><td>Local Modules Resolved / Unresolved</td><td class="num">${scan.coverage.analysisCompleteness.modulesResolved} / ${scan.coverage.analysisCompleteness.modulesUnresolved}</td><td>Functions analyzed: ${scan.coverage.analysisCompleteness.functionsAnalyzed}</td></tr>
+        <tr><td>Cross-File Flows Followed / Skipped (Budgets)</td><td class="num">${scan.coverage.analysisCompleteness.crossFileFlowsFollowed} / ${scan.coverage.analysisCompleteness.flowsSkippedDueToBudgets}</td><td>Complete security audit: ${scan.coverage.analysisCompleteness.isCompleteAudit ? 'Yes' : 'No (static scope only)'}</td></tr>
+        <tr><td>Routes Analyzed / Protected Relationships</td><td class="num">${scan.coverage.analysisCompleteness.routesAnalyzed ?? 0} / ${scan.coverage.analysisCompleteness.protectedResourceRelationships ?? 0}</td><td>Unresolved auth helpers: ${scan.coverage.analysisCompleteness.unresolvedAuthHelpers ?? 0} · Suppressed by verified sanitizers/authz: ${scan.coverage.analysisCompleteness.findingsSuppressedBySanitizer ?? 0}</td></tr>
+        <tr><td>Unavailable / Partial Engines</td><td class="num">${scan.coverage.analysisCompleteness.rulesUnavailable.length}</td><td>${escapeHtml(scan.coverage.analysisCompleteness.rulesUnavailable.join(', ') || 'None')}</td></tr>
+        <tr><td>Unsupported Categories / Ecosystems</td><td class="num">${scan.coverage.analysisCompleteness.unsupportedCategories.length}</td><td>${escapeHtml(scan.coverage.analysisCompleteness.unsupportedCategories.slice(0, 6).join('; ') || 'None')}</td></tr>
+      </tbody>
+    </table>`
+        : ''
+    }
 
     <h2>Detection Engine Availability &amp; Execution</h2>
     <table>

@@ -1,0 +1,300 @@
+{
+  "phase": "12",
+  "executedAt": "2026-11-29T13:48:04.667Z",
+  "summary": {
+    "totalMatrixChecks": 25,
+    "passed": 25,
+    "failed": 0,
+    "viewportsTested": [
+      "1440x900",
+      "1364x678",
+      "1280x720",
+      "768x1024",
+      "390x844"
+    ],
+    "screensTested": [
+      "home",
+      "overview",
+      "findings",
+      "classification",
+      "finding"
+    ]
+  },
+  "checks": [
+    {
+      "viewport": "desktop-1440x900",
+      "width": 1440,
+      "height": 900,
+      "screen": "home",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1440x900",
+      "width": 1440,
+      "height": 900,
+      "screen": "overview",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1440x900",
+      "width": 1440,
+      "height": 900,
+      "screen": "findings",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1440x900",
+      "width": 1440,
+      "height": 900,
+      "screen": "classification",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1440x900",
+      "width": 1440,
+      "height": 900,
+      "screen": "finding",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "laptop-1364x678",
+      "width": 1364,
+      "height": 678,
+      "screen": "home",
+      "scrollWidth": 1364,
+      "innerWidth": 1364,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "laptop-1364x678",
+      "width": 1364,
+      "height": 678,
+      "screen": "overview",
+      "scrollWidth": 1364,
+      "innerWidth": 1364,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "laptop-1364x678",
+      "width": 1364,
+      "height": 678,
+      "screen": "findings",
+      "scrollWidth": 1364,
+      "innerWidth": 1364,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "laptop-1364x678",
+      "width": 1364,
+      "height": 678,
+      "screen": "classification",
+      "scrollWidth": 1364,
+      "innerWidth": 1364,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "laptop-1364x678",
+      "width": 1364,
+      "height": 678,
+      "screen": "finding",
+      "scrollWidth": 1364,
+      "innerWidth": 1364,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1280x720",
+      "width": 1280,
+      "height": 720,
+      "screen": "home",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1280x720",
+      "width": 1280,
+      "height": 720,
+      "screen": "overview",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1280x720",
+      "width": 1280,
+      "height": 720,
+      "screen": "findings",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1280x720",
+      "width": 1280,
+      "height": 720,
+      "screen": "classification",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "desktop-1280x720",
+      "width": 1280,
+      "height": 720,
+      "screen": "finding",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "width": 768,
+      "height": 1024,
+      "screen": "home",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "width": 768,
+      "height": 1024,
+      "screen": "overview",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "width": 768,
+      "height": 1024,
+      "screen": "findings",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "width": 768,
+      "height": 1024,
+      "screen": "classification",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "tablet-768x1024",
+      "width": 768,
+      "height": 1024,
+      "screen": "finding",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "mobile-390x844",
+      "width": 390,
+      "height": 844,
+      "screen": "home",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "mobile-390x844",
+      "width": 390,
+      "height": 844,
+      "screen": "overview",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "mobile-390x844",
+      "width": 390,
+      "height": 844,
+      "screen": "findings",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "mobile-390x844",
+      "width": 390,
+      "height": 844,
+      "screen": "classification",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    },
+    {
+      "viewport": "mobile-390x844",
+      "width": 390,
+      "height": 844,
+      "screen": "finding",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflowPx": 0,
+      "headerHeight": 57,
+      "passed": true
+    }
+  ]
+}

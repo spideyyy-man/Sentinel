@@ -1,0 +1,374 @@
+{
+  "generatedAt": "2026-11-27T06:22:50.928Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.4.0-phase9",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "b25c9a648f56b584d5780ca357988b4687d819a26839b6dc9743533c9a08bb4f",
+    "engineFilesHashed": 27
+  },
+  "supportedFrameworks": [
+    "Flask",
+    "Django",
+    "Django REST Framework",
+    "FastAPI",
+    "General Python"
+  ],
+  "perFramework": {
+    "Flask": {
+      "pythonSyntheticV1": {
+        "tp": 11,
+        "fp": 0,
+        "tn": 13,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (11/11)",
+        "recallDisplay": "100.0% (11/11)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (13/13)",
+        "fprDisplay": "0.0% (0/13)",
+        "fnrDisplay": "0.0% (0/11)"
+      },
+      "pythonHeldoutV1Blind": {
+        "tp": 4,
+        "fp": 0,
+        "tn": 4,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (4/4)",
+        "recallDisplay": "100.0% (4/4)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (4/4)",
+        "fprDisplay": "0.0% (0/4)",
+        "fnrDisplay": "0.0% (0/4)"
+      },
+      "officialBenchmarks": [
+        {
+          "repository": "we45/Vulnerable-Flask-App",
+          "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+          "detectedFrameworks": [
+            "Flask"
+          ],
+          "pyFilesParsed": "3/3",
+          "routesAnalyzed": 11,
+          "pythonCandidateFindings": 4
+        }
+      ],
+      "realWorldRepositories": {
+        "count": 3,
+        "detectedFrameworkMatchCount": 3,
+        "totalPyFilesParsed": 147,
+        "totalRoutesAnalyzed": 343,
+        "totalCrossFileFlows": 4,
+        "totalCandidateFindings": 8,
+        "repositories": [
+          {
+            "repository": "gothinkster/flask-realworld-example-app",
+            "commitSha": "4b95fb2227dfeb5dd1a45d89b2bf48630b93fd28",
+            "detectedFrameworks": [
+              "Flask"
+            ],
+            "pyFilesParsed": 30,
+            "routesAnalyzed": 19,
+            "candidateFindings": 5,
+            "scanDurationMs": 142
+          },
+          {
+            "repository": "miguelgrinberg/microblog",
+            "commitSha": "a975ef64864354867c88e0ed3a17ba7d17dca752",
+            "detectedFrameworks": [
+              "Flask"
+            ],
+            "pyFilesParsed": 34,
+            "routesAnalyzed": 26,
+            "candidateFindings": 1,
+            "scanDurationMs": 151
+          },
+          {
+            "repository": "pallets/flask",
+            "commitSha": "49943b5a94413a530761350f04e896f76e8d620e",
+            "detectedFrameworks": [
+              "Flask"
+            ],
+            "pyFilesParsed": 83,
+            "routesAnalyzed": 298,
+            "candidateFindings": 2,
+            "scanDurationMs": 722
+          }
+        ]
+      }
+    },
+    "Django": {
+      "pythonSyntheticV1": {
+        "tp": 5,
+        "fp": 0,
+        "tn": 5,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (5/5)",
+        "recallDisplay": "100.0% (5/5)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (5/5)",
+        "fprDisplay": "0.0% (0/5)",
+        "fnrDisplay": "0.0% (0/5)"
+      },
+      "pythonHeldoutV1Blind": {
+        "tp": 2,
+        "fp": 0,
+        "tn": 3,
+        "fn": 1,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0.3333,
+        "precisionDisplay": "100.0% (2/2)",
+        "recallDisplay": "66.7% (2/3)",
+        "f1Display": "80.0%",
+        "specificityDisplay": "100.0% (3/3)",
+        "fprDisplay": "0.0% (0/3)",
+        "fnrDisplay": "33.3% (1/3)"
+      },
+      "officialBenchmarks": [
+        {
+          "repository": "adeyosemanputra/pygoat",
+          "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+          "detectedFrameworks": [
+            "Django",
+            "Flask"
+          ],
+          "pyFilesParsed": "116/116",
+          "routesAnalyzed": 242,
+          "pythonCandidateFindings": 38
+        }
+      ],
+      "realWorldRepositories": {
+        "count": 3,
+        "detectedFrameworkMatchCount": 3,
+        "totalPyFilesParsed": 937,
+        "totalRoutesAnalyzed": 259,
+        "totalCrossFileFlows": 109,
+        "totalCandidateFindings": 8,
+        "repositories": [
+          {
+            "repository": "gothinkster/django-realworld-example-app",
+            "commitSha": "29c9d42831fa0cfc5a4aa7561f674396eacf20a2",
+            "detectedFrameworks": [
+              "Django",
+              "Django REST Framework"
+            ],
+            "pyFilesParsed": 44,
+            "routesAnalyzed": 20,
+            "candidateFindings": 5,
+            "scanDurationMs": 119
+          },
+          {
+            "repository": "healthchecks/healthchecks",
+            "commitSha": "c1039ad23395162c5e2f17d324d8ccdaa60a1d14",
+            "detectedFrameworks": [
+              "Django"
+            ],
+            "pyFilesParsed": 552,
+            "routesAnalyzed": 193,
+            "candidateFindings": 2,
+            "scanDurationMs": 2229
+          },
+          {
+            "repository": "django-oauth/django-oauth-toolkit",
+            "commitSha": "285ba9c38306bccf798cc4f9fe64fbbae8659e40",
+            "detectedFrameworks": [
+              "Django",
+              "Django REST Framework"
+            ],
+            "pyFilesParsed": 341,
+            "routesAnalyzed": 46,
+            "candidateFindings": 1,
+            "scanDurationMs": 3377
+          }
+        ]
+      }
+    },
+    "FastAPI": {
+      "pythonSyntheticV1": {
+        "tp": 7,
+        "fp": 0,
+        "tn": 7,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (7/7)",
+        "recallDisplay": "100.0% (7/7)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (7/7)",
+        "fprDisplay": "0.0% (0/7)",
+        "fnrDisplay": "0.0% (0/7)"
+      },
+      "pythonHeldoutV1Blind": {
+        "tp": 5,
+        "fp": 0,
+        "tn": 5,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (5/5)",
+        "recallDisplay": "100.0% (5/5)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (5/5)",
+        "fprDisplay": "0.0% (0/5)",
+        "fnrDisplay": "0.0% (0/5)"
+      },
+      "officialBenchmarks": [],
+      "realWorldRepositories": {
+        "count": 3,
+        "detectedFrameworkMatchCount": 3,
+        "totalPyFilesParsed": 221,
+        "totalRoutesAnalyzed": 43,
+        "totalCrossFileFlows": 31,
+        "totalCandidateFindings": 0,
+        "repositories": [
+          {
+            "repository": "fastapi/full-stack-fastapi-template",
+            "commitSha": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+            "detectedFrameworks": [
+              "FastAPI"
+            ],
+            "pyFilesParsed": 42,
+            "routesAnalyzed": 23,
+            "candidateFindings": 0,
+            "scanDurationMs": 752
+          },
+          {
+            "repository": "nsidnev/fastapi-realworld-example-app",
+            "commitSha": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+            "detectedFrameworks": [
+              "FastAPI"
+            ],
+            "pyFilesParsed": 95,
+            "routesAnalyzed": 20,
+            "candidateFindings": 0,
+            "scanDurationMs": 217
+          },
+          {
+            "repository": "Kludex/starlette",
+            "commitSha": "63d868e1b89063fa1059dafe239e41f924c33805",
+            "detectedFrameworks": [
+              "Starlette"
+            ],
+            "pyFilesParsed": 84,
+            "routesAnalyzed": 0,
+            "candidateFindings": 0,
+            "scanDurationMs": 1260
+          }
+        ]
+      }
+    },
+    "General Python": {
+      "pythonSyntheticV1": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "specificity": null,
+        "fpr": null,
+        "fnr": null,
+        "precisionDisplay": "N/A (0/0)",
+        "recallDisplay": "N/A (0/0)",
+        "f1Display": "N/A (0 denominator)",
+        "specificityDisplay": "N/A (0/0)",
+        "fprDisplay": "N/A (0/0)",
+        "fnrDisplay": "N/A (0/0)"
+      },
+      "pythonHeldoutV1Blind": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "specificity": null,
+        "fpr": null,
+        "fnr": null,
+        "precisionDisplay": "N/A (0/0)",
+        "recallDisplay": "N/A (0/0)",
+        "f1Display": "N/A (0 denominator)",
+        "specificityDisplay": "N/A (0/0)",
+        "fprDisplay": "N/A (0/0)",
+        "fnrDisplay": "N/A (0/0)"
+      },
+      "officialBenchmarks": [],
+      "realWorldRepositories": {
+        "count": 3,
+        "detectedFrameworkMatchCount": 3,
+        "totalPyFilesParsed": 197,
+        "totalRoutesAnalyzed": 0,
+        "totalCrossFileFlows": 6,
+        "totalCandidateFindings": 0,
+        "repositories": [
+          {
+            "repository": "psf/requests",
+            "commitSha": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+            "detectedFrameworks": [],
+            "pyFilesParsed": 37,
+            "routesAnalyzed": 0,
+            "candidateFindings": 0,
+            "scanDurationMs": 528
+          },
+          {
+            "repository": "encode/httpx",
+            "commitSha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+            "detectedFrameworks": [],
+            "pyFilesParsed": 60,
+            "routesAnalyzed": 0,
+            "candidateFindings": 0,
+            "scanDurationMs": 757
+          },
+          {
+            "repository": "openviess/PyViCare",
+            "commitSha": "5e48411f736c87a0d4b00e8dfb7b915170b75841",
+            "detectedFrameworks": [],
+            "pyFilesParsed": 100,
+            "routesAnalyzed": 0,
+            "candidateFindings": 0,
+            "scanDurationMs": 823
+          }
+        ]
+      }
+    }
+  }
+}

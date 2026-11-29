@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Download, RotateCcw, Shield } from 'lucide-react';
+import { ArrowLeft, Download, ListFilter, RotateCcw, Shield } from 'lucide-react';
 import { THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type { Finding, ScanResult, ThreatPerspectiveId } from '../../shared/types';
 
@@ -7,6 +7,7 @@ export type ActiveScreen =
   | 'home'
   | 'scanning'
   | 'overview'
+  | 'findings'
   | 'classification'
   | 'finding'
   | 'not_found'
@@ -18,6 +19,7 @@ interface TopBarProps {
   selectedPerspective: ThreatPerspectiveId | null;
   selectedFinding: Finding | null;
   onNavigateOverview: () => void;
+  onNavigateFindings: () => void;
   onNavigateClassification: (id: ThreatPerspectiveId) => void;
   onNewScan: () => void;
   onExportJson: () => void;
@@ -30,71 +32,124 @@ export const TopBar: React.FC<TopBarProps> = ({
   selectedPerspective,
   selectedFinding,
   onNavigateOverview,
+  onNavigateFindings,
   onNavigateClassification,
   onNewScan,
   onExportJson,
   onExportHtml,
 }) => {
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const inScanWorkspace =
+    Boolean(scan) &&
+    (screen === 'overview' ||
+      screen === 'findings' ||
+      screen === 'classification' ||
+      screen === 'finding');
+
   return (
-    <header className="relative z-30 w-full border-b border-[#F4F7F6]/[0.07] bg-[#0B1015]/88">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single clean wordmark */}
+    <header className="sticky top-0 z-30 w-full border-b border-[#30404B] bg-[#0B1117]/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
+        {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
-          onClick={screen === 'home' ? undefined : onNewScan}
+          onClick={
+            screen === 'home' ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : onNewScan
+          }
           aria-label="Sentinel Home"
-          className="flex items-center gap-2.5 text-left text-[#F4F7F6] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center gap-2.5 text-left text-[#F1F5F5] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Shield className="h-5 w-5 text-[#69DDA5]" aria-hidden="true" />
-          <span className="font-display text-lg font-semibold tracking-[0.12em]">
+          <Shield className="h-5 w-5 text-[#75DDB1]" aria-hidden="true" />
+          <span className="font-display text-[17px] font-bold tracking-[0.12em]">
             SENTINEL
           </span>
         </button>
 
-        {/* Zone 2: Minimal contextual navigation / breadcrumbs */}
-        <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-2 text-sm text-[#AAB6BC] min-w-0">
+        {/* Zone 2: Navigation & Contextual Breadcrumb */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-5 text-sm text-[#B3C0C6] min-w-0"
+        >
           {screen === 'home' && (
-            <span className="font-mono text-xs text-[#AAB6BC]">
-              Application Security Intelligence · Static AST &amp; Data-Flow Engine
-            </span>
-          )}
-          {screen === 'scanning' && (
-            <span className="font-mono text-xs text-[#69DDA5]">
-              Active Analysis Session
-            </span>
-          )}
-          {scan && (screen === 'overview' || screen === 'classification' || screen === 'finding') && (
-            <div className="flex items-center gap-2 truncate">
+            <>
               <button
                 type="button"
-                onClick={onNavigateOverview}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  screen === 'overview'
-                    ? 'text-[#F4F7F6] font-medium'
-                    : 'text-[#AAB6BC] hover:text-[#F4F7F6]'
-                }`}
+                onClick={() => scrollToSection('intake-section')}
+                className="text-[13px] font-medium text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Overview
+                Analyze Project
               </button>
-              <span aria-hidden="true" className="text-[#AAB6BC]/40">/</span>
-              <span className="font-mono text-xs text-[#AAB6BC] truncate max-w-[200px]">
+              <button
+                type="button"
+                onClick={() => scrollToSection('sample-projects')}
+                className="text-[13px] font-medium text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Sample Library
+              </button>
+            </>
+          )}
+
+          {screen === 'scanning' && (
+            <span className="text-[13px] font-medium text-[#88BCE8] whitespace-nowrap">
+              Running static security analysis
+            </span>
+          )}
+
+          {inScanWorkspace && scan && (
+            <div className="flex items-center gap-2 truncate text-[13px] min-w-0">
+              <div className="inline-flex items-center rounded-lg bg-[#111B23] border border-[#30404B] p-0.5 mr-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={onNavigateOverview}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    screen === 'overview'
+                      ? 'bg-[#18382E] text-[#75DDB1]'
+                      : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                  }`}
+                >
+                  Overview
+                </button>
+                <button
+                  type="button"
+                  onClick={onNavigateFindings}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    screen === 'findings'
+                      ? 'bg-[#18382E] text-[#75DDB1]'
+                      : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                  }`}
+                >
+                  <ListFilter className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Findings</span>
+                  <span className="font-mono text-[11px] tabular-nums opacity-85">
+                    ({scan.findings.length})
+                  </span>
+                </button>
+              </div>
+
+              <span aria-hidden="true" className="text-[#30404B]">/</span>
+              <span className="font-mono text-xs text-[#F1F5F5] truncate max-w-[220px]">
                 {scan.project.projectName}
               </span>
-              <span aria-hidden="true" className="text-[#AAB6BC]/40">·</span>
-              <span className="font-mono text-xs text-[#AAB6BC] capitalize whitespace-nowrap shrink-0">
+              <span aria-hidden="true" className="text-[#30404B]">·</span>
+              <span className="font-mono text-xs text-[#82939C] capitalize whitespace-nowrap shrink-0">
                 {scan.mode === 'fullstack' ? 'Full Stack' : scan.mode}
               </span>
 
               {selectedPerspective && (screen === 'classification' || screen === 'finding') && (
                 <>
-                  <span aria-hidden="true" className="text-[#AAB6BC]/40">/</span>
+                  <span aria-hidden="true" className="text-[#30404B]">/</span>
                   <button
                     type="button"
                     onClick={() => onNavigateClassification(selectedPerspective)}
                     className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       screen === 'classification'
-                        ? 'text-[#F4F7F6] font-medium'
-                        : 'text-[#AAB6BC] hover:text-[#F4F7F6]'
+                        ? 'text-[#F1F5F5] font-semibold'
+                        : 'text-[#B3C0C6] hover:text-[#75DDB1]'
                     }`}
                   >
                     {THREAT_PERSPECTIVES[selectedPerspective].name}
@@ -104,8 +159,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               {selectedFinding && screen === 'finding' && (
                 <>
-                  <span aria-hidden="true" className="text-[#AAB6BC]/40">/</span>
-                  <span className="font-mono text-xs text-[#F4F7F6] whitespace-nowrap shrink-0">
+                  <span aria-hidden="true" className="text-[#30404B]">/</span>
+                  <span className="font-mono text-xs text-[#75DDB1] whitespace-nowrap shrink-0">
                     {selectedFinding.id}
                   </span>
                 </>
@@ -114,11 +169,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </nav>
 
-        {/* Zone 3: Single focused action cluster */}
-        <div className="flex items-center gap-3 shrink-0">
-          {scan && (screen === 'overview' || screen === 'classification' || screen === 'finding') ? (
+        {/* Zone 3: Focused Action Zone */}
+        <div className="flex items-center gap-2 shrink-0">
+          {inScanWorkspace && scan ? (
             <>
-              {(screen === 'classification' || screen === 'finding') && (
+              {(screen === 'classification' || screen === 'finding' || screen === 'findings') && (
                 <button
                   type="button"
                   onClick={
@@ -126,16 +181,28 @@ export const TopBar: React.FC<TopBarProps> = ({
                       ? () => onNavigateClassification(selectedPerspective)
                       : onNavigateOverview
                   }
-                  className="md:hidden inline-flex items-center gap-1.5 rounded-md border border-[#F4F7F6]/12 bg-[#19242C] px-3 py-1.5 text-xs font-medium text-[#F4F7F6] hover:bg-[#202D35] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#192630] px-2.5 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   Back
                 </button>
               )}
+
+              {screen === 'overview' && (
+                <button
+                  type="button"
+                  onClick={onNavigateFindings}
+                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-2.5 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#192630] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ListFilter className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
+                  <span>Findings ({scan.findings.length})</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onExportJson}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-[#F4F7F6]/12 bg-[#111920] px-3 py-1.5 text-xs font-medium text-[#AAB6BC] transition-colors hover:border-[#F4F7F6]/25 hover:text-[#F4F7F6] whitespace-nowrap shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
                 title="Download structured JSON security report"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -144,25 +211,39 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={onExportHtml}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#69DDA5]/30 bg-[#69DDA5]/12 px-3.5 py-1.5 text-xs font-medium text-[#69DDA5] transition-colors hover:bg-[#69DDA5]/20 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3 py-1.5 text-xs font-semibold text-[#75DDB1] transition-colors hover:bg-[#1F4A3D] hover:text-[#97EAC6] whitespace-nowrap shrink-0 cursor-pointer"
                 title="Download readable HTML security report"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export Report
+                <span className="hidden xs:inline">Export Report</span>
+                <span className="xs:hidden">Export</span>
               </button>
               <button
                 type="button"
                 onClick={onNewScan}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#F4F7F6]/10 px-3 py-1.5 text-xs font-medium text-[#AAB6BC] transition-colors hover:bg-[#19242C] hover:text-[#F4F7F6] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">New Scan</span>
               </button>
             </>
+          ) : screen === 'home' ? (
+            <button
+              type="button"
+              onClick={() => scrollToSection('sample-projects')}
+              className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-1.5 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#75DDB1]/55 hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Try a sample
+            </button>
           ) : (
-            <span className="font-mono text-xs text-[#AAB6BC] whitespace-nowrap shrink-0">
-              V1 · Evidence-Based Static Engine
-            </span>
+            <button
+              type="button"
+              onClick={onNewScan}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3.5 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              New Scan
+            </button>
           )}
         </div>
       </div>

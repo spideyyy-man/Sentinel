@@ -1,0 +1,190 @@
+{
+  "generatedAt": "2026-11-28T10:27:04.099Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "byDataset": {
+    "security-config-synthetic-v1:python": {
+      "configFilesDiscovered": 27,
+      "configFilesAnalyzed": 27,
+      "configFilesFailed": 0,
+      "relationshipsTraced": 12,
+      "crossFileOverridesResolved": 2,
+      "middlewareStacksAnalyzed": 2,
+      "unresolvedConfigValues": 0,
+      "circularConfigImportsDetected": 0
+    },
+    "security-config-synthetic-v1:js_ts": {
+      "configFilesDiscovered": 10,
+      "configFilesAnalyzed": 10,
+      "configFilesFailed": 0,
+      "relationshipsTraced": 0,
+      "crossFileOverridesResolved": 0,
+      "middlewareStacksAnalyzed": 6,
+      "unresolvedConfigValues": 0,
+      "circularConfigImportsDetected": 0
+    },
+    "python-heldout-v3": {
+      "configFilesDiscovered": 45,
+      "configFilesAnalyzed": 45,
+      "configFilesFailed": 0,
+      "relationshipsTraced": 13,
+      "crossFileOverridesResolved": 2,
+      "middlewareStacksAnalyzed": 2,
+      "unresolvedConfigValues": 0,
+      "circularConfigImportsDetected": 0
+    },
+    "js-ts-heldout-v1": {
+      "configFilesDiscovered": 15,
+      "configFilesAnalyzed": 15,
+      "configFilesFailed": 0,
+      "relationshipsTraced": 0,
+      "crossFileOverridesResolved": 0,
+      "middlewareStacksAnalyzed": 8,
+      "unresolvedConfigValues": 0,
+      "circularConfigImportsDetected": 0
+    }
+  },
+  "bySampleProject": [
+    {
+      "id": "js-vulnerable-express-api",
+      "ecosystem": "JavaScript / TypeScript",
+      "configurationCoverage": {
+        "configFilesDiscovered": 4,
+        "configFilesAnalyzed": 4,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 3,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.63,
+          "resolutionMs": 2.88,
+          "totalConfigMs": 3.51
+        }
+      }
+    },
+    {
+      "id": "js-secure-express-api",
+      "ecosystem": "JavaScript / TypeScript",
+      "configurationCoverage": {
+        "configFilesDiscovered": 4,
+        "configFilesAnalyzed": 4,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown",
+          "production"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 4,
+        "headersEvaluated": {
+          "Content-Security-Policy": "middleware_configured",
+          "Strict-Transport-Security": "middleware_configured",
+          "X-Content-Type-Options": "middleware_configured",
+          "X-Frame-Options": "middleware_configured",
+          "Referrer-Policy": "middleware_configured"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.09,
+          "resolutionMs": 2.5,
+          "totalConfigMs": 2.61
+        }
+      }
+    },
+    {
+      "id": "py-vulnerable-flask-api",
+      "ecosystem": "Python",
+      "configurationCoverage": {
+        "configFilesDiscovered": 2,
+        "configFilesAnalyzed": 2,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown",
+          "production"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 0,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.09,
+          "resolutionMs": 0.34,
+          "totalConfigMs": 0.44
+        }
+      }
+    },
+    {
+      "id": "py-secure-flask-api",
+      "ecosystem": "Python",
+      "configurationCoverage": {
+        "configFilesDiscovered": 3,
+        "configFilesAnalyzed": 3,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown",
+          "production"
+        ],
+        "relationshipsTraced": 1,
+        "crossFileOverridesResolved": 4,
+        "middlewareStacksAnalyzed": 0,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.09,
+          "resolutionMs": 0.32,
+          "totalConfigMs": 0.42
+        }
+      }
+    }
+  ],
+  "supportedConfigurationDomains": [
+    "Environment classification (production, staging, development, local, test, example_template, unknown)",
+    "Cross-file config inheritance and overrides (Python base -> dev/prod imports with cycle detection, Node/Express config modules)",
+    "DEBUG & Werkzeug/Django/FastAPI debug mode exposure",
+    "Secret management & placeholder-aware env fallback analysis with mandatory secret redaction",
+    "Django ALLOWED_HOSTS & Starlette TrustedHostMiddleware validation",
+    "CSRF middleware & Flask WTF_CSRF_ENABLED protection checks",
+    "Session & CSRF cookie security flags (Secure, HttpOnly, SameSite=None without Secure)",
+    "CORS policy analysis (wildcard + credentials, origin: true + credentials, substring/regex origin bypass, header reflection)",
+    "Five-state browser security header classification (Explicitly Enforced, Explicitly Disabled, Handled by Proxy/Edge, Not Configured in App, Unknown)",
+    "Reverse proxy trust & HTTPS enforcement (Express trust proxy: true, Django SECURE_PROXY_SSL_HEADER, Werkzeug ProxyFix, HSTS/SSL redirect)",
+    "Middleware ordering (Django SecurityMiddleware / CsrfViewMiddleware, Express helmet()/cors() registered after route handlers)"
+  ]
+}

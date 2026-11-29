@@ -1,0 +1,228 @@
+{
+  "phase": "9.5",
+  "generatedAt": "2026-11-27T10:33:38.654Z",
+  "allPassed": true,
+  "samples": [
+    {
+      "sampleId": "js-vulnerable-express-api",
+      "name": "Express API",
+      "language": "JavaScript / TypeScript",
+      "framework": "Express",
+      "projectType": "vulnerable",
+      "fileCount": 7,
+      "totalBytes": 3749,
+      "scanStatus": "partial",
+      "languageMode": "auto",
+      "activeAdapters": [
+        "js-ts-adapter"
+      ],
+      "skippedAdapters": [
+        "python-adapter"
+      ],
+      "uniqueFindingsCount": 5,
+      "severityTotals": {
+        "Critical": 2,
+        "High": 1,
+        "Medium": 1,
+        "Low": 1,
+        "Informational": 0
+      },
+      "crossFileFlowsFollowed": 2,
+      "routesAnalyzed": 3,
+      "findings": [
+        {
+          "id": "SNT-0001",
+          "title": "OS Command Injection: Untrusted Input Flows into `exec()`",
+          "category": "OS Command Injection",
+          "severity": "Critical",
+          "confidence": "High",
+          "verificationStatus": "Strong Evidence",
+          "primaryFile": "src/services/exportService.js",
+          "primaryLine": 5,
+          "hasCrossFileEvidence": true
+        },
+        {
+          "id": "SNT-0002",
+          "title": "SQL Injection: Untrusted Input Flows into Database .query()",
+          "category": "SQL Injection",
+          "severity": "Critical",
+          "confidence": "High",
+          "verificationStatus": "Strong Evidence",
+          "primaryFile": "src/services/orderService.js",
+          "primaryLine": 9,
+          "hasCrossFileEvidence": true
+        },
+        {
+          "id": "SNT-0003",
+          "title": "Cross-File Missing Object-Level Authorization (BOLA / IDOR) on \"/invoices/:invoiceId\"",
+          "category": "Broken Object Level Authorization (BOLA / IDOR)",
+          "severity": "High",
+          "confidence": "High",
+          "verificationStatus": "Strong Evidence",
+          "primaryFile": "src/controllers/invoiceController.js",
+          "primaryLine": 8,
+          "hasCrossFileEvidence": true
+        },
+        {
+          "id": "SNT-0004",
+          "title": "Missing Express Security Header Middleware (Helmet / CSP / Frame Protection)",
+          "category": "Security Header Misconfiguration",
+          "severity": "Medium",
+          "confidence": "Medium",
+          "verificationStatus": "Needs Review",
+          "primaryFile": "src/app.js",
+          "primaryLine": 4,
+          "hasCrossFileEvidence": false
+        },
+        {
+          "id": "SNT-0005",
+          "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+          "category": "Dependency Integrity",
+          "severity": "Low",
+          "confidence": "High",
+          "verificationStatus": "Confirmed",
+          "primaryFile": "package.json",
+          "primaryLine": 1,
+          "hasCrossFileEvidence": false
+        }
+      ],
+      "passedExpectation": true,
+      "validationNotes": "Detected SQL Injection, Command Injection, and BOLA/IDOR with genuine cross-file taint flow."
+    },
+    {
+      "sampleId": "js-secure-express-api",
+      "name": "Express Secure API",
+      "language": "JavaScript / TypeScript",
+      "framework": "Express",
+      "projectType": "secure",
+      "fileCount": 8,
+      "totalBytes": 5205,
+      "scanStatus": "partial",
+      "languageMode": "auto",
+      "activeAdapters": [
+        "js-ts-adapter"
+      ],
+      "skippedAdapters": [
+        "python-adapter"
+      ],
+      "uniqueFindingsCount": 0,
+      "severityTotals": {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0,
+        "Informational": 0
+      },
+      "crossFileFlowsFollowed": 2,
+      "routesAnalyzed": 3,
+      "findings": [],
+      "passedExpectation": true,
+      "validationNotes": "Clean negative control: 0 Critical/High findings (0 total)."
+    },
+    {
+      "sampleId": "py-vulnerable-flask-api",
+      "name": "Flask API",
+      "language": "Python",
+      "framework": "Flask",
+      "projectType": "vulnerable",
+      "fileCount": 7,
+      "totalBytes": 2832,
+      "scanStatus": "partial",
+      "languageMode": "auto",
+      "activeAdapters": [
+        "python-adapter"
+      ],
+      "skippedAdapters": [
+        "js-ts-adapter"
+      ],
+      "uniqueFindingsCount": 4,
+      "severityTotals": {
+        "Critical": 2,
+        "High": 2,
+        "Medium": 0,
+        "Low": 0,
+        "Informational": 0
+      },
+      "crossFileFlowsFollowed": 2,
+      "routesAnalyzed": 4,
+      "findings": [
+        {
+          "id": "SNT-0001",
+          "title": "SQL Injection via dynamic query in cursor.execute()",
+          "category": "SQL Injection",
+          "severity": "Critical",
+          "confidence": "High",
+          "verificationStatus": "Confirmed",
+          "primaryFile": "db/order_queries.py",
+          "primaryLine": 8,
+          "hasCrossFileEvidence": true
+        },
+        {
+          "id": "SNT-0002",
+          "title": "OS Command Injection via subprocess.run()",
+          "category": "Command Injection",
+          "severity": "Critical",
+          "confidence": "High",
+          "verificationStatus": "Confirmed",
+          "primaryFile": "services/diagnostics_service.py",
+          "primaryLine": 5,
+          "hasCrossFileEvidence": true
+        },
+        {
+          "id": "SNT-0003",
+          "title": "Flask Application Started with debug=True (Interactive Werkzeug Debugger)",
+          "category": "Security Misconfiguration",
+          "severity": "High",
+          "confidence": "High",
+          "verificationStatus": "Strong Evidence",
+          "primaryFile": "app.py",
+          "primaryLine": 16,
+          "hasCrossFileEvidence": false
+        },
+        {
+          "id": "SNT-0004",
+          "title": "Broken Object-Level Authorization (IDOR) in Flask route /api/invoices/<int:invoice_id>",
+          "category": "Broken Object Level Authorization (IDOR / BOLA)",
+          "severity": "High",
+          "confidence": "Medium",
+          "verificationStatus": "Strong Evidence",
+          "primaryFile": "routes/orders.py",
+          "primaryLine": 19,
+          "hasCrossFileEvidence": false
+        }
+      ],
+      "passedExpectation": true,
+      "validationNotes": "Detected cross-file SQL Injection, cross-file Command Injection, BOLA/IDOR, and Flask debug=True."
+    },
+    {
+      "sampleId": "py-secure-flask-api",
+      "name": "Flask Secure API",
+      "language": "Python",
+      "framework": "Flask",
+      "projectType": "secure",
+      "fileCount": 7,
+      "totalBytes": 3982,
+      "scanStatus": "partial",
+      "languageMode": "auto",
+      "activeAdapters": [
+        "python-adapter"
+      ],
+      "skippedAdapters": [
+        "js-ts-adapter"
+      ],
+      "uniqueFindingsCount": 0,
+      "severityTotals": {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0,
+        "Informational": 0
+      },
+      "crossFileFlowsFollowed": 2,
+      "routesAnalyzed": 5,
+      "findings": [],
+      "passedExpectation": true,
+      "validationNotes": "Clean negative control: 0 findings across all Python AST, taint, and authorization checks."
+    }
+  ]
+}

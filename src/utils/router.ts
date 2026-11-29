@@ -9,12 +9,14 @@ export type SentinelRoute =
   | { kind: 'home' }
   | { kind: 'scanning'; scanId: string }
   | { kind: 'overview'; scanId: string }
+  | { kind: 'findings'; scanId: string }
   | { kind: 'classification'; scanId: string; perspectiveId: ThreatPerspectiveId }
   | {
       kind: 'finding';
       scanId: string;
       findingId: string;
       fromPerspective?: ThreatPerspectiveId;
+      fromView?: 'findings' | 'overview';
     }
   | { kind: 'not_found'; path: string; reason: string };
 
@@ -66,6 +68,10 @@ export function parseRoute(pathname: string, search = ''): SentinelRoute {
       return { kind: 'overview', scanId };
     }
 
+    if (segments.length === 3 && segments[2] === 'findings') {
+      return { kind: 'findings', scanId };
+    }
+
     if (segments.length === 4 && segments[2] === 'perspective') {
       const perspectiveId = segments[3];
       if (!isValidPerspectiveId(perspectiveId)) {
@@ -88,14 +94,19 @@ export function parseRoute(pathname: string, search = ''): SentinelRoute {
         };
       }
       let fromPerspective: ThreatPerspectiveId | undefined;
+      let fromView: 'findings' | 'overview' | undefined;
       if (search) {
         const params = new URLSearchParams(search);
         const rawFrom = params.get('from') || undefined;
-        if (isValidPerspectiveId(rawFrom)) {
+        if (rawFrom === 'findings' || rawFrom === 'overview') {
+          fromView = rawFrom;
+        } else if (isValidPerspectiveId(rawFrom)) {
           fromPerspective = rawFrom;
         }
       }
-      return { kind: 'finding', scanId, findingId, fromPerspective };
+      return fromView
+        ? { kind: 'finding', scanId, findingId, fromPerspective, fromView }
+        : { kind: 'finding', scanId, findingId, fromPerspective };
     }
   }
 
@@ -118,6 +129,10 @@ export function buildOverviewUrl(scanId: string): string {
   return `/scan/${encodeURIComponent(scanId)}/overview`;
 }
 
+export function buildFindingsUrl(scanId: string): string {
+  return `/scan/${encodeURIComponent(scanId)}/findings`;
+}
+
 export function buildClassificationUrl(scanId: string, perspectiveId: ThreatPerspectiveId): string {
   return `/scan/${encodeURIComponent(scanId)}/perspective/${encodeURIComponent(perspectiveId)}`;
 }
@@ -125,11 +140,14 @@ export function buildClassificationUrl(scanId: string, perspectiveId: ThreatPers
 export function buildFindingUrl(
   scanId: string,
   findingId: string,
-  fromPerspective?: ThreatPerspectiveId | null,
+  from?: ThreatPerspectiveId | 'findings' | 'overview' | null,
 ): string {
   const base = `/scan/${encodeURIComponent(scanId)}/finding/${encodeURIComponent(findingId)}`;
-  if (fromPerspective && isValidPerspectiveId(fromPerspective)) {
-    return `${base}?from=${encodeURIComponent(fromPerspective)}`;
+  if (from === 'findings' || from === 'overview') {
+    return `${base}?from=${from}`;
+  }
+  if (from && isValidPerspectiveId(from)) {
+    return `${base}?from=${encodeURIComponent(from)}`;
   }
   return base;
 }

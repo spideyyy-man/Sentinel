@@ -1,0 +1,71 @@
+{
+  "phase": "12",
+  "executedAt": "2026-11-29T13:48:04.667Z",
+  "summary": {
+    "screensAudited": 5,
+    "passed": 5,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "screenLabel": "home",
+      "screenAttr": "home",
+      "hasSkipLink": true,
+      "skipHiddenWhenUnfocused": true,
+      "hasMainLandmark": true,
+      "hasHeaderLandmark": true,
+      "h1Count": 1,
+      "h1Text": "You build.\nWe find what could break.",
+      "unlabeledIconButtonCount": 0,
+      "passed": true
+    },
+    {
+      "screenLabel": "overview",
+      "screenAttr": "overview",
+      "hasSkipLink": true,
+      "skipHiddenWhenUnfocused": true,
+      "hasMainLandmark": true,
+      "hasHeaderLandmark": true,
+      "h1Count": 1,
+      "h1Text": "6 unique vulnerabilities · 8 files analyzed",
+      "unlabeledIconButtonCount": 0,
+      "passed": true
+    },
+    {
+      "screenLabel": "findings",
+      "screenAttr": "findings",
+      "hasSkipLink": true,
+      "skipHiddenWhenUnfocused": true,
+      "hasMainLandmark": true,
+      "hasHeaderLandmark": true,
+      "h1Count": 1,
+      "h1Text": "Finding Registry",
+      "unlabeledIconButtonCount": 0,
+      "passed": true
+    },
+    {
+      "screenLabel": "finding",
+      "screenAttr": "finding",
+      "hasSkipLink": true,
+      "skipHiddenWhenUnfocused": true,
+      "hasMainLandmark": true,
+      "hasHeaderLandmark": true,
+      "h1Count": 1,
+      "h1Text": "SQL Injection: Untrusted Input Flows into Database .query()",
+      "unlabeledIconButtonCount": 0,
+      "passed": true
+    },
+    {
+      "screenLabel": "classification",
+      "screenAttr": "classification",
+      "hasSkipLink": true,
+      "skipHiddenWhenUnfocused": true,
+      "hasMainLandmark": true,
+      "hasHeaderLandmark": true,
+      "h1Count": 1,
+      "h1Text": "Hacker Threats",
+      "unlabeledIconButtonCount": 0,
+      "passed": true
+    }
+  ]
+}

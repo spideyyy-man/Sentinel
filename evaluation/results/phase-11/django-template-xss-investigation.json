@@ -1,0 +1,165 @@
+{
+  "generatedAt": "2026-11-28T10:26:58.049Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "targetCaseId": "PYHO2-11-DJANGO-TMPL-EVENT-HANDLER-VULN",
+  "phase10Outcome": "FN (missed because regex-based attribute scanner failed when single-quoted JS string sat inside double-quoted HTML event-handler attribute)",
+  "rootCause": "In Phase 10, `pythonTemplateAnalyzer.ts` matched event-handler attributes with a simplified regex that broke on nested quote pairs (e.g. `onclick=\"selectItem('{{ item }}')\"`), leaving the interpolation classified as a regular autoescaped HTML attribute instead of an active JS event-handler context.",
+  "generalizedFix": "Implemented a stateful quote-tracking HTML open-tag attribute scanner (`parseOpenTagAttributeContext`) paired with JS string-literal boundary tracking (`isEndInsideJsStringLiteral`) in `server/engine/python/pythonTemplateAnalyzer.ts`. Supports double-quoted, single-quoted, and unquoted event-handler attributes, recognizes `|escapejs` strictly inside quoted JS string literals, detects `.js.j2`/`.js.jinja`/`.js.jinja2` script templates, and parses `dict.update(...)` template context propagation.",
+  "phase11Pyho2Case11Outcome": {
+    "classification": "TP",
+    "matchedFindings": [
+      {
+        "id": "SNT-0001",
+        "ruleId": "PY-TEMPLATE-XSS",
+        "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)",
+        "severity": "High",
+        "confidence": "High",
+        "verificationStatus": "Confirmed",
+        "file": "shop/templates/shop/item.html",
+        "line": 1,
+        "cweId": "CWE-79",
+        "hasConfigContext": false
+      }
+    ]
+  },
+  "pythonHeldoutV2Reclassification": {
+    "previousStatus": "blind_heldout",
+    "currentStatus": "exposed_validation",
+    "frozenSha256": "16e8c8454e1f6509c9f772d8b69a46e1c74e8e2b6c1275bfffbe9c03281fae99",
+    "sha256Intact": true,
+    "phase10Metrics": {
+      "tp": 15,
+      "fp": 0,
+      "tn": 16,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.9375,
+      "f1": 0.9677
+    },
+    "phase11Metrics": {
+      "tp": 16,
+      "fp": 0,
+      "tn": 16,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (16/16)",
+      "recallDisplay": "100.0% (16/16)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (16/16)",
+      "fprDisplay": "0.0% (0/16)",
+      "fnrDisplay": "0.0% (0/16)"
+    }
+  },
+  "generalizedRegressionPairs": [
+    {
+      "id": "REG-P11-DJANGO-EVENT-SINGLE-QUOTE-VULN",
+      "expectedVulnerable": true,
+      "detectedCount": 1,
+      "passed": true,
+      "findings": [
+        {
+          "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)",
+          "severity": "High",
+          "confidence": "High",
+          "file": "shop/templates/shop/item.html",
+          "line": 1,
+          "templateMetadata": {
+            "engine": "Django Templates",
+            "templateFile": "shop/templates/shop/item.html",
+            "templateLine": 1,
+            "context": "javascript",
+            "autoescapeState": "enabled",
+            "autoescapeEvidence": "DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).",
+            "inheritanceChain": [
+              "shop/templates/shop/item.html"
+            ],
+            "sourceFile": "shop/views.py",
+            "sourceLine": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "REG-P11-DJANGO-EVENT-DOUBLE-QUOTE-VULN",
+      "expectedVulnerable": true,
+      "detectedCount": 1,
+      "passed": true,
+      "findings": [
+        {
+          "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)",
+          "severity": "High",
+          "confidence": "High",
+          "file": "shop/templates/shop/item.html",
+          "line": 1,
+          "templateMetadata": {
+            "engine": "Django Templates",
+            "templateFile": "shop/templates/shop/item.html",
+            "templateLine": 1,
+            "context": "javascript",
+            "autoescapeState": "enabled",
+            "autoescapeEvidence": "DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).",
+            "inheritanceChain": [
+              "shop/templates/shop/item.html"
+            ],
+            "sourceFile": "shop/views.py",
+            "sourceLine": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "REG-P11-DJANGO-EVENT-UNQUOTED-VULN",
+      "expectedVulnerable": true,
+      "detectedCount": 1,
+      "passed": true,
+      "findings": [
+        {
+          "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onmouseover`)",
+          "severity": "High",
+          "confidence": "High",
+          "file": "shop/templates/shop/item.html",
+          "line": 1,
+          "templateMetadata": {
+            "engine": "Django Templates",
+            "templateFile": "shop/templates/shop/item.html",
+            "templateLine": 1,
+            "context": "javascript",
+            "autoescapeState": "enabled",
+            "autoescapeEvidence": "DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).",
+            "inheritanceChain": [
+              "shop/templates/shop/item.html"
+            ],
+            "sourceFile": "shop/views.py",
+            "sourceLine": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "REG-P11-DJANGO-EVENT-ESCAPEJS-SAFE",
+      "expectedVulnerable": false,
+      "detectedCount": 0,
+      "passed": true,
+      "findings": []
+    },
+    {
+      "id": "REG-P11-DJANGO-DATA-ATTR-SAFE",
+      "expectedVulnerable": false,
+      "detectedCount": 0,
+      "passed": true,
+      "findings": []
+    }
+  ]
+}

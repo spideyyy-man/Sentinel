@@ -1,0 +1,650 @@
+{
+  "datasetId": "js-ts-heldout-v1",
+  "version": "1.0.0",
+  "kind": "heldout",
+  "exposureStatus": "blind_heldout",
+  "classificationNote": "Genuinely unseen 30-case multi-file blind held-out JS/TS corpus authored independently for Phase 11 generalisation validation and frozen with SHA-256 BEFORE single-shot evaluation. Never used for rule tuning.",
+  "frozen": true,
+  "purpose": "Independent blind generalisation corpus for Phase 11 JS/TS analysis (30 multi-file realistic Express/React/Node applications: 15 vulnerable + 15 clean controls across contextual config, CORS, cookies, trust proxy, middleware order, SQLi, CMDi, XSS, path traversal, SSRF, redirect, IDOR, and NoSQLi).",
+  "groundTruthVersion": "gt-js-ts-heldout-v1.0",
+  "createdAt": "2026-11-27T10:00:00.000Z",
+  "totalCases": 30,
+  "supportedCases": 30,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "8843b9b8df1b0d80443f4300a168c9b2abea701748be8d6d8136a5d78f35ceda",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-27",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial frozen 30-case blind Phase 11 JS/TS held-out corpus locked with SHA-256 prior to single-shot evaluation.",
+      "changedCaseIds": [
+        "JSHO1-01-EXPRESS-CORS-REFLECT-VULN",
+        "JSHO1-02-EXPRESS-CORS-SUBSTRING-VULN",
+        "JSHO1-03-EXPRESS-TRUST-PROXY-TRUE-VULN",
+        "JSHO1-04-EXPRESS-COOKIE-INSECURE-VULN",
+        "JSHO1-05-EXPRESS-SECRET-FALLBACK-VULN",
+        "JSHO1-06-EXPRESS-MIDDLEWARE-ORDER-VULN",
+        "JSHO1-07-EXPRESS-CORS-ALLOWLIST-CLEAN",
+        "JSHO1-08-EXPRESS-TRUST-PROXY-1-CLEAN",
+        "JSHO1-09-EXPRESS-COOKIE-HARDENED-CLEAN",
+        "JSHO1-10-EXPRESS-SECRET-ENV-CLEAN",
+        "JSHO1-11-EXPRESS-MIDDLEWARE-ORDER-CLEAN",
+        "JSHO1-12-EXPRESS-DEV-ONLY-CONFIG-CLEAN",
+        "JSHO1-13-SQLI-XFILE-VULN",
+        "JSHO1-14-CMDI-XFILE-VULN",
+        "JSHO1-15-DOM-XSS-VULN",
+        "JSHO1-16-REFLECTED-XSS-VULN",
+        "JSHO1-17-PATH-TRAVERSAL-VULN",
+        "JSHO1-18-SSRF-FETCH-VULN",
+        "JSHO1-19-OPEN-REDIRECT-VULN",
+        "JSHO1-20-IDOR-INVOICE-VULN",
+        "JSHO1-21-NOSQL-INJECTION-VULN",
+        "JSHO1-22-SQLI-PARAM-CLEAN",
+        "JSHO1-23-CMDI-EXECFILE-CLEAN",
+        "JSHO1-24-DOM-XSS-DOMPURIFY-CLEAN",
+        "JSHO1-25-JSON-RESPONSE-CLEAN",
+        "JSHO1-26-PATH-CONFINED-CLEAN",
+        "JSHO1-27-SSRF-ALLOWLIST-CLEAN",
+        "JSHO1-28-REDIRECT-ALLOWLIST-CLEAN",
+        "JSHO1-29-IDOR-OWNER-CLEAN",
+        "JSHO1-30-NOSQL-TYPED-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "JSHO1-01-EXPRESS-CORS-REFLECT-VULN",
+      "title": "Express API reflects arbitrary Origin with credentials enabled",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-reflect",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/app.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS",
+        "CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "origin: true",
+      "fileCount": 2,
+      "contentSha256": "9686fc2f955c526907bd836c041fe538ace6b2933101f8ccc387395c874ebaee"
+    },
+    {
+      "id": "JSHO1-02-EXPRESS-CORS-SUBSTRING-VULN",
+      "title": "Express CORS origin validator uses bypassable includes() substring check",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-substring",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/middleware/cors.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "origin.includes",
+      "fileCount": 2,
+      "contentSha256": "803818297613cba9b3f1fc3d7531c6137c2aa0d2cd532fe6b435d3f02a5e7a6c"
+    },
+    {
+      "id": "JSHO1-03-EXPRESS-TRUST-PROXY-TRUE-VULN",
+      "title": "Express app sets trust proxy to boolean true",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-trust-proxy",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/server.ts",
+      "expectedRuleIds": [
+        "CFG-CTX-PROXY"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.set('trust proxy', true)",
+      "fileCount": 2,
+      "contentSha256": "6a03508b798bbf15a8d61c7418818d15e0689f9b6ee277b2cc776613e118ea4f"
+    },
+    {
+      "id": "JSHO1-04-EXPRESS-COOKIE-INSECURE-VULN",
+      "title": "Express session sets httpOnly: false and secure: false",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cookie-insecure",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/auth/session.js",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "INSECURE-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "httpOnly: false",
+      "fileCount": 2,
+      "contentSha256": "c1ce529cbdce1eca1e85a769af9b1d9f2fa7ba5607ceb8f42356b3687dead9a2"
+    },
+    {
+      "id": "JSHO1-05-EXPRESS-SECRET-FALLBACK-VULN",
+      "title": "Express production config uses hardcoded session secret fallback",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "express-secret-fallback",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/config/prod.ts",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "SESSION_SECRET",
+      "fileCount": 2,
+      "contentSha256": "4667d3dc68c1b9919e6086363911d20cb8ff3daaed8a088bc8a664536d64fdf7"
+    },
+    {
+      "id": "JSHO1-06-EXPRESS-MIDDLEWARE-ORDER-VULN",
+      "title": "Express mounts API routes before helmet() security headers middleware",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-middleware-order",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/index.js",
+      "expectedRuleIds": [
+        "CFG-CTX-MIDDLEWARE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.use(helmet())",
+      "fileCount": 2,
+      "contentSha256": "8076486c84e6b29f30ed8363f44fff005047b71e1a392cb4855498bad1346785"
+    },
+    {
+      "id": "JSHO1-07-EXPRESS-CORS-ALLOWLIST-CLEAN",
+      "title": "Express API enforces strict CORS origin allowlist with helmet",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-allowlist-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/app.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "https://portal.example.com",
+      "fileCount": 2,
+      "contentSha256": "5728afbb715df665a2739c3b1864fff5108e573c3e3afca39143c1208d1b949c"
+    },
+    {
+      "id": "JSHO1-08-EXPRESS-TRUST-PROXY-1-CLEAN",
+      "title": "Express app sets trust proxy to explicit single hop (1)",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-trust-proxy-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/server.ts",
+      "expectedRuleIds": [
+        "CFG-CTX-PROXY"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.set('trust proxy', 1)",
+      "fileCount": 2,
+      "contentSha256": "875bb2e34b29ceb20f70a7f1eb89f14cb3721cca3147e29ccbc4ab2583f1615c"
+    },
+    {
+      "id": "JSHO1-09-EXPRESS-COOKIE-HARDENED-CLEAN",
+      "title": "Express session hardens cookie flags with HttpOnly, Secure, SameSite=lax",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cookie-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/auth/session.js",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "httpOnly: true",
+      "fileCount": 2,
+      "contentSha256": "5fd167274688e7d30333ac5c077c64c70bcfa63ba429c5df2f87c5b47cd67acf"
+    },
+    {
+      "id": "JSHO1-10-EXPRESS-SECRET-ENV-CLEAN",
+      "title": "Express production config requires secret from environment without fallback",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "express-secret-env-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/config/prod.ts",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "process.env.SESSION_SECRET",
+      "fileCount": 3,
+      "contentSha256": "a50701d39fffe343e185cdd4f40956c6b04d81b86cb24ee1b2a30479104af406"
+    },
+    {
+      "id": "JSHO1-11-EXPRESS-MIDDLEWARE-ORDER-CLEAN",
+      "title": "Express registers helmet() before all route handlers",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-middleware-order-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/index.js",
+      "expectedRuleIds": [
+        "CFG-CTX-MIDDLEWARE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.use(helmet())",
+      "fileCount": 2,
+      "contentSha256": "9cbe06400fdafca5e012bd1755d3cb97459a765ebc2b52382f2f588a6f5df6c4"
+    },
+    {
+      "id": "JSHO1-12-EXPRESS-DEV-ONLY-CONFIG-CLEAN",
+      "title": "Express dev-only config paired with hardened prod config",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-dev-prod-split-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/config/prod.js",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "process.env.API_SECRET",
+      "fileCount": 3,
+      "contentSha256": "a66fca1e71448e9a24f4f38dc23399600778c9be82c7473c1383e2fe71547a5a"
+    },
+    {
+      "id": "JSHO1-13-SQLI-XFILE-VULN",
+      "title": "Express route passes untrusted search term across service into template SQL query",
+      "category": "SQL Injection",
+      "subcategory": "express-sqli-xfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/repo/catalogRepo.js",
+      "expectedRuleIds": [
+        "SQLI-TEMPLATE-LITERAL",
+        "TAINT-SQLI"
+      ],
+      "expectedVulnFamilies": [
+        "sqli"
+      ],
+      "expectedEvidence": "db.query(",
+      "fileCount": 2,
+      "contentSha256": "23b85507b4f03ac7a634086b20c894372f8118e49c6429355b5867f7bb52848e"
+    },
+    {
+      "id": "JSHO1-14-CMDI-XFILE-VULN",
+      "title": "Express controller passes req.body.filename to child_process.exec in helper",
+      "category": "Command Injection",
+      "subcategory": "express-cmdi-xfile",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/services/pdfService.js",
+      "expectedRuleIds": [
+        "CMDI-EXEC",
+        "TAINT-CMDI"
+      ],
+      "expectedVulnFamilies": [
+        "cmdi"
+      ],
+      "expectedEvidence": "exec(",
+      "fileCount": 2,
+      "contentSha256": "a996703886ace6ec8c3177fe5908abe216a92df3fb693729c311e8b26d91b698"
+    },
+    {
+      "id": "JSHO1-15-DOM-XSS-VULN",
+      "title": "React component renders untrusted bio HTML via dangerouslySetInnerHTML",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "react-dangerous-html",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/components/BioBanner.tsx",
+      "expectedRuleIds": [
+        "XSS-DANGEROUSLY-SET-HTML",
+        "TAINT-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "dangerouslySetInnerHTML",
+      "fileCount": 1,
+      "contentSha256": "580c3644c031da05ace1d99c003ad4a6461dc0898ec186602d44ff0a36978032"
+    },
+    {
+      "id": "JSHO1-16-REFLECTED-XSS-VULN",
+      "title": "Express route reflects req.query.msg directly into HTML res.send",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "express-reflected-xss",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/notice.js",
+      "expectedRuleIds": [
+        "XSS-REFLECTED",
+        "TAINT-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "res.send(",
+      "fileCount": 1,
+      "contentSha256": "6093959ced8d29b676493e531831f9596a1f700ab1bf4e94128edc389fc18d2b"
+    },
+    {
+      "id": "JSHO1-17-PATH-TRAVERSAL-VULN",
+      "title": "Express download handler reads file path from req.query without confinement",
+      "category": "Path Traversal",
+      "subcategory": "express-path-traversal",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/downloads.js",
+      "expectedRuleIds": [
+        "PATH-TRAVERSAL",
+        "TAINT-PATH"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "fs.readFileSync",
+      "fileCount": 1,
+      "contentSha256": "8fea453aa27a4d6d2c918c6e480bac84432eabe9948aaaa7535ad60ea8619ac9"
+    },
+    {
+      "id": "JSHO1-18-SSRF-FETCH-VULN",
+      "title": "Express route fetches user-supplied URL via fetch()",
+      "category": "Server-Side Request Forgery (SSRF)",
+      "subcategory": "express-ssrf-fetch",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/proxy.js",
+      "expectedRuleIds": [
+        "SSRF-FETCH",
+        "TAINT-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "fetch(",
+      "fileCount": 1,
+      "contentSha256": "9dc995a4c3b055f9440e0725d6347cc8d37312d92ea3053cd74ce9ffe4c46fb9"
+    },
+    {
+      "id": "JSHO1-19-OPEN-REDIRECT-VULN",
+      "title": "Express callback redirects directly to req.query.returnTo",
+      "category": "Open Redirect",
+      "subcategory": "express-open-redirect",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/callback.js",
+      "expectedRuleIds": [
+        "OPEN-REDIRECT",
+        "TAINT-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "res.redirect(",
+      "fileCount": 1,
+      "contentSha256": "56c60b1afc9159584e5695e991e0fed59cfd2cb9f17b7eca262ec70b045ad295"
+    },
+    {
+      "id": "JSHO1-20-IDOR-INVOICE-VULN",
+      "title": "Express route returns invoice by params.id without ownership check",
+      "category": "Broken Access Control & IDOR",
+      "subcategory": "express-idor",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/invoices.js",
+      "expectedRuleIds": [
+        "IDOR-MISSING-OWNERSHIP",
+        "AUTH-IDOR"
+      ],
+      "expectedVulnFamilies": [
+        "idor",
+        "auth"
+      ],
+      "expectedEvidence": "findById",
+      "fileCount": 2,
+      "contentSha256": "c1fffc386da4800dabad594a926ad452ca6b7dbf31a02cf77c503ffd51a1f62e"
+    },
+    {
+      "id": "JSHO1-21-NOSQL-INJECTION-VULN",
+      "title": "Express login passes raw req.body object directly into MongoDB findOne",
+      "category": "NoSQL Injection",
+      "subcategory": "express-nosql",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/login.js",
+      "expectedRuleIds": [
+        "NOSQL-INJECTION",
+        "TAINT-NOSQL"
+      ],
+      "expectedVulnFamilies": [
+        "nosqli",
+        "sqli"
+      ],
+      "expectedEvidence": "findOne",
+      "fileCount": 1,
+      "contentSha256": "4c1ec760a93fa3ef993f6e20206d4f118e34f1d92877aa73afa18a02a79e7a6b"
+    },
+    {
+      "id": "JSHO1-22-SQLI-PARAM-CLEAN",
+      "title": "Express catalog repo uses parameterized SQL placeholders",
+      "category": "SQL Injection",
+      "subcategory": "express-sqli-param-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/repo/catalogRepo.js",
+      "expectedRuleIds": [
+        "SQLI-TEMPLATE-LITERAL"
+      ],
+      "expectedVulnFamilies": [
+        "sqli"
+      ],
+      "expectedEvidence": "db.query(",
+      "fileCount": 2,
+      "contentSha256": "8845891555cabfee8e08ac325843819654d2cf83c9032df534d718aa17131e7e"
+    },
+    {
+      "id": "JSHO1-23-CMDI-EXECFILE-CLEAN",
+      "title": "Express PDF service uses execFile with validated filename and no shell",
+      "category": "Command Injection",
+      "subcategory": "express-cmdi-execfile-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/services/pdfService.js",
+      "expectedRuleIds": [
+        "CMDI-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "cmdi"
+      ],
+      "expectedEvidence": "execFile",
+      "fileCount": 2,
+      "contentSha256": "0dec05ce4808183b4ad4ac3eccf21d6c52e7c7933dc8030acb507ec4fea4f4af"
+    },
+    {
+      "id": "JSHO1-24-DOM-XSS-DOMPURIFY-CLEAN",
+      "title": "React component sanitizes bio HTML with DOMPurify before rendering",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "react-dompurify-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/components/BioBanner.tsx",
+      "expectedRuleIds": [
+        "XSS-DANGEROUSLY-SET-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "DOMPurify.sanitize",
+      "fileCount": 1,
+      "contentSha256": "c05c82b42d65d2c503c33d5edc2fe4b071194218dda218cc2f28efd3d9cea483"
+    },
+    {
+      "id": "JSHO1-25-JSON-RESPONSE-CLEAN",
+      "title": "Express route returns JSON response instead of raw HTML interpolation",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "express-json-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/notice.js",
+      "expectedRuleIds": [
+        "XSS-REFLECTED"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "res.json",
+      "fileCount": 1,
+      "contentSha256": "0e64589fc381a5152b23990092296caa7d92d3776942575fd40c0d9d4e7c72e7"
+    },
+    {
+      "id": "JSHO1-26-PATH-CONFINED-CLEAN",
+      "title": "Express download route enforces path.resolve confinement inside BASE_DIR",
+      "category": "Path Traversal",
+      "subcategory": "express-path-confined-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/downloads.js",
+      "expectedRuleIds": [
+        "PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "startsWith",
+      "fileCount": 1,
+      "contentSha256": "9fec600215cf6f1e5c1f3bc04ec6588fc62a6c6ab9f7f6785bd4ade61f354934"
+    },
+    {
+      "id": "JSHO1-27-SSRF-ALLOWLIST-CLEAN",
+      "title": "Express proxy selects URL from static allowlist map",
+      "category": "Server-Side Request Forgery (SSRF)",
+      "subcategory": "express-ssrf-allowlist-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/proxy.js",
+      "expectedRuleIds": [
+        "SSRF-FETCH"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "ALLOWED_ENDPOINTS",
+      "fileCount": 1,
+      "contentSha256": "3424b2eac99a8ce61e56b763c1f327c0069e24b316ab1dfa71fc10ee0f848175"
+    },
+    {
+      "id": "JSHO1-28-REDIRECT-ALLOWLIST-CLEAN",
+      "title": "Express callback redirects only to allowlisted relative route",
+      "category": "Open Redirect",
+      "subcategory": "express-redirect-allowlist-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/callback.js",
+      "expectedRuleIds": [
+        "OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "ALLOWED_PATHS",
+      "fileCount": 1,
+      "contentSha256": "3e9ab3057ce47351cf2d759ed35ac5cb4b5c5b241228c576b1a73adbf400306c"
+    },
+    {
+      "id": "JSHO1-29-IDOR-OWNER-CLEAN",
+      "title": "Express invoice endpoint enforces ownerId === req.user.id",
+      "category": "Broken Access Control & IDOR",
+      "subcategory": "express-idor-owner-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/invoices.js",
+      "expectedRuleIds": [
+        "IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor",
+        "auth"
+      ],
+      "expectedEvidence": "ownerId",
+      "fileCount": 2,
+      "contentSha256": "788297687bd3ed233abd217a10c7769b3f94c352dea3396775296c02b2c3f525"
+    },
+    {
+      "id": "JSHO1-30-NOSQL-TYPED-CLEAN",
+      "title": "Express login coerces fields to strict strings before MongoDB query",
+      "category": "NoSQL Injection",
+      "subcategory": "express-nosql-typed-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/login.js",
+      "expectedRuleIds": [
+        "NOSQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "nosqli"
+      ],
+      "expectedEvidence": "typeof",
+      "fileCount": 1,
+      "contentSha256": "5f9f8f5c2996df268cd32431192a67dfe8463d417fd389aaafb2e07ad2a8ae11"
+    }
+  ],
+  "frozenBeforeEvaluation": true,
+  "evaluationRule": "Single-shot blind held-out evaluation; NEVER tune detection rules on this dataset after running."
+}

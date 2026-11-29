@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-11-26T18:51:30.672Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "4.19.0-gvisor",
+    "nodeVersion": "v22.23.5",
+    "localToolSearchDirs": [
+      "/app/applet/evaluation/tools/bin"
+    ]
+  },
+  "policyStatement": "Per Phase 7 safety rules, Sentinel never silently downloads unverified third-party binaries or alters global system configuration. Adapters probe local evaluation/tools/bin (or SENTINEL_EVAL_TOOLS_DIR) and system PATH.",
+  "toolsAvailability": [
+    {
+      "id": "semgrep",
+      "name": "Semgrep",
+      "purpose": "Static code security rules (JS/TS/Python/Java/Go/PHP)",
+      "available": false,
+      "installHint": "pip install semgrep (or run via WSL2 on Windows)",
+      "windowsNotes": "Semgrep recommends WSL2 on Windows for full rule-engine support; or place wrapper in evaluation/tools/bin."
+    },
+    {
+      "id": "gitleaks",
+      "name": "Gitleaks",
+      "purpose": "High-signal secret & credential detection across files",
+      "available": false,
+      "installHint": "winget install Gitleaks.Gitleaks  (or place official binary in evaluation/tools/bin/)",
+      "windowsNotes": "Native Windows single binary available via winget or GitHub Releases."
+    },
+    {
+      "id": "osv-scanner",
+      "name": "OSV-Scanner",
+      "purpose": "Open-source dependency vulnerability scanning via OSV database",
+      "available": false,
+      "installHint": "go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or GitHub Releases .exe in evaluation/tools/bin/)",
+      "windowsNotes": "Native Windows binary available on GitHub Releases."
+    },
+    {
+      "id": "trivy",
+      "name": "Trivy",
+      "purpose": "Dependency, IaC, Dockerfile, and secret vulnerability scanning",
+      "available": false,
+      "installHint": "winget install AquaSecurity.Trivy  (or scoop install trivy)",
+      "windowsNotes": "Native Windows binary available via winget/scoop or evaluation/tools/bin/."
+    },
+    {
+      "id": "codeql",
+      "name": "CodeQL CLI",
+      "purpose": "Advanced inter-procedural dataflow & semantic static analysis",
+      "available": false,
+      "installHint": "Download CodeQL bundle from https://github.com/github/codeql-action/releases",
+      "windowsNotes": "Native Windows zip bundle available; add codeql/ to PATH or SENTINEL_EVAL_TOOLS_DIR."
+    },
+    {
+      "id": "owasp-zap",
+      "name": "OWASP ZAP",
+      "purpose": "Controlled dynamic web application security testing (approved benchmarks only)",
+      "available": false,
+      "installHint": "winget install OWASP.ZAP  (or isolated container)",
+      "windowsNotes": "Only permitted against explicitly approved local benchmark containers with strict network/host isolation."
+    }
+  ],
+  "availableCount": 0,
+  "unavailableCount": 6,
+  "dynamicIsolation": {
+    "executed": false,
+    "reason": "Dynamic analysis skipped: no disposable container runtime (Docker) is installed in this environment. Per safety policy, untrusted or benchmark apps are never executed directly on the host OS."
+  },
+  "crossToolComparisonsExecuted": 0,
+  "comparisons": [],
+  "reproducibleLocalInstallInstructions": {
+    "windowsNative": [
+      "winget install Gitleaks.Gitleaks",
+      "winget install AquaSecurity.Trivy",
+      "go install github.com/google/osv-scanner/cmd/osv-scanner@latest  (or copy osv-scanner.exe to evaluation/tools/bin/)",
+      "Semgrep on Windows: install inside WSL2 (`pip install semgrep`) and invoke via WSL2 evaluation profile."
+    ],
+    "projectLocalDir": "Alternatively place official signed release binaries into `evaluation/tools/bin/` or set `SENTINEL_EVAL_TOOLS_DIR` without modifying global PATH."
+  }
+}

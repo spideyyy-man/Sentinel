@@ -1,0 +1,888 @@
+{
+  "generatedAt": "2026-11-28T10:26:59.240Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "datasetId": "security-config-synthetic-v1",
+  "datasetManifestSha256": "927dee93d8a59883f26d48ac5df7f79eab851bd840d99254c50171c70cc2bab7",
+  "policy": "Python and JavaScript/TypeScript configuration metrics are reported strictly separately alongside category breakdowns.",
+  "pythonMetrics": {
+    "totalCases": 19,
+    "overall": {
+      "tp": 9,
+      "fp": 0,
+      "tn": 10,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (9/9)",
+      "recallDisplay": "100.0% (9/9)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (10/10)",
+      "fprDisplay": "0.0% (0/10)",
+      "fnrDisplay": "0.0% (0/9)"
+    },
+    "byCategory": {
+      "Security Misconfiguration": {
+        "tp": 3,
+        "fp": 0,
+        "tn": 4,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (3/3)",
+        "recallDisplay": "100.0% (3/3)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (4/4)",
+        "fprDisplay": "0.0% (0/4)",
+        "fnrDisplay": "0.0% (0/3)"
+      },
+      "Hardcoded Secrets & Credentials": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (1/1)",
+        "recallDisplay": "100.0% (1/1)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (1/1)",
+        "fprDisplay": "0.0% (0/1)",
+        "fnrDisplay": "0.0% (0/1)"
+      },
+      "Cross-Site Request Forgery (CSRF)": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (1/1)",
+        "recallDisplay": "100.0% (1/1)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (1/1)",
+        "fprDisplay": "0.0% (0/1)",
+        "fnrDisplay": "0.0% (0/1)"
+      },
+      "Cross-Site Scripting (XSS)": {
+        "tp": 3,
+        "fp": 0,
+        "tn": 3,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (3/3)",
+        "recallDisplay": "100.0% (3/3)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (3/3)",
+        "fprDisplay": "0.0% (0/3)",
+        "fnrDisplay": "0.0% (0/3)"
+      },
+      "Open Redirect": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (1/1)",
+        "recallDisplay": "100.0% (1/1)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (1/1)",
+        "fprDisplay": "0.0% (0/1)",
+        "fnrDisplay": "0.0% (0/1)"
+      }
+    },
+    "avgMsPerCase": 51.5,
+    "cases": [
+      {
+        "id": "CFG-PY-01-BASE-PROD-DEBUG-INHERITED-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 61,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-DEBUG",
+            "title": "Production Config Inherits Unsafe DEBUG from settings/base.py",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "settings/prod.py",
+            "line": 1,
+            "cweId": "CWE-489",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "PY-INSECURE-CONFIG",
+            "title": "Hardcoded DEBUG = True in Python Application Settings",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "settings/base.py",
+            "line": 2,
+            "cweId": "CWE-489",
+            "hasConfigContext": true
+          }
+        ]
+      },
+      {
+        "id": "CFG-PY-02-BASE-PROD-DEBUG-OVERRIDDEN-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 51,
+        "findings": []
+      },
+      {
+        "id": "CFG-PY-03-DEV-ONLY-DEBUG-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 62,
+        "findings": []
+      },
+      {
+        "id": "CFG-PY-04-SECRET-HARDCODED-FALLBACK-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 48,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-SECRET",
+            "title": "Django SECRET_KEY Falls Back to Hardcoded Value (pro***[REDACTED:37ch])",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "config/prod.py",
+            "line": 3,
+            "cweId": "CWE-798",
+            "hasConfigContext": true
+          }
+        ]
+      },
+      {
+        "id": "CFG-PY-05-SECRET-ENV-REQUIRED-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 52,
+        "findings": []
+      },
+      {
+        "id": "CFG-PY-06-FASTAPI-CORS-WILDCARD-CREDS-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 50,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-INSECURE-CONFIG",
+            "title": "FastAPI CORSMiddleware Configured with Wildcard Origin and Credentials",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "app/main.py",
+            "line": 5,
+            "cweId": "CWE-942",
+            "hasConfigContext": true
+          }
+        ]
+      },
+      {
+        "id": "CFG-PY-07-FASTAPI-CORS-ALLOWLIST-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 50,
+        "findings": []
+      },
+      {
+        "id": "CFG-PY-08-DJANGO-COOKIE-INSECURE-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 47,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-INSECURE-CONFIG",
+            "title": "Insecure Cookie Security Flag: SESSION_COOKIE_SECURE = False",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "project/settings_prod.py",
+            "line": 5,
+            "cweId": "CWE-614",
+            "hasConfigContext": false
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "PY-INSECURE-CONFIG",
+            "title": "Insecure Cookie Security Flag: SESSION_COOKIE_HTTPONLY = False",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "project/settings_prod.py",
+            "line": 6,
+            "cweId": "CWE-614",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-PY-09-DJANGO-COOKIE-HARDENED-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 50,
+        "findings": []
+      },
+      {
+        "id": "CFG-PY-10-DJANGO-CSRF-MISSING-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 48,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-CSRF",
+            "title": "Django MIDDLEWARE Enables Sessions Without CsrfViewMiddleware",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "portal/settings/prod.py",
+            "line": 5,
+            "cweId": "CWE-352",
+            "hasConfigContext": true
+          }
+        ]
+      },
+      {
+        "id": "CFG-PY-11-DJANGO-CSRF-PRESENT-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 51,
+        "findings": []
+      },
+      {
+        "id": "REG-P11-01-DJANGO-EVENT-HANDLER-QUOTED-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 50,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-TEMPLATE-XSS",
+            "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "templates/product.html",
+            "line": 2,
+            "cweId": "CWE-79",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "REG-P11-02-DJANGO-EVENT-HANDLER-ESCAPEJS-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 48,
+        "findings": []
+      },
+      {
+        "id": "REG-P11-03-DJANGO-EVENT-HANDLER-UNQUOTED-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 61,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-TEMPLATE-XSS",
+            "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onfocus`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "templates/tabs.html",
+            "line": 2,
+            "cweId": "CWE-79",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "REG-P11-04-DJANGO-DATA-ATTR-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 50,
+        "findings": []
+      },
+      {
+        "id": "REG-P11-05-FLASK-REDIRECT-NETLOC-ONLY-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 48,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-OPEN-REDIRECT",
+            "title": "Partial Redirect Validation (netloc-only check) via redirect()",
+            "severity": "Low",
+            "confidence": "Medium",
+            "verificationStatus": "Needs Review",
+            "file": "auth/routes.py",
+            "line": 11,
+            "cweId": "CWE-601",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "REG-P11-06-FLASK-REDIRECT-FULL-GUARD-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 52,
+        "findings": []
+      },
+      {
+        "id": "REG-P11-07-DJANGO-EVENT-HANDLER-NESTED-DOUBLE-QUOTE-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 45,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "PY-TEMPLATE-XSS",
+            "title": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onerror`)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "templates/avatar.html",
+            "line": 2,
+            "cweId": "CWE-79",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "REG-P11-08-JINJA-EVENT-HANDLER-TOJSON-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 55,
+        "findings": []
+      }
+    ]
+  },
+  "javascriptTypescriptMetrics": {
+    "totalCases": 10,
+    "overall": {
+      "tp": 6,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (6/6)",
+      "recallDisplay": "100.0% (6/6)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (4/4)",
+      "fprDisplay": "0.0% (0/4)",
+      "fnrDisplay": "0.0% (0/6)"
+    },
+    "byCategory": {
+      "Security Misconfiguration": {
+        "tp": 5,
+        "fp": 0,
+        "tn": 3,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (5/5)",
+        "recallDisplay": "100.0% (5/5)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (3/3)",
+        "fprDisplay": "0.0% (0/3)",
+        "fnrDisplay": "0.0% (0/5)"
+      },
+      "Hardcoded Secrets & Credentials": {
+        "tp": 1,
+        "fp": 0,
+        "tn": 1,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (1/1)",
+        "recallDisplay": "100.0% (1/1)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (1/1)",
+        "fprDisplay": "0.0% (0/1)",
+        "fnrDisplay": "0.0% (0/1)"
+      }
+    },
+    "avgMsPerCase": 3.7,
+    "cases": [
+      {
+        "id": "CFG-JS-01-EXPRESS-CORS-REFLECT-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 6,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-CORS",
+            "title": "Permissive Express CORS Reflects Arbitrary Origin (origin: true + credentials: true)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/server.js",
+            "line": 4,
+            "cweId": "CWE-942",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "BE-CORS-WILDCARD-CREDS",
+            "title": "Overly Permissive CORS Reflects Arbitrary Origin With Credentials",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/server.js",
+            "line": 4,
+            "cweId": "CWE-942",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0003",
+            "ruleId": "BE-SEC-HEADERS-MISSING",
+            "title": "Missing Express Security Header Middleware (Helmet / CSP / Frame Protection)",
+            "severity": "Medium",
+            "confidence": "Medium",
+            "verificationStatus": "Needs Review",
+            "file": "src/server.js",
+            "line": 3,
+            "cweId": "CWE-693",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0004",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-02-EXPRESS-CORS-ALLOWLIST-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 5,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-03-EXPRESS-CORS-ENDSWITH-BYPASS-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 4,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-CORS",
+            "title": "Bypassable Substring CORS Origin Validation Combined with Credentials",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/corsConfig.js",
+            "line": 2,
+            "cweId": "CWE-942",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-04-EXPRESS-TRUST-PROXY-TRUE-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 3,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-PROXY",
+            "title": "Overly Broad Express Proxy Trust (app.set('trust proxy', true))",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/app.js",
+            "line": 6,
+            "cweId": "CWE-348",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-05-EXPRESS-TRUST-PROXY-HOP-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 4,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-06-EXPRESS-SESSION-COOKIE-INSECURE-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 5,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-COOKIE",
+            "title": "Insecure express-session Cookie Configuration (httpOnly: false, secure: false, sameSite: 'none' with secure: false)",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/session.js",
+            "line": 6,
+            "cweId": "CWE-614",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-07-EXPRESS-SESSION-COOKIE-HARDENED-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 3,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-08-EXPRESS-SECRET-FALLBACK-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 3,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-SECRET",
+            "title": "Unsafe Hardcoded Fallback for JWT_SECRET (pro***[REDACTED:36ch])",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "src/config/prod.js",
+            "line": 3,
+            "cweId": "CWE-798",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-09-EXPRESS-SECRET-ENV-CLEAN",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "durationMs": 2,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      },
+      {
+        "id": "CFG-JS-10-EXPRESS-MIDDLEWARE-ORDER-VULN",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "durationMs": 2,
+        "findings": [
+          {
+            "id": "SNT-0001",
+            "ruleId": "CFG-CTX-MIDDLEWARE",
+            "title": "Security Middleware `helmet()` Registered After Route Handler (GET /api/items)",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Strong Evidence",
+            "file": "src/app.js",
+            "line": 6,
+            "cweId": "CWE-693",
+            "hasConfigContext": true
+          },
+          {
+            "id": "SNT-0002",
+            "ruleId": "SC-MISSING-LOCKFILE",
+            "title": "No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)",
+            "severity": "Low",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "file": "package.json",
+            "line": 1,
+            "cweId": "CWE-353",
+            "hasConfigContext": false
+          }
+        ]
+      }
+    ]
+  },
+  "developmentCorpusTotals": {
+    "totalCases": 29,
+    "overall": {
+      "tp": 15,
+      "fp": 0,
+      "tn": 14,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (15/15)",
+      "recallDisplay": "100.0% (15/15)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (14/14)",
+      "fprDisplay": "0.0% (0/14)",
+      "fnrDisplay": "0.0% (0/15)"
+    },
+    "note": "Development corpus summary only; see pythonMetrics and javascriptTypescriptMetrics for ecosystem-specific performance."
+  },
+  "stressAndResilienceChecks": {
+    "largeConfigTree31Files": {
+      "crashed": false,
+      "durationMs": 68,
+      "findingsCount": 0,
+      "configCoverage": {
+        "configFilesDiscovered": 31,
+        "configFilesAnalyzed": 31,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown",
+          "production"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 0,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.14,
+          "resolutionMs": 0.84,
+          "totalConfigMs": 0.99
+        }
+      }
+    },
+    "circularConfigImports": {
+      "crashed": false,
+      "cycleDetectedGracefully": true,
+      "findingsCount": 0,
+      "configCoverage": {
+        "configFilesDiscovered": 3,
+        "configFilesAnalyzed": 3,
+        "configFilesFailed": 0,
+        "environmentsDetected": [
+          "unknown"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 0,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 0,
+        "circularConfigImportsDetected": 3,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.04,
+          "resolutionMs": 0.17,
+          "totalConfigMs": 0.22
+        }
+      }
+    },
+    "malformedAndDynamicConfigs": {
+      "crashed": false,
+      "findingsCount": 0,
+      "configCoverage": {
+        "configFilesDiscovered": 2,
+        "configFilesAnalyzed": 1,
+        "configFilesFailed": 1,
+        "environmentsDetected": [
+          "unknown"
+        ],
+        "relationshipsTraced": 0,
+        "crossFileOverridesResolved": 0,
+        "middlewareStacksAnalyzed": 0,
+        "headersEvaluated": {
+          "Content-Security-Policy": "absent_in_app_code",
+          "Strict-Transport-Security": "absent_in_app_code",
+          "X-Content-Type-Options": "absent_in_app_code",
+          "X-Frame-Options": "absent_in_app_code",
+          "Referrer-Policy": "absent_in_app_code"
+        },
+        "unresolvedConfigValues": 1,
+        "circularConfigImportsDetected": 0,
+        "budgetExhaustionReasons": [],
+        "timingsMs": {
+          "discoveryMs": 0.06,
+          "resolutionMs": 0.16,
+          "totalConfigMs": 0.22
+        }
+      }
+    }
+  }
+}

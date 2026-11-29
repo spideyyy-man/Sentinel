@@ -1,0 +1,560 @@
+{
+  "generatedAt": "2026-11-28T10:27:01.372Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "datasetId": "remediation-regression-v1",
+  "totalCases": 12,
+  "matchedExpectedStatus": 12,
+  "passRate": 1,
+  "avgVerificationRescanMs": 142.5,
+  "statusDistribution": {
+    "Verified Fixed": 7,
+    "Finding Still Present": 1,
+    "Partially Fixed": 1,
+    "New Security Issue Introduced": 1,
+    "Verification Incomplete": 1,
+    "Unable to Verify": 1
+  },
+  "allSixStatusesExercised": true,
+  "cases": [
+    {
+      "id": "REM-01-PY-DEBUG-VERIFIED-FIXED",
+      "title": "Python Django DEBUG=True -> DEBUG=False auto-patch Verified Fixed",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Hardcoded DEBUG = True in Python Application Settings",
+      "targetFile": "settings/prod.py",
+      "targetLine": 2,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 2,
+      "verifyDurationMs": 59,
+      "diffLinesCount": 9,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (2/2 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Hardcoded DEBUG = True in Python Application Settings\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Hardcoded DEBUG = True in Python Application Settings\" is resolved in settings/prod.py, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-02-PY-COOKIE-VERIFIED-FIXED",
+      "title": "Python Flask SESSION_COOKIE_HTTPONLY=False -> True auto-patch Verified Fixed",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Insecure Cookie Security Flag: SESSION_COOKIE_HTTPONLY = False",
+      "targetFile": "config/prod.py",
+      "targetLine": 5,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 48,
+      "diffLinesCount": 10,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Insecure Cookie Security Flag: SESSION_COOKIE_HTTPONLY = False\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Insecure Cookie Security Flag: SESSION_COOKIE_HTTPONLY = False\" is resolved in config/prod.py, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-03-PY-XXE-VERIFIED-FIXED",
+      "title": "Python lxml resolve_entities=True -> False auto-patch Verified Fixed",
+      "ecosystem": "python",
+      "category": "XML External Entity (XXE)",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-XXE",
+      "targetTitle": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+      "targetFile": "services/xml_import.py",
+      "targetLine": 10,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 53,
+      "diffLinesCount": 11,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()\" is resolved in services/xml_import.py, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-04-PY-EVENT-HANDLER-XSS-VERIFIED-FIXED",
+      "title": "Django template event-handler XSS -> |escapejs auto-patch Verified Fixed",
+      "ecosystem": "python",
+      "category": "Cross-Site Scripting (XSS)",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-TEMPLATE-XSS",
+      "targetTitle": "Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)",
+      "targetFile": "templates/item.html",
+      "targetLine": 2,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 54,
+      "diffLinesCount": 8,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Django Templates Cross-Site Scripting (XSS) in Inline Event Handler (`onclick`)\" is resolved in templates/item.html, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-05-JS-TRUST-PROXY-VERIFIED-FIXED",
+      "title": "Express trust proxy true -> 1 auto-patch Verified Fixed",
+      "ecosystem": "javascript_typescript",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "CFG-CTX-PROXY",
+      "targetTitle": "Overly Broad Express Proxy Trust (app.set('trust proxy', true))",
+      "targetFile": "src/app.js",
+      "targetLine": 6,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 635,
+      "diffLinesCount": 11,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Overly Broad Express Proxy Trust (app.set('trust proxy', true))\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Overly Broad Express Proxy Trust (app.set('trust proxy', true))\" is resolved in src/app.js, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-06-JS-CORS-VERIFIED-FIXED",
+      "title": "Express CORS wildcard + credentials -> env allowlist auto-patch Verified Fixed",
+      "ecosystem": "javascript_typescript",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "BE-CORS-WILDCARD-CREDS",
+      "targetTitle": "Overly Permissive CORS Policy With Wildcard Origin and Credentials",
+      "targetFile": "src/server.js",
+      "targetLine": 7,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 309,
+      "diffLinesCount": 11,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Overly Permissive CORS Policy With Wildcard Origin and Credentials\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Overly Permissive CORS Policy With Wildcard Origin and Credentials\" is resolved in src/server.js, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-07-JS-COOKIE-VERIFIED-FIXED",
+      "title": "Express cookie httpOnly: false -> true auto-patch Verified Fixed",
+      "ecosystem": "javascript_typescript",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "CFG-CTX-COOKIE",
+      "targetTitle": "Insecure express-session Cookie Configuration (httpOnly: false)",
+      "targetFile": "src/session.js",
+      "targetLine": 6,
+      "expectedStatus": "Verified Fixed",
+      "actualStatus": "Verified Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 352,
+      "diffLinesCount": 11,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Insecure express-session Cookie Configuration (httpOnly: false)\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Confirmed via full production rescan: \"Insecure express-session Cookie Configuration (httpOnly: false)\" is resolved in src/session.js, all patched files parsed cleanly, analysis coverage remained intact, and zero new security findings were introduced."
+    },
+    {
+      "id": "REM-08-FINDING-STILL-PRESENT",
+      "title": "Ineffective comment-only patch keeps target finding present",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Hardcoded DEBUG = True in Python Application Settings",
+      "targetFile": "settings/prod.py",
+      "targetLine": 2,
+      "expectedStatus": "Finding Still Present",
+      "actualStatus": "Finding Still Present",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 53,
+      "diffLinesCount": 9,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": false,
+          "detail": "Target finding \"Hardcoded DEBUG = True in Python Application Settings\" is still detected in settings/prod.py after rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Post-patch rescan still detected \"Hardcoded DEBUG = True in Python Application Settings\" in settings/prod.py."
+    },
+    {
+      "id": "REM-09-PARTIALLY-FIXED",
+      "title": "Patch resolves target cookie flag while sibling insecure cookie flag remains in same file",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Insecure Cookie Security Flag: SESSION_COOKIE_SECURE = False",
+      "targetFile": "settings/prod.py",
+      "targetLine": 5,
+      "expectedStatus": "Partially Fixed",
+      "actualStatus": "Partially Fixed",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 49,
+      "diffLinesCount": 10,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": false,
+          "detail": "Target finding \"Insecure Cookie Security Flag: SESSION_COOKIE_SECURE = False\" is still detected in settings/prod.py after rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Reduced related findings in settings/prod.py from 2 to 1, but the target finding is still detected."
+    },
+    {
+      "id": "REM-10-NEW-SECURITY-ISSUE-INTRODUCED",
+      "title": "Patch disables DEBUG but introduces hardcoded SECRET_KEY fallback in same file",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Hardcoded DEBUG = True in Python Application Settings",
+      "targetFile": "settings/prod.py",
+      "targetLine": 2,
+      "expectedStatus": "New Security Issue Introduced",
+      "actualStatus": "New Security Issue Introduced",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 48,
+      "diffLinesCount": 9,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": true,
+          "detail": "All 1 patched file(s) parsed cleanly with zero new parser failures."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": true,
+          "detail": "Analysis coverage preserved (1/1 files parsed cleanly)."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": true,
+          "detail": "Target finding \"Hardcoded DEBUG = True in Python Application Settings\" was present before patching and is resolved in the post-patch rescan."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": false,
+          "detail": "1 new security finding(s) introduced: Django SECRET_KEY Falls Back to Hardcoded Value (har***[REDACTED:38ch])."
+        }
+      ],
+      "newFindingsCount": 1,
+      "rationale": "Rescan detected 1 newly introduced security finding(s) in patched file(s): Django SECRET_KEY Falls Back to Hardcoded Value (har***[REDACTED:38ch]) (settings/prod.py:3)."
+    },
+    {
+      "id": "REM-11-VERIFICATION-INCOMPLETE-SYNTAX-ERROR",
+      "title": "Anti-cheat guard rejects syntax-breaking patch as Verification Incomplete",
+      "ecosystem": "python",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "PY-INSECURE-CONFIG",
+      "targetTitle": "Hardcoded DEBUG = True in Python Application Settings",
+      "targetFile": "settings/prod.py",
+      "targetLine": 2,
+      "expectedStatus": "Verification Incomplete",
+      "actualStatus": "Verification Incomplete",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 49,
+      "diffLinesCount": 9,
+      "regressionChecks": [
+        {
+          "name": "Patched File Syntax & Parser Integrity Guard",
+          "kind": "parser_guard",
+          "passed": false,
+          "detail": "Parser failure detected after patching: settings/prod.py:2: SyntaxError: invalid syntax. Perhaps you forgot a comma?."
+        },
+        {
+          "name": "Static Analysis Coverage Preservation Guard",
+          "kind": "coverage_guard",
+          "passed": false,
+          "detail": "Parsed file coverage dropped (0 vs 1); refusing to accept fix as verified."
+        },
+        {
+          "name": "Positive Control — Target Finding Resolution",
+          "kind": "positive_control",
+          "passed": false,
+          "detail": "Target finding did not appear, but patched file failed parsing so resolution cannot be trusted."
+        },
+        {
+          "name": "Negative Control — No New Security Regressions",
+          "kind": "negative_control",
+          "passed": true,
+          "detail": "Zero new security findings introduced across 1 patched file(s)."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Patched file failed parsing (settings/prod.py:2: SyntaxError: invalid syntax. Perhaps you forgot a comma?). Sentinel refuses to mark a finding Verified Fixed when syntax errors or reduced analysis coverage prevent re-analysis."
+    },
+    {
+      "id": "REM-12-UNABLE-TO-VERIFY-UNAPPROVED",
+      "title": "Strict approval gate refuses verification when approved is false",
+      "ecosystem": "javascript_typescript",
+      "category": "Security Misconfiguration",
+      "targetFindingId": "SNT-0001",
+      "targetRuleId": "CFG-CTX-PROXY",
+      "targetTitle": "Overly Broad Express Proxy Trust (app.set('trust proxy', true))",
+      "targetFile": "src/app.js",
+      "targetLine": 6,
+      "expectedStatus": "Unable to Verify",
+      "actualStatus": "Unable to Verify",
+      "passed": true,
+      "hasAutoPatch": true,
+      "planDurationMs": 1,
+      "verifyDurationMs": 1,
+      "diffLinesCount": 10,
+      "regressionChecks": [
+        {
+          "name": "User Approval Gate",
+          "kind": "coverage_guard",
+          "passed": false,
+          "detail": "Remediation patch was not explicitly approved by the user; no files were modified or rescanned."
+        }
+      ],
+      "newFindingsCount": 0,
+      "rationale": "Explicit user approval (`approved: true`) is required before applying any patch to the verification copy."
+    }
+  ]
+}

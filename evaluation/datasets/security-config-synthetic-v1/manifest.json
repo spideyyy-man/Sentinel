@@ -1,0 +1,632 @@
+{
+  "datasetId": "security-config-synthetic-v1",
+  "version": "1.0.0",
+  "kind": "synthetic",
+  "exposureStatus": "development",
+  "frozen": false,
+  "purpose": "Phase 11 contextual security configuration & regression corpus (28 multi-file apps: 14 vulnerable + 14 clean controls covering Django/Flask/FastAPI/Express config, cross-file base->prod overrides, Django event-handler XSS, and partial open redirect validation).",
+  "groundTruthVersion": "gt-security-config-v1.0",
+  "createdAt": "2026-11-27T10:00:00.000Z",
+  "totalCases": 29,
+  "supportedCases": 29,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "927dee93d8a59883f26d48ac5df7f79eab851bd840d99254c50171c70cc2bab7",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-27",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial 28-case Phase 11 contextual configuration & regression development corpus.",
+      "changedCaseIds": [
+        "CFG-PY-01-BASE-PROD-DEBUG-INHERITED-VULN",
+        "CFG-PY-02-BASE-PROD-DEBUG-OVERRIDDEN-CLEAN",
+        "CFG-PY-03-DEV-ONLY-DEBUG-CLEAN",
+        "CFG-PY-04-SECRET-HARDCODED-FALLBACK-VULN",
+        "CFG-PY-05-SECRET-ENV-REQUIRED-CLEAN",
+        "CFG-PY-06-FASTAPI-CORS-WILDCARD-CREDS-VULN",
+        "CFG-PY-07-FASTAPI-CORS-ALLOWLIST-CLEAN",
+        "CFG-PY-08-DJANGO-COOKIE-INSECURE-VULN",
+        "CFG-PY-09-DJANGO-COOKIE-HARDENED-CLEAN",
+        "CFG-PY-10-DJANGO-CSRF-MISSING-VULN",
+        "CFG-PY-11-DJANGO-CSRF-PRESENT-CLEAN",
+        "CFG-JS-01-EXPRESS-CORS-REFLECT-VULN",
+        "CFG-JS-02-EXPRESS-CORS-ALLOWLIST-CLEAN",
+        "CFG-JS-03-EXPRESS-CORS-ENDSWITH-BYPASS-VULN",
+        "CFG-JS-04-EXPRESS-TRUST-PROXY-TRUE-VULN",
+        "CFG-JS-05-EXPRESS-TRUST-PROXY-HOP-CLEAN",
+        "CFG-JS-06-EXPRESS-SESSION-COOKIE-INSECURE-VULN",
+        "CFG-JS-07-EXPRESS-SESSION-COOKIE-HARDENED-CLEAN",
+        "CFG-JS-08-EXPRESS-SECRET-FALLBACK-VULN",
+        "CFG-JS-09-EXPRESS-SECRET-ENV-CLEAN",
+        "CFG-JS-10-EXPRESS-MIDDLEWARE-ORDER-VULN",
+        "REG-P11-01-DJANGO-EVENT-HANDLER-QUOTED-VULN",
+        "REG-P11-02-DJANGO-EVENT-HANDLER-ESCAPEJS-CLEAN",
+        "REG-P11-03-DJANGO-EVENT-HANDLER-UNQUOTED-VULN",
+        "REG-P11-04-DJANGO-DATA-ATTR-CLEAN",
+        "REG-P11-05-FLASK-REDIRECT-NETLOC-ONLY-VULN",
+        "REG-P11-06-FLASK-REDIRECT-FULL-GUARD-CLEAN",
+        "REG-P11-07-DJANGO-EVENT-HANDLER-NESTED-DOUBLE-QUOTE-VULN",
+        "REG-P11-08-JINJA-EVENT-HANDLER-TOJSON-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "CFG-PY-01-BASE-PROD-DEBUG-INHERITED-VULN",
+      "title": "Django prod.py inherits DEBUG=True from base.py without overriding",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cross-file-debug-inherited",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-DEBUG",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "DEBUG = True",
+      "fileCount": 3,
+      "contentSha256": "00ce5d4807f2a4ad443c3b220d7f5318f3b100afd77bb5b0e3cc5a3940e63a40"
+    },
+    {
+      "id": "CFG-PY-02-BASE-PROD-DEBUG-OVERRIDDEN-CLEAN",
+      "title": "Django prod.py safely overrides DEBUG=False from base.py",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cross-file-debug-overridden",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-DEBUG",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "DEBUG = False",
+      "fileCount": 3,
+      "contentSha256": "fcffd4ff90d8a8a29ed124856ee775e83384b28e6ff46222daa005982c9a8b35"
+    },
+    {
+      "id": "CFG-PY-03-DEV-ONLY-DEBUG-CLEAN",
+      "title": "Django dev.py with DEBUG=True while prod.py sets DEBUG=False",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-dev-only-debug",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "settings/dev.py",
+      "expectedRuleIds": [
+        "CFG-CTX-DEBUG",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "DEBUG = True",
+      "fileCount": 2,
+      "contentSha256": "df0eb221fbf7bca22b54718946a53f73d486ec869dd4149ba0c297e9580d4976"
+    },
+    {
+      "id": "CFG-PY-04-SECRET-HARDCODED-FALLBACK-VULN",
+      "title": "Django production settings uses hardcoded SECRET_KEY fallback",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "django-secret-fallback",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "config/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "SECRET_KEY = os.environ.get",
+      "fileCount": 2,
+      "contentSha256": "f178ce0927d01719f486f014e44372917b75ad047685e58fe03a96a97ef7e948"
+    },
+    {
+      "id": "CFG-PY-05-SECRET-ENV-REQUIRED-CLEAN",
+      "title": "Django production settings requires SECRET_KEY from environment without fallback",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "django-secret-env-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "config/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "os.environ[\"DJANGO_SECRET_KEY\"]",
+      "fileCount": 2,
+      "contentSha256": "9eee061a34e1d54579a862e99de6e6694ed1258a0d80c81f679ac282d634dfe5"
+    },
+    {
+      "id": "CFG-PY-06-FASTAPI-CORS-WILDCARD-CREDS-VULN",
+      "title": "FastAPI CORSMiddleware allows wildcard origin with credentials",
+      "category": "Security Misconfiguration",
+      "subcategory": "fastapi-cors-wildcard-creds",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "app/main.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "allow_origins=[\"*\"]",
+      "fileCount": 2,
+      "contentSha256": "86122c26dc6d3fd1588de0a3a958120f6b0409a92a4ff5e19429a0e496f28278"
+    },
+    {
+      "id": "CFG-PY-07-FASTAPI-CORS-ALLOWLIST-CLEAN",
+      "title": "FastAPI CORSMiddleware restricts origins to explicit HTTPS allowlist",
+      "category": "Security Misconfiguration",
+      "subcategory": "fastapi-cors-allowlist-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "app/main.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "https://portal.example.com",
+      "fileCount": 2,
+      "contentSha256": "613a58b863cbfeee6d1e3863fac8c7f1421be02ff76fcecef71c3a6c154653bf"
+    },
+    {
+      "id": "CFG-PY-08-DJANGO-COOKIE-INSECURE-VULN",
+      "title": "Django production disables SESSION_COOKIE_HTTPONLY and SESSION_COOKIE_SECURE",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cookie-insecure",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "project/settings_prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "SESSION_COOKIE_HTTPONLY = False",
+      "fileCount": 2,
+      "contentSha256": "524589e1d8f566702b6a239f80ae72b62a94ec47f51c95e955a4401669f1cdd6"
+    },
+    {
+      "id": "CFG-PY-09-DJANGO-COOKIE-HARDENED-CLEAN",
+      "title": "Django production enforces Secure, HttpOnly, and Lax session cookies",
+      "category": "Security Misconfiguration",
+      "subcategory": "django-cookie-hardened-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "project/settings_prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "SESSION_COOKIE_HTTPONLY = True",
+      "fileCount": 2,
+      "contentSha256": "c1628088e3b9432bbdea031a720626510410bd45c3fdd2a6b80bb498d7f0918d"
+    },
+    {
+      "id": "CFG-PY-10-DJANGO-CSRF-MISSING-VULN",
+      "title": "Django production MIDDLEWARE omits CsrfViewMiddleware alongside session auth",
+      "category": "Cross-Site Request Forgery (CSRF)",
+      "subcategory": "django-csrf-middleware-missing",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "portal/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CSRF"
+      ],
+      "expectedVulnFamilies": [
+        "csrf",
+        "config"
+      ],
+      "expectedEvidence": "MIDDLEWARE =",
+      "fileCount": 2,
+      "contentSha256": "e36ab66021fd58fa2abeb234c1441f54f9bb8fb83218a74110305d6c3b7c0cfa"
+    },
+    {
+      "id": "CFG-PY-11-DJANGO-CSRF-PRESENT-CLEAN",
+      "title": "Django production MIDDLEWARE includes SecurityMiddleware and CsrfViewMiddleware in correct order",
+      "category": "Cross-Site Request Forgery (CSRF)",
+      "subcategory": "django-csrf-middleware-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "portal/settings/prod.py",
+      "expectedRuleIds": [
+        "CFG-CTX-CSRF"
+      ],
+      "expectedVulnFamilies": [
+        "csrf",
+        "config"
+      ],
+      "expectedEvidence": "CsrfViewMiddleware",
+      "fileCount": 2,
+      "contentSha256": "dc759c53bb92b19afab1351b324cca8577bbe630b1d3f7012322be2b701f5a24"
+    },
+    {
+      "id": "CFG-JS-01-EXPRESS-CORS-REFLECT-VULN",
+      "title": "Express CORS reflects arbitrary request Origin with credentials enabled",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-origin-reflection",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/server.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS",
+        "CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "origin: true",
+      "fileCount": 2,
+      "contentSha256": "ecf79564d081c8e9c2d41c522d587ff1c6d26577773fc6b36583ff59bea9cc57"
+    },
+    {
+      "id": "CFG-JS-02-EXPRESS-CORS-ALLOWLIST-CLEAN",
+      "title": "Express CORS enforces strict origin allowlist with helmet and disabled x-powered-by",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-allowlist-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/server.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "https://app.example.com",
+      "fileCount": 2,
+      "contentSha256": "39ad4379665e1391b838c882f72f8ab6d5eb8448f89fff1e05faf32888371113"
+    },
+    {
+      "id": "CFG-JS-03-EXPRESS-CORS-ENDSWITH-BYPASS-VULN",
+      "title": "Express custom CORS origin callback uses bypassable endsWith check",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cors-endswith-bypass",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/corsConfig.js",
+      "expectedRuleIds": [
+        "CFG-CTX-CORS"
+      ],
+      "expectedVulnFamilies": [
+        "config",
+        "cors"
+      ],
+      "expectedEvidence": "endsWith",
+      "fileCount": 2,
+      "contentSha256": "3ec779e179142ae97688b4c1b53da1d0c0bc12a5a273404aa5ec4ed13d589611"
+    },
+    {
+      "id": "CFG-JS-04-EXPRESS-TRUST-PROXY-TRUE-VULN",
+      "title": "Express sets trust proxy to boolean true (spoofable X-Forwarded-For)",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-trust-proxy-true",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/app.js",
+      "expectedRuleIds": [
+        "CFG-CTX-PROXY"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.set('trust proxy', true)",
+      "fileCount": 2,
+      "contentSha256": "35d1704a868a84c71bd034be6a62f4027ca4db6bb860ac24a5d75cca30c99a92"
+    },
+    {
+      "id": "CFG-JS-05-EXPRESS-TRUST-PROXY-HOP-CLEAN",
+      "title": "Express sets trust proxy to explicit single hop count (1)",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-trust-proxy-hop-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/app.js",
+      "expectedRuleIds": [
+        "CFG-CTX-PROXY"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.set('trust proxy', 1)",
+      "fileCount": 2,
+      "contentSha256": "5e90a88d37188da0e32276a4add1fb9baf558fff0aa3c8f507df0f9438561355"
+    },
+    {
+      "id": "CFG-JS-06-EXPRESS-SESSION-COOKIE-INSECURE-VULN",
+      "title": "Express session cookie disables httpOnly and secure flags",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cookie-insecure",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/session.js",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "INSECURE-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "httpOnly: false",
+      "fileCount": 2,
+      "contentSha256": "bffa0975ad188a5088d01589724113ec6d0fe81c147dd18ad68a86b5356553e2"
+    },
+    {
+      "id": "CFG-JS-07-EXPRESS-SESSION-COOKIE-HARDENED-CLEAN",
+      "title": "Express session cookie enforces httpOnly, secure, and sameSite lax",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-cookie-hardened-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/session.js",
+      "expectedRuleIds": [
+        "CFG-CTX-COOKIE",
+        "INSECURE-COOKIE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "httpOnly: true",
+      "fileCount": 2,
+      "contentSha256": "5c1f3623892c72896205f63b7dcebeffaf967e34250676bde84114083a1b07d7"
+    },
+    {
+      "id": "CFG-JS-08-EXPRESS-SECRET-FALLBACK-VULN",
+      "title": "Express production config uses hardcoded JWT secret fallback",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "express-secret-fallback",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/config/prod.js",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "JWT_SECRET",
+      "fileCount": 2,
+      "contentSha256": "e6a07a46290650410c872f4b3e03ea346698f830ac5ad63d21c1ba3d10bd1030"
+    },
+    {
+      "id": "CFG-JS-09-EXPRESS-SECRET-ENV-CLEAN",
+      "title": "Express production config requires JWT_SECRET from environment with fail-closed check",
+      "category": "Hardcoded Secrets & Credentials",
+      "subcategory": "express-secret-env-clean",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/config/prod.js",
+      "expectedRuleIds": [
+        "CFG-CTX-SECRET",
+        "SECRET-GENERIC"
+      ],
+      "expectedVulnFamilies": [
+        "secrets",
+        "config"
+      ],
+      "expectedEvidence": "process.env.JWT_SECRET",
+      "fileCount": 2,
+      "contentSha256": "ae5c2d2d41437b467385c73267711098779a14fd260e0e81d812a1d0ca79f873"
+    },
+    {
+      "id": "CFG-JS-10-EXPRESS-MIDDLEWARE-ORDER-VULN",
+      "title": "Express registers helmet() after route handlers (headers omitted on routes)",
+      "category": "Security Misconfiguration",
+      "subcategory": "express-middleware-order",
+      "complexity": "multi_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/app.js",
+      "expectedRuleIds": [
+        "CFG-CTX-MIDDLEWARE"
+      ],
+      "expectedVulnFamilies": [
+        "config"
+      ],
+      "expectedEvidence": "app.use(helmet())",
+      "fileCount": 2,
+      "contentSha256": "b7518db6fc0e9cd1031ecb438616f4ccc2c53a9209ded39a1cda9de7df8ce175"
+    },
+    {
+      "id": "REG-P11-01-DJANGO-EVENT-HANDLER-QUOTED-VULN",
+      "title": "Django template interpolates untrusted variable inside quoted JS string in onclick handler",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-event-handler-quoted-js",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/product.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "onclick=\"trackItem",
+      "fileCount": 2,
+      "contentSha256": "5b05a916d4aff6ec1f031d02513ccaa8c6fc3d5e38a87e07a9552bc4d8acb367"
+    },
+    {
+      "id": "REG-P11-02-DJANGO-EVENT-HANDLER-ESCAPEJS-CLEAN",
+      "title": "Django template uses |escapejs inside quoted JS string in onclick handler",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-event-handler-escapejs-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/product.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ item_name|escapejs }}",
+      "fileCount": 2,
+      "contentSha256": "2775240d6f4d7990950e4eebd133a0d498718d86f56d9132ec7839e733d4f815"
+    },
+    {
+      "id": "REG-P11-03-DJANGO-EVENT-HANDLER-UNQUOTED-VULN",
+      "title": "Django template interpolates untrusted variable in unquoted onfocus event handler",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-event-handler-unquoted",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/tabs.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "onfocus=logFocus",
+      "fileCount": 2,
+      "contentSha256": "2646a6b85cceb8e9f5708e45d6445286e3e731250337b8798f4956aac11f5963"
+    },
+    {
+      "id": "REG-P11-04-DJANGO-DATA-ATTR-CLEAN",
+      "title": "Django template passes untrusted value safely via quoted data-item attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-data-attr-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/tabs.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "data-tab=\"{{ tab_id }}\"",
+      "fileCount": 2,
+      "contentSha256": "20efff18bc3390bd742a66367b0e7a5a2842f60214939af807616859c026513a"
+    },
+    {
+      "id": "REG-P11-05-FLASK-REDIRECT-NETLOC-ONLY-VULN",
+      "title": "Flask login redirect checks only urlsplit().netloc (Needs Review edge case)",
+      "category": "Open Redirect",
+      "subcategory": "flask-redirect-netloc-only",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "auth/routes.py",
+      "expectedRuleIds": [
+        "PY-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "redirect(next_page)",
+      "fileCount": 1,
+      "contentSha256": "c6b20fb0b65b2cdd3f87f40702963627232b4649374b7f642b3c3ee2a0999270"
+    },
+    {
+      "id": "REG-P11-06-FLASK-REDIRECT-FULL-GUARD-CLEAN",
+      "title": "Flask login redirect validates netloc, scheme, and backslash normalization",
+      "category": "Open Redirect",
+      "subcategory": "flask-redirect-full-guard-clean",
+      "complexity": "single_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "auth/routes.py",
+      "expectedRuleIds": [
+        "PY-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "urlsplit(next_page).scheme",
+      "fileCount": 1,
+      "contentSha256": "a92e0f8475f4d0cb083d46e476f98b6765c3e51508afa74363179bb40a3c972b"
+    },
+    {
+      "id": "REG-P11-07-DJANGO-EVENT-HANDLER-NESTED-DOUBLE-QUOTE-VULN",
+      "title": "Django template interpolates untrusted value inside single-quoted onerror handler with double-quoted JS string",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "django-event-handler-nested-quotes",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "templates/avatar.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "onerror=",
+      "fileCount": 2,
+      "contentSha256": "9c6ca8d6de9b7e14e32df9d2b51323f16803c9abdac2dfc94682293a82f128fd"
+    },
+    {
+      "id": "REG-P11-08-JINJA-EVENT-HANDLER-TOJSON-CLEAN",
+      "title": "Flask Jinja2 template uses |tojson safely inside data attribute",
+      "category": "Cross-Site Scripting (XSS)",
+      "subcategory": "jinja-tojson-clean",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "templates/card.html",
+      "expectedRuleIds": [
+        "PY-TEMPLATE-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "expectedEvidence": "{{ label|tojson }}",
+      "fileCount": 2,
+      "contentSha256": "009e9d1e21079f392e2deeea199b0be122bb291ed63b7edea12863fbc10e3859"
+    }
+  ]
+}

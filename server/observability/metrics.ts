@@ -62,7 +62,7 @@ export class OperationalMetricsRegistry {
   }
 
   recordScanFinished(
-    status: 'completed' | 'partial' | 'failed' | 'interrupted',
+    status: 'completed' | 'partial' | 'failed' | 'interrupted' | 'cancelled',
     durationMs?: number,
     engines?: EngineExecutionRecord[],
     options?: { timedOut?: boolean },
@@ -71,7 +71,7 @@ export class OperationalMetricsRegistry {
     if (status === 'completed') this.scansCompleted += 1;
     else if (status === 'partial') this.scansPartial += 1;
     else if (status === 'failed') this.scansFailed += 1;
-    else if (status === 'interrupted') this.scansInterrupted += 1;
+    else if (status === 'interrupted' || status === 'cancelled') this.scansInterrupted += 1;
 
     if (options?.timedOut) {
       this.scansTimedOut += 1;

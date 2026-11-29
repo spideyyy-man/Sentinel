@@ -1,7 +1,7 @@
 export type LogLevel = 'info' | 'warn' | 'error';
 
 const SENSITIVE_KEY_PATTERN =
-  /secret|token|password|passwd|cookie|authorization|apikey|api_key|private_key|database_url|connectionstring|snippet|content|sourcecode|source_code|rawfile/i;
+  /secret|token|password|passwd|cookie|authorization|apikey|api_key|private_key|database_url|connectionstring|snippet|content|sourcecode|source_code|rawfile|x-sentinel-workspace/i;
 
 const INLINE_SECRET_PATTERNS: RegExp[] = [
   /AKIA[0-9A-Z]{16}/g,
@@ -10,6 +10,7 @@ const INLINE_SECRET_PATTERNS: RegExp[] = [
   /Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,
   /postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@/gi,
   /sentinel_ws=[A-Za-z0-9_%-]+/gi,
+  /x-sentinel-workspace[=:\s]+[A-Za-z0-9_%-]+/gi,
 ];
 
 export function redactLogString(value: string): string {

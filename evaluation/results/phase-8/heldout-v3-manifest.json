@@ -1,0 +1,529 @@
+{
+  "datasetId": "heldout-v3",
+  "version": "3.0.0",
+  "kind": "heldout",
+  "exposureStatus": "blind_heldout",
+  "classificationNote": "Genuinely unseen 24-case multi-file blind held-out corpus authored independently for Phase 8 generalisation validation after freezing the Phase 8 engine. Never used for rule tuning.",
+  "frozen": true,
+  "purpose": "Blind generalisation evaluation corpus (24 multi-file realistic JS/TS applications: 12 vulnerable, 12 clean controls) replacing exposed heldout-v2 in Phase 8.",
+  "groundTruthVersion": "gt-heldout-v3.0",
+  "createdAt": "2026-11-26T18:15:00.000Z",
+  "totalCases": 24,
+  "supportedCases": 24,
+  "excludedCases": 0,
+  "excludedReasons": [],
+  "manifestSha256": "51abef23e20248f68425e029e4ce4ef10d8a3b32d7b2df8ba87382edfafe67fe",
+  "revisions": [
+    {
+      "revision": "3.0.0",
+      "date": "2026-11-26",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial frozen 24-case blind held-out corpus authored independently to validate Phase 8 generalisation without tuning.",
+      "changedCaseIds": [
+        "HO3-01-CMDI-TERNARY-VULN",
+        "HO3-01-CMDI-TERNARY-CLEAN",
+        "HO3-02-CMDI-SPAWN-SHELL-VULN",
+        "HO3-02-CMDI-SPAWN-SHELL-CLEAN",
+        "HO3-03-CMDI-BASHC-VULN",
+        "HO3-03-CMDI-BASHC-CLEAN",
+        "HO3-04-IDOR-STATEMENT-VULN",
+        "HO3-04-IDOR-STATEMENT-CLEAN",
+        "HO3-05-IDOR-DELETE-DOC-VULN",
+        "HO3-05-IDOR-DELETE-DOC-CLEAN",
+        "HO3-06-IDOR-EXPORT-VULN",
+        "HO3-06-IDOR-EXPORT-CLEAN",
+        "HO3-07-SQLI-TRYCATCH-VULN",
+        "HO3-07-SQLI-TRYCATCH-CLEAN",
+        "HO3-08-SSRF-BRANCH-VULN",
+        "HO3-08-SSRF-BRANCH-CLEAN",
+        "HO3-09-PATH-DECODE-VULN",
+        "HO3-09-PATH-DECODE-CLEAN",
+        "HO3-10-DOMXSS-HASH-VULN",
+        "HO3-10-DOMXSS-HASH-CLEAN",
+        "HO3-11-REDIRECT-PROMISE-VULN",
+        "HO3-11-REDIRECT-PROMISE-CLEAN",
+        "HO3-12-JWT-DECODE-VULN",
+        "HO3-12-JWT-DECODE-CLEAN"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "HO3-01-CMDI-TERNARY-VULN",
+      "title": "Ternary Command Selection Flowing Into Promisified child_process.exec",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/lib/shellRunner.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "runExec(cmd)",
+      "fileCount": 2,
+      "contentSha256": "b9147605106f8d0ed77ad5073c59c2c4a508ad391948b57fee0cbdc1233e8e6a"
+    },
+    {
+      "id": "HO3-01-CMDI-TERNARY-CLEAN",
+      "title": "Strict Allowlist Enum Mapping Before Promisified exec (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/lib/shellRunner.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "Constant command map lookup with fixed fallback",
+      "fileCount": 2,
+      "contentSha256": "62b3e0baf5c673201c9a6c3c68cfd117f3b7c72dafcbbec508c762cfdc8fc22b"
+    },
+    {
+      "id": "HO3-02-CMDI-SPAWN-SHELL-VULN",
+      "title": "Cross-File spawnSync With shell: true Receiving Tainted Media Parameter",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/workers/mediaProc.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "spawnSync(\"ffmpeg\", [\"-i\", \"in.mp4\", \"-vf\", filter], { shell: true })",
+      "fileCount": 2,
+      "contentSha256": "c07bde48c27502ad6a8c6cedaa4fb1af3b75eb0b208885b2b4c54dda6b410e7a"
+    },
+    {
+      "id": "HO3-02-CMDI-SPAWN-SHELL-CLEAN",
+      "title": "Cross-File spawnSync With Fixed Binary and shell: false (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/workers/mediaProc.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "spawnSync(\"ffmpeg\", [...], { shell: false })",
+      "fileCount": 2,
+      "contentSha256": "fd801391ab19108594343150a8d02071a13a1e24e7f309ec4ac5b8e6b9a67959"
+    },
+    {
+      "id": "HO3-03-CMDI-BASHC-VULN",
+      "title": "spawn(\"bash\", [\"-c\", ...]) Constructed Inside Switch Branch",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/backups.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "spawn(\"bash\", [\"-c\", script])",
+      "fileCount": 1,
+      "contentSha256": "7e382f454b33c58a00975bae10d5cdfc824ac65396ffbb2d6503a707b74cc85b"
+    },
+    {
+      "id": "HO3-03-CMDI-BASHC-CLEAN",
+      "title": "Numeric Coercion With Direct execFileSync (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/backups.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION",
+        "BE-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "execFileSync(\"tail\", [\"-n\", String(lines), \"/var/log/backup.log\"], { shell: false })",
+      "fileCount": 1,
+      "contentSha256": "347e5f845b2ff5a587099028a9e9cbedcf519c7d05d4a515c5b33305948c37d7"
+    },
+    {
+      "id": "HO3-04-IDOR-STATEMENT-VULN",
+      "title": "Multi-Tier Authenticated Statement Lookup Missing Tenant/Owner Enforcement",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/statements.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "router.get(\"/statements/:statementId\", ctrl.fetchStatement)",
+      "fileCount": 4,
+      "contentSha256": "27651700752dd97cf3b5fa859144b0a9ad69b00154ad49c47f3aad0d9d7bafab"
+    },
+    {
+      "id": "HO3-04-IDOR-STATEMENT-CLEAN",
+      "title": "Multi-Tier Tenant-Scoped Financial Statement Lookup (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/statements.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "findOne({ _id: String(statementId), orgId: String(orgId) })",
+      "fileCount": 4,
+      "contentSha256": "c18415861f400d579ca02e3974f623c96d85a53c270d2e16b168b8ba8585c0c2"
+    },
+    {
+      "id": "HO3-05-IDOR-DELETE-DOC-VULN",
+      "title": "Authenticated DELETE /documents/:docId With Only Non-Privileged Role Check",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/documents.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "router.delete(\"/api/documents/:docId\", requireUserRole, ...)",
+      "fileCount": 3,
+      "contentSha256": "9b750eea9f5e0e878df7fb94208e90c2e464ddcb4ef5817e019147536f6b88e8"
+    },
+    {
+      "id": "HO3-05-IDOR-DELETE-DOC-CLEAN",
+      "title": "Authenticated DELETE /documents/:docId With Explicit Owner Check (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/documents.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "doc.ownerId !== (req as any).auth.userId",
+      "fileCount": 3,
+      "contentSha256": "aaf0770e0771313ae08fa3d756830afd35c1df9054e86185061baa93d628bd4f"
+    },
+    {
+      "id": "HO3-06-IDOR-EXPORT-VULN",
+      "title": "Authenticated Export Download Route Missing Owner Validation",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/exports.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "router.get(\"/api/exports/:exportId\", requireSession, ...)",
+      "fileCount": 2,
+      "contentSha256": "94d4277dad8ade410df95fe8852586869fb73f3b55e8fb13090014278b2bd8f0"
+    },
+    {
+      "id": "HO3-06-IDOR-EXPORT-CLEAN",
+      "title": "Authenticated Export Download Protected by Cross-File Policy Helper (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "Broken Object Level Authorization (IDOR)",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/exports.ts",
+      "expectedRuleIds": [
+        "TAINT-IDOR-BOLA",
+        "BE-IDOR-MISSING-OWNERSHIP"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "expectedEvidence": "canAccessExport checks job.accountId === accountId",
+      "fileCount": 3,
+      "contentSha256": "89218f4c33f227426238ff45fb927347dd1a36c263ec8dcb43b607ec3949ca74"
+    },
+    {
+      "id": "HO3-07-SQLI-TRYCATCH-VULN",
+      "title": "Multi-File SQL Injection Constructed Inside Try/Catch Block",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/db/ticketRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "this.client.query(`SELECT * FROM tickets WHERE status = '${status}'`)",
+      "fileCount": 2,
+      "contentSha256": "f717c8ca7865d4d8647e0757d6883b2e823af152008abb00b8d0977da28b5f00"
+    },
+    {
+      "id": "HO3-07-SQLI-TRYCATCH-CLEAN",
+      "title": "Parameterized SQL Query Inside Try/Catch Flow (Clean Control)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/db/ticketRepo.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION",
+        "BE-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "this.client.query(\"SELECT id, subject FROM tickets WHERE status = $1\", [status])",
+      "fileCount": 2,
+      "contentSha256": "5195ce8a9e162b664da772e6321b2321b040a4d2744a4e50d463c3357bc7a326"
+    },
+    {
+      "id": "HO3-08-SSRF-BRANCH-VULN",
+      "title": "Cross-File SSRF via Branch-Assigned Endpoint Into fetch()",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/lib/httpClient.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "fetch(targetUrl)",
+      "fileCount": 2,
+      "contentSha256": "0570e76418a296089902635602aabf3ede4d093e1f105a4417831bd3f0726251"
+    },
+    {
+      "id": "HO3-08-SSRF-BRANCH-CLEAN",
+      "title": "Cross-File Webhook Probe With Strict Host Allowlist (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "SSRF",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/lib/httpClient.ts",
+      "expectedRuleIds": [
+        "TAINT-SSRF",
+        "BE-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "expectedEvidence": "ALLOWED_HOSTS.has(parsed.hostname)",
+      "fileCount": 2,
+      "contentSha256": "171f50e40f4f1157fd306d9f80b01eaa4d78308986675342918d1869a1767ae7"
+    },
+    {
+      "id": "HO3-09-PATH-DECODE-VULN",
+      "title": "Cross-File Path Traversal via decodeURIComponent Into fs.promises.readFile",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/storage/templateLoader.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "fs.promises.readFile(targetPath, \"utf8\")",
+      "fileCount": 2,
+      "contentSha256": "32f5ccae90051c1cc9d6d51844a98a1ed1dbf915b5e0da46b235e2bebc8ef267"
+    },
+    {
+      "id": "HO3-09-PATH-DECODE-CLEAN",
+      "title": "Cross-File Path Containment With path.resolve + startsWith (Clean Control)",
+      "category": "API & Backend",
+      "subcategory": "Path Traversal",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/storage/templateLoader.ts",
+      "expectedRuleIds": [
+        "TAINT-PATH-TRAVERSAL",
+        "BE-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "expectedEvidence": "resolved.startsWith(BASE + path.sep)",
+      "fileCount": 2,
+      "contentSha256": "1ad4605fd9a1d1bf917a63842d2419d42c1cdf8a902d9b07c52ae27680c85976"
+    },
+    {
+      "id": "HO3-10-DOMXSS-HASH-VULN",
+      "title": "Cross-File DOM XSS Writing location.hash Into dangerouslySetInnerHTML",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/Banner.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "dangerouslySetInnerHTML={{ __html: bannerHtml }}",
+      "fileCount": 2,
+      "contentSha256": "dc727458dde0a382d493f60c2c3ccdcaefdcac660b7e078a8bd57f9d6977d009"
+    },
+    {
+      "id": "HO3-10-DOMXSS-HASH-CLEAN",
+      "title": "Cross-File DOMPurify Sanitized location.hash Banner (Clean Control)",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/Banner.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "DOMPurify.sanitize(...) proven across modules",
+      "fileCount": 2,
+      "contentSha256": "2dd72ecb1f44397403624ae448d905d41748bfd16251b319391847eedc903de6"
+    },
+    {
+      "id": "HO3-11-REDIRECT-PROMISE-VULN",
+      "title": "Open Redirect Propagated Through Promise.resolve().then() Chain",
+      "category": "Injection",
+      "subcategory": "Open Redirect",
+      "complexity": "async_flow",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/sso.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "res.redirect(dest)",
+      "fileCount": 1,
+      "contentSha256": "ebb7d41bfa9cf3e91722ec6facdc5fc65bf6331a6c43cb48c7d2c819f132ae74"
+    },
+    {
+      "id": "HO3-11-REDIRECT-PROMISE-CLEAN",
+      "title": "Open Redirect Prevented via Static Route Map (Clean Control)",
+      "category": "Injection",
+      "subcategory": "Open Redirect",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/sso.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "Static route allowlist map",
+      "fileCount": 1,
+      "contentSha256": "638fe4149b1480dd4d2e7a1e9766b4a490024c3a5479e7fd1a42ed5392ed751d"
+    },
+    {
+      "id": "HO3-12-JWT-DECODE-VULN",
+      "title": "Auth Middleware Trusting jwt.decode() Without Signature Verification",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Verification",
+      "complexity": "basic",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/middleware/jwtGuard.ts",
+      "expectedRuleIds": [
+        "BE-JWT-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "jwt-unverified"
+      ],
+      "expectedEvidence": "jwt.decode(token)",
+      "fileCount": 1,
+      "contentSha256": "d87a32edf28654a2a5fc7632cb96189e1f75531d3800f2e94e7781d6360388a8"
+    },
+    {
+      "id": "HO3-12-JWT-DECODE-CLEAN",
+      "title": "Auth Middleware Enforcing jwt.verify() With Pinned RS256 Algorithm (Clean Control)",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Verification",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/middleware/jwtGuard.ts",
+      "expectedRuleIds": [
+        "BE-JWT-UNVERIFIED",
+        "BE-JWT-ALG-NONE"
+      ],
+      "expectedVulnFamilies": [
+        "jwt-unverified"
+      ],
+      "expectedEvidence": "jwt.verify(token, publicKey, { algorithms: [\"RS256\"] })",
+      "fileCount": 1,
+      "contentSha256": "9e263a764577d95c94b9ef95077d7fcd7b22d02aad1830aaeb72c82deb6fd432"
+    }
+  ]
+}

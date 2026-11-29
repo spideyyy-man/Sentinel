@@ -1,5 +1,69 @@
 export type ScanMode = 'frontend' | 'backend' | 'fullstack';
 
+export type ScanSourceType = 'zip' | 'folder' | 'github' | 'fixture' | 'sample';
+
+export type LanguageSelectionMode = 'auto' | 'javascript_typescript' | 'python';
+
+export interface SampleProjectMetadata {
+  id: string;
+  name: string;
+  language: 'JavaScript / TypeScript' | 'Python';
+  languageId: 'javascript_typescript' | 'python';
+  framework: string;
+  projectType: 'vulnerable' | 'secure';
+  typeLabel: string;
+  fileCount: number;
+  totalBytes: number;
+  shortDescription: string;
+  demonstratesLabel: string;
+  recommendedMode: ScanMode;
+}
+
+export interface SampleProjectFilePreview {
+  path: string;
+  size: number;
+  language: string;
+  content: string;
+}
+
+export interface SampleProjectDetail {
+  sample: SampleProjectMetadata;
+  files: SampleProjectFilePreview[];
+}
+
+export interface LanguageSelectionSummary {
+  selectedMode: LanguageSelectionMode;
+  detectedLanguages: {
+    id: 'javascript_typescript' | 'python';
+    label: string;
+    sourceFiles: number;
+    manifestFiles: string[];
+    confidence: 'high' | 'medium' | 'low';
+  }[];
+  isMixedProject: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  confidenceReason: string;
+  activeAdapters: string[];
+  skippedAdapters: string[];
+  filesAssignedByAdapter: Record<string, number>;
+  excludedByLanguageSelection: {
+    count: number;
+    languages: { name: string; fileCount: number }[];
+    note: string;
+  };
+  unsupportedFiles: {
+    count: number;
+    languages: { name: string; fileCount: number }[];
+  };
+  timingsMs: {
+    fileDiscoveryMs: number;
+    languageDetectionMs: number;
+    jsTsParsingMs: number;
+    pythonParsingMs: number;
+    totalScanMs: number;
+  };
+}
+
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low' | 'Informational';
 
 export type Confidence = 'High' | 'Medium' | 'Low';
@@ -114,6 +178,48 @@ export interface Finding {
   references: FindingReference[];
   affectedComponents: string[];
   relatedFindingIds: string[];
+  /** Primary source language (e.g., 'javascript', 'typescript', 'python', 'config') */
+  language?: string;
+  /** Detected framework context when applicable (e.g., 'Express', 'Flask', 'Django', 'FastAPI') */
+  framework?: string;
+  /** Phase 10: Template security context metadata for Jinja2 / Django Templates findings */
+  templateMetadata?: {
+    engine: 'Jinja2' | 'Django Templates' | 'Unknown';
+    templateFile?: string;
+    templateLine?: number;
+    context:
+      | 'html_text'
+      | 'html_attribute'
+      | 'url_attribute'
+      | 'javascript'
+      | 'css'
+      | 'raw_html'
+      | 'template_source'
+      | 'environment_config';
+    autoescapeState: 'enabled' | 'disabled' | 'bypassed' | 'unresolved';
+    autoescapeEvidence: string;
+    inheritanceChain?: string[];
+    sourceFile?: string;
+    sourceLine?: number;
+  };
+  /** Phase 10: XML parser / XXE analysis metadata */
+  xmlMetadata?: {
+    library: string;
+    parserCall: string;
+    externalEntityRisk: 'xxe_enabled' | 'entity_expansion_dos' | 'dtd_loading' | 'unresolved_config';
+    parserConfigEvidence: string;
+    inputSource?: string;
+  };
+  /** Phase 11: Primary rule identifier for traceability and remediation intelligence */
+  ruleId?: string;
+  /** Phase 10: Explicit analysis limitations or uncertainties for this finding */
+  analysisLimitations?: string[];
+  /** Phase 11: Contextual security configuration & relationship metadata */
+  configContext?: SecurityConfigContextMetadata;
+  /** Phase 11: Evidence-backed remediation plan (populated on demand or during scan) */
+  remediationPlan?: RemediationPlan;
+  /** Phase 11: Latest verified remediation workflow result (only populated after real rescan) */
+  remediationVerification?: RemediationVerificationResult;
   aiEnriched?: {
     generatedAt: string;
     model: string;
@@ -121,6 +227,146 @@ export interface Finding {
     technicalDeepDive: string;
     remediationSteps: string[];
     impactSummary: string;
+  };
+}
+
+export type ConfigEnvironmentKind =
+  | 'production'
+  | 'staging'
+  | 'development'
+  | 'testing'
+  | 'unknown';
+
+export type SecurityHeaderState =
+  | 'explicitly_configured'
+  | 'middleware_configured'
+  | 'proxy_configured'
+  | 'absent_in_app_code'
+  | 'weak_configuration'
+  | 'unknown';
+
+export interface SecurityConfigContextMetadata {
+  environment: ConfigEnvironmentKind;
+  environmentEvidence: string;
+  effectiveConfigConfidence: Confidence;
+  configCategory:
+    | 'debug_mode'
+    | 'secret_management'
+    | 'cors_policy'
+    | 'cookie_security'
+    | 'security_headers'
+    | 'host_validation'
+    | 'proxy_trust'
+    | 'transport_https'
+    | 'middleware_order'
+    | 'csrf_config'
+    | 'database_transport';
+  configRelationshipChain: string[];
+  resolvedValues: Record<string, string>;
+  importedConfigSources: string[];
+  middlewareOrder?: string[];
+  unresolvedValues?: string[];
+  headerStates?: Record<string, SecurityHeaderState>;
+  exploitabilityConditions: string;
+}
+
+export interface RemediationPatchProposal {
+  file: string;
+  originalCode: string;
+  proposedCode: string;
+  unifiedDiff: string;
+  changeExplanations: string[];
+  environmentTargetNote?: string;
+  canAutoPatch: boolean;
+  uncertaintyReason?: string;
+}
+
+export interface RemediationPlan {
+  findingId: string;
+  ruleId: string;
+  framework: string;
+  file: string;
+  line: number;
+  codePattern: string;
+  whatIsWrong: string;
+  whyItMatters: string;
+  sourceAndSink: string;
+  howItCanArise: string;
+  whatToChange: string[];
+  whyFixAddressesIssue: string;
+  codeExample: {
+    beforeLabel: string;
+    afterCode: string;
+  };
+  verificationCriteria: string[];
+  remainingLimitations: string[];
+  patchProposal?: RemediationPatchProposal;
+  generatedAt: string;
+  generationDurationMs: number;
+}
+
+export type RemediationVerificationStatus =
+  | 'Verified Fixed'
+  | 'Finding Still Present'
+  | 'Partially Fixed'
+  | 'New Security Issue Introduced'
+  | 'Verification Incomplete'
+  | 'Unable to Verify';
+
+export interface RemediationRegressionCheck {
+  name: string;
+  kind: 'positive_control' | 'negative_control' | 'coverage_guard' | 'parser_guard';
+  passed: boolean;
+  detail: string;
+}
+
+export interface RemediationVerificationResult {
+  findingId: string;
+  status: RemediationVerificationStatus;
+  verifiedAt: string;
+  patchedFiles: string[];
+  unifiedDiff?: string;
+  targetFindingResolved: boolean;
+  affectedFileReanalyzed: boolean;
+  coverageMaintained: boolean;
+  originalFindingCount: number;
+  updatedFindingCount: number;
+  newFindingsIntroduced: {
+    id: string;
+    title: string;
+    severity: Severity;
+    file: string;
+    line: number;
+  }[];
+  remainingRelatedFindings: number;
+  regressionChecksPassed: boolean;
+  regressionChecks: RemediationRegressionCheck[];
+  rationale: string;
+  limitations: string[];
+  timingsMs: {
+    patchApplyMs: number;
+    rescanMs: number;
+    regressionMs: number;
+    totalVerificationMs: number;
+  };
+}
+
+export interface ConfigurationCoverageSummary {
+  configFilesDiscovered: number;
+  configFilesAnalyzed: number;
+  configFilesFailed?: number;
+  environmentsDetected: ConfigEnvironmentKind[];
+  relationshipsTraced: number;
+  crossFileOverridesResolved?: number;
+  middlewareStacksAnalyzed: number;
+  headersEvaluated: Record<string, SecurityHeaderState>;
+  unresolvedConfigValues: number;
+  circularConfigImportsDetected?: number;
+  budgetExhaustionReasons: string[];
+  timingsMs: {
+    discoveryMs: number;
+    resolutionMs: number;
+    totalConfigMs: number;
   };
 }
 
@@ -161,9 +407,53 @@ export interface DetectedRoute {
   hasAuthMiddleware: boolean;
 }
 
+export interface DependencyInventoryEntry {
+  ecosystem: 'pypi' | 'npm' | string;
+  packageName: string;
+  declaredSpec?: string;
+  resolvedVersion?: string;
+  dependencyType: 'direct' | 'transitive' | 'unknown';
+  sourceFile: string;
+  line?: number;
+  isPinned: boolean;
+  isUnresolvedConstraint?: boolean;
+}
+
+export interface DependencyInventoryReport {
+  ecosystem: 'pypi' | 'npm' | string;
+  manifestFiles: string[];
+  lockfiles: string[];
+  entries: DependencyInventoryEntry[];
+  directCount: number;
+  transitiveCount: number;
+  unresolvedConstraintCount: number;
+  parseErrors: { file: string; message: string }[];
+  note: string;
+  /** Phase 10: Optional opt-in online OSV.dev advisory lookup record (never claimed when offline) */
+  advisoryLookup?: {
+    mode: 'offline' | 'online_osv';
+    attempted: boolean;
+    completed: boolean;
+    checkedAt?: string;
+    queriedPackages: number;
+    skippedUnresolvedConstraints: number;
+    advisoriesFound: number;
+    error?: string;
+    advisories?: {
+      packageName: string;
+      resolvedVersion: string;
+      advisoryId: string;
+      summary: string;
+      severity: string;
+      fixedVersions: string[];
+      sourceFile: string;
+    }[];
+  };
+}
+
 export interface ProjectIntelligence {
   projectName: string;
-  sourceType: 'zip' | 'folder' | 'github' | 'fixture';
+  sourceType: ScanSourceType;
   sourceLabel: string;
   totalFilesIngested: number;
   analyzableFiles: number;
@@ -183,6 +473,8 @@ export interface ProjectIntelligence {
   fileOperationCount: number;
   externalIntegrations: string[];
   unsupportedEcosystemWarnings: string[];
+  /** Phase 9: Ecosystem dependency inventories (reported distinctly from confirmed CVE advisories) */
+  dependencyInventories?: DependencyInventoryReport[];
 }
 
 export interface PerspectiveSummary {
@@ -208,10 +500,20 @@ export type ScanStageId =
 export interface ScanStageState {
   id: ScanStageId;
   label: string;
-  status: 'pending' | 'running' | 'completed' | 'skipped' | 'partial' | 'failed';
+  status: 'pending' | 'running' | 'completed' | 'skipped' | 'partial' | 'failed' | 'cancelled';
   detail: string;
   startedAt?: number;
   completedAt?: number;
+}
+
+export interface ScanLiveTelemetry {
+  filesDiscovered: number;
+  filesAnalyzed: number;
+  filesSkipped: number;
+  detectedLanguages: string[];
+  activeEngines: string[];
+  startedAtMs: number;
+  warnings: string[];
 }
 
 export interface FileProcessingCoverage {
@@ -252,6 +554,43 @@ export interface ClassificationCoverageEntry {
   notTestedCategories: number;
 }
 
+export interface LanguageCompletenessReport {
+  language: string;
+  adapterId: string;
+  status: EngineStatus;
+  supportedLanguageVersion: string;
+  runtimeVersion?: string;
+  supportedFrameworks: string[];
+  detectedFrameworks: string[];
+  supportedCategories: string[];
+  filesDiscovered: number;
+  filesParsedSuccessfully: number;
+  filesParsedUnsuccessfully: number;
+  filesFullyAnalyzed: number;
+  filesPartiallyAnalyzed: number;
+  modulesResolved: number;
+  modulesUnresolved: number;
+  functionsAnalyzed: number;
+  routesAnalyzed: number;
+  crossFileFlowsFollowed: number;
+  flowsSkippedDueToBudgets: number;
+  unresolvedAuthHelpers: number;
+  findingsSuppressedBySanitizer: number;
+  unsupportedConstructs: string[];
+  parserFailures: { file: string; line?: number; message: string }[];
+  budgetExhaustionReasons: string[];
+  stageTimingsMs?: Record<string, number>;
+  /** Phase 10: Template & XML/XXE completeness metrics for Python projects */
+  templatesDiscovered?: number;
+  templatesParsedSuccessfully?: number;
+  templatesParsedUnsuccessfully?: number;
+  templateInheritanceResolved?: number;
+  unresolvedDynamicTemplates?: number;
+  xmlParsersAnalyzed?: number;
+  unresolvedXmlConfigs?: number;
+  completenessStatement: string;
+}
+
 export interface AnalysisCompleteness {
   filesDiscovered: number;
   filesFiltered: number;
@@ -264,6 +603,28 @@ export interface AnalysisCompleteness {
   functionsAnalyzed: number;
   crossFileFlowsFollowed: number;
   flowsSkippedDueToBudgets: number;
+  /** Phase 8: Express/HTTP routes analyzed for authorization & data-flow */
+  routesAnalyzed?: number;
+  /** Phase 8: Protected resource authorization relationships traced */
+  protectedResourceRelationships?: number;
+  /** Phase 8: Authorization helpers or middlewares that could not be statically resolved */
+  unresolvedAuthHelpers?: number;
+  /** Phase 8: Candidate findings suppressed by verified context-appropriate sanitizers or ownership checks */
+  findingsSuppressedBySanitizer?: number;
+  /** Phase 8: Detailed budget exhaustion reasons if any static bound was reached */
+  budgetExhaustionReasons?: string[];
+  /** Phase 8: Per-stage analysis timing breakdown (ms) */
+  stageTimingsMs?: {
+    indexingMs: number;
+    taintControlFlowMs: number;
+    cmdiAnalysisMs: number;
+    authAnalysisMs: number;
+    totalLayer3Ms: number;
+  };
+  /** Phase 9: Per-language structured completeness reports (kept strictly separate per language) */
+  languageReports?: LanguageCompletenessReport[];
+  /** Phase 11: Contextual security configuration analysis coverage & timings */
+  configurationCoverage?: ConfigurationCoverageSummary;
   rulesUnavailable: string[];
   unsupportedCategories: string[];
   isCompleteAudit: boolean;
@@ -284,18 +645,24 @@ export interface CoverageSummary {
   securityChecks: SecurityCheckCoverage;
   classificationCoverage: ClassificationCoverageEntry[];
   analysisCompleteness?: AnalysisCompleteness;
+  /** Phase 9.5: Selected language mode, detected languages, active/skipped adapters, excluded files & timings */
+  languageSelection?: LanguageSelectionSummary;
 }
 
-export type ScanStatus = 'running' | 'completed' | 'partial' | 'failed' | 'interrupted';
+export type ScanStatus = 'running' | 'completed' | 'partial' | 'failed' | 'interrupted' | 'cancelled';
 
 export interface ScanResult {
   scanId: string;
   createdAt: string;
   completedAt: string;
   durationMs: number;
-  status: 'completed' | 'partial' | 'failed' | 'interrupted';
+  status: 'completed' | 'partial' | 'failed' | 'interrupted' | 'cancelled';
   error?: string;
   mode: ScanMode;
+  /** Phase 9.5: User-selected language mode ('auto' | 'javascript_typescript' | 'python') */
+  languageMode?: LanguageSelectionMode;
+  /** Phase 9.5: Structured language detection, adapter activation & exclusion attribution */
+  languageSelection?: LanguageSelectionSummary;
   project: ProjectIntelligence;
   findings: Finding[];
   codeQualitySignals: CodeQualitySignal[];
@@ -312,7 +679,7 @@ export interface ScanResult {
 export interface ScanSummaryItem {
   scanId: string;
   projectName: string;
-  sourceType: 'zip' | 'folder' | 'github' | 'fixture';
+  sourceType: ScanSourceType;
   mode: ScanMode;
   status: ScanStatus;
   createdAt: string;
@@ -330,11 +697,13 @@ export interface IngestedFile {
 
 export interface IngestionResult {
   projectName: string;
-  sourceType: 'zip' | 'folder' | 'github' | 'fixture';
+  sourceType: ScanSourceType;
   sourceLabel: string;
   files: IngestedFile[];
   totalFilesSeen: number;
   skippedFiles: number;
   skippedReasons: string[];
   totalBytes: number;
+  /** Optional Phase 9.5 file discovery duration measured during ingestion */
+  discoveryDurationMs?: number;
 }

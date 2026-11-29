@@ -19,37 +19,37 @@ export const SEVERITY_META: Record<
   { color: string; bg: string; border: string; weight: number; marker: string }
 > = {
   Critical: {
-    color: '#EF7777',
-    bg: 'rgba(239, 119, 119, 0.14)',
-    border: 'rgba(239, 119, 119, 0.36)',
+    color: '#F07178',
+    bg: 'rgba(240, 113, 120, 0.14)',
+    border: 'rgba(240, 113, 120, 0.36)',
     weight: 5,
     marker: 'CRIT',
   },
   High: {
-    color: '#E6B96B',
-    bg: 'rgba(230, 185, 107, 0.14)',
-    border: 'rgba(230, 185, 107, 0.34)',
+    color: '#E99A68',
+    bg: 'rgba(233, 154, 104, 0.14)',
+    border: 'rgba(233, 154, 104, 0.34)',
     weight: 4,
     marker: 'HIGH',
   },
   Medium: {
-    color: '#D4A559',
-    bg: 'rgba(212, 165, 89, 0.12)',
-    border: 'rgba(212, 165, 89, 0.28)',
+    color: '#E5C36D',
+    bg: 'rgba(229, 195, 109, 0.13)',
+    border: 'rgba(229, 195, 109, 0.32)',
     weight: 3,
     marker: 'MED',
   },
   Low: {
-    color: '#83B8EC',
-    bg: 'rgba(131, 184, 236, 0.13)',
-    border: 'rgba(131, 184, 236, 0.3)',
+    color: '#83B8E5',
+    bg: 'rgba(131, 184, 229, 0.13)',
+    border: 'rgba(131, 184, 229, 0.3)',
     weight: 2,
     marker: 'LOW',
   },
   Informational: {
-    color: '#AAB6BC',
-    bg: 'rgba(170, 182, 188, 0.1)',
-    border: 'rgba(170, 182, 188, 0.24)',
+    color: '#A5B3BB',
+    bg: 'rgba(165, 179, 187, 0.11)',
+    border: 'rgba(165, 179, 187, 0.26)',
     weight: 1,
     marker: 'INFO',
   },
@@ -60,22 +60,22 @@ export const VERIFICATION_STATUS_META: Record<
   { color: string; explanation: string }
 > = {
   Confirmed: {
-    color: '#EF7777',
+    color: '#F07178',
     explanation:
       'Supported by deterministic verification (such as an exact vulnerable package/version match in OSV or an explicit insecure security configuration).',
   },
   'Strong Evidence': {
-    color: '#E6B96B',
+    color: '#E99A68',
     explanation:
       'Backed by concrete AST patterns or source-to-sink data flow in source code. Static analysis did not execute the exploit at runtime; review context before shipping.',
   },
   'Needs Review': {
-    color: '#83B8EC',
+    color: '#88BCE8',
     explanation:
       'Suspicious security indicator detected statically that depends on runtime context, middleware outside analyzed files, or deployment controls.',
   },
   'Not Tested': {
-    color: '#AAB6BC',
+    color: '#82939C',
     explanation:
       'This area or check was not executed during this scan (due to scan mode, unsupported language, or unavailable external intelligence).',
   },

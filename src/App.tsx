@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Finding,
+  LanguageSelectionMode,
+  RemediationPlan,
+  RemediationVerificationResult,
+  SampleProjectMetadata,
+  ScanLiveTelemetry,
   ScanMode,
   ScanResult,
   ScanStageState,
@@ -10,6 +15,7 @@ import type {
 } from '../shared/types';
 import { ClassificationDetailScreen } from './components/ClassificationDetailScreen';
 import { FindingDetailScreen } from './components/FindingDetailScreen';
+import { FindingRegistryScreen } from './components/FindingRegistryScreen';
 import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntakeScreen';
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
@@ -23,9 +29,14 @@ import {
   type ShowcaseRect,
 } from './three/SentinelSceneCanvas';
 import { shouldSuspendWebGL } from './three/sceneLifecycle';
+import {
+  DEFAULT_FINDING_FILTERS,
+  type FindingFilterState,
+} from './utils/findingFilters';
 import { downloadHtmlReport, downloadJsonReport } from './utils/reportExport';
 import {
   buildClassificationUrl,
+  buildFindingsUrl,
   buildFindingUrl,
   buildHomeUrl,
   buildOverviewUrl,
@@ -52,6 +63,7 @@ interface ScanApiPayload {
   mode?: ScanMode;
   status: ScanStatus;
   stages?: ScanStageState[];
+  telemetry?: ScanLiveTelemetry;
   result?: ScanResult;
   error?: string;
 }
@@ -73,16 +85,25 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [intakeError, setIntakeError] = useState<string | null>(null);
   const [recentScans, setRecentScans] = useState<ScanSummaryItem[]>([]);
+  const [sampleProjects, setSampleProjects] = useState<SampleProjectMetadata[]>([]);
+  const [samplesLoading, setSamplesLoading] = useState(true);
+  const [samplesError, setSamplesError] = useState<string | null>(null);
 
   const [activeScanMeta, setActiveScanMeta] = useState<{
     scanId: string;
     projectName: string;
     mode: ScanMode;
+    languageMode?: LanguageSelectionMode;
   } | null>(null);
   const [scanStages, setScanStages] = useState<ScanStageState[]>(DEFAULT_STAGES);
+  const [scanTelemetry, setScanTelemetry] = useState<ScanLiveTelemetry | null>(null);
+  const [scanStatus, setScanStatus] = useState<ScanStatus>('running');
+  const [scanStartedAtMs, setScanStartedAtMs] = useState<number | undefined>(undefined);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
+  const [findingFilters, setFindingFilters] = useState<FindingFilterState>(DEFAULT_FINDING_FILTERS);
   const [recoveryState, setRecoveryState] = useState<RecoveryState | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -94,11 +115,24 @@ export default function App() {
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+  const activeStreamScanIdRef = useRef<string | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const autostartTriggeredRef = useRef(false);
   const csrfTokenRef = useRef<string | null>(null);
+  const lastFilterScanIdRef = useRef<string | null>(null);
+  // Held strictly in JS/React memory (never localStorage/sessionStorage) as fallback when iframe 3P cookies are blocked
+  const workspaceTokenRef = useRef<string | null>(null);
+
+  // Reset finding registry filters only when switching to a genuinely different scan
+  useEffect(() => {
+    if (scanResult?.scanId && lastFilterScanIdRef.current !== scanResult.scanId) {
+      lastFilterScanIdRef.current = scanResult.scanId;
+      setFindingFilters(DEFAULT_FINDING_FILTERS);
+    }
+  }, [scanResult?.scanId]);
 
   const cleanupStreams = useCallback(() => {
+    activeStreamScanIdRef.current = null;
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
@@ -122,24 +156,47 @@ export default function App() {
     setRoute(parsed);
   }, []);
 
-  const syncCsrfFromResponse = useCallback((resp: Response) => {
-    const headerToken = resp.headers.get('x-sentinel-csrf-token');
-    if (headerToken && headerToken.trim()) {
-      csrfTokenRef.current = headerToken.trim();
+  const syncSessionTokensFromResponse = useCallback((resp: Response) => {
+    const csrfHeader = resp.headers.get('x-sentinel-csrf-token');
+    if (csrfHeader && csrfHeader.trim()) {
+      csrfTokenRef.current = csrfHeader.trim();
+    }
+    const wsHeader = resp.headers.get('x-sentinel-workspace-token');
+    if (wsHeader && wsHeader.trim()) {
+      workspaceTokenRef.current = wsHeader.trim();
     }
   }, []);
 
-  const refreshRecentScans = useCallback(async () => {
+  const buildApiHeaders = useCallback((extra?: Record<string, string>) => {
+    const headers: Record<string, string> = { ...(extra || {}) };
+    if (workspaceTokenRef.current) {
+      headers['X-Sentinel-Workspace'] = workspaceTokenRef.current;
+    }
+    return headers;
+  }, []);
+
+  const refreshRecentScans = useCallback(async (forceFresh = false) => {
     try {
-      const resp = await fetch('/api/session', { credentials: 'same-origin' });
-      syncCsrfFromResponse(resp);
+      const headers: Record<string, string> = {};
+      if (!forceFresh && workspaceTokenRef.current) {
+        headers['X-Sentinel-Workspace'] = workspaceTokenRef.current;
+      }
+      const resp = await fetch('/api/session', {
+        headers,
+        credentials: 'same-origin',
+      });
+      syncSessionTokensFromResponse(resp);
       if (resp.ok) {
         const data = (await resp.json()) as {
           recentScans?: ScanSummaryItem[];
           csrfToken?: string;
+          workspaceToken?: string;
         };
         if (typeof data.csrfToken === 'string' && data.csrfToken.trim()) {
           csrfTokenRef.current = data.csrfToken.trim();
+        }
+        if (typeof data.workspaceToken === 'string' && data.workspaceToken.trim()) {
+          workspaceTokenRef.current = data.workspaceToken.trim();
         }
         if (Array.isArray(data.recentScans)) {
           setRecentScans(data.recentScans);
@@ -148,23 +205,49 @@ export default function App() {
     } catch {
       // Non-fatal: session will be created on first scan submission
     }
-  }, [syncCsrfFromResponse]);
+  }, [syncSessionTokensFromResponse]);
 
   const buildMutatingHeaders = useCallback(async (extra?: Record<string, string>) => {
-    if (!csrfTokenRef.current) {
+    if (!csrfTokenRef.current || !workspaceTokenRef.current) {
       await refreshRecentScans();
     }
-    const headers: Record<string, string> = { ...(extra || {}) };
+    const headers = buildApiHeaders(extra);
     if (csrfTokenRef.current) {
       headers['X-Sentinel-CSRF'] = csrfTokenRef.current;
     }
     return headers;
-  }, [refreshRecentScans]);
+  }, [buildApiHeaders, refreshRecentScans]);
 
-  // Initialize anonymous workspace cookie and recent scans on boot
+  // Initialize anonymous workspace cookie, recent scans, and built-in sample library on boot
   useEffect(() => {
     refreshRecentScans();
-    return () => cleanupStreams();
+    let cancelled = false;
+    (async () => {
+      try {
+        const resp = await fetch('/api/samples', { credentials: 'same-origin' });
+        const data = (await resp.json().catch(() => ({}))) as {
+          samples?: SampleProjectMetadata[];
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!resp.ok || !Array.isArray(data.samples)) {
+          setSamplesError(data.error || 'Unable to load built-in sample project library.');
+        } else {
+          setSampleProjects(data.samples);
+          setSamplesError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setSamplesError('Could not connect to Sentinel backend to load sample projects.');
+        }
+      } finally {
+        if (!cancelled) setSamplesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      cleanupStreams();
+    };
   }, [cleanupStreams, refreshRecentScans]);
 
   // Synchronize Browser Back / Forward navigation via popstate
@@ -182,7 +265,9 @@ export default function App() {
   const completeScanWithTransition = useCallback(
     (result: ScanResult, options?: { skipTransition?: boolean; preserveSubRoute?: boolean }) => {
       setScanResult(result);
+      setScanStatus(result.status);
       setScanError(null);
+      setIsCancelling(false);
       setRecoveryState(null);
       refreshRecentScans();
 
@@ -196,7 +281,7 @@ export default function App() {
         return;
       }
 
-      // Cinematic ~1.1s time-travel camera transition after genuine backend completion
+      // Cinematic ~1.1s camera transition after genuine backend completion
       setIsTransitioning(true);
       transitionTimerRef.current = window.setTimeout(() => {
         setIsTransitioning(false);
@@ -209,49 +294,78 @@ export default function App() {
   );
 
   const pollScanUntilTerminal = useCallback(
-    (scanId: string, preserveSubRoute = false) => {
+    (scanId: string, preserveSubRoute = false, immediate = false) => {
+      activeStreamScanIdRef.current = scanId;
       let attempts = 0;
       const poll = async () => {
         attempts += 1;
         try {
           const resp = await fetch(`/api/scan/${encodeURIComponent(scanId)}`, {
+            headers: buildApiHeaders(),
             credentials: 'same-origin',
           });
           if (!resp.ok) {
+            activeStreamScanIdRef.current = null;
+            setScanStatus('failed');
             setScanError('Lost connection to the Sentinel analysis session. Please retry.');
             return;
           }
           const data = (await resp.json()) as ScanApiPayload;
           if (data.stages) setScanStages(data.stages);
+          if (data.telemetry) setScanTelemetry(data.telemetry);
+          setScanStatus(data.status);
+
           if ((data.status === 'completed' || data.status === 'partial') && data.result) {
+            activeStreamScanIdRef.current = null;
             completeScanWithTransition(data.result, { preserveSubRoute });
             return;
           }
+          if (data.status === 'cancelled') {
+            activeStreamScanIdRef.current = null;
+            setIsCancelling(false);
+            setScanStatus('cancelled');
+            setScanError(data.error || 'Scan cancelled by user.');
+            refreshRecentScans();
+            return;
+          }
           if (data.status === 'failed' || data.status === 'interrupted') {
+            activeStreamScanIdRef.current = null;
+            setIsCancelling(false);
+            setScanStatus(data.status);
             setScanError(data.error || 'Security analysis did not complete.');
             return;
           }
-          if (attempts < 120) {
-            pollTimerRef.current = window.setTimeout(poll, 750);
+          if (attempts < 160) {
+            pollTimerRef.current = window.setTimeout(poll, immediate ? 300 : 600);
           } else {
+            activeStreamScanIdRef.current = null;
+            setScanStatus('failed');
             setScanError('Scan status polling timed out. Refresh to check saved results.');
           }
         } catch {
           if (attempts < 8) {
             pollTimerRef.current = window.setTimeout(poll, 1200);
           } else {
+            activeStreamScanIdRef.current = null;
+            setScanStatus('failed');
             setScanError('Network error while checking analysis progress. Please retry.');
           }
         }
       };
-      pollTimerRef.current = window.setTimeout(poll, 400);
+      pollTimerRef.current = window.setTimeout(poll, immediate ? 120 : 350);
     },
-    [completeScanWithTransition],
+    [buildApiHeaders, completeScanWithTransition, refreshRecentScans],
   );
 
   const connectScanStream = useCallback(
-    (scanId: string, preserveSubRoute = false) => {
+    (scanId: string, preserveSubRoute = false, preferPolling = false) => {
       cleanupStreams();
+      activeStreamScanIdRef.current = scanId;
+
+      if (preferPolling) {
+        pollScanUntilTerminal(scanId, preserveSubRoute, true);
+        return;
+      }
 
       const es = new EventSource(`/api/scan/${encodeURIComponent(scanId)}/events`);
       eventSourceRef.current = es;
@@ -259,21 +373,37 @@ export default function App() {
       es.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data) as {
-            type: 'stage' | 'complete' | 'error';
+            type: 'stage' | 'complete' | 'error' | 'cancelled';
             stages?: ScanStageState[];
+            telemetry?: ScanLiveTelemetry;
             result?: ScanResult;
             error?: string;
           };
           if (payload.stages) {
             setScanStages(payload.stages);
           }
+          if (payload.telemetry) {
+            setScanTelemetry(payload.telemetry);
+          }
           if (payload.type === 'complete' && payload.result) {
             es.close();
             eventSourceRef.current = null;
+            activeStreamScanIdRef.current = null;
             completeScanWithTransition(payload.result, { preserveSubRoute });
+          } else if (payload.type === 'cancelled') {
+            es.close();
+            eventSourceRef.current = null;
+            activeStreamScanIdRef.current = null;
+            setIsCancelling(false);
+            setScanStatus('cancelled');
+            setScanError(payload.error || 'Scan cancelled by user.');
+            refreshRecentScans();
           } else if (payload.type === 'error') {
             es.close();
             eventSourceRef.current = null;
+            activeStreamScanIdRef.current = null;
+            setIsCancelling(false);
+            setScanStatus('failed');
             setScanError(payload.error || 'Security analysis failed unexpectedly.');
           }
         } catch {
@@ -284,11 +414,11 @@ export default function App() {
       es.onerror = () => {
         es.close();
         eventSourceRef.current = null;
-        // Seamless automatic polling fallback if SSE disconnects mid-scan or right at completion
-        pollScanUntilTerminal(scanId, preserveSubRoute);
+        // Seamless automatic polling fallback if SSE disconnects mid-scan or cookies are blocked
+        pollScanUntilTerminal(scanId, preserveSubRoute, true);
       };
     },
-    [cleanupStreams, completeScanWithTransition, pollScanUntilTerminal],
+    [cleanupStreams, completeScanWithTransition, pollScanUntilTerminal, refreshRecentScans],
   );
 
   // Hydrate persisted scan automatically when opening deep links, refreshing, or navigating history
@@ -309,8 +439,16 @@ export default function App() {
       return;
     }
 
-    // Active live scan already streaming in place
-    if (route.kind === 'scanning' && activeScanMeta?.scanId === scanId && eventSourceRef.current) {
+    // Active live scan already streaming or polling in place
+    if (
+      route.kind === 'scanning' &&
+      activeScanMeta?.scanId === scanId &&
+      (activeStreamScanIdRef.current === scanId ||
+        eventSourceRef.current ||
+        pollTimerRef.current !== null ||
+        scanStatus === 'cancelled' ||
+        scanStatus === 'failed')
+    ) {
       return;
     }
 
@@ -325,6 +463,7 @@ export default function App() {
     (async () => {
       try {
         const resp = await fetch(`/api/scan/${encodeURIComponent(scanId)}`, {
+          headers: buildApiHeaders(),
           credentials: 'same-origin',
         });
         if (cancelled) return;
@@ -375,23 +514,28 @@ export default function App() {
             mode: data.mode || 'fullstack',
           });
           setScanStages(data.stages && data.stages.length > 0 ? data.stages : DEFAULT_STAGES);
+          setScanTelemetry(data.telemetry || null);
+          setScanStatus('running');
+          setScanStartedAtMs(Date.now());
           setScanError(null);
           setRecoveryState(null);
           connectScanStream(data.scanId, route.kind !== 'scanning');
           return;
         }
 
-        if ((data.status === 'interrupted' || data.status === 'failed') && !data.result) {
+        if ((data.status === 'interrupted' || data.status === 'failed' || data.status === 'cancelled') && !data.result) {
           setScanResult(null);
           setRecoveryState({
             kind: 'interrupted',
             title:
-              data.status === 'interrupted'
-                ? 'Analysis interrupted before completion'
-                : 'Security analysis failed',
+              data.status === 'cancelled'
+                ? 'Scan cancelled before completion'
+                : data.status === 'interrupted'
+                  ? 'Analysis interrupted before completion'
+                  : 'Security analysis failed',
             message:
               data.error ||
-              'This scan did not finish cleanly (for example, due to a server restart) and is never reported as completed.',
+              'This scan did not finish cleanly and is never reported as completed.',
             detail: `Project: ${data.projectName || 'Unknown'} · Scan ID: ${scanId}`,
             stages: data.stages,
           });
@@ -428,13 +572,97 @@ export default function App() {
     };
   }, [
     activeScanMeta?.scanId,
+    buildApiHeaders,
     connectScanStream,
     isTransitioning,
     navigateTo,
     reloadNonce,
     route,
     scanResult,
+    scanStatus,
   ]);
+
+  const executeIntakeRequest = useCallback(
+    async (
+      submission: IntakeSubmission,
+      mutatingHeaders: Record<string, string>,
+      signal: AbortSignal,
+    ): Promise<Response> => {
+      if (submission.type === 'sample' && submission.sampleId) {
+        return fetch('/api/scan/sample', {
+          method: 'POST',
+          headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sampleId: submission.sampleId,
+            mode: submission.mode,
+            languageMode: submission.languageMode,
+          }),
+          credentials: 'same-origin',
+          signal,
+        });
+      }
+      if (submission.type === 'zip' && submission.zipFile) {
+        const formData = new FormData();
+        formData.append('archive', submission.zipFile);
+        formData.append('mode', submission.mode);
+        formData.append('languageMode', submission.languageMode);
+        return fetch('/api/scan/zip', {
+          method: 'POST',
+          headers: mutatingHeaders,
+          body: formData,
+          credentials: 'same-origin',
+          signal,
+        });
+      }
+      if (submission.type === 'folder' && submission.folderFiles) {
+        const formData = new FormData();
+        formData.append('projectName', submission.folderName || 'local-folder');
+        formData.append('mode', submission.mode);
+        formData.append('languageMode', submission.languageMode);
+        formData.append(
+          'paths',
+          JSON.stringify(submission.folderFiles.map((item) => item.path)),
+        );
+        if (submission.folderMeta) {
+          formData.append('clientMeta', JSON.stringify(submission.folderMeta));
+        }
+        for (const item of submission.folderFiles) {
+          formData.append('files', item.file, item.path);
+        }
+        return fetch('/api/scan/files', {
+          method: 'POST',
+          headers: mutatingHeaders,
+          body: formData,
+          credentials: 'same-origin',
+          signal,
+        });
+      }
+      if (submission.type === 'github' && submission.githubUrl) {
+        return fetch('/api/scan/github', {
+          method: 'POST',
+          headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            repoUrl: submission.githubUrl,
+            mode: submission.mode,
+            languageMode: submission.languageMode,
+          }),
+          credentials: 'same-origin',
+          signal,
+        });
+      }
+      return fetch('/api/scan/fixture', {
+        method: 'POST',
+        headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: submission.mode,
+          languageMode: submission.languageMode,
+        }),
+        credentials: 'same-origin',
+        signal,
+      });
+    },
+    [],
+  );
 
   const handleIntakeSubmit = useCallback(
     async (submission: IntakeSubmission) => {
@@ -442,66 +670,29 @@ export default function App() {
       setIntakeError(null);
       setScanError(null);
       setRecoveryState(null);
+      setIsCancelling(false);
 
       try {
-        const mutatingHeaders = await buildMutatingHeaders();
+        let mutatingHeaders = await buildMutatingHeaders();
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 60_000);
         let resp: Response;
         try {
-          if (submission.type === 'zip' && submission.zipFile) {
-            const formData = new FormData();
-            formData.append('archive', submission.zipFile);
-            formData.append('mode', submission.mode);
-            resp = await fetch('/api/scan/zip', {
-              method: 'POST',
-              headers: mutatingHeaders,
-              body: formData,
-              credentials: 'same-origin',
-              signal: controller.signal,
-            });
-          } else if (submission.type === 'folder' && submission.folderFiles) {
-            const formData = new FormData();
-            formData.append('projectName', submission.folderName || 'local-folder');
-            formData.append('mode', submission.mode);
-            formData.append(
-              'paths',
-              JSON.stringify(submission.folderFiles.map((item) => item.path)),
-            );
-            if (submission.folderMeta) {
-              formData.append('clientMeta', JSON.stringify(submission.folderMeta));
+          resp = await executeIntakeRequest(submission, mutatingHeaders, controller.signal);
+          syncSessionTokensFromResponse(resp);
+
+          // Automatic one-time recovery if the workspace session expired (e.g., server restart or rotated cookie)
+          if (resp.status === 403) {
+            const firstErr = (await resp.clone().json().catch(() => ({}))) as { error?: string };
+            if (firstErr.error && /csrf|workspace session/i.test(firstErr.error)) {
+              csrfTokenRef.current = null;
+              workspaceTokenRef.current = null;
+              await refreshRecentScans(true);
+              mutatingHeaders = await buildMutatingHeaders();
+              resp = await executeIntakeRequest(submission, mutatingHeaders, controller.signal);
+              syncSessionTokensFromResponse(resp);
             }
-            for (const item of submission.folderFiles) {
-              formData.append('files', item.file, item.path);
-            }
-            resp = await fetch('/api/scan/files', {
-              method: 'POST',
-              headers: mutatingHeaders,
-              body: formData,
-              credentials: 'same-origin',
-              signal: controller.signal,
-            });
-          } else if (submission.type === 'github' && submission.githubUrl) {
-            resp = await fetch('/api/scan/github', {
-              method: 'POST',
-              headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                repoUrl: submission.githubUrl,
-                mode: submission.mode,
-              }),
-              credentials: 'same-origin',
-              signal: controller.signal,
-            });
-          } else {
-            resp = await fetch('/api/scan/fixture', {
-              method: 'POST',
-              headers: { ...mutatingHeaders, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ mode: submission.mode }),
-              credentials: 'same-origin',
-              signal: controller.signal,
-            });
           }
-          syncCsrfFromResponse(resp);
         } finally {
           window.clearTimeout(timeoutId);
         }
@@ -510,6 +701,7 @@ export default function App() {
           scanId?: string;
           projectName?: string;
           mode?: ScanMode;
+          languageMode?: LanguageSelectionMode;
           error?: string;
         };
 
@@ -518,15 +710,21 @@ export default function App() {
           return;
         }
 
+        const cookieAuthConfirmed = resp.headers.get('x-sentinel-cookie-auth') === '1';
+
         setActiveScanMeta({
           scanId: data.scanId,
           projectName: data.projectName || 'Submitted Project',
           mode: data.mode || submission.mode,
+          languageMode: data.languageMode || submission.languageMode,
         });
         setScanStages(DEFAULT_STAGES);
+        setScanTelemetry(null);
+        setScanStatus('running');
+        setScanStartedAtMs(Date.now());
         setScanResult(null);
+        connectScanStream(data.scanId, false, !cookieAuthConfirmed);
         navigateTo(buildScanProgressUrl(data.scanId));
-        connectScanStream(data.scanId);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           setIntakeError('Upload timed out after 60 seconds. Try removing large assets or uploading a smaller subset.');
@@ -537,8 +735,55 @@ export default function App() {
         setIsSubmitting(false);
       }
     },
-    [buildMutatingHeaders, connectScanStream, navigateTo, syncCsrfFromResponse],
+    [
+      buildMutatingHeaders,
+      connectScanStream,
+      executeIntakeRequest,
+      navigateTo,
+      refreshRecentScans,
+      syncSessionTokensFromResponse,
+    ],
   );
+
+  const handleCancelScan = useCallback(async () => {
+    const scanId = activeScanMeta?.scanId || (route.kind === 'scanning' ? route.scanId : null);
+    if (!scanId || isCancelling) return;
+    setIsCancelling(true);
+    try {
+      const headers = await buildMutatingHeaders({ 'Content-Type': 'application/json' });
+      const resp = await fetch(`/api/scan/${encodeURIComponent(scanId)}/cancel`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ reason: 'Cancelled by user from scanning screen.' }),
+        credentials: 'same-origin',
+      });
+      syncSessionTokensFromResponse(resp);
+      if (resp.ok) {
+        cleanupStreams();
+        setScanStatus('cancelled');
+        setScanError('Scan cancelled by user. No findings were fabricated or persisted as completed.');
+        refreshRecentScans();
+      } else {
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        // If scan already finished right before cancel clicked, let polling pick up the result
+        if (resp.status !== 409) {
+          setScanError(body.error || 'Could not cancel scan.');
+        }
+      }
+    } catch {
+      setScanError('Network error requesting scan cancellation.');
+    } finally {
+      setIsCancelling(false);
+    }
+  }, [
+    activeScanMeta?.scanId,
+    buildMutatingHeaders,
+    cleanupStreams,
+    isCancelling,
+    refreshRecentScans,
+    route,
+    syncSessionTokensFromResponse,
+  ]);
 
   // Support ?autostart=1 on Home route for automated end-to-end verification
   useEffect(() => {
@@ -546,13 +791,14 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
       autostartTriggeredRef.current = true;
-      handleIntakeSubmit({ type: 'fixture', mode: 'fullstack' });
+      handleIntakeSubmit({ type: 'fixture', mode: 'fullstack', languageMode: 'auto' });
     }
   }, [handleIntakeSubmit, route.kind]);
 
   const handleNewScan = useCallback(() => {
     cleanupStreams();
     setIsTransitioning(false);
+    setIsCancelling(false);
     setScanError(null);
     setIntakeError(null);
     setRecoveryState(null);
@@ -582,7 +828,7 @@ export default function App() {
           headers,
           credentials: 'same-origin',
         });
-        syncCsrfFromResponse(resp);
+        syncSessionTokensFromResponse(resp);
         if (resp.ok) {
           setRecentScans((prev) => prev.filter((s) => s.scanId !== scanId));
           if (scanResult?.scanId === scanId) {
@@ -593,7 +839,7 @@ export default function App() {
         // Ignore transient delete errors
       }
     },
-    [buildMutatingHeaders, scanResult?.scanId, syncCsrfFromResponse],
+    [buildMutatingHeaders, scanResult?.scanId, syncSessionTokensFromResponse],
   );
 
   const handleNavigateOverview = useCallback(() => {
@@ -605,6 +851,18 @@ export default function App() {
     setHoveredPerspective(null);
     setFocusedSubcategoryIndex(null);
     navigateTo(buildOverviewUrl(id));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [handleNewScan, navigateTo, route, scanResult?.scanId]);
+
+  const handleNavigateFindings = useCallback(() => {
+    const id = scanResult?.scanId || (route.kind !== 'home' && route.kind !== 'not_found' ? route.scanId : null);
+    if (!id) {
+      handleNewScan();
+      return;
+    }
+    setHoveredPerspective(null);
+    setFocusedSubcategoryIndex(null);
+    navigateTo(buildFindingsUrl(id));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [handleNewScan, navigateTo, route, scanResult?.scanId]);
 
@@ -626,11 +884,11 @@ export default function App() {
   }, []);
 
   const handleSelectFinding = useCallback(
-    (finding: Finding, perspective?: ThreatPerspectiveId) => {
+    (finding: Finding, from?: ThreatPerspectiveId | 'findings' | 'overview') => {
       const scanId =
         scanResult?.scanId || (route.kind !== 'home' && route.kind !== 'not_found' ? route.scanId : null);
       if (!scanId) return;
-      navigateTo(buildFindingUrl(scanId, finding.id, perspective));
+      navigateTo(buildFindingUrl(scanId, finding.id, from));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigateTo, route, scanResult?.scanId],
@@ -643,7 +901,7 @@ export default function App() {
       `/api/scan/${encodeURIComponent(scanResult.scanId)}/findings/${encodeURIComponent(findingId)}/explain`,
       { method: 'POST', headers, credentials: 'same-origin' },
     );
-    syncCsrfFromResponse(resp);
+    syncSessionTokensFromResponse(resp);
     const data = (await resp.json().catch(() => ({}))) as {
       aiEnriched?: Finding['aiEnriched'];
       error?: string;
@@ -660,6 +918,79 @@ export default function App() {
         ),
       };
     });
+  };
+
+  const handleFetchRemediationPlan = async (
+    findingId: string,
+  ): Promise<{ remediationPlan: RemediationPlan; snapshotAvailable: boolean }> => {
+    if (!scanResult) {
+      throw new Error('No active scan result available.');
+    }
+    const resp = await fetch(
+      `/api/scan/${encodeURIComponent(scanResult.scanId)}/findings/${encodeURIComponent(findingId)}/remediation`,
+      { headers: buildApiHeaders(), credentials: 'same-origin' },
+    );
+    syncSessionTokensFromResponse(resp);
+    const data = (await resp.json().catch(() => ({}))) as {
+      remediationPlan?: RemediationPlan;
+      snapshotAvailable?: boolean;
+      error?: string;
+    };
+    if (!resp.ok || !data.remediationPlan) {
+      throw new Error(data.error || 'Unable to generate remediation plan.');
+    }
+    const plan = data.remediationPlan;
+    setScanResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        findings: prev.findings.map((f) =>
+          f.id === findingId ? { ...f, remediationPlan: plan } : f,
+        ),
+      };
+    });
+    return {
+      remediationPlan: plan,
+      snapshotAvailable: Boolean(data.snapshotAvailable),
+    };
+  };
+
+  const handleVerifyRemediation = async (
+    findingId: string,
+    payload: { approved: boolean; patches?: { file: string; proposedCode: string }[] },
+  ): Promise<RemediationVerificationResult> => {
+    if (!scanResult) {
+      throw new Error('No active scan result available.');
+    }
+    const headers = await buildMutatingHeaders();
+    const resp = await fetch(
+      `/api/scan/${encodeURIComponent(scanResult.scanId)}/findings/${encodeURIComponent(findingId)}/remediation/apply-and-verify`,
+      {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      },
+    );
+    syncSessionTokensFromResponse(resp);
+    const data = (await resp.json().catch(() => ({}))) as {
+      verification?: RemediationVerificationResult;
+      error?: string;
+    };
+    if (!resp.ok || !data.verification) {
+      throw new Error(data.error || 'Remediation verification failed.');
+    }
+    const verification = data.verification;
+    setScanResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        findings: prev.findings.map((f) =>
+          f.id === findingId ? { ...f, remediationVerification: verification } : f,
+        ),
+      };
+    });
+    return verification;
   };
 
   // Derive active perspective, finding, and screen directly from URL route + hydrated scan
@@ -697,6 +1028,8 @@ export default function App() {
     activeScreen = 'scanning';
   } else if (route.kind === 'overview') {
     activeScreen = isScanHydrated ? 'overview' : 'recovery';
+  } else if (route.kind === 'findings') {
+    activeScreen = isScanHydrated ? 'findings' : 'recovery';
   } else if (route.kind === 'classification') {
     activeScreen = isScanHydrated ? 'classification' : 'recovery';
   } else {
@@ -722,9 +1055,15 @@ export default function App() {
   return (
     <div
       data-sentinel-screen={activeScreen}
-      className="relative min-h-screen w-full overflow-x-hidden bg-[#0B1015] text-[#F4F7F6]"
+      data-webgl-paused={webglPaused ? 'true' : 'false'}
+      className="relative min-h-screen w-full overflow-x-hidden bg-[#0B1117] text-[#F1F5F5]"
     >
-      {/* Single Shared Three.js WebGL Architecture (suspended on Screen 04 Finding Detail & recovery views) */}
+      {/* Keyboard Accessibility Skip Link */}
+      <a href="#sentinel-main" className="sentinel-skip-link">
+        Skip to main content
+      </a>
+
+      {/* Single Shared Three.js WebGL Architecture (suspended on Findings Registry, Finding Detail & recovery views) */}
       <SentinelSceneCanvas
         sceneMode={sceneMode}
         paused={webglPaused}
@@ -743,13 +1082,16 @@ export default function App() {
       {activeScreen === 'classification' && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[5] pointer-events-none bg-gradient-to-r from-[#0B1015]/10 via-[#0B1015]/55 to-[#0B1015]/92"
+          className="fixed inset-0 z-[5] pointer-events-none bg-gradient-to-r from-[#0B1117]/10 via-[#0B1117]/58 to-[#0B1117]/94"
         />
       )}
-      {(activeScreen === 'finding' || activeScreen === 'not_found' || activeScreen === 'recovery') && (
+      {(activeScreen === 'findings' ||
+        activeScreen === 'finding' ||
+        activeScreen === 'not_found' ||
+        activeScreen === 'recovery') && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[5] pointer-events-none bg-[#0B1015]/97"
+          className="fixed inset-0 z-[5] pointer-events-none bg-[#0B1117]/97"
         />
       )}
 
@@ -760,6 +1102,7 @@ export default function App() {
         selectedPerspective={selectedPerspective}
         selectedFinding={selectedFinding}
         onNavigateOverview={handleNavigateOverview}
+        onNavigateFindings={handleNavigateFindings}
         onNavigateClassification={handleSelectPerspective}
         onNewScan={handleNewScan}
         onExportJson={() => scanResult && downloadJsonReport(scanResult)}
@@ -772,6 +1115,9 @@ export default function App() {
           isSubmitting={isSubmitting}
           error={intakeError}
           recentScans={recentScans}
+          sampleProjects={sampleProjects}
+          samplesLoading={samplesLoading}
+          samplesError={samplesError}
           onClearError={() => setIntakeError(null)}
           onSubmit={handleIntakeSubmit}
           onOpenScan={handleOpenSavedScan}
@@ -783,9 +1129,15 @@ export default function App() {
         <ScanningOverlay
           projectName={activeScanMeta.projectName}
           mode={activeScanMeta.mode}
+          languageMode={activeScanMeta.languageMode}
           stages={scanStages}
+          telemetry={scanTelemetry}
+          status={scanStatus}
+          startedAtMs={scanStartedAtMs}
           isTransitioning={isTransitioning}
+          isCancelling={isCancelling}
           error={scanError}
+          onCancel={handleCancelScan}
           onRetry={handleNewScan}
         />
       )}
@@ -797,7 +1149,21 @@ export default function App() {
           projectedAnchors={projectedAnchors}
           onHoverPerspective={setHoveredPerspective}
           onSelectPerspective={handleSelectPerspective}
-          onSelectFinding={handleSelectFinding}
+          onSelectFinding={(finding, p) => handleSelectFinding(finding, p ?? 'overview')}
+          onOpenFindingsRegistry={handleNavigateFindings}
+          onExportJson={() => downloadJsonReport(scanResult)}
+          onExportHtml={() => downloadHtmlReport(scanResult)}
+        />
+      )}
+
+      {activeScreen === 'findings' && isScanHydrated && scanResult && (
+        <FindingRegistryScreen
+          scan={scanResult}
+          filters={findingFilters}
+          onFiltersChange={setFindingFilters}
+          onSelectFinding={(finding) => handleSelectFinding(finding, 'findings')}
+          onBackToOverview={handleNavigateOverview}
+          onSelectPerspective={handleSelectPerspective}
           onExportJson={() => downloadJsonReport(scanResult)}
           onExportHtml={() => downloadHtmlReport(scanResult)}
         />
@@ -808,6 +1174,7 @@ export default function App() {
           scan={scanResult}
           perspectiveId={selectedPerspective}
           onBackOverview={handleNavigateOverview}
+          onOpenFindingsRegistry={handleNavigateFindings}
           onSwitchPerspective={handleSelectPerspective}
           onSelectFinding={(finding) => handleSelectFinding(finding, selectedPerspective)}
           onShowcaseRectChange={setClassificationRect}
@@ -821,10 +1188,21 @@ export default function App() {
           scan={scanResult}
           finding={selectedFinding}
           sourcePerspective={selectedPerspective}
+          fromView={route.kind === 'finding' ? route.fromView : undefined}
           onBackOverview={handleNavigateOverview}
+          onBackFindings={handleNavigateFindings}
           onBackPerspective={handleSelectPerspective}
-          onSelectFinding={(f) => handleSelectFinding(f, selectedPerspective || undefined)}
+          onSelectFinding={(f) =>
+            handleSelectFinding(
+              f,
+              route.kind === 'finding' && route.fromView === 'findings'
+                ? 'findings'
+                : selectedPerspective || undefined,
+            )
+          }
           onEnrichFinding={handleEnrichFinding}
+          onFetchRemediationPlan={handleFetchRemediationPlan}
+          onVerifyRemediation={handleVerifyRemediation}
         />
       )}
 

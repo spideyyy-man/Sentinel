@@ -1,0 +1,523 @@
+{
+  "generatedAt": "2026-11-27T06:22:50.927Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.4.0-phase9",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "b25c9a648f56b584d5780ca357988b4687d819a26839b6dc9743533c9a08bb4f",
+    "engineFilesHashed": 27
+  },
+  "adapterCapabilities": {
+    "adapterId": "python-adapter",
+    "languageId": "python",
+    "displayName": "Python",
+    "fileExtensions": [
+      ".py"
+    ],
+    "manifestFiles": [
+      "requirements.txt",
+      "pyproject.toml",
+      "poetry.lock",
+      "Pipfile",
+      "Pipfile.lock",
+      "uv.lock"
+    ],
+    "supportedLanguageVersion": "Python 3.8 – 3.13 (stdlib ast.parse in isolated -I mode)",
+    "supportedFrameworks": [
+      "Flask",
+      "Django",
+      "Django REST Framework",
+      "FastAPI",
+      "General Python"
+    ],
+    "supportedSourcePatterns": [
+      "Flask: request.args, request.form, request.values, request.json, request.get_json(), request.headers, request.cookies, request.files, route path params",
+      "Django: request.GET, request.POST, request.body, request.META, request.COOKIES, request.FILES, DRF request.data / request.query_params, URL params",
+      "FastAPI: Query/Path/Body/Form/Header/Cookie/File/UploadFile, Pydantic model params, Request object inputs",
+      "General Python: cross-file helper arguments, return values, class attributes, and stdin input()"
+    ],
+    "supportedSinks": [
+      "Command Injection: os.system, os.popen, subprocess.run/Popen/call/check_output/check_call",
+      "SQL Injection: cursor.execute/executemany, SQLAlchemy text(), Django .raw()/.extra()/RawSQL()",
+      "NoSQL Injection: PyMongo / Motor find/find_one/update_one/delete_one/aggregate",
+      "SSRF: requests.*, httpx.*, aiohttp.*, urllib.request.urlopen",
+      "Path Traversal & Uploads: open(), pathlib.Path, send_file, FileResponse, upload.save()",
+      "Unsafe Deserialization & Code Exec: pickle.load/loads, unsafe yaml.load, eval/exec/compile",
+      "SSTI & XSS: render_template_string, jinja2.Template, from_string, mark_safe, Markup, autoescape=False, HTMLResponse/HttpResponse",
+      "Open Redirect & Config: redirect, HttpResponseRedirect, RedirectResponse, DEBUG=True, ALLOWED_HOSTS=[\"*\"], wildcard CORS+creds, cookie flags",
+      "Authorization / IDOR: Flask/Django/FastAPI route-to-repository resource access modeling"
+    ],
+    "supportedVulnerabilityCategories": [
+      "Command Injection",
+      "SQL Injection",
+      "NoSQL Injection",
+      "Server-Side Request Forgery (SSRF)",
+      "Path Traversal",
+      "Unsafe Deserialization",
+      "Dynamic Code Execution",
+      "Server-Side Template Injection (SSTI)",
+      "Cross-Site Scripting (XSS)",
+      "Open Redirect",
+      "Insecure File Upload",
+      "Insecure Configuration",
+      "Broken Object Level Authorization (IDOR / BOLA)"
+    ],
+    "crossFileAnalysis": true,
+    "unsupportedConstructs": [
+      "Dynamic importlib.import_module() with non-literal runtime module names",
+      "Metaclass / __getattr__ / runtime monkey-patching and exec()-generated symbols",
+      "Dynamic decorator factories whose inner wrapper mutates request/auth state indirectly",
+      "External WSGI/ASGI gateway middleware, database row-level security, and runtime env-var overrides"
+    ]
+  },
+  "aggregateAcrossScannedRepositories": {
+    "repositoriesScanned": 14,
+    "totalFilesDiscovered": 3678,
+    "totalFilesAnalyzed": 2823,
+    "totalFilesSkipped": 855,
+    "pyFilesDiscovered": 1622,
+    "pyFilesParsedSuccessfully": 1621,
+    "pyFilesParsedUnsuccessfully": 1,
+    "pyModulesResolved": 4395,
+    "pyModulesUnresolved": 0,
+    "pyFunctionsAnalyzed": 13682,
+    "pyRoutesAnalyzed": 898,
+    "pyCrossFileFlowsFollowed": 154,
+    "pyFlowsSkippedDueToBudgets": 0,
+    "pyUnresolvedAuthHelpers": 6,
+    "pyFindingsSuppressedBySanitizer": 98,
+    "repositoriesWithBudgetExhaustion": 0,
+    "totalScanDurationMs": 12198
+  },
+  "syntheticCorpusCompleteness": {
+    "filesDiscovered": 69,
+    "filesParsedSuccessfully": 68,
+    "filesParsedUnsuccessfully": 1,
+    "modulesResolved": 20,
+    "modulesUnresolved": 4,
+    "functionsAnalyzed": 55,
+    "routesAnalyzed": 44,
+    "crossFileFlowsFollowed": 9,
+    "flowsSkippedDueToBudgets": 0,
+    "findingsSuppressedBySanitizer": 15,
+    "unresolvedAuthHelpers": 0
+  },
+  "blindHeldoutCompleteness": {
+    "filesDiscovered": 54,
+    "filesParsedSuccessfully": 54,
+    "filesParsedUnsuccessfully": 0,
+    "modulesResolved": 30,
+    "modulesUnresolved": 2,
+    "functionsAnalyzed": 46,
+    "routesAnalyzed": 24,
+    "crossFileFlowsFollowed": 20,
+    "flowsSkippedDueToBudgets": 0,
+    "findingsSuppressedBySanitizer": 10,
+    "unresolvedAuthHelpers": 0
+  },
+  "repositories": [
+    {
+      "repository": "adeyosemanputra/pygoat",
+      "dataset": "benchmark",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "detectedFrameworks": [
+        "Django",
+        "Flask"
+      ],
+      "pyFilesDiscovered": 116,
+      "pyFilesParsedSuccessfully": 116,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 64,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 360,
+      "pyRoutesAnalyzed": 242,
+      "pyCrossFileFlowsFollowed": 4,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 5,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 357,
+        "indexingMs": 28,
+        "taintAnalysisMs": 46,
+        "authAnalysisMs": 5,
+        "totalPythonMs": 438
+      },
+      "scanDurationMs": 507,
+      "completenessStatement": "Analyzed 116/116 Python file(s) using Python 3.11.2 stdlib AST (Django, Flask); resolved 64 local import(s) (0 unresolved), indexed 360 function(s), traced 4 cross-file flow(s), and analyzed 242 route(s)."
+    },
+    {
+      "repository": "we45/Vulnerable-Flask-App",
+      "dataset": "benchmark",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "detectedFrameworks": [
+        "Flask"
+      ],
+      "pyFilesDiscovered": 3,
+      "pyFilesParsedSuccessfully": 3,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 0,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 19,
+      "pyRoutesAnalyzed": 11,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 3,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 72,
+        "indexingMs": 2,
+        "taintAnalysisMs": 3,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 77
+      },
+      "scanDurationMs": 614,
+      "completenessStatement": "Analyzed 3/3 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 0 local import(s) (0 unresolved), indexed 19 function(s), traced 0 cross-file flow(s), and analyzed 11 route(s)."
+    },
+    {
+      "repository": "gothinkster/flask-realworld-example-app",
+      "dataset": "real_world",
+      "commitSha": "4b95fb2227dfeb5dd1a45d89b2bf48630b93fd28",
+      "detectedFrameworks": [
+        "Flask"
+      ],
+      "pyFilesDiscovered": 30,
+      "pyFilesParsedSuccessfully": 30,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 76,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 122,
+      "pyRoutesAnalyzed": 19,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 5,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 124,
+        "indexingMs": 8,
+        "taintAnalysisMs": 4,
+        "authAnalysisMs": 1,
+        "totalPythonMs": 139
+      },
+      "scanDurationMs": 142,
+      "completenessStatement": "Analyzed 30/30 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 76 local import(s) (0 unresolved), indexed 122 function(s), traced 0 cross-file flow(s), and analyzed 19 route(s)."
+    },
+    {
+      "repository": "miguelgrinberg/microblog",
+      "dataset": "real_world",
+      "commitSha": "a975ef64864354867c88e0ed3a17ba7d17dca752",
+      "detectedFrameworks": [
+        "Flask"
+      ],
+      "pyFilesDiscovered": 34,
+      "pyFilesParsedSuccessfully": 34,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 73,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 119,
+      "pyRoutesAnalyzed": 26,
+      "pyCrossFileFlowsFollowed": 2,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 132,
+        "indexingMs": 8,
+        "taintAnalysisMs": 6,
+        "authAnalysisMs": 1,
+        "totalPythonMs": 147
+      },
+      "scanDurationMs": 151,
+      "completenessStatement": "Analyzed 34/34 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 73 local import(s) (0 unresolved), indexed 119 function(s), traced 2 cross-file flow(s), and analyzed 26 route(s)."
+    },
+    {
+      "repository": "pallets/flask",
+      "dataset": "real_world",
+      "commitSha": "49943b5a94413a530761350f04e896f76e8d620e",
+      "detectedFrameworks": [
+        "Flask"
+      ],
+      "pyFilesDiscovered": 83,
+      "pyFilesParsedSuccessfully": 83,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 254,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 1389,
+      "pyRoutesAnalyzed": 298,
+      "pyCrossFileFlowsFollowed": 2,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 7,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 589,
+        "indexingMs": 73,
+        "taintAnalysisMs": 32,
+        "authAnalysisMs": 2,
+        "totalPythonMs": 699
+      },
+      "scanDurationMs": 722,
+      "completenessStatement": "Analyzed 83/83 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 254 local import(s) (0 unresolved), indexed 1389 function(s), traced 2 cross-file flow(s), and analyzed 298 route(s)."
+    },
+    {
+      "repository": "gothinkster/django-realworld-example-app",
+      "dataset": "real_world",
+      "commitSha": "29c9d42831fa0cfc5a4aa7561f674396eacf20a2",
+      "detectedFrameworks": [
+        "Django",
+        "Django REST Framework"
+      ],
+      "pyFilesDiscovered": 44,
+      "pyFilesParsedSuccessfully": 44,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 46,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 66,
+      "pyRoutesAnalyzed": 20,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 4,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 104,
+        "indexingMs": 6,
+        "taintAnalysisMs": 2,
+        "authAnalysisMs": 4,
+        "totalPythonMs": 116
+      },
+      "scanDurationMs": 119,
+      "completenessStatement": "Analyzed 44/44 Python file(s) using Python 3.11.2 stdlib AST (Django, Django REST Framework); resolved 46 local import(s) (0 unresolved), indexed 66 function(s), traced 0 cross-file flow(s), and analyzed 20 route(s)."
+    },
+    {
+      "repository": "healthchecks/healthchecks",
+      "dataset": "real_world",
+      "commitSha": "c1039ad23395162c5e2f17d324d8ccdaa60a1d14",
+      "detectedFrameworks": [
+        "Django"
+      ],
+      "pyFilesDiscovered": 552,
+      "pyFilesParsedSuccessfully": 552,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 881,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 2084,
+      "pyRoutesAnalyzed": 193,
+      "pyCrossFileFlowsFollowed": 89,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 68,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 1751,
+        "indexingMs": 171,
+        "taintAnalysisMs": 118,
+        "authAnalysisMs": 13,
+        "totalPythonMs": 2054
+      },
+      "scanDurationMs": 2229,
+      "completenessStatement": "Analyzed 552/552 Python file(s) using Python 3.11.2 stdlib AST (Django); resolved 881 local import(s) (0 unresolved), indexed 2084 function(s), traced 89 cross-file flow(s), and analyzed 193 route(s)."
+    },
+    {
+      "repository": "django-oauth/django-oauth-toolkit",
+      "dataset": "real_world",
+      "commitSha": "285ba9c38306bccf798cc4f9fe64fbbae8659e40",
+      "detectedFrameworks": [
+        "Django",
+        "Django REST Framework"
+      ],
+      "pyFilesDiscovered": 341,
+      "pyFilesParsedSuccessfully": 341,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 1003,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 3467,
+      "pyRoutesAnalyzed": 46,
+      "pyCrossFileFlowsFollowed": 20,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 2832,
+        "indexingMs": 293,
+        "taintAnalysisMs": 101,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 3228
+      },
+      "scanDurationMs": 3377,
+      "completenessStatement": "Analyzed 341/341 Python file(s) using Python 3.11.2 stdlib AST (Django, Django REST Framework); resolved 1003 local import(s) (0 unresolved), indexed 3467 function(s), traced 20 cross-file flow(s), and analyzed 46 route(s)."
+    },
+    {
+      "repository": "fastapi/full-stack-fastapi-template",
+      "dataset": "real_world",
+      "commitSha": "f8c6c147b12bb1c4d3253cc1b06f8b5ef81b10dd",
+      "detectedFrameworks": [
+        "FastAPI"
+      ],
+      "pyFilesDiscovered": 43,
+      "pyFilesParsedSuccessfully": 42,
+      "pyFilesParsedUnsuccessfully": 1,
+      "pyModulesResolved": 126,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 140,
+      "pyRoutesAnalyzed": 23,
+      "pyCrossFileFlowsFollowed": 25,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 6,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 199,
+        "indexingMs": 12,
+        "taintAnalysisMs": 10,
+        "authAnalysisMs": 2,
+        "totalPythonMs": 225
+      },
+      "scanDurationMs": 752,
+      "completenessStatement": "Analyzed 42/43 Python file(s) using Python 3.11.2 stdlib AST (FastAPI); resolved 126 local import(s) (0 unresolved), indexed 140 function(s), traced 25 cross-file flow(s), and analyzed 23 route(s). 1 file(s) had syntax/parse errors."
+    },
+    {
+      "repository": "nsidnev/fastapi-realworld-example-app",
+      "dataset": "real_world",
+      "commitSha": "029eb7781c60d5f563ee8990a0cbfb79b244538c",
+      "detectedFrameworks": [
+        "FastAPI"
+      ],
+      "pyFilesDiscovered": 95,
+      "pyFilesParsedSuccessfully": 95,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 248,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 185,
+      "pyRoutesAnalyzed": 20,
+      "pyCrossFileFlowsFollowed": 6,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 6,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 182,
+        "indexingMs": 13,
+        "taintAnalysisMs": 5,
+        "authAnalysisMs": 1,
+        "totalPythonMs": 204
+      },
+      "scanDurationMs": 217,
+      "completenessStatement": "Analyzed 95/95 Python file(s) using Python 3.11.2 stdlib AST (FastAPI); resolved 248 local import(s) (0 unresolved), indexed 185 function(s), traced 6 cross-file flow(s), and analyzed 20 route(s)."
+    },
+    {
+      "repository": "Kludex/starlette",
+      "dataset": "real_world",
+      "commitSha": "63d868e1b89063fa1059dafe239e41f924c33805",
+      "detectedFrameworks": [
+        "Starlette"
+      ],
+      "pyFilesDiscovered": 84,
+      "pyFilesParsedSuccessfully": 84,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 729,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 1829,
+      "pyRoutesAnalyzed": 0,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 1048,
+        "indexingMs": 133,
+        "taintAnalysisMs": 49,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 1232
+      },
+      "scanDurationMs": 1260,
+      "completenessStatement": "Analyzed 84/84 Python file(s) using Python 3.11.2 stdlib AST (Starlette); resolved 729 local import(s) (0 unresolved), indexed 1829 function(s), traced 0 cross-file flow(s), and analyzed 0 route(s)."
+    },
+    {
+      "repository": "psf/requests",
+      "dataset": "real_world",
+      "commitSha": "3c7baaa05ab4aa49cc819ce3a819d260de19c157",
+      "detectedFrameworks": [],
+      "pyFilesDiscovered": 37,
+      "pyFilesParsedSuccessfully": 37,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 270,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 668,
+      "pyRoutesAnalyzed": 0,
+      "pyCrossFileFlowsFollowed": 6,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 442,
+        "indexingMs": 39,
+        "taintAnalysisMs": 28,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 509
+      },
+      "scanDurationMs": 528,
+      "completenessStatement": "Analyzed 37/37 Python file(s) using Python 3.11.2 stdlib AST; resolved 270 local import(s) (0 unresolved), indexed 668 function(s), traced 6 cross-file flow(s), and analyzed 0 route(s)."
+    },
+    {
+      "repository": "encode/httpx",
+      "dataset": "real_world",
+      "commitSha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "detectedFrameworks": [],
+      "pyFilesDiscovered": 60,
+      "pyFilesParsedSuccessfully": 60,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 227,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 1104,
+      "pyRoutesAnalyzed": 0,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 630,
+        "indexingMs": 67,
+        "taintAnalysisMs": 33,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 731
+      },
+      "scanDurationMs": 757,
+      "completenessStatement": "Analyzed 60/60 Python file(s) using Python 3.11.2 stdlib AST; resolved 227 local import(s) (0 unresolved), indexed 1104 function(s), traced 0 cross-file flow(s), and analyzed 0 route(s)."
+    },
+    {
+      "repository": "openviess/PyViCare",
+      "dataset": "real_world",
+      "commitSha": "5e48411f736c87a0d4b00e8dfb7b915170b75841",
+      "detectedFrameworks": [],
+      "pyFilesDiscovered": 100,
+      "pyFilesParsedSuccessfully": 100,
+      "pyFilesParsedUnsuccessfully": 0,
+      "pyModulesResolved": 398,
+      "pyModulesUnresolved": 0,
+      "pyFunctionsAnalyzed": 2130,
+      "pyRoutesAnalyzed": 0,
+      "pyCrossFileFlowsFollowed": 0,
+      "pyFlowsSkippedDueToBudgets": 0,
+      "pyUnresolvedAuthHelpers": 0,
+      "pyFindingsSuppressedBySanitizer": 0,
+      "pyBudgetExhaustionReasons": [],
+      "pyStageTimingsMs": {
+        "parsingMs": 596,
+        "indexingMs": 79,
+        "taintAnalysisMs": 29,
+        "authAnalysisMs": 0,
+        "totalPythonMs": 705
+      },
+      "scanDurationMs": 823,
+      "completenessStatement": "Analyzed 100/100 Python file(s) using Python 3.11.2 stdlib AST; resolved 398 local import(s) (0 unresolved), indexed 2130 function(s), traced 0 cross-file flow(s), and analyzed 0 route(s)."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "phase": "12",
+  "executedAt": "2026-11-29T13:48:04.667Z",
+  "metrics": {
+    "scans": {
+      "vulnerableExpressMs": 2566,
+      "vulnerableFlaskMs": 5263,
+      "secureExpressMs": 4776
+    },
+    "routeTransitionsMs": {
+      "overviewToFindings": 96,
+      "findingsToDetail": 94,
+      "toClassification": 4535
+    },
+    "domNodesByScreen": {
+      "home": 276,
+      "overview": 216,
+      "findings": 413,
+      "finding": 275,
+      "classification": 341
+    },
+    "webglSuspension": {
+      "home": "false",
+      "overview": "false",
+      "findings": "true",
+      "finding": "true",
+      "classification": "false"
+    },
+    "homeInitialLoadMs": 9654
+  }
+}

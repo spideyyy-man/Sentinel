@@ -1,0 +1,509 @@
+{
+  "phase": "9.5",
+  "generatedAt": "2026-11-27T10:33:38.654Z",
+  "supportedOptions": [
+    "auto",
+    "javascript_typescript",
+    "python"
+  ],
+  "scenarios": [
+    {
+      "scenario": "js-only-auto",
+      "projectName": "Express API (Sample · Vulnerable)",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 5,
+      "languageSelection": {
+        "selectedMode": "auto",
+        "detectedLanguages": [
+          {
+            "id": "javascript_typescript",
+            "label": "JavaScript / TypeScript",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "package.json"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": false,
+        "confidence": "high",
+        "confidenceReason": "Auto-detected JavaScript / TypeScript (5 source file(s), 1 manifest(s)); skipped Python AST analysis.",
+        "activeAdapters": [
+          "js-ts-adapter"
+        ],
+        "skippedAdapters": [
+          "python-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 5,
+          "python-adapter": 0
+        },
+        "excludedByLanguageSelection": {
+          "count": 0,
+          "languages": [],
+          "note": "No supported source files were excluded by language selection."
+        },
+        "unsupportedFiles": {
+          "count": 0,
+          "languages": []
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.08,
+          "jsTsParsingMs": 10.05,
+          "pythonParsingMs": 0,
+          "totalScanMs": 15.21
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "JavaScript / TypeScript",
+          "adapterId": "jsts-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 JS/TS file(s) via TypeScript Compiler AST (4 local import(s) resolved, 0 unresolved, 17 function(s), 2 cross-file flow(s) traced)."
+        }
+      ]
+    },
+    {
+      "scenario": "js-only-explicit-js",
+      "projectName": "Express API (Sample · Vulnerable)",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 5,
+      "languageSelection": {
+        "selectedMode": "javascript_typescript",
+        "detectedLanguages": [
+          {
+            "id": "javascript_typescript",
+            "label": "JavaScript / TypeScript",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "package.json"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": false,
+        "confidence": "high",
+        "confidenceReason": "Explicit JavaScript / TypeScript mode selected (5 JS/TS source file(s) assigned; Python adapter skipped).",
+        "activeAdapters": [
+          "js-ts-adapter"
+        ],
+        "skippedAdapters": [
+          "python-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 5,
+          "python-adapter": 0
+        },
+        "excludedByLanguageSelection": {
+          "count": 0,
+          "languages": [],
+          "note": "No supported source files were excluded by language selection."
+        },
+        "unsupportedFiles": {
+          "count": 0,
+          "languages": []
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 4.99,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 9.18,
+          "pythonParsingMs": 0,
+          "totalScanMs": 13.24
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "JavaScript / TypeScript",
+          "adapterId": "jsts-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 JS/TS file(s) via TypeScript Compiler AST (4 local import(s) resolved, 0 unresolved, 17 function(s), 2 cross-file flow(s) traced)."
+        }
+      ]
+    },
+    {
+      "scenario": "py-only-auto",
+      "projectName": "Flask API (Sample · Vulnerable)",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 4,
+      "languageSelection": {
+        "selectedMode": "auto",
+        "detectedLanguages": [
+          {
+            "id": "python",
+            "label": "Python",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "requirements.txt"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": false,
+        "confidence": "high",
+        "confidenceReason": "Auto-detected Python (5 source file(s), 1 manifest(s)); skipped JS/TS AST analysis.",
+        "activeAdapters": [
+          "python-adapter"
+        ],
+        "skippedAdapters": [
+          "js-ts-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 0,
+          "python-adapter": 5
+        },
+        "excludedByLanguageSelection": {
+          "count": 0,
+          "languages": [],
+          "note": "No supported source files were excluded by language selection."
+        },
+        "unsupportedFiles": {
+          "count": 0,
+          "languages": []
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 58.18,
+          "totalScanMs": 59.4
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "Python",
+          "adapterId": "python-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 4 local import(s) (0 unresolved), indexed 6 function(s), traced 2 cross-file flow(s), and analyzed 4 route(s)."
+        }
+      ]
+    },
+    {
+      "scenario": "py-only-explicit-py",
+      "projectName": "Flask API (Sample · Vulnerable)",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 4,
+      "languageSelection": {
+        "selectedMode": "python",
+        "detectedLanguages": [
+          {
+            "id": "python",
+            "label": "Python",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "requirements.txt"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": false,
+        "confidence": "high",
+        "confidenceReason": "Explicit Python mode selected (5 Python source file(s) assigned; JS/TS adapter skipped).",
+        "activeAdapters": [
+          "python-adapter"
+        ],
+        "skippedAdapters": [
+          "js-ts-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 0,
+          "python-adapter": 5
+        },
+        "excludedByLanguageSelection": {
+          "count": 0,
+          "languages": [],
+          "note": "No supported source files were excluded by language selection."
+        },
+        "unsupportedFiles": {
+          "count": 0,
+          "languages": []
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 2.07,
+          "languageDetectionMs": 0.04,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 54.03,
+          "totalScanMs": 55.11
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "Python",
+          "adapterId": "python-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 4 local import(s) (0 unresolved), indexed 6 function(s), traced 2 cross-file flow(s), and analyzed 4 route(s)."
+        }
+      ]
+    },
+    {
+      "scenario": "mixed-auto",
+      "projectName": "mixed-polyglot-eval",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 7,
+      "languageSelection": {
+        "selectedMode": "auto",
+        "detectedLanguages": [
+          {
+            "id": "javascript_typescript",
+            "label": "JavaScript / TypeScript",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "node-api/package.json"
+            ],
+            "confidence": "high"
+          },
+          {
+            "id": "python",
+            "label": "Python",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "flask-api/requirements.txt"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": true,
+        "confidence": "high",
+        "confidenceReason": "Auto-detected mixed-language repository (5 JS/TS and 5 Python source files); activated both JS/TS and Python adapters.",
+        "activeAdapters": [
+          "js-ts-adapter",
+          "python-adapter"
+        ],
+        "skippedAdapters": [],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 5,
+          "python-adapter": 5
+        },
+        "excludedByLanguageSelection": {
+          "count": 0,
+          "languages": [],
+          "note": "No supported source files were excluded by language selection."
+        },
+        "unsupportedFiles": {
+          "count": 1,
+          "languages": [
+            {
+              "name": "PHP",
+              "fileCount": 1
+            }
+          ]
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.14,
+          "jsTsParsingMs": 8.64,
+          "pythonParsingMs": 62.86,
+          "totalScanMs": 77.64
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "JavaScript / TypeScript",
+          "adapterId": "jsts-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 JS/TS file(s) via TypeScript Compiler AST (4 local import(s) resolved, 0 unresolved, 17 function(s), 2 cross-file flow(s) traced)."
+        },
+        {
+          "language": "Python",
+          "adapterId": "python-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 0 local import(s) (0 unresolved), indexed 6 function(s), traced 0 cross-file flow(s), and analyzed 4 route(s)."
+        }
+      ]
+    },
+    {
+      "scenario": "mixed-explicit-js",
+      "projectName": "mixed-polyglot-eval",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 5,
+      "languageSelection": {
+        "selectedMode": "javascript_typescript",
+        "detectedLanguages": [
+          {
+            "id": "javascript_typescript",
+            "label": "JavaScript / TypeScript",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "node-api/package.json"
+            ],
+            "confidence": "high"
+          },
+          {
+            "id": "python",
+            "label": "Python",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "flask-api/requirements.txt"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": true,
+        "confidence": "high",
+        "confidenceReason": "Explicit JavaScript / TypeScript mode selected (5 JS/TS source file(s) assigned; Python adapter skipped).",
+        "activeAdapters": [
+          "js-ts-adapter"
+        ],
+        "skippedAdapters": [
+          "python-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 5,
+          "python-adapter": 0
+        },
+        "excludedByLanguageSelection": {
+          "count": 5,
+          "languages": [
+            {
+              "name": "Python",
+              "fileCount": 5
+            }
+          ],
+          "note": "5 Python source file(s) were detected but excluded because scan scope was explicitly limited to JavaScript / TypeScript. Excluded files were not analyzed and must not be assumed clean or secure."
+        },
+        "unsupportedFiles": {
+          "count": 1,
+          "languages": [
+            {
+              "name": "PHP",
+              "fileCount": 1
+            }
+          ]
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.13,
+          "jsTsParsingMs": 11.71,
+          "pythonParsingMs": 0,
+          "totalScanMs": 16.9
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "JavaScript / TypeScript",
+          "adapterId": "jsts-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 JS/TS file(s) via TypeScript Compiler AST (4 local import(s) resolved, 0 unresolved, 17 function(s), 2 cross-file flow(s) traced)."
+        },
+        {
+          "language": "Python",
+          "adapterId": "python-adapter",
+          "status": "skipped",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 0,
+          "filesFullyAnalyzed": 0,
+          "completenessStatement": "Skipped: 5 Python file(s) excluded by explicit JavaScript / TypeScript language selection (not analyzed; do not assume clean or secure)."
+        }
+      ]
+    },
+    {
+      "scenario": "mixed-explicit-py",
+      "projectName": "mixed-polyglot-eval",
+      "scanStatus": "partial",
+      "uniqueFindingsCount": 3,
+      "languageSelection": {
+        "selectedMode": "python",
+        "detectedLanguages": [
+          {
+            "id": "javascript_typescript",
+            "label": "JavaScript / TypeScript",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "node-api/package.json"
+            ],
+            "confidence": "high"
+          },
+          {
+            "id": "python",
+            "label": "Python",
+            "sourceFiles": 5,
+            "manifestFiles": [
+              "flask-api/requirements.txt"
+            ],
+            "confidence": "high"
+          }
+        ],
+        "isMixedProject": true,
+        "confidence": "high",
+        "confidenceReason": "Explicit Python mode selected (5 Python source file(s) assigned; JS/TS adapter skipped).",
+        "activeAdapters": [
+          "python-adapter"
+        ],
+        "skippedAdapters": [
+          "js-ts-adapter"
+        ],
+        "filesAssignedByAdapter": {
+          "js-ts-adapter": 0,
+          "python-adapter": 5
+        },
+        "excludedByLanguageSelection": {
+          "count": 5,
+          "languages": [
+            {
+              "name": "JavaScript / TypeScript",
+              "fileCount": 5
+            }
+          ],
+          "note": "5 JavaScript / TypeScript source file(s) were detected but excluded because scan scope was explicitly limited to Python. Excluded files were not analyzed and must not be assumed clean or secure."
+        },
+        "unsupportedFiles": {
+          "count": 1,
+          "languages": [
+            {
+              "name": "PHP",
+              "fileCount": 1
+            }
+          ]
+        },
+        "timingsMs": {
+          "fileDiscoveryMs": 0,
+          "languageDetectionMs": 0.1,
+          "jsTsParsingMs": 0,
+          "pythonParsingMs": 55.08,
+          "totalScanMs": 59.51
+        }
+      },
+      "perLanguageReports": [
+        {
+          "language": "JavaScript / TypeScript",
+          "adapterId": "jsts-adapter",
+          "status": "skipped",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 0,
+          "filesFullyAnalyzed": 0,
+          "completenessStatement": "Skipped: 5 JavaScript/TypeScript file(s) were outside the explicit Python scan scope and were not analyzed."
+        },
+        {
+          "language": "Python",
+          "adapterId": "python-adapter",
+          "status": "executed",
+          "filesDiscovered": 5,
+          "filesParsedSuccessfully": 5,
+          "filesFullyAnalyzed": 5,
+          "completenessStatement": "Analyzed 5/5 Python file(s) using Python 3.11.2 stdlib AST (Flask); resolved 0 local import(s) (0 unresolved), indexed 6 function(s), traced 0 cross-file flow(s), and analyzed 4 route(s)."
+        }
+      ]
+    }
+  ]
+}

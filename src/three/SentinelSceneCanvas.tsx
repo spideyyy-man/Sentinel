@@ -682,16 +682,21 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
               _vec3.copy(_targetPos);
             }
 
-            // Snap closer on initial frame after rect change so object never drifts across screen
-            const posDamp = reducedMotion ? 1 : 1 - Math.exp(-12 * dt);
-            node.root.position.lerp(_vec3, posDamp);
-            const s = THREE.MathUtils.damp(
-              node.root.scale.x,
-              responsiveScale * orbit.currentZoom,
-              9,
-              dt,
-            );
-            node.root.scale.setScalar(s);
+            // Snap directly into exact showcase center when arriving from another view so sculpture never drifts across frame
+            if (reducedMotion || node.root.position.distanceTo(_vec3) > 0.75) {
+              node.root.position.copy(_vec3);
+              node.root.scale.setScalar(responsiveScale * orbit.currentZoom);
+            } else {
+              const posDamp = 1 - Math.exp(-14 * dt);
+              node.root.position.lerp(_vec3, posDamp);
+              const s = THREE.MathUtils.damp(
+                node.root.scale.x,
+                responsiveScale * orbit.currentZoom,
+                10,
+                dt,
+              );
+              node.root.scale.setScalar(s);
+            }
 
             node.updateAnimation(elapsed, node.entranceProgress, true, focusedSubIdx ?? null);
             node.root.rotation.y = orbit.currentYaw + orbit.parallaxX * 0.08;
@@ -708,9 +713,14 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         }
       }
 
-      const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-6.2 * dt);
-      camera.position.lerp(_targetCamPos, dampFactor);
-      _currentLookAt.lerp(_targetLookAt, dampFactor);
+      if (mode === 'classification' && camera.position.distanceTo(_targetCamPos) > 0.6) {
+        camera.position.copy(_targetCamPos);
+        _currentLookAt.copy(_targetLookAt);
+      } else {
+        const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-6.2 * dt);
+        camera.position.lerp(_targetCamPos, dampFactor);
+        _currentLookAt.lerp(_targetLookAt, dampFactor);
+      }
       camera.lookAt(_currentLookAt);
       camera.updateMatrixWorld();
 
@@ -870,7 +880,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         data-testid="sentinel-3d-canvas"
         data-scene-mode={sceneMode}
         data-webgl-paused={paused ? 'true' : 'false'}
-        className="fixed inset-0 z-0"
+        className={`fixed inset-0 z-0 transition-opacity duration-200 ${
+          paused ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        }`}
       />
       {import.meta.env.DEV && devDiag && (
         <aside

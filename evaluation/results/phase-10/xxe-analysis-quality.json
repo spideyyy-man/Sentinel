@@ -1,0 +1,648 @@
+{
+  "generatedAt": "2026-11-27T12:14:35.750Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.5.0-phase10",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "0453d607d3a93091a3acd828beee7c7e1cef6e9f3b258aa9da67b22744283908",
+    "engineFilesHashed": 30
+  },
+  "supportedLibraries": [
+    "lxml.etree",
+    "xml.sax",
+    "xml.etree.ElementTree",
+    "xml.dom.minidom",
+    "xml.dom.pulldom",
+    "xml.parsers.expat",
+    "defusedxml (recognized safe)"
+  ],
+  "riskClassificationPolicy": {
+    "xxe_enabled": "Confirmed external entity / DTD resolution risk (CWE-611, High/Critical)",
+    "entity_expansion_dos": "XML entity expansion / billion laughs DoS risk without external entity resolution (CWE-776, Medium)",
+    "unresolved_config": "Dynamic or unresolved XMLParser options emitted conservatively as Needs Review",
+    "safe_parser": "Verified safe via defusedxml or explicit resolve_entities=False, no_network=True, load_dtd=False"
+  },
+  "developmentPythonSyntheticV2": {
+    "metrics": {
+      "tp": 6,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (6/6)",
+      "recallDisplay": "100.0% (6/6)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (4/4)",
+      "fprDisplay": "0.0% (0/4)",
+      "fnrDisplay": "0.0% (0/6)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYS2-29-XXE-LXML-RESOLVE-ENTITIES-XFILE-VULN",
+        "title": "Cross-file lxml.etree XXE with resolve_entities=True parser factory",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "lxml-resolve-entities-xfile",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "file": "services/xml_importer.py",
+            "line": 6,
+            "cweId": "CWE-611",
+            "severity": "Critical",
+            "fingerprint": "services/xml_importer.py::xxe::xxe:services/xml_importer.py@6:lxml.etree"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via lxml.etree.fromstring() at services/xml_importer.py:6).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-611",
+            "file": "services/xml_importer.py",
+            "line": 6,
+            "xmlMetadata": {
+              "library": "lxml.etree",
+              "parserCall": "lxml.etree.fromstring()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "lxml.etree.XMLParser explicitly enables dangerous XML entity/DTD features (resolve_entities=True, load_dtd=True, no_network=False) at services/xml_config.py:4.",
+              "inputSource": "HTTP request XML input `request.data`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-30-XXE-LXML-DEFAULT-VULN",
+        "title": "Unhardened lxml.etree.fromstring() on untrusted Django request.body",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "lxml-default-parser",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "file": "feeds/views.py",
+            "line": 5,
+            "cweId": "CWE-611",
+            "severity": "High",
+            "fingerprint": "feeds/views.py::xxe::xxe:feeds/views.py@5:lxml.etree"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 50,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via lxml.etree.fromstring() at feeds/views.py:5).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "severity": "High",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-611",
+            "file": "feeds/views.py",
+            "line": 5,
+            "xmlMetadata": {
+              "library": "lxml.etree",
+              "parserCall": "lxml.etree.fromstring()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "Default lxml.etree parser used in lxml.etree.fromstring() without explicit XMLParser(resolve_entities=False, load_dtd=False, no_network=True).",
+              "inputSource": "HTTP request XML input `request.body`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-31-XXE-SAX-FEATURE-TRUE-VULN",
+        "title": "xml.sax parser with feature_external_ges explicitly enabled",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "xml-sax-external-ges-true",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via parser.parse()",
+            "file": "app.py",
+            "line": 13,
+            "cweId": "CWE-611",
+            "severity": "High",
+            "fingerprint": "app.py::xxe::xxe:app.py@13:xml.sax"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 52,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via parser.parse() at app.py:13).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via parser.parse()",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-611",
+            "file": "app.py",
+            "line": 13,
+            "xmlMetadata": {
+              "library": "xml.sax",
+              "parserCall": "parser.parse()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "xml.sax parser `parser` explicitly enables external entities via setFeature(..., True) at app.py:12.",
+              "inputSource": "HTTP request XML input `request.data`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-32-XXE-ELEMENTTREE-DOS-VULN",
+        "title": "Unsafe stdlib xml.etree.ElementTree.fromstring on untrusted FastAPI payload",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "stdlib-elementtree-dos",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.etree.ElementTree.fromstring()",
+            "file": "api/xml_routes.py",
+            "line": 9,
+            "cweId": "CWE-776",
+            "severity": "Medium",
+            "fingerprint": "api/xml_routes.py::xxe::xxe:api/xml_routes.py@9:xml.etree.ElementTree"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 43,
+        "notes": "Detected expected vulnerability (Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.etree.ElementTree.fromstring() at api/xml_routes.py:9).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.etree.ElementTree.fromstring()",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-776",
+            "file": "api/xml_routes.py",
+            "line": 9,
+            "xmlMetadata": {
+              "library": "xml.etree.ElementTree",
+              "parserCall": "xml.etree.ElementTree.fromstring()",
+              "externalEntityRisk": "entity_expansion_dos",
+              "parserConfigEvidence": "Python stdlib `xml.etree.ElementTree.fromstring()` (Expat-backed) does not fetch remote external entities by default, but remains vulnerable to DTD entity expansion DoS (Billion Laughs / quadratic blowup) without defusedxml.",
+              "inputSource": "HTTP request payload `request.body()`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-33-XXE-MINIDOM-DOS-VULN",
+        "title": "Unsafe stdlib xml.dom.minidom.parseString on untrusted Flask request",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "stdlib-minidom-dos",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.minidom.parseString()",
+            "file": "app.py",
+            "line": 9,
+            "cweId": "CWE-776",
+            "severity": "Medium",
+            "fingerprint": "app.py::xxe::xxe:app.py@9:xml.dom.minidom"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Detected expected vulnerability (Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.minidom.parseString() at app.py:9).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.minidom.parseString()",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-776",
+            "file": "app.py",
+            "line": 9,
+            "xmlMetadata": {
+              "library": "xml.dom.minidom",
+              "parserCall": "xml.dom.minidom.parseString()",
+              "externalEntityRisk": "entity_expansion_dos",
+              "parserConfigEvidence": "Python stdlib `xml.dom.minidom.parseString()` (Expat-backed) does not fetch remote external entities by default, but remains vulnerable to DTD entity expansion DoS (Billion Laughs / quadratic blowup) without defusedxml.",
+              "inputSource": "HTTP request payload `request.form.get()`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-34-XXE-EXPAT-EXT-HANDLER-VULN",
+        "title": "xml.parsers.expat with ExternalEntityRefHandler enabled",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "expat-external-entity-handler",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via parser.Parse()",
+            "file": "app.py",
+            "line": 14,
+            "cweId": "CWE-611",
+            "severity": "High",
+            "fingerprint": "app.py::xxe::xxe:app.py@14:xml.parsers.expat"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via parser.Parse() at app.py:14).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via parser.Parse()",
+            "severity": "High",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-611",
+            "file": "app.py",
+            "line": 14,
+            "xmlMetadata": {
+              "library": "xml.parsers.expat",
+              "parserCall": "parser.Parse()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "xml.parsers.expat ExternalEntityRefHandler assigned on `parser` at app.py:13.",
+              "inputSource": "HTTP request XML input `request.data`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYS2-35-XXE-LXML-HARDENED-CLEAN",
+        "title": "Safe hardened lxml.etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "lxml-hardened-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 48,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-36-XXE-SAX-HARDENED-CLEAN",
+        "title": "Safe xml.sax parser with feature_external_ges=False",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "xml-sax-hardened-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 52,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-37-XXE-DEFUSEDXML-CLEAN",
+        "title": "Safe XML parsing with defusedxml.ElementTree",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "defusedxml-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 45,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYS2-38-XXE-STATIC-CONSTANT-XML-CLEAN",
+        "title": "Safe parsing of hardcoded static XML constant",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "constant-xml-safe",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 60,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      }
+    ]
+  },
+  "blindPythonHeldoutV2": {
+    "frozenManifestSha256": "16e8c8454e1f6509c9f772d8b69a46e1c74e8e2b6c1275bfffbe9c03281fae99",
+    "tunedAfterEvaluation": false,
+    "metrics": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 4,
+      "fn": 0,
+      "unsupportedExcluded": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "specificity": 1,
+      "fpr": 0,
+      "fnr": 0,
+      "precisionDisplay": "100.0% (4/4)",
+      "recallDisplay": "100.0% (4/4)",
+      "f1Display": "100.0%",
+      "specificityDisplay": "100.0% (4/4)",
+      "fprDisplay": "0.0% (0/4)",
+      "fnrDisplay": "0.0% (0/4)"
+    },
+    "outcomes": [
+      {
+        "fixtureId": "PYHO2-15-XXE-LXML-CROSSFILE-FACTORY-VULN",
+        "title": "FastAPI cross-file lxml.etree XXE via shared unsafe XMLParser",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "fastapi-lxml-factory-xxe",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "file": "shipments/parser.py",
+            "line": 5,
+            "cweId": "CWE-611",
+            "severity": "Critical",
+            "fingerprint": "shipments/parser.py::xxe::xxe:shipments/parser.py@5:lxml.etree"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 52,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via lxml.etree.fromstring() at shipments/parser.py:5).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "severity": "Critical",
+            "confidence": "High",
+            "verificationStatus": "Confirmed",
+            "cweId": "CWE-611",
+            "file": "shipments/parser.py",
+            "line": 5,
+            "xmlMetadata": {
+              "library": "lxml.etree",
+              "parserCall": "lxml.etree.fromstring()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "lxml.etree.XMLParser explicitly enables dangerous XML entity/DTD features (resolve_entities=True, no_network=False) at shipments/xml_settings.py:3.",
+              "inputSource": "HTTP request payload `request.body()`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-16-XXE-SAX-PARSESTRING-VULN",
+        "title": "Django cross-file xml.sax.parseString on untrusted XML body",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "django-sax-parsestring-xxe",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via xml.sax.parseString()",
+            "file": "edi/reader.py",
+            "line": 7,
+            "cweId": "CWE-611",
+            "severity": "High",
+            "fingerprint": "edi/reader.py::xxe::xxe:edi/reader.py@7:xml.sax"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 47,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via xml.sax.parseString() at edi/reader.py:7).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via xml.sax.parseString()",
+            "severity": "High",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-611",
+            "file": "edi/reader.py",
+            "line": 7,
+            "xmlMetadata": {
+              "library": "xml.sax",
+              "parserCall": "xml.sax.parseString()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "Direct `xml.sax.parseString()` uses Python stdlib SAX without disabling external entities or using defusedxml.sax.",
+              "inputSource": "HTTP request XML input `request.body`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-17-XXE-PULLDOM-DOS-VULN",
+        "title": "Flask xml.dom.pulldom.parseString on untrusted payload",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "flask-pulldom-dos",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.pulldom.parseString()",
+            "file": "svg/routes.py",
+            "line": 9,
+            "cweId": "CWE-776",
+            "severity": "Medium",
+            "fingerprint": "svg/routes.py::xxe::xxe:svg/routes.py@9:xml.dom.pulldom"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 48,
+        "notes": "Detected expected vulnerability (Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.pulldom.parseString() at svg/routes.py:9).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "Unsafe Stdlib XML Parsing (Entity Expansion DoS) via xml.dom.pulldom.parseString()",
+            "severity": "Medium",
+            "confidence": "High",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-776",
+            "file": "svg/routes.py",
+            "line": 9,
+            "xmlMetadata": {
+              "library": "xml.dom.pulldom",
+              "parserCall": "xml.dom.pulldom.parseString()",
+              "externalEntityRisk": "entity_expansion_dos",
+              "parserConfigEvidence": "Python stdlib `xml.dom.pulldom.parseString()` (Expat-backed) does not fetch remote external entities by default, but remains vulnerable to DTD entity expansion DoS (Billion Laughs / quadratic blowup) without defusedxml.",
+              "inputSource": "HTTP request XML input `request.data`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-18-XXE-LXML-DEFAULT-FEED-VULN",
+        "title": "External HTTP RSS feed parsed with unhardened lxml.etree.fromstring",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "external-feed-lxml-xxe",
+        "complexity": "cross_file",
+        "supportStatus": "supported",
+        "expectedResult": "vulnerable",
+        "classification": "TP",
+        "matchedFindings": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "file": "syndication/fetcher.py",
+            "line": 6,
+            "cweId": "CWE-611",
+            "severity": "High",
+            "fingerprint": "syndication/fetcher.py::xxe::xxe:syndication/fetcher.py@6:lxml.etree"
+          }
+        ],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Detected expected vulnerability (XML External Entity (XXE) Vulnerability via lxml.etree.fromstring() at syndication/fetcher.py:6).",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": [
+          {
+            "id": "SNT-0001",
+            "title": "XML External Entity (XXE) Vulnerability via lxml.etree.fromstring()",
+            "severity": "High",
+            "confidence": "Medium",
+            "verificationStatus": "Strong Evidence",
+            "cweId": "CWE-611",
+            "file": "syndication/fetcher.py",
+            "line": 6,
+            "xmlMetadata": {
+              "library": "lxml.etree",
+              "parserCall": "lxml.etree.fromstring()",
+              "externalEntityRisk": "xxe_enabled",
+              "parserConfigEvidence": "Default lxml.etree parser used in lxml.etree.fromstring() without explicit XMLParser(resolve_entities=False, load_dtd=False, no_network=True).",
+              "inputSource": "External HTTP response `requests.get()`"
+            }
+          }
+        ]
+      },
+      {
+        "fixtureId": "PYHO2-19-XXE-LXML-SAFE-FACTORY-CLEAN",
+        "title": "Safe FastAPI cross-file lxml.etree using hardened XMLParser factory",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "fastapi-lxml-hardened-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-20-XXE-DEFUSED-SAX-CLEAN",
+        "title": "Safe Django XML parsing with defusedxml.sax.parseString",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "django-defused-sax-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-21-XXE-DEFUSED-ET-CLEAN",
+        "title": "Safe Flask XML parsing with defusedxml.ElementTree",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "flask-defused-et-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 48,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      },
+      {
+        "fixtureId": "PYHO2-22-XXE-CONSTANT-CONFIG-CLEAN",
+        "title": "Safe lxml.etree parsing of hardcoded internal XML constant",
+        "category": "XML External Entity (XXE)",
+        "subcategory": "constant-lxml-clean",
+        "complexity": "sanitizer_valid",
+        "supportStatus": "supported",
+        "expectedResult": "clean",
+        "classification": "TN",
+        "matchedFindings": [],
+        "unexpectedFindings": [],
+        "durationMs": 46,
+        "notes": "Clean control produced zero false positives for the tested vulnerability class.",
+        "domain": "python_xxe",
+        "matchedFindingsSummary": []
+      }
+    ]
+  },
+  "realWorldXmlCoverage": {
+    "totalXmlCallsitesAnalyzed": 0,
+    "totalUnsafeXmlConfigsDetected": 0,
+    "totalSafeXmlParsersVerified": 0,
+    "totalUnresolvedXmlConfigs": 0,
+    "totalXxeCandidateFindings": 0
+  }
+}

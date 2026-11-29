@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/engine/scanner.test.ts server/engine/phase1.test.ts server/engine/phase2.test.ts src/three/phase3.test.ts server/engine/phase4.test.ts server/engine/phase5.test.ts evaluation/tests/scannerLab.test.ts evaluation/tests/phase6CrossFile.test.ts",
+    "test": "tsx --test server/engine/scanner.test.ts server/engine/phase1.test.ts server/engine/phase2.test.ts src/three/phase3.test.ts server/engine/phase4.test.ts server/engine/phase5.test.ts evaluation/tests/scannerLab.test.ts evaluation/tests/phase6CrossFile.test.ts evaluation/tests/phase7Generalisation.test.ts evaluation/tests/phase8Exploitability.test.ts evaluation/tests/phase9PythonEngine.test.ts evaluation/tests/phase95SampleAndLanguage.test.ts evaluation/tests/phase10PythonDepth.test.ts evaluation/tests/phase11SecurityIntelligence.test.ts",
     "test:live-github": "SENTINEL_RUN_LIVE_GITHUB=1 tsx --test server/engine/githubLive.test.ts",
     "eval": "tsx evaluation/cli.ts",
     "sentinel": "node evaluation/bin/sentinel.mjs",

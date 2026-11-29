@@ -9,14 +9,35 @@ import { DEFAULT_EVAL_CONFIG } from '../config/evalConfig';
 import type { BenchmarkGroundTruthCase, SyntheticFixtureCase } from '../types';
 import { HELDOUT_V1_CORPUS } from './heldout-v1/corpus';
 import { HELDOUT_V2_CORPUS } from './heldout-v2/corpus';
+import { HELDOUT_V3_CORPUS } from './heldout-v3/corpus';
+import { PHASE7_REGRESSION_FIXTURES } from '../fixtures/phase7Regressions';
+import { PHASE8_REGRESSION_FIXTURES } from '../fixtures/phase8Regressions';
+import { PYTHON_SYNTHETIC_V1_CORPUS } from './python-synthetic-v1/corpus';
+import { PYTHON_SYNTHETIC_V2_CORPUS } from './python-synthetic-v2/corpus';
+import { PYTHON_HELDOUT_V1_CORPUS } from './python-heldout-v1/corpus';
+import { PYTHON_HELDOUT_V2_CORPUS } from './python-heldout-v2/corpus';
+import { PYTHON_BENCHMARK_GROUND_TRUTH } from './python-official-benchmarks-v1/groundTruth';
+import { SECURITY_CONFIG_SYNTHETIC_V1_CORPUS } from './security-config-synthetic-v1/corpus';
+import { PYTHON_HELDOUT_V3_CORPUS } from './python-heldout-v3/corpus';
+import { JS_TS_HELDOUT_V1_CORPUS } from './js-ts-heldout-v1/corpus';
 
 export type DatasetId =
   | 'synthetic-v1'
   | 'synthetic-v2'
   | 'synthetic-v3'
+  | 'synthetic-v4'
   | 'official-benchmarks-v1'
   | 'heldout-v1'
-  | 'heldout-v2';
+  | 'heldout-v2'
+  | 'heldout-v3'
+  | 'python-synthetic-v1'
+  | 'python-synthetic-v2'
+  | 'python-heldout-v1'
+  | 'python-heldout-v2'
+  | 'python-official-benchmarks-v1'
+  | 'security-config-synthetic-v1'
+  | 'python-heldout-v3'
+  | 'js-ts-heldout-v1';
 
 export type DatasetExposureStatus =
   | 'development'
@@ -152,10 +173,18 @@ export function getHeldoutV1Fixtures(): SyntheticFixtureCase[] {
 }
 
 /**
- * Genuine independent blind held-out corpus (heldout-v2: 32 multi-file apps, frozen prior to Phase 7 tuning).
+ * Exposed validation corpus (originally blind heldout-v2 in Phase 7;
+ * reclassified as exposed_validation in Phase 8 after forensic analysis of HO2-03 & HO2-10).
  */
 export function getHeldoutV2Fixtures(): SyntheticFixtureCase[] {
   return [...HELDOUT_V2_CORPUS];
+}
+
+/**
+ * Genuine independent blind held-out corpus (heldout-v3: 24 multi-file apps, frozen prior to Phase 8 evaluation).
+ */
+export function getHeldoutV3Fixtures(): SyntheticFixtureCase[] {
+  return [...HELDOUT_V3_CORPUS];
 }
 
 let phase7ExtraFixturesProvider: (() => SyntheticFixtureCase[]) | null = null;
@@ -164,18 +193,75 @@ export function registerPhase7RegressionFixtures(provider: () => SyntheticFixtur
 }
 
 export function getSyntheticV3Fixtures(): SyntheticFixtureCase[] {
-  const extra = phase7ExtraFixturesProvider ? phase7ExtraFixturesProvider() : [];
+  const extra = phase7ExtraFixturesProvider
+    ? phase7ExtraFixturesProvider()
+    : PHASE7_REGRESSION_FIXTURES;
   return [...SYNTHETIC_CORPUS, ...extra];
 }
 
+export function getSyntheticV4Fixtures(): SyntheticFixtureCase[] {
+  return [...getSyntheticV3Fixtures(), ...PHASE8_REGRESSION_FIXTURES];
+}
+
+export function getPythonSyntheticV1Fixtures(): SyntheticFixtureCase[] {
+  return [...PYTHON_SYNTHETIC_V1_CORPUS];
+}
+
+export function getPythonSyntheticV2Fixtures(): SyntheticFixtureCase[] {
+  return [...PYTHON_SYNTHETIC_V2_CORPUS];
+}
+
+export function getPythonHeldoutV1Fixtures(): SyntheticFixtureCase[] {
+  return [...PYTHON_HELDOUT_V1_CORPUS];
+}
+
+export function getPythonHeldoutV2Fixtures(): SyntheticFixtureCase[] {
+  return [...PYTHON_HELDOUT_V2_CORPUS];
+}
+
+export function getSecurityConfigSyntheticV1Fixtures(): SyntheticFixtureCase[] {
+  return [...SECURITY_CONFIG_SYNTHETIC_V1_CORPUS];
+}
+
+export function getPythonHeldoutV3Fixtures(): SyntheticFixtureCase[] {
+  return [...PYTHON_HELDOUT_V3_CORPUS];
+}
+
+export function getJsTsHeldoutV1Fixtures(): SyntheticFixtureCase[] {
+  return [...JS_TS_HELDOUT_V1_CORPUS];
+}
+
 export function getDatasetFixtures(
-  datasetId: 'synthetic-v1' | 'synthetic-v2' | 'synthetic-v3' | 'heldout-v1' | 'heldout-v2',
+  datasetId:
+    | 'synthetic-v1'
+    | 'synthetic-v2'
+    | 'synthetic-v3'
+    | 'synthetic-v4'
+    | 'heldout-v1'
+    | 'heldout-v2'
+    | 'heldout-v3'
+    | 'python-synthetic-v1'
+    | 'python-synthetic-v2'
+    | 'python-heldout-v1'
+    | 'python-heldout-v2'
+    | 'security-config-synthetic-v1'
+    | 'python-heldout-v3'
+    | 'js-ts-heldout-v1',
 ): SyntheticFixtureCase[] {
   if (datasetId === 'synthetic-v1') return getSyntheticV1Fixtures();
   if (datasetId === 'synthetic-v2') return getSyntheticV2Fixtures();
   if (datasetId === 'synthetic-v3') return getSyntheticV3Fixtures();
+  if (datasetId === 'synthetic-v4') return getSyntheticV4Fixtures();
   if (datasetId === 'heldout-v1') return getHeldoutV1Fixtures();
-  return getHeldoutV2Fixtures();
+  if (datasetId === 'heldout-v2') return getHeldoutV2Fixtures();
+  if (datasetId === 'heldout-v3') return getHeldoutV3Fixtures();
+  if (datasetId === 'python-synthetic-v1') return getPythonSyntheticV1Fixtures();
+  if (datasetId === 'python-synthetic-v2') return getPythonSyntheticV2Fixtures();
+  if (datasetId === 'python-heldout-v1') return getPythonHeldoutV1Fixtures();
+  if (datasetId === 'python-heldout-v2') return getPythonHeldoutV2Fixtures();
+  if (datasetId === 'security-config-synthetic-v1') return getSecurityConfigSyntheticV1Fixtures();
+  if (datasetId === 'python-heldout-v3') return getPythonHeldoutV3Fixtures();
+  return getJsTsHeldoutV1Fixtures();
 }
 
 export function computeScannerIdentity(rootDir = process.cwd()): ScannerIdentity {
@@ -199,6 +285,8 @@ export function computeScannerIdentity(rootDir = process.cwd()): ScannerIdentity
 
   const dirsToHash = [
     path.join(rootDir, 'server', 'engine'),
+    path.join(rootDir, 'server', 'engine', 'adapters'),
+    path.join(rootDir, 'server', 'engine', 'python'),
     path.join(rootDir, 'server', 'ingestion'),
   ];
   const extraFiles = [path.join(rootDir, 'shared', 'ingestionFilter.ts')];
@@ -207,7 +295,10 @@ export function computeScannerIdentity(rootDir = process.cwd()): ScannerIdentity
   for (const dir of dirsToHash) {
     if (!fs.existsSync(dir)) continue;
     for (const entry of fs.readdirSync(dir).sort()) {
-      if (entry.endsWith('.ts') && !entry.endsWith('.test.ts')) {
+      if (
+        (entry.endsWith('.ts') && !entry.endsWith('.test.ts')) ||
+        entry.endsWith('.py')
+      ) {
         filePaths.push(path.join(dir, entry));
       }
     }
@@ -226,7 +317,7 @@ export function computeScannerIdentity(rootDir = process.cwd()): ScannerIdentity
   }
 
   return {
-    sentinelVersion: '1.1.0-phase6',
+    sentinelVersion: '1.6.0-phase11',
     gitCommit,
     gitAvailable,
     engineSourceSha256: h.digest('hex'),
@@ -235,7 +326,21 @@ export function computeScannerIdentity(rootDir = process.cwd()): ScannerIdentity
 }
 
 function buildSyntheticManifest(options: {
-  datasetId: 'synthetic-v1' | 'synthetic-v2' | 'synthetic-v3' | 'heldout-v1' | 'heldout-v2';
+  datasetId:
+    | 'synthetic-v1'
+    | 'synthetic-v2'
+    | 'synthetic-v3'
+    | 'synthetic-v4'
+    | 'heldout-v1'
+    | 'heldout-v2'
+    | 'heldout-v3'
+    | 'python-synthetic-v1'
+    | 'python-synthetic-v2'
+    | 'python-heldout-v1'
+    | 'python-heldout-v2'
+    | 'security-config-synthetic-v1'
+    | 'python-heldout-v3'
+    | 'js-ts-heldout-v1';
   version: string;
   kind: 'synthetic' | 'heldout';
   exposureStatus: DatasetExposureStatus;
@@ -282,9 +387,20 @@ function buildSyntheticManifest(options: {
     frozen: options.frozen,
     purpose: options.purpose,
     groundTruthVersion: options.groundTruthVersion,
-    createdAt: options.datasetId === 'heldout-v2' || options.datasetId === 'synthetic-v3'
-      ? '2026-11-25T19:15:00.000Z'
-      : '2026-11-25T17:27:55.000Z',
+    createdAt:
+      options.datasetId === 'security-config-synthetic-v1' ||
+      options.datasetId === 'python-heldout-v3' ||
+      options.datasetId === 'js-ts-heldout-v1'
+        ? '2026-11-27T10:00:00.000Z'
+        : options.datasetId === 'python-synthetic-v2' || options.datasetId === 'python-heldout-v2'
+          ? '2026-11-27T03:45:00.000Z'
+          : options.datasetId === 'python-synthetic-v1' || options.datasetId === 'python-heldout-v1'
+            ? '2026-11-26T21:55:00.000Z'
+            : options.datasetId === 'heldout-v3' || options.datasetId === 'synthetic-v4'
+              ? '2026-11-26T18:15:00.000Z'
+              : options.datasetId === 'heldout-v2' || options.datasetId === 'synthetic-v3'
+                ? '2026-11-25T19:15:00.000Z'
+                : '2026-11-25T17:27:55.000Z',
     totalCases: entries.length,
     supportedCases: entries.length - excludedReasons.length,
     excludedCases: excludedReasons.length,
@@ -370,6 +486,75 @@ function buildOfficialBenchmarksManifest(): VersionedDatasetManifest {
   };
 }
 
+function buildPythonOfficialBenchmarksManifest(): VersionedDatasetManifest {
+  const repoManifest = loadManifest(DEFAULT_EVAL_CONFIG.manifestPath);
+  const shaByRepo = new Map<string, string>();
+  for (const r of repoManifest.repositories) {
+    if (r.commitSha) shaByRepo.set(r.fullName.toLowerCase(), r.commitSha);
+  }
+
+  const cases: BenchmarkManifestEntry[] = PYTHON_BENCHMARK_GROUND_TRUTH.map((c) => {
+    const commitSha = shaByRepo.get(c.repository.toLowerCase()) || 'not-acquired';
+    return {
+      id: c.id,
+      repository: c.repository,
+      commitSha,
+      title: c.title,
+      category: c.category,
+      kind: c.kind,
+      supportStatus: c.supportStatus,
+      file: c.file,
+      expectedRuleIds: c.expectedRuleIds,
+      expectedVulnFamilies: c.expectedVulnFamilies,
+      evidenceSource: c.evidenceSource,
+      contentSha256: hashBenchmarkCase(c, commitSha),
+    };
+  });
+
+  const excludedReasons = PYTHON_BENCHMARK_GROUND_TRUTH.filter(
+    (c) =>
+      c.supportStatus === 'unsupported' ||
+      c.kind === 'runtime_only' ||
+      c.kind === 'business_logic' ||
+      c.kind === 'unsupported',
+  ).map((c) => ({
+    id: c.id,
+    reason: c.unsupportedReason || `Kind=${c.kind} excluded from static supported recall.`,
+  }));
+
+  const manifestSha256 = sha256(
+    JSON.stringify(cases.map((e) => ({ id: e.id, commitSha: e.commitSha, hash: e.contentSha256 }))),
+  );
+
+  return {
+    datasetId: 'python-official-benchmarks-v1',
+    version: '1.0.0',
+    kind: 'official-benchmarks',
+    exposureStatus: 'official_benchmark',
+    frozen: true,
+    purpose:
+      'Evidence-backed ground truth for pinned official intentionally-vulnerable Python benchmark repositories (OWASP PyGoat & Vulnerable-Flask-App).',
+    groundTruthVersion: 'gt-python-benchmarks-v1.0',
+    createdAt: '2026-11-26T21:55:00.000Z',
+    totalCases: cases.length,
+    supportedCases: cases.length - excludedReasons.length,
+    excludedCases: excludedReasons.length,
+    excludedReasons,
+    manifestSha256,
+    revisions: [
+      {
+        revision: '1.0.0',
+        date: '2026-11-26',
+        author: 'Sentinel Evaluation Lab',
+        summary:
+          'Initial frozen Python official benchmark ground truth catalog verified directly from pinned OWASP PyGoat and we45/Vulnerable-Flask-App snapshots prior to baseline execution.',
+        changedCaseIds: PYTHON_BENCHMARK_GROUND_TRUTH.map((c) => c.id),
+      },
+    ],
+    benchmarkCases: cases,
+  };
+}
+
 /**
  * Materialize and verify all versioned dataset manifests on disk.
  * Enforces immutability: if a frozen dataset manifest already exists with a different
@@ -447,8 +632,8 @@ export function ensureVersionedDatasetManifests(rootDir = process.cwd()): {
     version: '3.0.0',
     kind: 'synthetic',
     exposureStatus: 'development',
-    frozen: false,
-    purpose: 'Phase 7 development & regression corpus (frozen synthetic-v2 + Phase 7 P7-* positive/negative regressions including converted HO-05/HO-06 cases).',
+    frozen: true,
+    purpose: 'Frozen Phase 7 development & regression corpus (frozen synthetic-v2 + Phase 7 P7-* positive/negative regressions including converted HO-05/HO-06 cases).',
     groundTruthVersion: 'gt-synthetic-v3.0',
     fixtures: getSyntheticV3Fixtures(),
     revisions: [
@@ -456,9 +641,31 @@ export function ensureVersionedDatasetManifests(rootDir = process.cwd()): {
         revision: '3.0.0',
         date: '2026-11-25',
         author: 'Sentinel Evaluation Lab',
-        summary: 'Inherits frozen synthetic-v2 (75 cases) and adds Phase 7 positive & negative regression fixtures.',
+        summary: 'Inherits frozen synthetic-v2 (75 cases) and adds Phase 7 positive & negative regression fixtures. Frozen at end of Phase 7.',
         changedCaseIds: getSyntheticV3Fixtures()
           .filter((f) => f.id.startsWith('P7-'))
+          .map((f) => f.id),
+      },
+    ],
+  });
+
+  const syntheticV4 = buildSyntheticManifest({
+    datasetId: 'synthetic-v4',
+    version: '4.0.0',
+    kind: 'synthetic',
+    exposureStatus: 'development',
+    frozen: false,
+    purpose: 'Phase 8 development & regression corpus (frozen synthetic-v3 + Phase 8 P8-* positive/negative regressions covering branch-sensitive command injection, child_process semantics, and cross-file IDOR/authorization modeling).',
+    groundTruthVersion: 'gt-synthetic-v4.0',
+    fixtures: getSyntheticV4Fixtures(),
+    revisions: [
+      {
+        revision: '4.0.0',
+        date: '2026-11-26',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Inherits frozen synthetic-v3 and adds Phase 8 P8-* positive & negative regression fixtures including converted HO2-03 & HO2-10 pairs.',
+        changedCaseIds: getSyntheticV4Fixtures()
+          .filter((f) => f.id.startsWith('P8-'))
           .map((f) => f.id),
       },
     ],
@@ -493,12 +700,12 @@ export function ensureVersionedDatasetManifests(rootDir = process.cwd()): {
     datasetId: 'heldout-v2',
     version: '2.0.0',
     kind: 'heldout',
-    exposureStatus: 'blind_heldout',
+    exposureStatus: 'exposed_validation',
     classificationNote:
-      'Genuinely unseen 32-case multi-file blind held-out corpus created and frozen prior to Phase 7 detection changes. Never used for rule tuning.',
+      'Originally blind during Phase 7 (scored 14/16 recall, 100% precision); reclassified as exposed_validation in Phase 8 after HO2-03-CMDI-BRANCH-VULN and HO2-10-IDOR-INVOICE-VULN were forensically investigated. Original frozen manifest & SHA-256 preserved untouched.',
     frozen: true,
     purpose:
-      'Blind generalisation evaluation corpus (32 multi-file realistic JS/TS applications: 16 vulnerable, 16 clean controls). Frozen prior to Phase 7 scanner changes.',
+      'Exposed validation corpus (originally blind heldout-v2 in Phase 7: 32 multi-file realistic JS/TS applications: 16 vulnerable, 16 clean controls). Frozen and preserved untouched.',
     groundTruthVersion: 'gt-heldout-v2.0',
     fixtures: getHeldoutV2Fixtures(),
     revisions: [
@@ -512,13 +719,205 @@ export function ensureVersionedDatasetManifests(rootDir = process.cwd()): {
     ],
   });
 
+  const heldoutV3 = buildSyntheticManifest({
+    datasetId: 'heldout-v3',
+    version: '3.0.0',
+    kind: 'heldout',
+    exposureStatus: 'blind_heldout',
+    classificationNote:
+      'Genuinely unseen 24-case multi-file blind held-out corpus authored independently for Phase 8 generalisation validation after freezing the Phase 8 engine. Never used for rule tuning.',
+    frozen: true,
+    purpose:
+      'Blind generalisation evaluation corpus (24 multi-file realistic JS/TS applications: 12 vulnerable, 12 clean controls) replacing exposed heldout-v2 in Phase 8.',
+    groundTruthVersion: 'gt-heldout-v3.0',
+    fixtures: getHeldoutV3Fixtures(),
+    revisions: [
+      {
+        revision: '3.0.0',
+        date: '2026-11-26',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial frozen 24-case blind held-out corpus authored independently to validate Phase 8 generalisation without tuning.',
+        changedCaseIds: getHeldoutV3Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonSyntheticV1 = buildSyntheticManifest({
+    datasetId: 'python-synthetic-v1',
+    version: '1.0.0',
+    kind: 'synthetic',
+    exposureStatus: 'development',
+    frozen: false,
+    purpose:
+      'Phase 9 Python development & regression synthetic corpus (48 multi-file Python apps: 24 vulnerable + 24 clean controls across Flask, Django, FastAPI, General Python, and Rules A–L + IDOR/BOLA).',
+    groundTruthVersion: 'gt-python-synthetic-v1.0',
+    fixtures: getPythonSyntheticV1Fixtures(),
+    revisions: [
+      {
+        revision: '1.0.0',
+        date: '2026-11-26',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial 48-case Phase 9 Python synthetic corpus covering Flask, Django, FastAPI, General Python, and cross-file taint/auth.',
+        changedCaseIds: getPythonSyntheticV1Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonHeldoutV1 = buildSyntheticManifest({
+    datasetId: 'python-heldout-v1',
+    version: '1.0.0',
+    kind: 'heldout',
+    exposureStatus: 'exposed_validation',
+    classificationNote:
+      'Originally blind during Phase 9 (scored 11/12 recall, 100% precision); reclassified as exposed_validation in Phase 10 after PYHO-03-SQLI-DJANGO-FORMAT-VULN was forensically investigated. Original frozen manifest & SHA-256 preserved untouched.',
+    frozen: true,
+    purpose:
+      'Exposed Python validation corpus (originally blind python-heldout-v1 in Phase 9: 24 multi-file realistic Python applications: 12 vulnerable + 12 clean controls). Frozen and preserved untouched.',
+    groundTruthVersion: 'gt-python-heldout-v1.0',
+    fixtures: getPythonHeldoutV1Fixtures(),
+    revisions: [
+      {
+        revision: '1.0.0',
+        date: '2026-11-26',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial frozen 24-case blind Python held-out corpus locked prior to evaluation.',
+        changedCaseIds: getPythonHeldoutV1Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonSyntheticV2 = buildSyntheticManifest({
+    datasetId: 'python-synthetic-v2',
+    version: '2.0.0',
+    kind: 'synthetic',
+    exposureStatus: 'development',
+    frozen: false,
+    purpose:
+      'Phase 10 Python development & regression corpus (38 multi-file Python apps: 23 vulnerable + 15 clean controls covering Django SQLi construction, Jinja2 templates, Django templates, and Python XXE).',
+    groundTruthVersion: 'gt-python-synthetic-v2.0',
+    fixtures: getPythonSyntheticV2Fixtures(),
+    revisions: [
+      {
+        revision: '2.0.0',
+        date: '2026-11-27',
+        author: 'Sentinel Evaluation Lab',
+        summary:
+          'Initial 38-case Phase 10 development & regression corpus covering generalized Django SQLi, Jinja2 & Django template security, and Python XXE across lxml/sax/ElementTree/minidom/expat/defusedxml.',
+        changedCaseIds: getPythonSyntheticV2Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonHeldoutV2 = buildSyntheticManifest({
+    datasetId: 'python-heldout-v2',
+    version: '2.0.0',
+    kind: 'heldout',
+    exposureStatus: 'exposed_validation',
+    classificationNote:
+      'Originally blind during Phase 10 (scored 15/16 recall, 100% precision); reclassified as exposed_validation in Phase 11 after PYHO2-11-DJANGO-TMPL-EVENT-HANDLER-VULN was forensically investigated. Original frozen manifest & SHA-256 preserved untouched.',
+    frozen: true,
+    purpose:
+      'Exposed Python validation corpus (originally blind python-heldout-v2 in Phase 10: 32 multi-file realistic Python applications: 16 vulnerable + 16 clean controls). Frozen and preserved untouched.',
+    groundTruthVersion: 'gt-python-heldout-v2.0',
+    fixtures: getPythonHeldoutV2Fixtures(),
+    revisions: [
+      {
+        revision: '2.0.0',
+        date: '2026-11-27',
+        author: 'Sentinel Evaluation Lab',
+        summary:
+          'Initial frozen 32-case blind Phase 10 Python held-out corpus locked with SHA-256 prior to single-shot evaluation.',
+        changedCaseIds: getPythonHeldoutV2Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonOfficialBenchmarksV1 = buildPythonOfficialBenchmarksManifest();
+
+  const securityConfigSyntheticV1 = buildSyntheticManifest({
+    datasetId: 'security-config-synthetic-v1',
+    version: '1.0.0',
+    kind: 'synthetic',
+    exposureStatus: 'development',
+    frozen: false,
+    purpose:
+      'Phase 11 contextual security configuration & regression corpus (28 multi-file apps: 14 vulnerable + 14 clean controls covering Django/Flask/FastAPI/Express config, cross-file base->prod overrides, Django event-handler XSS, and partial open redirect validation).',
+    groundTruthVersion: 'gt-security-config-v1.0',
+    fixtures: getSecurityConfigSyntheticV1Fixtures(),
+    revisions: [
+      {
+        revision: '1.0.0',
+        date: '2026-11-27',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial 28-case Phase 11 contextual configuration & regression development corpus.',
+        changedCaseIds: getSecurityConfigSyntheticV1Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const pythonHeldoutV3 = buildSyntheticManifest({
+    datasetId: 'python-heldout-v3',
+    version: '3.0.0',
+    kind: 'heldout',
+    exposureStatus: 'blind_heldout',
+    classificationNote:
+      'Genuinely unseen 40-case multi-file blind held-out Python corpus authored independently for Phase 11 generalisation validation and frozen with SHA-256 BEFORE single-shot evaluation. Never used for rule tuning.',
+    frozen: true,
+    purpose:
+      'Independent blind generalisation corpus for Phase 11 Python analysis (40 multi-file realistic Python applications: 20 vulnerable + 20 clean controls across contextual config, Django/Jinja2 templates, XXE, SQLi, CMDi, SSRF, path traversal, redirect, and IDOR).',
+    groundTruthVersion: 'gt-python-heldout-v3.0',
+    fixtures: getPythonHeldoutV3Fixtures(),
+    revisions: [
+      {
+        revision: '3.0.0',
+        date: '2026-11-27',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial frozen 40-case blind Phase 11 Python held-out corpus locked with SHA-256 prior to single-shot evaluation.',
+        changedCaseIds: getPythonHeldoutV3Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
+  const jsTsHeldoutV1 = buildSyntheticManifest({
+    datasetId: 'js-ts-heldout-v1',
+    version: '1.0.0',
+    kind: 'heldout',
+    exposureStatus: 'blind_heldout',
+    classificationNote:
+      'Genuinely unseen 30-case multi-file blind held-out JS/TS corpus authored independently for Phase 11 generalisation validation and frozen with SHA-256 BEFORE single-shot evaluation. Never used for rule tuning.',
+    frozen: true,
+    purpose:
+      'Independent blind generalisation corpus for Phase 11 JS/TS analysis (30 multi-file realistic Express/React/Node applications: 15 vulnerable + 15 clean controls across contextual config, CORS, cookies, trust proxy, middleware order, SQLi, CMDi, XSS, path traversal, SSRF, redirect, IDOR, and NoSQLi).',
+    groundTruthVersion: 'gt-js-ts-heldout-v1.0',
+    fixtures: getJsTsHeldoutV1Fixtures(),
+    revisions: [
+      {
+        revision: '1.0.0',
+        date: '2026-11-27',
+        author: 'Sentinel Evaluation Lab',
+        summary: 'Initial frozen 30-case blind Phase 11 JS/TS held-out corpus locked with SHA-256 prior to single-shot evaluation.',
+        changedCaseIds: getJsTsHeldoutV1Fixtures().map((f) => f.id),
+      },
+    ],
+  });
+
   const manifests: Record<DatasetId, VersionedDatasetManifest> = {
     'synthetic-v1': syntheticV1,
     'synthetic-v2': syntheticV2,
     'synthetic-v3': syntheticV3,
+    'synthetic-v4': syntheticV4,
     'official-benchmarks-v1': officialBenchmarksV1,
     'heldout-v1': heldoutV1,
     'heldout-v2': heldoutV2,
+    'heldout-v3': heldoutV3,
+    'python-synthetic-v1': pythonSyntheticV1,
+    'python-synthetic-v2': pythonSyntheticV2,
+    'python-heldout-v1': pythonHeldoutV1,
+    'python-heldout-v2': pythonHeldoutV2,
+    'python-official-benchmarks-v1': pythonOfficialBenchmarksV1,
+    'security-config-synthetic-v1': securityConfigSyntheticV1,
+    'python-heldout-v3': pythonHeldoutV3,
+    'js-ts-heldout-v1': jsTsHeldoutV1,
   };
 
   for (const [id, manifest] of Object.entries(manifests) as [DatasetId, VersionedDatasetManifest][]) {

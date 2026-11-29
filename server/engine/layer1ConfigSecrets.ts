@@ -29,6 +29,8 @@ export interface RawDetection {
   line: number;
   column?: number;
   evidence: ReturnType<typeof buildCodeEvidence>;
+  /** Additional cross-file evidence locations (e.g., route registration, unverified DAO/sink, branch condition) */
+  additionalEvidence?: ReturnType<typeof buildCodeEvidence>[];
   perspectives: ThreatMapping[];
   userFriendlyExplanation: string;
   technicalExplanation: string;
@@ -41,6 +43,18 @@ export interface RawDetection {
   affectedComponents: string[];
   taintPath?: { role: 'source' | 'propagator' | 'sink'; label: string; file: string; line: number; snippet: string }[];
   advisory?: AdvisoryMetadata;
+  /** Primary source language (e.g., 'javascript', 'typescript', 'python', 'config') */
+  language?: string;
+  /** Detected framework context when applicable (e.g., 'Flask', 'Django', 'FastAPI', 'Express') */
+  framework?: string;
+  /** Phase 10: Template security context metadata */
+  templateMetadata?: import('../../shared/types').Finding['templateMetadata'];
+  /** Phase 10: XML parser / XXE analysis metadata */
+  xmlMetadata?: import('../../shared/types').Finding['xmlMetadata'];
+  /** Phase 10: Explicit analysis limitations or uncertainties for this finding */
+  analysisLimitations?: string[];
+  /** Phase 11: Contextual security configuration metadata */
+  configContext?: import('../../shared/types').SecurityConfigContextMetadata;
 }
 
 interface SecretPattern {

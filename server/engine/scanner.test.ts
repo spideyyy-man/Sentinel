@@ -146,15 +146,15 @@ test('clean project produces zero findings and unsupported language reports hone
   const cleanRes = await runScanPipeline(cleanIngestion, 'fullstack', { fastMode: true });
   assert.equal(cleanRes.findings.length, 0);
 
-  const pythonIngestion = ingestFileBatch(
-    [{ path: 'app.py', content: 'def hello():\n    return "ok"\n' }],
-    'python-service',
+  const goIngestion = ingestFileBatch(
+    [{ path: 'main.go', content: 'package main\nfunc hello() string { return "ok" }\n' }],
+    'go-service',
     'folder',
   );
-  const pyRes = await runScanPipeline(pythonIngestion, 'backend', { fastMode: true });
-  assert.equal(pyRes.status, 'partial');
+  const goRes = await runScanPipeline(goIngestion, 'backend', { fastMode: true });
+  assert.equal(goRes.status, 'partial');
   assert.ok(
-    pyRes.project.unsupportedEcosystemWarnings.some((w) => w.includes('Python')),
-    'Must honestly report unsupported Python ecosystem',
+    goRes.project.unsupportedEcosystemWarnings.some((w) => w.includes('Go')),
+    'Must honestly report unsupported Go ecosystem',
   );
 });

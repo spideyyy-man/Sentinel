@@ -1,0 +1,342 @@
+{
+  "datasetId": "python-official-benchmarks-v1",
+  "version": "1.0.0",
+  "kind": "official-benchmarks",
+  "exposureStatus": "official_benchmark",
+  "frozen": true,
+  "purpose": "Evidence-backed ground truth for pinned official intentionally-vulnerable Python benchmark repositories (OWASP PyGoat & Vulnerable-Flask-App).",
+  "groundTruthVersion": "gt-python-benchmarks-v1.0",
+  "createdAt": "2026-11-26T21:55:00.000Z",
+  "totalCases": 16,
+  "supportedCases": 12,
+  "excludedCases": 4,
+  "excludedReasons": [
+    {
+      "id": "PYGOAT-XSS-TEMPLATE-01",
+      "reason": "Python view passes query to render_template(\"lab1.html\", query=q); the unsafe unescaping occurs inside the Jinja2 .html template file, which is outside Phase 9 Python AST analysis."
+    },
+    {
+      "id": "PYGOAT-XXE-01",
+      "reason": "XXE parser configuration rules are outside the Phase 9 Python vulnerability matrix (Rules A–L + IDOR/BOLA)."
+    },
+    {
+      "id": "PYGOAT-COOKIE-AUTH-01",
+      "reason": "Trusting a raw client cookie value (\"admin\" == \"1\") as an authorization decision is a semantic business-logic flaw outside static taint / object-level BOLA rules."
+    },
+    {
+      "id": "VFA-XXE-DOCX-01",
+      "reason": "Library-internal XML external entity parsing inside python-docx Document() is outside Phase 9 static Python rules."
+    }
+  ],
+  "manifestSha256": "803d46d285b3c77b27791135ac0aadf1946987fb81364fb8d4f6bd87af6d2f21",
+  "revisions": [
+    {
+      "revision": "1.0.0",
+      "date": "2026-11-26",
+      "author": "Sentinel Evaluation Lab",
+      "summary": "Initial frozen Python official benchmark ground truth catalog verified directly from pinned OWASP PyGoat and we45/Vulnerable-Flask-App snapshots prior to baseline execution.",
+      "changedCaseIds": [
+        "PYGOAT-CMDI-01",
+        "PYGOAT-EVAL-01",
+        "PYGOAT-SQLI-01",
+        "PYGOAT-PATH-01",
+        "PYGOAT-SSRF-01",
+        "PYGOAT-DESER-01",
+        "PYGOAT-DJANGO-DEBUG-01",
+        "PYGOAT-FLASK-DEBUG-01",
+        "PYGOAT-XSS-TEMPLATE-01",
+        "PYGOAT-XXE-01",
+        "PYGOAT-COOKIE-AUTH-01",
+        "VFA-SSTI-01",
+        "VFA-SQLI-01",
+        "VFA-YAML-01",
+        "VFA-IDOR-01",
+        "VFA-XXE-DOCX-01"
+      ]
+    }
+  ],
+  "benchmarkCases": [
+    {
+      "id": "PYGOAT-CMDI-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Command Injection via Branch-Constructed Shell Command in subprocess.Popen(shell=True)",
+      "category": "Command Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/command_injection_lab/app.py",
+      "expectedRuleIds": [
+        "PY-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/command_injection_lab/app.py:19-31 (domain = request.form.get(\"domain\") -> if/else f-string -> subprocess.Popen(command, shell=True))",
+      "contentSha256": "60f89e8e137d8c759db7eeede4c33b6c24d8d7d854f496ad61bb293f185d68e4"
+    },
+    {
+      "id": "PYGOAT-EVAL-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Dynamic Code Execution via eval(request.form.get(\"val\"))",
+      "category": "Code Execution",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/command_injection_lab/app.py",
+      "expectedRuleIds": [
+        "PY-CODE-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "code-execution"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/command_injection_lab/app.py:48-49 (expression = request.form.get(\"val\", \"\") -> eval(expression))",
+      "contentSha256": "870029831cbe88b370c99ce7af70cb8e30a79297e6f7af0da60d4c5f162b7d3b"
+    },
+    {
+      "id": "PYGOAT-SQLI-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "SQL Injection via f-string Interpolated sqlite3 cursor.execute()",
+      "category": "SQL Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/sql_injection_lab/app.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/sql_injection_lab/app.py:46-57 (username/password from request.form -> f\"SELECT ... WHERE username='{username}'\" -> c.execute(sql_query))",
+      "contentSha256": "e1fe35e76da0a6f6398ff8b2bbb1c3c3f02d3996419fcd6d9d64868b3a1971df"
+    },
+    {
+      "id": "PYGOAT-PATH-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Path Traversal via os.path.join() + open() on Untrusted Form Parameter",
+      "category": "Path Traversal",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/ssrf_lab/app.py",
+      "expectedRuleIds": [
+        "PY-PATH-TRAVERSAL"
+      ],
+      "expectedVulnFamilies": [
+        "path-traversal"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/ssrf_lab/app.py:18-22 (file = request.form.get(\"blog\") -> os.path.join(..., file) -> open(file_path, \"r\"))",
+      "contentSha256": "20d9b9b3b14e4a91f0f2a7833ecd2661baae3628f3091bb58e50298e4f5584eb"
+    },
+    {
+      "id": "PYGOAT-SSRF-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "SSRF via Unvalidated requests.get(request.form.get(\"url\"))",
+      "category": "SSRF",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/ssrf_lab/app.py",
+      "expectedRuleIds": [
+        "PY-SSRF"
+      ],
+      "expectedVulnFamilies": [
+        "ssrf"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/ssrf_lab/app.py:35-37 (url = request.form.get(\"url\") -> requests.get(url))",
+      "contentSha256": "c992424f2f60c2e68641acefa7e20dd2944e97e75502a7b671cd576332f304cd"
+    },
+    {
+      "id": "PYGOAT-DESER-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Unsafe Deserialization via pickle.loads() on Base64-Decoded Form Input",
+      "category": "Unsafe Deserialization",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/insec_des_lab/main.py",
+      "expectedRuleIds": [
+        "PY-UNSAFE-DESER"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/insec_des_lab/main.py:37-40 (serialized_data = request.form.get(...) -> base64.b64decode -> pickle.loads)",
+      "contentSha256": "52a2b28e76db42774c84efcfbbd2a73ca7a9f005b9b17e3d9a5f170478610557"
+    },
+    {
+      "id": "PYGOAT-DJANGO-DEBUG-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Django Production Security Misconfiguration (DEBUG = True & Hardcoded SECRET_KEY)",
+      "category": "Insecure Configuration",
+      "kind": "config_deployment",
+      "supportStatus": "supported",
+      "file": "pygoat/settings.py",
+      "expectedRuleIds": [
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-config"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 pygoat/settings.py:23,28 (hardcoded SECRET_KEY and DEBUG = True)",
+      "contentSha256": "45858cdae37f8c6f7b42b9f4913bd78edc40edcb2d8338f3ce382e12e40f5941"
+    },
+    {
+      "id": "PYGOAT-FLASK-DEBUG-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Flask Debug Mode Enabled on 0.0.0.0 Binding",
+      "category": "Insecure Configuration",
+      "kind": "config_deployment",
+      "supportStatus": "supported",
+      "file": "dockerized_labs/command_injection_lab/app.py",
+      "expectedRuleIds": [
+        "PY-INSECURE-CONFIG"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-config"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/command_injection_lab/app.py:60 (app.run(host=\"0.0.0.0\", port=5013, debug=True))",
+      "contentSha256": "d49114d4a19d5af680f9655a1490ef78f24ea8b671a7f290d589e6c23fbc8cc7"
+    },
+    {
+      "id": "PYGOAT-XSS-TEMPLATE-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Reflected XSS via Unescaped Jinja2 HTML Template Sink",
+      "category": "XSS",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "file": "dockerized_labs/xss_lab/app.py",
+      "expectedRuleIds": [
+        "PY-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "xss"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/xss_lab/app.py:43-55 (uses render_template; vulnerability lives in Jinja template)",
+      "contentSha256": "0bf002dbbe112487c559420a7b258e8dbd839f2ba181488b38abfccee5859ff4"
+    },
+    {
+      "id": "PYGOAT-XXE-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "XML External Entity (XXE) Lab",
+      "category": "XXE",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "file": "dockerized_labs/xxe_lab/app.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/xxe_lab/app.py",
+      "contentSha256": "1170327441b88b346538ea450b7beedda1cff422aaf03dfe3820f424eed98d95"
+    },
+    {
+      "id": "PYGOAT-COOKIE-AUTH-01",
+      "repository": "adeyosemanputra/pygoat",
+      "commitSha": "2aa4cc14f251e4a780e94e200aed6b36a5b15c21",
+      "title": "Broken Access Control via Client-Controlled admin=1 Cookie",
+      "category": "Auth & Authz",
+      "kind": "business_logic",
+      "supportStatus": "unsupported",
+      "file": "dockerized_labs/broken_access_lab/main.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "evidenceSource": "Verified in adeyosemanputra/pygoat@2aa4cc14f251 dockerized_labs/broken_access_lab/main.py:35,60 (if request.cookies.get(\"admin\") == \"1\")",
+      "contentSha256": "d6b99f4838a0307cca27614f96a0668ccb39c2d6e78579bf1f6447982546d349"
+    },
+    {
+      "id": "VFA-SSTI-01",
+      "repository": "we45/Vulnerable-Flask-App",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "title": "Server-Side Template Injection via render_template_string() with request.url",
+      "category": "SSTI",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/app.py",
+      "expectedRuleIds": [
+        "PY-SSTI"
+      ],
+      "expectedVulnFamilies": [
+        "ssti"
+      ],
+      "evidenceSource": "Verified in we45/Vulnerable-Flask-App@b6a4f97afd46 app/app.py:102-114 (template = \"...%s...\" % request.url -> render_template_string(template, ...))",
+      "contentSha256": "3438c7b8a0a266acdecc2b1fc04096dce5888a2f2c49142e3faa20e944fba518"
+    },
+    {
+      "id": "VFA-SQLI-01",
+      "repository": "we45/Vulnerable-Flask-App",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "title": "SQL Injection via %-Formatted SQL Passed to db.engine.execute()",
+      "category": "SQL Injection",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/app.py",
+      "expectedRuleIds": [
+        "PY-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "evidenceSource": "Verified in we45/Vulnerable-Flask-App@b6a4f97afd46 app/app.py:255-265 (search_term = request.json[\"search\"] -> \"SELECT ... '%s'\" % search_term -> db.engine.execute(str_query))",
+      "contentSha256": "08800a17127fb9b7b09ebc9579ba3dd58a7da3c854929f4c8ac2d36c2a8ea1e5"
+    },
+    {
+      "id": "VFA-YAML-01",
+      "repository": "we45/Vulnerable-Flask-App",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "title": "Unsafe Deserialization via yaml.load() Without SafeLoader on Uploaded File",
+      "category": "Unsafe Deserialization",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/app.py",
+      "expectedRuleIds": [
+        "PY-UNSAFE-DESER"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "evidenceSource": "Verified in we45/Vulnerable-Flask-App@b6a4f97afd46 app/app.py:318-329 (uploaded file saved, read, and passed to yaml.load(y) without SafeLoader)",
+      "contentSha256": "b7675a2b243ab1616b7aca6afa6c860c435e04ced3198c2edb5bcc4949552669"
+    },
+    {
+      "id": "VFA-IDOR-01",
+      "repository": "we45/Vulnerable-Flask-App",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "title": "Broken Object-Level Authorization (IDOR) on /get/<cust_id> Customer Record Lookup",
+      "category": "IDOR / BOLA",
+      "kind": "static_detectable",
+      "supportStatus": "supported",
+      "file": "app/app.py",
+      "expectedRuleIds": [
+        "PY-IDOR-BOLA"
+      ],
+      "expectedVulnFamilies": [
+        "idor-bola"
+      ],
+      "evidenceSource": "Verified in we45/Vulnerable-Flask-App@b6a4f97afd46 app/app.py:221-237 (@app.route(\"/get/<cust_id>\") fetches Customer.query.get(cust_id) with unverified token and no ownership check)",
+      "contentSha256": "4911f91e70f5bd52603cea898db951f7536893b5e00de3c0ea51faeb8453a5c2"
+    },
+    {
+      "id": "VFA-XXE-DOCX-01",
+      "repository": "we45/Vulnerable-Flask-App",
+      "commitSha": "b6a4f97afd466e83e1f60781494252dec1c37039",
+      "title": "XXE via Uploaded DOCX Parsing in /xxe_uploader",
+      "category": "XXE",
+      "kind": "unsupported",
+      "supportStatus": "unsupported",
+      "file": "app/app.py",
+      "expectedRuleIds": [],
+      "expectedVulnFamilies": [
+        "xxe"
+      ],
+      "evidenceSource": "Verified in we45/Vulnerable-Flask-App@b6a4f97afd46 app/app.py:290-305 (Document(file_path))",
+      "contentSha256": "804b7528967e2ae273ad307607c8e3a445e8f54de60a2ffbbcccdbbcb9a66822"
+    }
+  ]
+}

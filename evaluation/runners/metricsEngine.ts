@@ -77,18 +77,29 @@ function findingMatchesExpectation(
   },
 ): boolean {
   const fpLower = finding.fingerprint.toLowerCase();
-  const fFile = normalizePath(finding.primaryFile);
+  const candidateLocations: Array<{ file: string; line: number }> = [
+    { file: normalizePath(finding.primaryFile), line: finding.primaryLine },
+    ...(finding.evidence || []).map((ev) => ({
+      file: normalizePath(ev.file),
+      line: ev.line,
+    })),
+  ];
 
+  let matchedLocations = candidateLocations;
   if (expected.expectedFile) {
     const expFile = normalizePath(expected.expectedFile);
-    if (fFile !== expFile && !fFile.endsWith(`/${expFile}`)) {
+    matchedLocations = candidateLocations.filter(
+      (loc) => loc.file === expFile || loc.file.endsWith(`/${expFile}`),
+    );
+    if (matchedLocations.length === 0) {
       return false;
     }
   }
 
   if (expected.lineRange) {
     const [minL, maxL] = expected.lineRange;
-    if (finding.primaryLine < minL || finding.primaryLine > maxL) {
+    const inRange = matchedLocations.some((loc) => loc.line >= minL && loc.line <= maxL);
+    if (!inRange) {
       return false;
     }
   }

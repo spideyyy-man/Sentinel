@@ -5,6 +5,9 @@ import { sentinelMetrics } from '../observability/metrics';
 import type { ScanRepository } from '../storage/scanRepository';
 
 export const WORKSPACE_COOKIE_NAME = 'sentinel_ws';
+export const WORKSPACE_HEADER_NAME = 'x-sentinel-workspace';
+export const WORKSPACE_RESPONSE_HEADER_NAME = 'X-Sentinel-Workspace-Token';
+export const COOKIE_AUTH_RESPONSE_HEADER_NAME = 'X-Sentinel-Cookie-Auth';
 export const CSRF_HEADER_NAME = 'x-sentinel-csrf';
 export const CSRF_RESPONSE_HEADER_NAME = 'X-Sentinel-CSRF-Token';
 
@@ -13,6 +16,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export interface WorkspaceRequest extends Request {
   workspaceId?: string;
+  workspaceToken?: string;
 }
 
 export function parseCookieHeader(header: string | undefined): Record<string, string> {
@@ -78,8 +82,16 @@ export function verifyCsrfToken(workspaceId: string, providedToken: string | und
 function isHttpsRequest(req: Request): boolean {
   if (req.secure) return true;
   const proto = req.headers['x-forwarded-proto'];
-  if (typeof proto === 'string') {
-    return proto.split(',')[0].trim().toLowerCase() === 'https';
+  if (typeof proto === 'string' && proto.split(',')[0].trim().toLowerCase() === 'https') {
+    return true;
+  }
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin.trim().toLowerCase().startsWith('https://')) {
+    return true;
+  }
+  const referer = req.headers.referer;
+  if (typeof referer === 'string' && referer.trim().toLowerCase().startsWith('https://')) {
+    return true;
   }
   return false;
 }
@@ -114,7 +126,7 @@ function appendSetCookie(res: Response, cookieHeader: string): void {
   }
 }
 
-function extractRawWorkspaceToken(req: Request): string | null {
+function extractCookieWorkspaceToken(req: Request): string | null {
   const cookies = parseCookieHeader(req.headers.cookie);
   const rawToken = cookies[WORKSPACE_COOKIE_NAME];
   if (!rawToken || !TOKEN_REGEX.test(rawToken)) {
@@ -123,8 +135,21 @@ function extractRawWorkspaceToken(req: Request): string | null {
   return rawToken;
 }
 
+function extractHeaderWorkspaceToken(req: Request): string | null {
+  const headerVal = req.headers[WORKSPACE_HEADER_NAME];
+  const rawToken = (Array.isArray(headerVal) ? headerVal[0] : headerVal)?.trim();
+  if (!rawToken || !TOKEN_REGEX.test(rawToken)) {
+    return null;
+  }
+  return rawToken;
+}
+
+function extractRawWorkspaceToken(req: Request): string | null {
+  return extractCookieWorkspaceToken(req) || extractHeaderWorkspaceToken(req);
+}
+
 /**
- * Resolves the caller's workspace ID from the HttpOnly cookie without creating one.
+ * Resolves the caller's workspace ID from the HttpOnly cookie or in-memory workspace header without creating one.
  */
 export async function resolveWorkspaceId(req: Request, repo: ScanRepository): Promise<string | null> {
   const rawToken = extractRawWorkspaceToken(req);
@@ -136,14 +161,16 @@ export async function resolveWorkspaceId(req: Request, repo: ScanRepository): Pr
 /**
  * Resolves the caller's workspace ID or issues a new cryptographically secure
  * anonymous workspace cookie (`sentinel_ws`) with 30-day rolling renewal.
- * Also attaches the derived anti-CSRF token header so browser clients can immediately synchronize.
+ * Also attaches the derived anti-CSRF token and in-memory fallback workspace token headers
+ * so iframe clients whose third-party cookies are blocked still authenticate cleanly.
  */
 export async function ensureWorkspaceSession(
   req: Request,
   res: Response,
   repo: ScanRepository,
 ): Promise<string> {
-  const existingRawToken = extractRawWorkspaceToken(req);
+  const cookieToken = extractCookieWorkspaceToken(req);
+  const existingRawToken = cookieToken || extractHeaderWorkspaceToken(req);
   if (existingRawToken) {
     const digest = hashWorkspaceToken(existingRawToken);
     const existingId = await repo.findWorkspaceByTokenHash(digest);
@@ -151,7 +178,12 @@ export async function ensureWorkspaceSession(
       // Rolling renewal keeps active workspaces alive for 30 days
       appendSetCookie(res, buildWorkspaceSetCookieHeader(existingRawToken, req));
       res.setHeader(CSRF_RESPONSE_HEADER_NAME, deriveCsrfToken(existingId));
+      res.setHeader(WORKSPACE_RESPONSE_HEADER_NAME, existingRawToken);
+      if (cookieToken) {
+        res.setHeader(COOKIE_AUTH_RESPONSE_HEADER_NAME, '1');
+      }
       (req as WorkspaceRequest).workspaceId = existingId;
+      (req as WorkspaceRequest).workspaceToken = existingRawToken;
       return existingId;
     }
   }
@@ -161,7 +193,9 @@ export async function ensureWorkspaceSession(
   const workspaceId = await repo.getOrCreateWorkspaceByTokenHash(digest);
   appendSetCookie(res, buildWorkspaceSetCookieHeader(rawToken, req));
   res.setHeader(CSRF_RESPONSE_HEADER_NAME, deriveCsrfToken(workspaceId));
+  res.setHeader(WORKSPACE_RESPONSE_HEADER_NAME, rawToken);
   (req as WorkspaceRequest).workspaceId = workspaceId;
+  (req as WorkspaceRequest).workspaceToken = rawToken;
   return workspaceId;
 }
 
@@ -176,13 +210,22 @@ function getAllowedOrigins(req: Request): Set<string> {
     allowed.add(`https://${host}`);
     allowed.add(`http://${host}`);
   }
-  const appUrl = process.env.APP_URL?.trim();
-  if (appUrl && appUrl !== 'MY_APP_URL') {
+  const envUrls = [process.env.APP_URL, process.env.SHARED_APP_URL];
+  for (const candidate of envUrls) {
+    const trimmed = candidate?.trim();
+    if (!trimmed || trimmed === 'MY_APP_URL') continue;
     try {
-      const parsed = new URL(appUrl);
-      allowed.add(parsed.origin.toLowerCase());
+      const parsed = new URL(trimmed);
+      const origin = parsed.origin.toLowerCase();
+      allowed.add(origin);
+      // Allow paired dev/shared preview origin for the exact same deployment suffix
+      if (parsed.protocol === 'https:' && parsed.hostname.startsWith('ais-dev-')) {
+        allowed.add(`https://ais-pre-${parsed.hostname.slice('ais-dev-'.length).toLowerCase()}`);
+      } else if (parsed.protocol === 'https:' && parsed.hostname.startsWith('ais-pre-')) {
+        allowed.add(`https://ais-dev-${parsed.hostname.slice('ais-pre-'.length).toLowerCase()}`);
+      }
     } catch {
-      // Ignore malformed APP_URL
+      // Ignore malformed URL
     }
   }
   return allowed;
@@ -206,13 +249,17 @@ export function apiOriginAndCorsGuard(req: Request, res: Response, next: NextFun
     }
     res.setHeader('Access-Control-Allow-Origin', originHeader.trim());
     res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      `${CSRF_RESPONSE_HEADER_NAME}, ${WORKSPACE_RESPONSE_HEADER_NAME}, ${COOKIE_AUTH_RESPONSE_HEADER_NAME}`,
+    );
     res.setHeader('Vary', 'Origin');
 
     if (req.method === 'OPTIONS') {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, X-Requested-With, X-Sentinel-CSRF',
+        'Content-Type, X-Requested-With, X-Sentinel-CSRF, X-Sentinel-Workspace',
       );
       res.status(204).end();
       return;

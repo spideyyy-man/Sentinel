@@ -7,8 +7,8 @@
   "purpose": "Phase 7 development & regression corpus (frozen synthetic-v2 + Phase 7 P7-* positive/negative regressions including converted HO-05/HO-06 cases).",
   "groundTruthVersion": "gt-synthetic-v3.0",
   "createdAt": "2026-11-25T19:15:00.000Z",
-  "totalCases": 75,
-  "supportedCases": 73,
+  "totalCases": 98,
+  "supportedCases": 96,
   "excludedCases": 2,
   "excludedReasons": [
     {
@@ -20,14 +20,38 @@
       "reason": "Sentinel V1 does not include a server-side template engine SSTI sink rule (CWE-1336)."
     }
   ],
-  "manifestSha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3",
+  "manifestSha256": "fbbedca18e247d1d1d620adb7ab118266537420832fb788c13987dfa8c474ed1",
   "revisions": [
     {
       "revision": "3.0.0",
       "date": "2026-11-25",
       "author": "Sentinel Evaluation Lab",
       "summary": "Inherits frozen synthetic-v2 (75 cases) and adds Phase 7 positive & negative regression fixtures.",
-      "changedCaseIds": []
+      "changedCaseIds": [
+        "P7-HO05-DOMXSS-CLEAN",
+        "P7-HO05-DOMXSS-VULN",
+        "P7-HO06-REDIRECT-VULN",
+        "P7-HO06-REDIRECT-CLEAN",
+        "P7-CF-SQLI-SWITCH-VULN",
+        "P7-CF-SQLI-SWITCH-CLEAN",
+        "P7-CF-CMDI-TRY-VULN",
+        "P7-CF-CMDI-TRY-CLEAN",
+        "P7-ASYNC-THEN-EVAL-VULN",
+        "P7-ASYNC-THEN-EVAL-CLEAN",
+        "P7-ASYNC-DECODE-XSS-VULN",
+        "P7-ASYNC-DECODE-XSS-CLEAN",
+        "P7-POSTMSG-ORIGIN-VULN",
+        "P7-POSTMSG-ORIGIN-CLEAN",
+        "P7-WEBSTORAGE-WINDOW-VULN",
+        "P7-WEBSTORAGE-WINDOW-CLEAN",
+        "P7-JWT-ALGNONE-VULN",
+        "P7-JWT-ALGNONE-CLEAN",
+        "P7-CORS-ORIGIN-TRUE-VULN",
+        "P7-CORS-ORIGIN-TRUE-CLEAN",
+        "P7-RAW-ERROR-CLEAN",
+        "P7-DESER-YAML-SAFE-CLEAN",
+        "P7-UPLOAD-RESTRICTED-CLEAN"
+      ]
     }
   ],
   "fixtures": [
@@ -1496,6 +1520,451 @@
       "expectedEvidence": "ordersCol.findOne({ _id: orderId, ownerId: sessionUserId })",
       "fileCount": 3,
       "contentSha256": "03047e8e44e9444ea57929af810eda7c08a7ecec22126e830c02bcbd382777e5"
+    },
+    {
+      "id": "P7-HO05-DOMXSS-CLEAN",
+      "title": "Cross-File DOMPurify Sanitizer Proof into dangerouslySetInnerHTML (Clean)",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/NoticeModal.tsx",
+      "expectedRuleIds": [
+        "FE-XSS-DANGEROUS-HTML",
+        "TAINT-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "No DOM XSS finding when value is proven HTML-sanitized across modules via DOMPurify.sanitize()",
+      "fileCount": 2,
+      "contentSha256": "0179fb921ddf451316a8a9f2ae4659c00d61e000764599efc3a7c74bb60c93f6"
+    },
+    {
+      "id": "P7-HO05-DOMXSS-VULN",
+      "title": "Cross-File Unsanitized URL Param into dangerouslySetInnerHTML (Vulnerable)",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "cross_file",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/NoticeModal.tsx",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-XSS-DANGEROUS-HTML"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "dangerouslySetInnerHTML={{ __html: rawMarkup }}",
+      "fileCount": 2,
+      "contentSha256": "f69c9468f18b8b38879da21bca89912d1485598d5dcbb11453e14ea9063e2ec3"
+    },
+    {
+      "id": "P7-HO06-REDIRECT-VULN",
+      "title": "Conditional Branch Reassignment into Express res.redirect (Vulnerable)",
+      "category": "Injection",
+      "subcategory": "Open Redirect",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/loginReturn.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "res.redirect(destination)",
+      "fileCount": 1,
+      "contentSha256": "4d0bfaa4ef5da5decd4c152b97607558a82e54ba859a4fd796962f0e4a2402dc"
+    },
+    {
+      "id": "P7-HO06-REDIRECT-CLEAN",
+      "title": "Conditional Branch Redirect with Strict Relative-Path Guard (Clean)",
+      "category": "Injection",
+      "subcategory": "Open Redirect",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/loginReturn.ts",
+      "expectedRuleIds": [
+        "TAINT-OPEN-REDIRECT"
+      ],
+      "expectedVulnFamilies": [
+        "open-redirect"
+      ],
+      "expectedEvidence": "No finding when redirect target is validated to start with single slash and not //",
+      "fileCount": 1,
+      "contentSha256": "900c247812c316b6c2b409e063c07852abbe6b7cf90aa8a6d065c21137d2a3f4"
+    },
+    {
+      "id": "P7-CF-SQLI-SWITCH-VULN",
+      "title": "SQL Injection via Switch-Branch Reassignment (Vulnerable)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/controllers/reportQuery.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query(`SELECT * FROM reports WHERE owner = '${filter}'`)",
+      "fileCount": 1,
+      "contentSha256": "a9b216109b5c4ad1a1bf93bf8861625618eafe4bf1b5d996128aac5caca380f2"
+    },
+    {
+      "id": "P7-CF-SQLI-SWITCH-CLEAN",
+      "title": "Parameterized SQL Query after Switch-Branch Reassignment (Clean)",
+      "category": "Injection",
+      "subcategory": "SQL Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/controllers/reportQuery.ts",
+      "expectedRuleIds": [
+        "TAINT-SQL-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "sql-injection"
+      ],
+      "expectedEvidence": "db.query with bound parameter array",
+      "fileCount": 1,
+      "contentSha256": "c1c1dc2d048ae8f3980f23fc4c434ec33323bbe5ac82da6254d9afe77e39089c"
+    },
+    {
+      "id": "P7-CF-CMDI-TRY-VULN",
+      "title": "Command Injection via Try/Catch Branch Assignment (Vulnerable)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "reassignment",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/diag.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "exec(`ping -c 1 ${host}`)",
+      "fileCount": 1,
+      "contentSha256": "68ae80d7b9862576ca81d4c5aa33f6514c1b1132123457a1597d2b314de81dce"
+    },
+    {
+      "id": "P7-CF-CMDI-TRY-CLEAN",
+      "title": "Safe execFile with Fixed Argument Array after Try/Catch (Clean)",
+      "category": "Injection",
+      "subcategory": "Command Injection",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/diag.ts",
+      "expectedRuleIds": [
+        "TAINT-CMD-INJECTION"
+      ],
+      "expectedVulnFamilies": [
+        "command-injection"
+      ],
+      "expectedEvidence": "execFile with fixed args and no shell",
+      "fileCount": 1,
+      "contentSha256": "e172e161e7acef9604ba36e0736de1477741ce9c54cf4df0859312b3bca4fddc"
+    },
+    {
+      "id": "P7-ASYNC-THEN-EVAL-VULN",
+      "title": "Dynamic Code Execution via Promise.resolve().then() Chain (Vulnerable)",
+      "category": "Injection",
+      "subcategory": "Dynamic Code Execution",
+      "complexity": "function_arg_return",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/routes/calc.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-EVAL-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "eval(expr)",
+      "fileCount": 1,
+      "contentSha256": "81f5a7a0eae56213b9ae922274a9db808aacca5446b4d2da14d90d7a5c0dc777"
+    },
+    {
+      "id": "P7-ASYNC-THEN-EVAL-CLEAN",
+      "title": "Safe JSON Parsing inside Promise.resolve().then() Chain (Clean)",
+      "category": "Injection",
+      "subcategory": "Dynamic Code Execution",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/calc.ts",
+      "expectedRuleIds": [
+        "TAINT-DYNAMIC-CODE-EXEC",
+        "BE-EVAL-EXEC"
+      ],
+      "expectedVulnFamilies": [
+        "dynamic-code-execution"
+      ],
+      "expectedEvidence": "JSON.parse without dynamic execution",
+      "fileCount": 1,
+      "contentSha256": "31b043ba26d571e12501ac0db0fedde1134bf10b7beccbeabf16b38532d00ce7"
+    },
+    {
+      "id": "P7-ASYNC-DECODE-XSS-VULN",
+      "title": "DOM XSS via decodeURIComponent(window.location.hash) into innerHTML (Vulnerable)",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "sanitizer_invalid_context",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/banner.ts",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "bannerEl.innerHTML = decoded",
+      "fileCount": 1,
+      "contentSha256": "ffffed2c3827f61fd9b728b748ac48051174bf34ba80def612857eaeabb6e9ec"
+    },
+    {
+      "id": "P7-ASYNC-DECODE-XSS-CLEAN",
+      "title": "DOMPurify Sanitization after decodeURIComponent into innerHTML (Clean)",
+      "category": "XSS & Client Security",
+      "subcategory": "DOM XSS",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/banner.ts",
+      "expectedRuleIds": [
+        "TAINT-DOM-XSS",
+        "FE-DOM-XSS"
+      ],
+      "expectedVulnFamilies": [
+        "dom-xss"
+      ],
+      "expectedEvidence": "DOMPurify.sanitize(decoded)",
+      "fileCount": 1,
+      "contentSha256": "97c148440b786e0b2df0fd8b2f189d2497275c7bd0309afc5a01554fd2e89e6f"
+    },
+    {
+      "id": "P7-POSTMSG-ORIGIN-VULN",
+      "title": "postMessage Listener Missing event.origin Validation (Vulnerable)",
+      "category": "XSS & Client Security",
+      "subcategory": "PostMessage Origin",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/bridge.ts",
+      "expectedRuleIds": [
+        "FE-POSTMESSAGE-ORIGIN"
+      ],
+      "expectedVulnFamilies": [
+        "postmessage-origin"
+      ],
+      "expectedEvidence": "window.addEventListener(\"message\", ...)",
+      "fileCount": 1,
+      "contentSha256": "0d60d92f53e3f1f96284ea60f819a2182d34175f0e7ecc8b7867fe2ad00d1594"
+    },
+    {
+      "id": "P7-POSTMSG-ORIGIN-CLEAN",
+      "title": "postMessage Listener with Strict event.origin Allowlist Check (Clean)",
+      "category": "XSS & Client Security",
+      "subcategory": "PostMessage Origin",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/bridge.ts",
+      "expectedRuleIds": [
+        "FE-POSTMESSAGE-ORIGIN"
+      ],
+      "expectedVulnFamilies": [
+        "postmessage-origin"
+      ],
+      "expectedEvidence": "if (event.origin !== TRUSTED_ORIGIN) return;",
+      "fileCount": 1,
+      "contentSha256": "c7578147ee8d07a540444e6b0656acba36e45348044ce9898a4573af53419c41"
+    },
+    {
+      "id": "P7-WEBSTORAGE-WINDOW-VULN",
+      "title": "Auth Token Stored in window.localStorage (Vulnerable)",
+      "category": "XSS & Client Security",
+      "subcategory": "Web Storage Token",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/client/session.ts",
+      "expectedRuleIds": [
+        "FE-TOKEN-WEBSTORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "token-in-webstorage"
+      ],
+      "expectedEvidence": "window.localStorage.setItem(\"accessToken\", token)",
+      "fileCount": 1,
+      "contentSha256": "dda20c9ada9219fe15e68b6ef8e4740310c61bebdc2b6f05574531ae6f0e5462"
+    },
+    {
+      "id": "P7-WEBSTORAGE-WINDOW-CLEAN",
+      "title": "Non-Sensitive UI Theme Stored in window.localStorage (Clean)",
+      "category": "XSS & Client Security",
+      "subcategory": "Web Storage Token",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/client/theme.ts",
+      "expectedRuleIds": [
+        "FE-TOKEN-WEBSTORAGE"
+      ],
+      "expectedVulnFamilies": [
+        "token-in-webstorage"
+      ],
+      "expectedEvidence": "window.localStorage.setItem(\"uiTheme\", mode)",
+      "fileCount": 1,
+      "contentSha256": "01497ddfe96a77a342338121d8b947ddd9d87e753eb324b559a5b3f808c828fe"
+    },
+    {
+      "id": "P7-JWT-ALGNONE-VULN",
+      "title": "JWT Verification Allows Unsigned \"none\" Algorithm (Vulnerable)",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Security",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/auth/jwtVerifier.ts",
+      "expectedRuleIds": [
+        "BE-JWT-ALG-NONE"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "algorithms: ['HS256', 'none']",
+      "fileCount": 1,
+      "contentSha256": "84e4fae08d305423811e6698317128ab700d05b0b2ad74d7e9c99c38ae32eada"
+    },
+    {
+      "id": "P7-JWT-ALGNONE-CLEAN",
+      "title": "JWT Verification Enforces Explicit RS256 Algorithm (Clean)",
+      "category": "Auth & Authz",
+      "subcategory": "JWT Security",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/auth/jwtVerifier.ts",
+      "expectedRuleIds": [
+        "BE-JWT-ALG-NONE",
+        "BE-JWT-DECODE-UNVERIFIED"
+      ],
+      "expectedVulnFamilies": [
+        "weak-jwt-verification"
+      ],
+      "expectedEvidence": "algorithms: ['RS256']",
+      "fileCount": 1,
+      "contentSha256": "e65c58a17102bb31d8d7cee7dba3037eff0882089e3cf9b02aed7270c32ba31f"
+    },
+    {
+      "id": "P7-CORS-ORIGIN-TRUE-VULN",
+      "title": "CORS Reflects Any Origin with Credentials Enabled (Vulnerable)",
+      "category": "Headers & Transport",
+      "subcategory": "CORS Misconfiguration",
+      "complexity": "direct",
+      "supportStatus": "supported",
+      "expectedResult": "vulnerable",
+      "expectedFile": "src/server/corsConfig.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cors"
+      ],
+      "expectedEvidence": "cors({ origin: true, credentials: true })",
+      "fileCount": 1,
+      "contentSha256": "679e47b685b5e56f0abbef417c334acbe8ea38dd65653c0ca3754b76d8daad6f"
+    },
+    {
+      "id": "P7-CORS-ORIGIN-TRUE-CLEAN",
+      "title": "CORS Explicit Origin Allowlist with Credentials (Clean)",
+      "category": "Headers & Transport",
+      "subcategory": "CORS Misconfiguration",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/server/corsConfig.ts",
+      "expectedRuleIds": [
+        "BE-CORS-WILDCARD-CREDS"
+      ],
+      "expectedVulnFamilies": [
+        "insecure-cors"
+      ],
+      "expectedEvidence": "origin: ['https://portal.example.com']",
+      "fileCount": 1,
+      "contentSha256": "0a90173d5e42939c2effbfe57bdb5ddca60b99e4e254ceb98ea191c3dafa11f6"
+    },
+    {
+      "id": "P7-RAW-ERROR-CLEAN",
+      "title": "Generic Error Handler Without Stack Trace Leak (Clean)",
+      "category": "Business & Data",
+      "subcategory": "Error Exposure",
+      "complexity": "false_positive_control",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/middleware/errorHandler.ts",
+      "expectedRuleIds": [
+        "BE-RAW-ERROR-LEAK"
+      ],
+      "expectedVulnFamilies": [
+        "raw-error-exposure"
+      ],
+      "expectedEvidence": "Generic 500 JSON message with no stack leak",
+      "fileCount": 1,
+      "contentSha256": "c288309ceb3142fce5724e8ef2185db60d56132dfab720ed2fadff70eeb454f0"
+    },
+    {
+      "id": "P7-DESER-YAML-SAFE-CLEAN",
+      "title": "YAML Load with Explicit JSON_SCHEMA (Clean)",
+      "category": "Injection",
+      "subcategory": "Unsafe Deserialization",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/configImport.ts",
+      "expectedRuleIds": [
+        "TAINT-UNSAFE-DESERIALIZATION",
+        "BE-UNSAFE-DESERIALIZATION"
+      ],
+      "expectedVulnFamilies": [
+        "unsafe-deserialization"
+      ],
+      "expectedEvidence": "yaml.load(raw, { schema: yaml.JSON_SCHEMA })",
+      "fileCount": 1,
+      "contentSha256": "15f45fac56d9177b7ebe35f4b657b6d3df4135ec393b90b77dd09c17ee2aef30"
+    },
+    {
+      "id": "P7-UPLOAD-RESTRICTED-CLEAN",
+      "title": "Multer File Upload with Size Limit and Extension Allowlist (Clean)",
+      "category": "File & Upload",
+      "subcategory": "Unrestricted Upload",
+      "complexity": "sanitizer_valid",
+      "supportStatus": "supported",
+      "expectedResult": "clean",
+      "expectedFile": "src/routes/avatarUpload.ts",
+      "expectedRuleIds": [
+        "BE-UNRESTRICTED-UPLOAD"
+      ],
+      "expectedVulnFamilies": [
+        "unrestricted-file-upload"
+      ],
+      "expectedEvidence": "multer with limits.fileSize and fileFilter",
+      "fileCount": 1,
+      "contentSha256": "af5487395aa09fa23b551a686ab931698f1e7c8342f6d04cdfe3ad5ce475d915"
     }
   ]
 }

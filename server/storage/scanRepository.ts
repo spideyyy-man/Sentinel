@@ -11,6 +11,7 @@ import type {
   ProjectIntelligence,
   ScanMode,
   ScanResult,
+  ScanSourceType,
   ScanStageState,
   ScanStatus,
   ScanSummaryItem,
@@ -23,7 +24,7 @@ export interface CreateScanRecordInput {
   scanId: string;
   ownerWorkspaceId: string;
   projectName: string;
-  sourceType: 'zip' | 'folder' | 'github' | 'fixture';
+  sourceType: ScanSourceType;
   mode: ScanMode;
   stages: ScanStageState[];
 }
@@ -32,7 +33,7 @@ export interface PersistedScanRecord {
   scanId: string;
   ownerWorkspaceId: string;
   projectName: string;
-  sourceType: 'zip' | 'folder' | 'github' | 'fixture';
+  sourceType: ScanSourceType;
   mode: ScanMode;
   status: ScanStatus;
   createdAt: string;
@@ -74,7 +75,7 @@ export interface ScanRepository {
   saveScanResult(scanId: string, result: ScanResult): Promise<void>;
   saveScanFailure(
     scanId: string,
-    status: 'failed' | 'interrupted',
+    status: 'failed' | 'interrupted' | 'cancelled',
     error: string,
     stages: ScanStageState[],
     partialResult?: ScanResult,
@@ -105,7 +106,7 @@ interface ScanRow {
   scan_id: string;
   owner_workspace_id: string;
   project_name: string;
-  source_type: 'zip' | 'folder' | 'github' | 'fixture';
+  source_type: ScanSourceType;
   mode: ScanMode;
   status: ScanStatus;
   created_at: string;
@@ -476,7 +477,7 @@ export class SqliteScanRepository implements ScanRepository {
 
   async saveScanFailure(
     scanId: string,
-    status: 'failed' | 'interrupted',
+    status: 'failed' | 'interrupted' | 'cancelled',
     error: string,
     stages: ScanStageState[],
     partialResult?: ScanResult,
@@ -603,7 +604,11 @@ export class SqliteScanRepository implements ScanRepository {
     const codeQualitySignals = safeJsonParse<CodeQualitySignal[]>(row.code_quality_json) || [];
     const limitations = safeJsonParse<string[]>(row.limitations_json) || [];
     const resultStatus: ScanResult['status'] =
-      row.status === 'completed' || row.status === 'partial' || row.status === 'failed' || row.status === 'interrupted'
+      row.status === 'completed' ||
+      row.status === 'partial' ||
+      row.status === 'failed' ||
+      row.status === 'interrupted' ||
+      row.status === 'cancelled'
         ? row.status
         : 'partial';
 
@@ -615,6 +620,8 @@ export class SqliteScanRepository implements ScanRepository {
       status: resultStatus,
       error: row.error_message || undefined,
       mode: row.mode,
+      languageMode: coverage.languageSelection?.selectedMode,
+      languageSelection: coverage.languageSelection,
       project,
       findings,
       codeQualitySignals,
@@ -667,7 +674,7 @@ export class SqliteScanRepository implements ScanRepository {
       .all(ownerWorkspaceId, Math.max(1, Math.min(50, limit))) as {
       scan_id: string;
       project_name: string;
-      source_type: 'zip' | 'folder' | 'github' | 'fixture';
+      source_type: ScanSourceType;
       mode: ScanMode;
       status: ScanStatus;
       created_at: string;

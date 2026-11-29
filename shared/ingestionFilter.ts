@@ -62,7 +62,7 @@ export const TEXT_EXTENSIONS = new Set([
   '.yaml', '.yml', '.toml', '.ini', '.conf', '.cfg', '.properties', '.xml',
   '.lock',
   '.env', '.example', '.sample', '.local', '.development', '.production', '.staging', '.test',
-  '.html', '.htm', '.css', '.scss', '.sass', '.less',
+  '.html', '.htm', '.j2', '.jinja', '.jinja2', '.css', '.scss', '.sass', '.less',
   '.vue', '.svelte', '.astro',
   '.sql', '.graphql', '.gql', '.prisma',
   '.py', '.rb', '.go', '.java', '.kt', '.kts', '.php', '.rs', '.cs', '.swift',
@@ -101,6 +101,10 @@ export const TEXT_BASENAMES = new Set([
   'pipfile.lock',
   'requirements.txt',
   'pyproject.toml',
+  'poetry.lock',
+  'uv.lock',
+  'setup.py',
+  'setup.cfg',
   'go.mod',
   'go.sum',
   'cargo.toml',
@@ -227,6 +231,14 @@ export function computeIngestionPriority(normalizedPath: string): number {
     basename === 'package-lock.json' ||
     basename === 'pnpm-lock.yaml' ||
     basename === 'yarn.lock' ||
+    basename === 'pyproject.toml' ||
+    basename === 'poetry.lock' ||
+    basename === 'pipfile' ||
+    basename === 'pipfile.lock' ||
+    basename === 'uv.lock' ||
+    basename === 'setup.py' ||
+    basename === 'setup.cfg' ||
+    /^requirements(?:-[a-z0-9_.-]+)?\.txt$/.test(basename) ||
     basename.startsWith('.env') ||
     basename.startsWith('dockerfile') ||
     basename === 'docker-compose.yml' ||
@@ -273,21 +285,32 @@ export function computeIngestionPriority(normalizedPath: string): number {
         p === 'examples',
     ) ||
     lower.startsWith('data/static/') ||
-    /\.(?:test|spec)\.[a-z0-9]+$/.test(basename)
+    /\.(?:test|spec)\.[a-z0-9]+$/.test(basename) ||
+    /^test_[a-z0-9_]+\.py$/.test(basename) ||
+    /_test\.py$/.test(basename)
   ) {
     return 80;
   }
 
   const isJsTs = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(basename);
+  const isPython = basename.endsWith('.py');
+  const isTemplate =
+    /\.(?:j2|jinja|jinja2)$/.test(basename) ||
+    ((basename.endsWith('.html') || basename.endsWith('.htm')) &&
+      parts.some((p) => p === 'templates' || p === 'template'));
 
-  // 2. High-value backend/API/route/auth/core JS/TS modules
+  // 2. High-value backend/API/route/auth/core JS/TS and Python modules
   if (
-    isJsTs &&
+    (isJsTs || isPython) &&
     (parts.length <= 2 ||
       parts.some(
         (p) =>
           p === 'routes' ||
           p === 'route' ||
+          p === 'routers' ||
+          p === 'router' ||
+          p === 'views' ||
+          p === 'view' ||
           p === 'server' ||
           p === 'backend' ||
           p === 'api' ||
@@ -299,15 +322,22 @@ export function computeIngestionPriority(normalizedPath: string): number {
           p === 'lib' ||
           p === 'models' ||
           p === 'services' ||
+          p === 'repositories' ||
           p === 'config' ||
+          p === 'settings' ||
           p === 'app',
       ))
   ) {
     return 20;
   }
 
-  // 3. Frontend & remaining JS/TS/Vue/Svelte source files
-  if (isJsTs || /\.(?:vue|svelte|astro)$/.test(basename)) {
+  // 2.5. Server-side templates (Jinja2 / Django Templates)
+  if (isTemplate) {
+    return 25;
+  }
+
+  // 3. Frontend & remaining JS/TS/Python/Vue/Svelte source files
+  if (isJsTs || isPython || /\.(?:vue|svelte|astro)$/.test(basename)) {
     return 30;
   }
 

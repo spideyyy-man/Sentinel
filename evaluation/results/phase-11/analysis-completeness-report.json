@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-11-28T10:27:04.100Z",
+  "scannerIdentity": {
+    "sentinelVersion": "1.6.0-phase11",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "78d8293ffc388d8e5c36807ee9f1e80a568f2c1cfe60ba6ac4fbe5749e58f5f6",
+    "engineFilesHashed": 33
+  },
+  "datasetCompleteness": {
+    "synthetic-v4": {
+      "pyFilesDiscovered": 0,
+      "pyFilesParsed": 0,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 0,
+      "pyTemplatesParsedSuccessfully": 0,
+      "pyXmlParsersAnalyzed": 0,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "heldout-v3": {
+      "pyFilesDiscovered": 0,
+      "pyFilesParsed": 0,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 0,
+      "pyTemplatesParsedSuccessfully": 0,
+      "pyXmlParsersAnalyzed": 0,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "js-ts-heldout-v1": {
+      "pyFilesDiscovered": 0,
+      "pyFilesParsed": 0,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 0,
+      "pyTemplatesParsedSuccessfully": 0,
+      "pyXmlParsersAnalyzed": 0,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "python-synthetic-v2": {
+      "pyFilesDiscovered": 52,
+      "pyFilesParsed": 52,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 22,
+      "pyTemplatesParsedSuccessfully": 22,
+      "pyXmlParsersAnalyzed": 12,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "python-heldout-v2": {
+      "pyFilesDiscovered": 51,
+      "pyFilesParsed": 51,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 15,
+      "pyTemplatesParsedSuccessfully": 15,
+      "pyXmlParsersAnalyzed": 12,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "python-heldout-v3": {
+      "pyFilesDiscovered": 59,
+      "pyFilesParsed": 59,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 8,
+      "pyTemplatesParsedSuccessfully": 8,
+      "pyXmlParsersAnalyzed": 8,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "security-config-synthetic-v1:python": {
+      "pyFilesDiscovered": 29,
+      "pyFilesParsed": 29,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 6,
+      "pyTemplatesParsedSuccessfully": 6,
+      "pyXmlParsersAnalyzed": 0,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    },
+    "security-config-synthetic-v1:js_ts": {
+      "pyFilesDiscovered": 0,
+      "pyFilesParsed": 0,
+      "pyFilesFailed": 0,
+      "pyTemplatesDiscovered": 0,
+      "pyTemplatesParsedSuccessfully": 0,
+      "pyXmlParsersAnalyzed": 0,
+      "jsFilesDiscovered": 0,
+      "jsFilesParsed": 0,
+      "jsFilesFailed": 0
+    }
+  },
+  "configurationCoveragePresentInSchema": true,
+  "gracefulDegradationVerified": {
+    "malformedPythonAndJsFilesDoNotCrash": true,
+    "circularConfigImportsDetected": true,
+    "dynamicRuntimeConfigsTrackedAsUnresolved": true
+  }
+}

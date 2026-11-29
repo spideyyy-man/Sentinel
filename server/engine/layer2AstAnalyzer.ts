@@ -1086,7 +1086,10 @@ export function runLayer2AstAnalysis(
               const hasAuthMw = args
                 .slice(1, -1)
                 .some((a) => /(auth|protect|verify|guard|session|jwt|require)/i.test(nodeText(file.content, a)));
-              const hasOwnerCheck = /req\.user|userId|user_id|owner_id|ownerId|session\.user/i.test(fullText);
+              const hasOwnerCheck =
+                /req(?:\s+as\s+[^)]+\)?)?\??\.(?:user|session|auth)|userId|user_id|owner_id|ownerId|tenantId|tenant_id|orgId|org_id|organizationId|workspaceId|session\.user/i.test(
+                  fullText,
+                );
               const touchesDb = /pool\.query|db\.|prisma\.|findById|findOne|SELECT\s+/i.test(fullText);
 
               if (touchesDb && (!hasAuthMw || !hasOwnerCheck)) {

@@ -1,0 +1,1666 @@
+{
+  "phase": 7,
+  "generatedAt": "2026-11-26T18:51:30.673Z",
+  "totalEvalWallMs": 30725,
+  "scannerIdentity": {
+    "sentinelVersion": "1.2.0-phase7",
+    "gitCommit": null,
+    "gitAvailable": false,
+    "engineSourceSha256": "030204a6bd486c705a3ec45e62feac3bf102290185850afd96076d0056132d2a",
+    "engineFilesHashed": 17
+  },
+  "datasets": {
+    "syntheticV1": {
+      "frozen": true,
+      "exposureStatus": "development",
+      "total": 54,
+      "supported": 52,
+      "excluded": 2,
+      "sha256": "02f243fd3bc7d53ae8268fe0de9f1850819d4c946b577bbc93de894f8158844b"
+    },
+    "syntheticV2": {
+      "frozen": true,
+      "exposureStatus": "development",
+      "total": 75,
+      "supported": 73,
+      "excluded": 2,
+      "sha256": "ab7d8c801a97a51398965aae60bf6e835166bc6e43ce0d9ccbef74b80fff38b3"
+    },
+    "syntheticV3": {
+      "frozen": false,
+      "exposureStatus": "development",
+      "total": 98,
+      "supported": 96,
+      "excluded": 2,
+      "sha256": "fbbedca18e247d1d1d620adb7ab118266537420832fb788c13987dfa8c474ed1"
+    },
+    "heldoutV1": {
+      "frozen": true,
+      "exposureStatus": "exposed_validation",
+      "total": 16,
+      "supported": 16,
+      "excluded": 0,
+      "sha256": "56f745b0567434946aebb2d3941d3e6d1ec66624a41e764c5bad107533bd1195"
+    },
+    "heldoutV2": {
+      "frozen": true,
+      "exposureStatus": "blind_heldout",
+      "total": 32,
+      "supported": 32,
+      "excluded": 0,
+      "sha256": "4d9d0790f7b8a398607a52c18b706219853828f603e30bea14420fff8dc8b728"
+    },
+    "officialBenchmarksV1": {
+      "frozen": true,
+      "exposureStatus": "official_benchmark",
+      "total": 23,
+      "supported": 15,
+      "excluded": 8,
+      "sha256": "eb67411b4823f6214cd4549380dce2bfcadd033b6fbc570a37db056fc4d7abc3"
+    }
+  },
+  "comparisons": {
+    "syntheticV1": {
+      "phase6": {
+        "tp": 29,
+        "fp": 0,
+        "tn": 23,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "phase7": {
+        "tp": 29,
+        "fp": 0,
+        "tn": 23,
+        "fn": 0,
+        "unsupportedExcluded": 2,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (29/29)",
+        "recallDisplay": "100.0% (29/29)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (23/23)",
+        "fprDisplay": "0.0% (0/23)",
+        "fnrDisplay": "0.0% (0/29)"
+      },
+      "regressions": []
+    },
+    "syntheticV2": {
+      "phase6": {
+        "tp": 39,
+        "fp": 0,
+        "tn": 34,
+        "fn": 0,
+        "unsupported": 2,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "phase7": {
+        "tp": 39,
+        "fp": 0,
+        "tn": 34,
+        "fn": 0,
+        "unsupportedExcluded": 2,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (39/39)",
+        "recallDisplay": "100.0% (39/39)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (34/34)",
+        "fprDisplay": "0.0% (0/34)",
+        "fnrDisplay": "0.0% (0/39)"
+      },
+      "regressions": []
+    },
+    "syntheticV3": {
+      "phase7": {
+        "tp": 49,
+        "fp": 0,
+        "tn": 47,
+        "fn": 0,
+        "unsupportedExcluded": 2,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (49/49)",
+        "recallDisplay": "100.0% (49/49)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (47/47)",
+        "fprDisplay": "0.0% (0/47)",
+        "fnrDisplay": "0.0% (0/49)"
+      },
+      "failures": []
+    },
+    "heldoutV1ExposedValidation": {
+      "phase6Blind": {
+        "tp": 7,
+        "fp": 1,
+        "tn": 7,
+        "fn": 1,
+        "precision": 0.875,
+        "recall": 0.875,
+        "f1": 0.875,
+        "specificity": 0.875,
+        "tunedOnHeldout": false
+      },
+      "phase7Exposed": {
+        "tp": 8,
+        "fp": 0,
+        "tn": 8,
+        "fn": 0,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0,
+        "precisionDisplay": "100.0% (8/8)",
+        "recallDisplay": "100.0% (8/8)",
+        "f1Display": "100.0%",
+        "specificityDisplay": "100.0% (8/8)",
+        "fprDisplay": "0.0% (0/8)",
+        "fnrDisplay": "0.0% (0/8)"
+      },
+      "ho05Outcome": "TN",
+      "ho06Outcome": "TP"
+    },
+    "heldoutV2BlindGeneralisation": {
+      "tunedOnHeldoutV2": false,
+      "phase6EngineBaseline": {
+        "tp": 10,
+        "fp": 1,
+        "tn": 15,
+        "fn": 6,
+        "precision": 0.9090909090909091,
+        "recall": 0.625,
+        "specificity": 0.9375,
+        "f1": 0.7407407407407406
+      },
+      "phase7FinalBlind": {
+        "tp": 14,
+        "fp": 0,
+        "tn": 16,
+        "fn": 2,
+        "unsupportedExcluded": 0,
+        "precision": 1,
+        "recall": 0.875,
+        "f1": 0.9333,
+        "specificity": 1,
+        "fpr": 0,
+        "fnr": 0.125,
+        "precisionDisplay": "100.0% (14/14)",
+        "recallDisplay": "87.5% (14/16)",
+        "f1Display": "93.3%",
+        "specificityDisplay": "100.0% (16/16)",
+        "fprDisplay": "0.0% (0/16)",
+        "fnrDisplay": "12.5% (2/16)"
+      },
+      "byCategory": {
+        "Injection": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 6,
+          "fn": 1,
+          "unsupportedExcluded": 0,
+          "precision": 1,
+          "recall": 0.8333,
+          "f1": 0.9091,
+          "specificity": 1,
+          "fpr": 0,
+          "fnr": 0.1667,
+          "precisionDisplay": "100.0% (5/5)",
+          "recallDisplay": "83.3% (5/6)",
+          "f1Display": "90.9%",
+          "specificityDisplay": "100.0% (6/6)",
+          "fprDisplay": "0.0% (0/6)",
+          "fnrDisplay": "16.7% (1/6)"
+        },
+        "API & Backend": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 3,
+          "fn": 0,
+          "unsupportedExcluded": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "specificity": 1,
+          "fpr": 0,
+          "fnr": 0,
+          "precisionDisplay": "100.0% (3/3)",
+          "recallDisplay": "100.0% (3/3)",
+          "f1Display": "100.0%",
+          "specificityDisplay": "100.0% (3/3)",
+          "fprDisplay": "0.0% (0/3)",
+          "fnrDisplay": "0.0% (0/3)"
+        },
+        "Frontend": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 4,
+          "fn": 0,
+          "unsupportedExcluded": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "specificity": 1,
+          "fpr": 0,
+          "fnr": 0,
+          "precisionDisplay": "100.0% (4/4)",
+          "recallDisplay": "100.0% (4/4)",
+          "f1Display": "100.0%",
+          "specificityDisplay": "100.0% (4/4)",
+          "fprDisplay": "0.0% (0/4)",
+          "fnrDisplay": "0.0% (0/4)"
+        },
+        "Auth & Authz": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 2,
+          "fn": 1,
+          "unsupportedExcluded": 0,
+          "precision": 1,
+          "recall": 0.5,
+          "f1": 0.6667,
+          "specificity": 1,
+          "fpr": 0,
+          "fnr": 0.5,
+          "precisionDisplay": "100.0% (1/1)",
+          "recallDisplay": "50.0% (1/2)",
+          "f1Display": "66.7%",
+          "specificityDisplay": "100.0% (2/2)",
+          "fprDisplay": "0.0% (0/2)",
+          "fnrDisplay": "50.0% (1/2)"
+        },
+        "Configuration": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 1,
+          "fn": 0,
+          "unsupportedExcluded": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "specificity": 1,
+          "fpr": 0,
+          "fnr": 0,
+          "precisionDisplay": "100.0% (1/1)",
+          "recallDisplay": "100.0% (1/1)",
+          "f1Display": "100.0%",
+          "specificityDisplay": "100.0% (1/1)",
+          "fprDisplay": "0.0% (0/1)",
+          "fnrDisplay": "0.0% (0/1)"
+        }
+      },
+      "remainingFailures": [
+        {
+          "fixtureId": "HO2-03-CMDI-BRANCH-VULN",
+          "title": "Command Injection Built Across Conditional Branch Into Imported Runner",
+          "category": "Injection",
+          "subcategory": "Command Injection",
+          "expectedResult": "vulnerable",
+          "classification": "FN",
+          "notes": "Missed expected vulnerability (command-injection) in src/workers/gitCli.ts. Total findings produced: 0."
+        },
+        {
+          "fixtureId": "HO2-10-IDOR-INVOICE-VULN",
+          "title": "Cross-File BOLA/IDOR Loading Invoice by req.params.id Without Owner Enforcement",
+          "category": "Auth & Authz",
+          "subcategory": "Broken Object Level Authorization (IDOR)",
+          "expectedResult": "vulnerable",
+          "classification": "FN",
+          "notes": "Missed expected vulnerability (idor-bola) in src/routes/billing.ts. Total findings produced: 1."
+        }
+      ]
+    },
+    "officialBenchmarks": {
+      "phase6SupportedTp": 15,
+      "phase7SupportedTp": 15,
+      "supportedStaticTotal": 15,
+      "phase7Recall": 1,
+      "regressions": []
+    },
+    "historical13RepoCohort": {
+      "repoCount": 13,
+      "filesAnalyzedPhase6": 3516,
+      "filesAnalyzedPhase7": 3516,
+      "findingsPhase6": 195,
+      "findingsPhase7": 202,
+      "durationPhase6Ms": 26714,
+      "durationPhase7Ms": 17064,
+      "durationDeltaMs": -9650,
+      "overheadPct": -36.12
+    },
+    "expandedRealWorldCorpus": {
+      "totalRepos": 27,
+      "historicalRepos": 13,
+      "expansionRepos": 14,
+      "expansionSeed": 20260707,
+      "totalFilesAnalyzed": 4849,
+      "totalFindings": 309,
+      "totalDurationMs": 27970,
+      "completenessTotals": {
+        "filesParsedSuccessfully": 3148,
+        "filesParsedUnsuccessfully": 27,
+        "modulesResolved": 7997,
+        "modulesUnresolved": 135,
+        "crossFileFlowsFollowed": 2456,
+        "flowsSkippedDueToBudgets": 22160
+      },
+      "repositories": [
+        {
+          "repository": "OWASP/NodeGoat",
+          "url": "https://github.com/OWASP/NodeGoat",
+          "dataset": "benchmark",
+          "cohort": "phase6_historical_13",
+          "commitSha": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+          "language": "HTML",
+          "stars": 2091,
+          "filesDiscovered": 111,
+          "filesAnalyzed": 86,
+          "filesSkipped": 25,
+          "filesParsedSuccessfully": 44,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 32,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 340,
+          "crossFileFlowsFollowed": 6,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 18,
+          "severityTotals": {
+            "Critical": 5,
+            "High": 7,
+            "Medium": 5,
+            "Low": 1,
+            "Informational": 0
+          },
+          "scanDurationMs": 676,
+          "memoryDeltaMb": 17.62,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Vulnerable Third-Party Component",
+              "count": 5
+            },
+            {
+              "category": "Code Injection & Dynamic Execution",
+              "count": 3
+            },
+            {
+              "category": "NoSQL Injection",
+              "count": 2
+            },
+            {
+              "category": "Unsafe Dynamic Module Loading",
+              "count": 2
+            },
+            {
+              "category": "Broken Object Level Authorization (BOLA / IDOR)",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 86/86 ingested file(s) (44 JS/TS parsed, 0 parse failures, 32 local imports resolved, 0 unresolved, 6 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "juice-shop/juice-shop",
+          "url": "https://github.com/juice-shop/juice-shop",
+          "dataset": "benchmark",
+          "cohort": "phase6_historical_13",
+          "commitSha": "c9f99228d9d56afb5f5ca7925376292f7fa44b13",
+          "language": "TypeScript",
+          "stars": 14557,
+          "filesDiscovered": 1498,
+          "filesAnalyzed": 800,
+          "filesSkipped": 698,
+          "filesParsedSuccessfully": 508,
+          "filesParsedUnsuccessfully": 27,
+          "modulesResolved": 1273,
+          "modulesUnresolved": 1,
+          "functionsAnalyzed": 7727,
+          "crossFileFlowsFollowed": 764,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 95,
+          "severityTotals": {
+            "Critical": 24,
+            "High": 19,
+            "Medium": 50,
+            "Low": 2,
+            "Informational": 0
+          },
+          "scanDurationMs": 5537,
+          "memoryDeltaMb": 93.69,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Insecure Client Token Storage",
+              "count": 33
+            },
+            {
+              "category": "NoSQL Injection",
+              "count": 12
+            },
+            {
+              "category": "Path Traversal & Arbitrary File Access",
+              "count": 7
+            },
+            {
+              "category": "SQL Injection",
+              "count": 6
+            },
+            {
+              "category": "Cross-Site Request Forgery (CSRF)",
+              "count": 6
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 773/800 ingested file(s) (508 JS/TS parsed, 27 parse failures, 1273 local imports resolved, 1 unresolved, 764 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 27 file(s) failed JS/TS AST parsing; 1 local/aliased import(s) unresolved; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "fastify/aws-lambda-fastify",
+          "url": "https://github.com/fastify/aws-lambda-fastify",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "8297e169ef2bd783aa69d910de30beb937aec7a3",
+          "language": "JavaScript",
+          "stars": 560,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 26,
+          "filesAnalyzed": 20,
+          "filesSkipped": 6,
+          "filesParsedSuccessfully": 13,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 9,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 186,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 1,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 1,
+            "Informational": 0
+          },
+          "scanDurationMs": 103,
+          "memoryDeltaMb": -1.11,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Dependency Integrity",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 20/20 ingested file(s) (13 JS/TS parsed, 0 parse failures, 9 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "nestjs/passport",
+          "url": "https://github.com/nestjs/passport",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "49063f10c0e56ce232573856c2185db61525d20a",
+          "language": "TypeScript",
+          "stars": 561,
+          "queryTag": "typescript-backend",
+          "filesDiscovered": 50,
+          "filesAnalyzed": 42,
+          "filesSkipped": 8,
+          "filesParsedSuccessfully": 26,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 46,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 123,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 0,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 164,
+          "memoryDeltaMb": 2.66,
+          "status": "partial",
+          "topCategories": [],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 42/42 ingested file(s) (26 JS/TS parsed, 0 parse failures, 46 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "recruit-tech/location-state",
+          "url": "https://github.com/recruit-tech/location-state",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "14b24337e8120e21b54cd3dc789785180d865f65",
+          "language": "TypeScript",
+          "stars": 124,
+          "queryTag": "react-frontend-app",
+          "filesDiscovered": 170,
+          "filesAnalyzed": 160,
+          "filesSkipped": 10,
+          "filesParsedSuccessfully": 106,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 94,
+          "modulesUnresolved": 3,
+          "functionsAnalyzed": 836,
+          "crossFileFlowsFollowed": 44,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 9,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 9,
+            "Informational": 0
+          },
+          "scanDurationMs": 468,
+          "memoryDeltaMb": 19.29,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Dependency Integrity",
+              "count": 9
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 160/160 ingested file(s) (106 JS/TS parsed, 0 parse failures, 94 local imports resolved, 3 unresolved, 44 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 3 local/aliased import(s) unresolved; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "surveyjs/surveyjs-nextjs",
+          "url": "https://github.com/surveyjs/surveyjs-nextjs",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "895840c0f58cd4eb11a75bbbddf4cdfa2f014c78",
+          "language": "TypeScript",
+          "stars": 44,
+          "queryTag": "nextjs-fullstack",
+          "filesDiscovered": 281,
+          "filesAnalyzed": 248,
+          "filesSkipped": 33,
+          "filesParsedSuccessfully": 197,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 411,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 6404,
+          "crossFileFlowsFollowed": 599,
+          "flowsSkippedDueToBudgets": 71,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 21,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 2,
+            "Medium": 5,
+            "Low": 14,
+            "Informational": 0
+          },
+          "scanDurationMs": 2001,
+          "memoryDeltaMb": 35.59,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Browser Security Configuration",
+              "count": 14
+            },
+            {
+              "category": "Origin Validation Error (postMessage)",
+              "count": 5
+            },
+            {
+              "category": "Cross-Site Scripting (XSS)",
+              "count": 2
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 248/248 ingested file(s) (197 JS/TS parsed, 0 parse failures, 411 local imports resolved, 0 unresolved, 599 cross-file flows followed, 71 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 71 flow(s) skipped due to cross-file analysis budgets; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "fadhlaouir/mern-workshop",
+          "url": "https://github.com/fadhlaouir/mern-workshop",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "7655dd9be5c851d5ae0028a0d5d760c2b20a56fc",
+          "language": "JavaScript",
+          "stars": 19,
+          "queryTag": "node-fullstack-js",
+          "filesDiscovered": 31,
+          "filesAnalyzed": 24,
+          "filesSkipped": 7,
+          "filesParsedSuccessfully": 13,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 8,
+          "modulesUnresolved": 2,
+          "functionsAnalyzed": 45,
+          "crossFileFlowsFollowed": 1,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 3,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 2,
+            "Informational": 0
+          },
+          "scanDurationMs": 31,
+          "memoryDeltaMb": -8.72,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Dependency Integrity",
+              "count": 2
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 24/24 ingested file(s) (13 JS/TS parsed, 0 parse failures, 8 local imports resolved, 2 unresolved, 1 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 2 local/aliased import(s) unresolved; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "openviess/PyViCare",
+          "url": "https://github.com/openviess/PyViCare",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "5e48411f736c87a0d4b00e8dfb7b915170b75841",
+          "language": "Python",
+          "stars": 171,
+          "queryTag": "python-fastapi-django",
+          "filesDiscovered": 190,
+          "filesAnalyzed": 184,
+          "filesSkipped": 6,
+          "filesParsedSuccessfully": 0,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 0,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 0,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "Python (100)"
+          ],
+          "uniqueFindings": 1,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 125,
+          "memoryDeltaMb": 5.08,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Container Privilege Configuration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 84/184 ingested file(s) (0 JS/TS parsed, 0 parse failures, 0 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 100 file(s) in unsupported language ecosystems; partial/unavailable engines: External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "ankurdotio/testdog",
+          "url": "https://github.com/ankurdotio/testdog",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "33626c3688aa5988cc9c8527feb77d01150b1ed5",
+          "language": "JavaScript",
+          "stars": 62,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 69,
+          "filesAnalyzed": 64,
+          "filesSkipped": 5,
+          "filesParsedSuccessfully": 57,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 121,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 565,
+          "crossFileFlowsFollowed": 73,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 11,
+          "severityTotals": {
+            "Critical": 8,
+            "High": 1,
+            "Medium": 1,
+            "Low": 1,
+            "Informational": 0
+          },
+          "scanDurationMs": 511,
+          "memoryDeltaMb": 4.45,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "NoSQL Injection",
+              "count": 8
+            },
+            {
+              "category": "Cross-Site Request Forgery (CSRF)",
+              "count": 1
+            },
+            {
+              "category": "Container Privilege Configuration",
+              "count": 1
+            },
+            {
+              "category": "Improper Error Handling & Information Exposure",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 64/64 ingested file(s) (57 JS/TS parsed, 0 parse failures, 121 local imports resolved, 0 unresolved, 73 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "tokenfunplus/cove",
+          "url": "https://github.com/tokenfunplus/cove",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "473519cfd7be30d8bab59d6f06b66eefac708f87",
+          "language": "TypeScript",
+          "stars": 151,
+          "queryTag": "react-frontend-app",
+          "filesDiscovered": 766,
+          "filesAnalyzed": 696,
+          "filesSkipped": 70,
+          "filesParsedSuccessfully": 337,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 1064,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 9732,
+          "crossFileFlowsFollowed": 80,
+          "flowsSkippedDueToBudgets": 10294,
+          "unsupportedEcosystems": [
+            "Go (176)",
+            "Python (1)"
+          ],
+          "uniqueFindings": 23,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 18,
+            "Medium": 3,
+            "Low": 2,
+            "Informational": 0
+          },
+          "scanDurationMs": 3478,
+          "memoryDeltaMb": -106.79,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "DOM-Based Cross-Site Scripting (XSS)",
+              "count": 16
+            },
+            {
+              "category": "Unsafe Dynamic Module Loading",
+              "count": 3
+            },
+            {
+              "category": "Code Injection & Sandbox Escape",
+              "count": 2
+            },
+            {
+              "category": "Dependency Integrity",
+              "count": 2
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 519/696 ingested file(s) (337 JS/TS parsed, 0 parse failures, 1064 local imports resolved, 0 unresolved, 80 cross-file flows followed, 10294 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 10294 flow(s) skipped due to cross-file analysis budgets; 177 file(s) in unsupported language ecosystems; partial/unavailable engines: Bounded Cross-File Source-to-Sink & AuthZ Engine (partial), OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "732124645/qiwu-vue-admin",
+          "url": "https://github.com/732124645/qiwu-vue-admin",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "fb4cf4abbf1cb6ba6bd5a4469c15580cda307e48",
+          "language": "TypeScript",
+          "stars": 91,
+          "queryTag": "typescript-backend",
+          "filesDiscovered": 2523,
+          "filesAnalyzed": 800,
+          "filesSkipped": 1723,
+          "filesParsedSuccessfully": 741,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 2662,
+          "modulesUnresolved": 41,
+          "functionsAnalyzed": 11533,
+          "crossFileFlowsFollowed": 407,
+          "flowsSkippedDueToBudgets": 1549,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 12,
+          "severityTotals": {
+            "Critical": 2,
+            "High": 2,
+            "Medium": 5,
+            "Low": 3,
+            "Informational": 0
+          },
+          "scanDurationMs": 3537,
+          "memoryDeltaMb": 100.81,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Cross-Site Request Forgery (CSRF)",
+              "count": 5
+            },
+            {
+              "category": "Dependency Integrity",
+              "count": 3
+            },
+            {
+              "category": "OS Command Injection",
+              "count": 2
+            },
+            {
+              "category": "Sensitive Configuration Exposure",
+              "count": 2
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 800/800 ingested file(s) (741 JS/TS parsed, 0 parse failures, 2662 local imports resolved, 41 unresolved, 407 cross-file flows followed, 1549 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 41 local/aliased import(s) unresolved; 1549 flow(s) skipped due to cross-file analysis budgets; partial/unavailable engines: Bounded Cross-File Source-to-Sink & AuthZ Engine (partial), OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "Kayange123/ecommerce-dashboard",
+          "url": "https://github.com/Kayange123/ecommerce-dashboard",
+          "dataset": "random",
+          "cohort": "phase6_historical_13",
+          "commitSha": "4da54907a03395888e6d515d2693abe800c5cedf",
+          "language": "TypeScript",
+          "stars": 35,
+          "queryTag": "nextjs-fullstack",
+          "filesDiscovered": 172,
+          "filesAnalyzed": 164,
+          "filesSkipped": 8,
+          "filesParsedSuccessfully": 119,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 238,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 669,
+          "crossFileFlowsFollowed": 8,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 0,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 358,
+          "memoryDeltaMb": 13.85,
+          "status": "partial",
+          "topCategories": [],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 164/164 ingested file(s) (119 JS/TS parsed, 0 parse failures, 238 local imports resolved, 0 unresolved, 8 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "digininja/DVWA",
+          "url": "https://github.com/digininja/DVWA",
+          "dataset": "benchmark",
+          "cohort": "phase6_historical_13",
+          "commitSha": "502ac150ce37c20ca6e04cab7c5ca959f315f2d0",
+          "language": "PHP",
+          "stars": 14096,
+          "filesDiscovered": 250,
+          "filesAnalyzed": 228,
+          "filesSkipped": 22,
+          "filesParsedSuccessfully": 9,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 0,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 109,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "PHP (169)",
+            "Python (1)"
+          ],
+          "uniqueFindings": 8,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 7,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 75,
+          "memoryDeltaMb": 7.84,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "DOM-Based Cross-Site Scripting (XSS)",
+              "count": 6
+            },
+            {
+              "category": "Code Injection & Dynamic Execution",
+              "count": 1
+            },
+            {
+              "category": "Container Privilege Configuration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 58/228 ingested file(s) (9 JS/TS parsed, 0 parse failures, 0 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 170 file(s) in unsupported language ecosystems; partial/unavailable engines: External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "iamsrujal/nodejs-file-stucture-express",
+          "url": "https://github.com/iamsrujal/nodejs-file-stucture-express",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "deb9665ae2cffe45ada9ba604a1ed4503c1b0e6f",
+          "language": "JavaScript",
+          "stars": 58,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 23,
+          "filesAnalyzed": 20,
+          "filesSkipped": 3,
+          "filesParsedSuccessfully": 14,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 12,
+          "modulesUnresolved": 1,
+          "functionsAnalyzed": 51,
+          "crossFileFlowsFollowed": 4,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 3,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 2,
+            "Low": 1,
+            "Informational": 0
+          },
+          "scanDurationMs": 13,
+          "memoryDeltaMb": 4.79,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Unsafe Dynamic Module Loading",
+              "count": 1
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            },
+            {
+              "category": "Dependency Integrity",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 20/20 ingested file(s) (14 JS/TS parsed, 0 parse failures, 12 local imports resolved, 1 unresolved, 4 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 1 local/aliased import(s) unresolved; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "MacPaw/ai-sdk-typescript",
+          "url": "https://github.com/MacPaw/ai-sdk-typescript",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "ec731c42600856988fa11d9849b467673f1b6aac",
+          "language": "TypeScript",
+          "stars": 58,
+          "queryTag": "typescript-backend",
+          "filesDiscovered": 78,
+          "filesAnalyzed": 72,
+          "filesSkipped": 6,
+          "filesParsedSuccessfully": 48,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 126,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 1116,
+          "crossFileFlowsFollowed": 18,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 0,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 392,
+          "memoryDeltaMb": 12.41,
+          "status": "partial",
+          "topCategories": [],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 72/72 ingested file(s) (48 JS/TS parsed, 0 parse failures, 126 local imports resolved, 0 unresolved, 18 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "kitze/mobx-router",
+          "url": "https://github.com/kitze/mobx-router",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "5a32d3f849e9690453ba3f7e4ef2d41e5b53b508",
+          "language": "TypeScript",
+          "stars": 505,
+          "queryTag": "react-frontend-app",
+          "filesDiscovered": 31,
+          "filesAnalyzed": 30,
+          "filesSkipped": 1,
+          "filesParsedSuccessfully": 21,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 39,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 78,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 1,
+          "severityTotals": {
+            "Critical": 1,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 120,
+          "memoryDeltaMb": 3.7,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "OS Command Injection",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 30/30 ingested file(s) (21 JS/TS parsed, 0 parse failures, 39 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "twlite/music-bot",
+          "url": "https://github.com/twlite/music-bot",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "7d60adfcbcec9d879b77fa63968d95145bdba260",
+          "language": "TypeScript",
+          "stars": 26,
+          "queryTag": "nextjs-fullstack",
+          "filesDiscovered": 229,
+          "filesAnalyzed": 218,
+          "filesSkipped": 11,
+          "filesParsedSuccessfully": 172,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 304,
+          "modulesUnresolved": 83,
+          "functionsAnalyzed": 1167,
+          "crossFileFlowsFollowed": 41,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 6,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 3,
+            "Low": 3,
+            "Informational": 0
+          },
+          "scanDurationMs": 413,
+          "memoryDeltaMb": 15.01,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Dependency Integrity",
+              "count": 3
+            },
+            {
+              "category": "Insecure Client Token Storage",
+              "count": 2
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 218/218 ingested file(s) (172 JS/TS parsed, 0 parse failures, 304 local imports resolved, 83 unresolved, 41 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 83 local/aliased import(s) unresolved; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "jeffersonRibeiro/react-nodejs-mongodb-crud",
+          "url": "https://github.com/jeffersonRibeiro/react-nodejs-mongodb-crud",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "59e4e856d6f4617cfa09276e369e7ec3faa680d3",
+          "language": "JavaScript",
+          "stars": 100,
+          "queryTag": "node-fullstack-js",
+          "filesDiscovered": 57,
+          "filesAnalyzed": 53,
+          "filesSkipped": 4,
+          "filesParsedSuccessfully": 44,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 43,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 312,
+          "crossFileFlowsFollowed": 3,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 8,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 2,
+            "Medium": 6,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 503,
+          "memoryDeltaMb": -1.85,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Unsafe Dynamic Module Loading",
+              "count": 4
+            },
+            {
+              "category": "Vulnerable Third-Party Component",
+              "count": 3
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 53/53 ingested file(s) (44 JS/TS parsed, 0 parse failures, 43 local imports resolved, 0 unresolved, 3 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "marq24/ha-fordconnect-query",
+          "url": "https://github.com/marq24/ha-fordconnect-query",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "dd8465a15cbbac9a94764afd02db6fb726e7a39c",
+          "language": "Python",
+          "stars": 130,
+          "queryTag": "python-fastapi-django",
+          "filesDiscovered": 51,
+          "filesAnalyzed": 32,
+          "filesSkipped": 19,
+          "filesParsedSuccessfully": 0,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 0,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 0,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "Python (12)"
+          ],
+          "uniqueFindings": 0,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 10,
+          "memoryDeltaMb": 2.51,
+          "status": "partial",
+          "topCategories": [],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 20/32 ingested file(s) (0 JS/TS parsed, 0 parse failures, 0 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 12 file(s) in unsupported language ecosystems; partial/unavailable engines: External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "JawherKl/ai-models-integration",
+          "url": "https://github.com/JawherKl/ai-models-integration",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "016ff755558184fb9e383af77fcd35a7096f4f23",
+          "language": "JavaScript",
+          "stars": 45,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 38,
+          "filesAnalyzed": 35,
+          "filesSkipped": 3,
+          "filesParsedSuccessfully": 29,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 32,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 92,
+          "crossFileFlowsFollowed": 10,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 1,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 80,
+          "memoryDeltaMb": -5.37,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 35/35 ingested file(s) (29 JS/TS parsed, 0 parse failures, 32 local imports resolved, 0 unresolved, 10 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "nestjs/drizzle",
+          "url": "https://github.com/nestjs/drizzle",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "f9233bc734d55a5cf4c706f97e7c54f060400323",
+          "language": "TypeScript",
+          "stars": 24,
+          "queryTag": "typescript-backend",
+          "filesDiscovered": 55,
+          "filesAnalyzed": 48,
+          "filesSkipped": 7,
+          "filesParsedSuccessfully": 32,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 58,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 288,
+          "crossFileFlowsFollowed": 23,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 2,
+          "severityTotals": {
+            "Critical": 2,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 249,
+          "memoryDeltaMb": 1.82,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Exposed Credentials & Secrets",
+              "count": 2
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 48/48 ingested file(s) (32 JS/TS parsed, 0 parse failures, 58 local imports resolved, 0 unresolved, 23 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "douglasjunior/react-native-applifecycle",
+          "url": "https://github.com/douglasjunior/react-native-applifecycle",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "c18ffc27b025a69b4b91ab56e11ac407b3d6124e",
+          "language": "TypeScript",
+          "stars": 133,
+          "queryTag": "react-frontend-app",
+          "filesDiscovered": 99,
+          "filesAnalyzed": 63,
+          "filesSkipped": 36,
+          "filesParsedSuccessfully": 19,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 8,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 61,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "Java (6)"
+          ],
+          "uniqueFindings": 0,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 45,
+          "memoryDeltaMb": -3.61,
+          "status": "partial",
+          "topCategories": [],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 57/63 ingested file(s) (19 JS/TS parsed, 0 parse failures, 8 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 6 file(s) in unsupported language ecosystems; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "eswar-7116/NexusChat",
+          "url": "https://github.com/eswar-7116/NexusChat",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "10630784c5f9c90704652418448c9406e7b0f4cb",
+          "language": "JavaScript",
+          "stars": 17,
+          "queryTag": "node-fullstack-js",
+          "filesDiscovered": 102,
+          "filesAnalyzed": 95,
+          "filesSkipped": 7,
+          "filesParsedSuccessfully": 85,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 187,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 855,
+          "crossFileFlowsFollowed": 12,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 16,
+          "severityTotals": {
+            "Critical": 10,
+            "High": 0,
+            "Medium": 6,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 851,
+          "memoryDeltaMb": 9.23,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "NoSQL Injection",
+              "count": 10
+            },
+            {
+              "category": "Cross-Site Request Forgery (CSRF)",
+              "count": 4
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            },
+            {
+              "category": "Container Privilege Configuration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 95/95 ingested file(s) (85 JS/TS parsed, 0 parse failures, 187 local imports resolved, 0 unresolved, 12 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "luqasz/librouteros",
+          "url": "https://github.com/luqasz/librouteros",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "db45686031296a02ce286502ba4fa8d4e7d41637",
+          "language": "Python",
+          "stars": 268,
+          "queryTag": "python-fastapi-django",
+          "filesDiscovered": 53,
+          "filesAnalyzed": 40,
+          "filesSkipped": 13,
+          "filesParsedSuccessfully": 0,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 0,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 0,
+          "crossFileFlowsFollowed": 0,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "Python (28)"
+          ],
+          "uniqueFindings": 1,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 1,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 33,
+          "memoryDeltaMb": 1.58,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Container Privilege Configuration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 12/40 ingested file(s) (0 JS/TS parsed, 0 parse failures, 0 local imports resolved, 0 unresolved, 0 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 28 file(s) in unsupported language ecosystems; partial/unavailable engines: External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "nagcas/TerraQuakeApi",
+          "url": "https://github.com/nagcas/TerraQuakeApi",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "a382c57c18d9b97da767865848db8546be2cd49c",
+          "language": "JavaScript",
+          "stars": 34,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 309,
+          "filesAnalyzed": 291,
+          "filesSkipped": 18,
+          "filesParsedSuccessfully": 233,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 468,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 1367,
+          "crossFileFlowsFollowed": 68,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [
+            "Python (13)"
+          ],
+          "uniqueFindings": 25,
+          "severityTotals": {
+            "Critical": 8,
+            "High": 12,
+            "Medium": 5,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 1913,
+          "memoryDeltaMb": -216.56,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Broken Object Level Authorization (BOLA / IDOR)",
+              "count": 8
+            },
+            {
+              "category": "NoSQL Injection",
+              "count": 6
+            },
+            {
+              "category": "Insecure Client Token Storage",
+              "count": 4
+            },
+            {
+              "category": "Broken Authentication",
+              "count": 2
+            },
+            {
+              "category": "Client-Server Trust Boundary Violation",
+              "count": 2
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 278/291 ingested file(s) (233 JS/TS parsed, 0 parse failures, 468 local imports resolved, 0 unresolved, 68 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 13 file(s) in unsupported language ecosystems; partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "halilozat/jarvis",
+          "url": "https://github.com/halilozat/jarvis",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "c15a8f434b82918989b9f77fdf74ee91d868154b",
+          "language": "TypeScript",
+          "stars": 88,
+          "queryTag": "typescript-backend",
+          "filesDiscovered": 320,
+          "filesAnalyzed": 302,
+          "filesSkipped": 18,
+          "filesParsedSuccessfully": 254,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 725,
+          "modulesUnresolved": 4,
+          "functionsAnalyzed": 11140,
+          "crossFileFlowsFollowed": 274,
+          "flowsSkippedDueToBudgets": 10246,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 40,
+          "severityTotals": {
+            "Critical": 3,
+            "High": 31,
+            "Medium": 6,
+            "Low": 0,
+            "Informational": 0
+          },
+          "scanDurationMs": 6113,
+          "memoryDeltaMb": 113.63,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "DOM-Based Cross-Site Scripting (XSS)",
+              "count": 18
+            },
+            {
+              "category": "Path Traversal & Arbitrary File Access",
+              "count": 13
+            },
+            {
+              "category": "OS Command Injection",
+              "count": 3
+            },
+            {
+              "category": "Cryptographic Weakness",
+              "count": 2
+            },
+            {
+              "category": "Server-Side Request Forgery (SSRF)",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 302/302 ingested file(s) (254 JS/TS parsed, 0 parse failures, 725 local imports resolved, 4 unresolved, 274 cross-file flows followed, 10246 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); 4 local/aliased import(s) unresolved; 10246 flow(s) skipped due to cross-file analysis budgets; partial/unavailable engines: Bounded Cross-File Source-to-Sink & AuthZ Engine (partial), OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        },
+        {
+          "repository": "VernSG/Komiku-Rest-Api",
+          "url": "https://github.com/VernSG/Komiku-Rest-Api",
+          "dataset": "random",
+          "cohort": "phase7_expansion",
+          "commitSha": "202ffb69eaa5db98a3fbda1253664001b3909e01",
+          "language": "JavaScript",
+          "stars": 30,
+          "queryTag": "express-node-api",
+          "filesDiscovered": 37,
+          "filesAnalyzed": 34,
+          "filesSkipped": 3,
+          "filesParsedSuccessfully": 27,
+          "filesParsedUnsuccessfully": 0,
+          "modulesResolved": 37,
+          "modulesUnresolved": 0,
+          "functionsAnalyzed": 536,
+          "crossFileFlowsFollowed": 21,
+          "flowsSkippedDueToBudgets": 0,
+          "unsupportedEcosystems": [],
+          "uniqueFindings": 4,
+          "severityTotals": {
+            "Critical": 0,
+            "High": 1,
+            "Medium": 1,
+            "Low": 2,
+            "Informational": 0
+          },
+          "scanDurationMs": 171,
+          "memoryDeltaMb": 16.23,
+          "status": "partial",
+          "topCategories": [
+            {
+              "category": "Improper Error Handling & Information Exposure",
+              "count": 2
+            },
+            {
+              "category": "Transport Security Misconfiguration",
+              "count": 1
+            },
+            {
+              "category": "Security Header Misconfiguration",
+              "count": 1
+            }
+          ],
+          "isCompleteAudit": false,
+          "completenessStatement": "Incomplete security audit (static scope): analyzed 34/34 ingested file(s) (27 JS/TS parsed, 0 parse failures, 37 local imports resolved, 0 unresolved, 21 cross-file flows followed, 0 skipped due to budgets). Factors limiting completeness: static-analysis-only (no runtime/DAST or live infrastructure verification); partial/unavailable engines: OSV.dev Dependency Intelligence (partial), External Semgrep / Gitleaks CLI Binaries (unavailable)."
+        }
+      ]
+    }
+  },
+  "ruleQualitySummary": {
+    "phase6Baseline": {
+      "rulesWithSufficientGroundTruth": 9,
+      "rulesWithFalsePositives": 1,
+      "rulesWithMissedPositives": 1,
+      "rulesWithInsufficientNegatives": 17,
+      "overallMicroPrecision": 0.9787234042553191,
+      "overallMicroRecall": 0.9787234042553191,
+      "overallMicroF1": 0.9787234042553191
+    },
+    "phase7DevAndExposed": {
+      "rulesWithSufficientGroundTruth": 12,
+      "rulesWithFalsePositives": 0,
+      "rulesWithMissedPositives": 0,
+      "rulesWithInsufficientNegatives": 14,
+      "overallMicroPrecision": 1,
+      "overallMicroRecall": 1,
+      "overallMicroF1": 1
+    },
+    "phase7BlindHeldoutV2": {
+      "rulesWithSufficientGroundTruth": 1,
+      "rulesWithFalsePositives": 0,
+      "rulesWithMissedPositives": 2,
+      "rulesWithInsufficientNegatives": 14,
+      "overallMicroPrecision": 1,
+      "overallMicroRecall": 0.875,
+      "overallMicroF1": 0.9333333333333333
+    }
+  },
+  "externalToolsSummary": {
+    "availableCount": 0,
+    "unavailableCount": 6,
+    "tools": [
+      {
+        "id": "semgrep",
+        "available": false,
+        "version": null
+      },
+      {
+        "id": "gitleaks",
+        "available": false,
+        "version": null
+      },
+      {
+        "id": "osv-scanner",
+        "available": false,
+        "version": null
+      },
+      {
+        "id": "trivy",
+        "available": false,
+        "version": null
+      },
+      {
+        "id": "codeql",
+        "available": false,
+        "version": null
+      },
+      {
+        "id": "owasp-zap",
+        "available": false,
+        "version": null
+      }
+    ]
+  }
+}
