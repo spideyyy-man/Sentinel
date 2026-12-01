@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-11-30T17:57:54.046Z",
+  "totalScenarios": 3,
+  "passedScenarios": 3,
+  "allPassed": true,
+  "scenarios": [
+    {
+      "id": "REC-01",
+      "scenario": "Simulated crash recovery across queued/initializing/running scans while preserving completed scan",
+      "passed": true,
+      "metrics": {
+        "recoveryMs": 4.49,
+        "stQueued": "interrupted",
+        "stInit": "interrupted",
+        "stRun": "interrupted",
+        "stDone": "partial",
+        "activeAfterRecovery": 0
+      }
+    },
+    {
+      "id": "REC-02",
+      "scenario": "Active scan cancellation aborts pipeline, persists cancelled status, and leaves 0 lingering Python workers",
+      "passed": true,
+      "metrics": {
+        "cancelLatencyMs": 29.03,
+        "persistedStatus": "cancelled",
+        "lingeringWorkers": 0
+      }
+    },
+    {
+      "id": "REC-03",
+      "scenario": "Orphaned sentinel-native-* temporary directories are safely cleaned up",
+      "passed": true,
+      "metrics": {
+        "removedCount": 1,
+        "remainingExisted": false
+      }
+    }
+  ]
+}

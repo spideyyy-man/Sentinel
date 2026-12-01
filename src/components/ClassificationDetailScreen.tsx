@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
   Compass,
+  Info,
   ListFilter,
   RotateCcw,
   RotateCw,
   Search,
+  ShieldAlert,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -21,7 +25,15 @@ import {
 } from '../../shared/taxonomy';
 import type { Finding, ScanResult, Severity, ThreatPerspectiveId } from '../../shared/types';
 import type { CameraControlSignal, ShowcaseRect } from '../three/SentinelSceneCanvas';
+import { getPerspectiveCoveragePresentation } from '../utils/coverageTerminology';
 import { sortFindings, type FindingSortOption } from '../utils/findingFilters';
+
+function ThreatSeverityIcon({ severity, color }: { severity: Severity; color: string }) {
+  if (severity === 'Critical') return <ShieldAlert className="h-3.5 w-3.5 shrink-0" style={{ color }} />;
+  if (severity === 'High') return <AlertTriangle className="h-3.5 w-3.5 shrink-0" style={{ color }} />;
+  if (severity === 'Medium') return <AlertCircle className="h-3.5 w-3.5 shrink-0" style={{ color }} />;
+  return <Info className="h-3.5 w-3.5 shrink-0" style={{ color }} />;
+}
 
 interface ClassificationDetailScreenProps {
   scan: ScanResult;
@@ -51,19 +63,32 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
   const [sortBy, setSortBy] = useState<FindingSortOption>('severity_desc');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [expandSubcategoryGrid, setExpandSubcategoryGrid] = useState(false);
   const showcaseRef = useRef<HTMLDivElement>(null);
 
   const def = THREAT_PERSPECTIVES[perspectiveId];
   const summary = scan.perspectives[perspectiveId];
+  const clsCoverage = scan.coverage.classificationCoverage.find(
+    (c) => c.perspectiveId === perspectiveId,
+  );
+  const coveragePresentation = getPerspectiveCoveragePresentation(
+    summary.coverageStatus,
+    clsCoverage?.implementedCategories,
+    clsCoverage?.totalCategories,
+  );
 
   const triggeredSubcategories = useMemo(
     () => def.subcategories.filter((sub) => (summary.subcategoryCounts[sub.code] || 0) > 0),
     [def.subcategories, summary.subcategoryCounts],
   );
-  const visibleSubcategories =
+  const baseSubcategories =
     showAllCategories || triggeredSubcategories.length === 0
       ? def.subcategories
       : triggeredSubcategories;
+  const visibleSubcategories =
+    expandSubcategoryGrid || baseSubcategories.length <= 6
+      ? baseSubcategories
+      : baseSubcategories.slice(0, 6);
 
   useEffect(() => {
     const el = showcaseRef.current;
@@ -136,6 +161,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
     setSeverityFilter('ALL');
     setSearchQuery('');
     setShowAllCategories(false);
+    setExpandSubcategoryGrid(false);
     onFocusSubcategory(null);
     onSwitchPerspective(nextId);
   };
@@ -158,12 +184,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
     onFocusSubcategory(null);
   };
 
-  const coverageColor =
-    summary.coverageStatus === 'Evaluated'
-      ? '#75DDB1'
-      : summary.coverageStatus === 'Partial (V1 Scope)'
-        ? '#E5C36D'
-        : '#82939C';
+  const coverageColor = coveragePresentation.color;
 
   return (
     <main
@@ -244,54 +265,62 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
               className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-[#75DDB1]/50"
             />
 
-            <div className="pointer-events-none absolute top-3 left-4 right-4 flex items-center justify-between gap-2 font-mono text-[11px] text-[#B3C0C6]">
+            <div className="pointer-events-none absolute top-3 left-4 right-4 flex items-center justify-between gap-2 font-mono text-xs text-[#C5D1D7]">
               <span className="truncate">{def.geometryMotif}</span>
-              <span className="shrink-0" style={{ color: coverageColor }}>
-                {summary.coverageStatus}
+              <span
+                className="shrink-0 rounded bg-[#0B1117]/80 px-2 py-0.5 text-[11px] font-medium"
+                style={{ color: coverageColor }}
+                title={coveragePresentation.tooltip}
+              >
+                {coveragePresentation.shortLabel}
               </span>
             </div>
 
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <span className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-[#82939C]">
-                <Compass className="h-3 w-3 text-[#75DDB1]" aria-hidden="true" />
-                Drag to orbit · Scroll to zoom
+              <span className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-[#B3C0C6] whitespace-nowrap">
+                <Compass className="h-3.5 w-3.5 text-[#75DDB1] shrink-0" aria-hidden="true" />
+                Drag orbit · Scroll zoom
               </span>
               <div
                 role="toolbar"
                 aria-label="3D view controls"
-                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#30404B] bg-[#0B1117]/90 p-1"
+                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#30404B] bg-[#0B1117]/95 p-1"
               >
                 <button
                   type="button"
                   aria-label="Rotate left"
+                  title="Rotate left"
                   onClick={() => onCameraControl('rotate-left')}
-                  className="rounded p-1 text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   aria-label="Rotate right"
+                  title="Rotate right"
                   onClick={() => onCameraControl('rotate-right')}
-                  className="rounded p-1 text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
                 >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <RotateCw className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   aria-label="Zoom in"
+                  title="Zoom in"
                   onClick={() => onCameraControl('zoom-in')}
-                  className="rounded p-1 text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
                 >
-                  <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ZoomIn className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   aria-label="Zoom out"
+                  title="Zoom out"
                   onClick={() => onCameraControl('zoom-out')}
-                  className="rounded p-1 text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
                 >
-                  <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ZoomOut className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -300,7 +329,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     onCameraControl('reset');
                     handleClearSubcategory();
                   }}
-                  className="rounded px-2 py-1 font-mono text-[11px] text-[#B3C0C6] hover:bg-[#192630] hover:text-[#75DDB1] cursor-pointer"
+                  className="rounded px-2.5 py-1.5 font-mono text-xs text-[#C5D1D7] hover:bg-[#192630] hover:text-[#75DDB1] cursor-pointer"
                 >
                   Reset
                 </button>
@@ -310,41 +339,44 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
 
           {/* Classification Identity & Coverage Summary */}
           <div className="sentinel-panel rounded-xl p-5 space-y-4">
-            <div className="space-y-1.5">
-              <p className="font-mono text-[11px] text-[#82939C]">
+            <div className="space-y-2">
+              <p className="font-mono text-xs text-[#B3C0C6]">
                 {def.tier === 'primary'
                   ? 'Primary Threat Perspective'
-                  : 'Secondary Perspective · V1 Scope'}
+                  : 'Secondary Threat Perspective'}
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#F1F5F5]">
                 {def.name}
               </h1>
-              <p className="text-xs leading-relaxed text-[#B3C0C6]">{def.summary}</p>
+              <p className="text-[14px] leading-relaxed text-[#C5D1D7]">{def.summary}</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 border-y border-[#30404B] py-3">
+            <div className="grid grid-cols-3 gap-3 border-y border-[#30404B] py-3.5">
               <div>
-                <p className="text-[11px] text-[#82939C]">Associated</p>
-                <p className="font-display text-xl font-bold text-[#F1F5F5] tabular-nums">
+                <p className="text-xs text-[#B3C0C6]">Mapped Findings</p>
+                <p className="font-display text-2xl font-bold text-[#F1F5F5] tabular-nums">
                   {summary.uniqueFindingCount}
+                </p>
+                <p className="font-mono text-[11px] text-[#82939C]">
+                  of {scan.findings.length} unique
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#82939C]">Critical / High</p>
-                <p className="font-display text-xl font-bold text-[#F07178] tabular-nums">
+                <p className="text-xs text-[#B3C0C6]">Critical / High</p>
+                <p className="font-display text-2xl font-bold text-[#F07178] tabular-nums">
                   {summary.severityCounts.Critical + summary.severityCounts.High}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-[#82939C]">Confirmed</p>
-                <p className="font-display text-xl font-bold text-[#E5C36D] tabular-nums">
+                <p className="text-xs text-[#B3C0C6]">Confirmed</p>
+                <p className="font-display text-2xl font-bold text-[#E5C36D] tabular-nums">
                   {summary.verificationCounts.Confirmed}
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums">
+            <div className="space-y-2.5 text-[13px]">
+              <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 font-mono text-xs tabular-nums">
                 {SEVERITY_ORDER.map((sev) => (
                   <span
                     key={sev}
@@ -356,7 +388,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   </span>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[#B3C0C6] tabular-nums">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#C5D1D7] tabular-nums">
                 <span>
                   Confirmed:{' '}
                   <strong className="text-[#F1F5F5]">{summary.verificationCounts.Confirmed}</strong>
@@ -376,8 +408,13 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
               </div>
             </div>
 
-            <div className="border-t border-[#30404B] pt-3 text-xs text-[#B3C0C6] leading-relaxed">
-              <p className="font-mono text-[11px] text-[#83B8E5] mb-1">Assessment Coverage</p>
+            <div
+              className="border-t border-[#30404B] pt-3.5 text-[13px] text-[#C5D1D7] leading-relaxed space-y-1.5"
+              title={coveragePresentation.tooltip}
+            >
+              <p className="font-mono text-xs font-medium" style={{ color: coverageColor }}>
+                {coveragePresentation.fullLabel}
+              </p>
               <p>{summary.coverageDetail}</p>
             </div>
           </div>
@@ -389,21 +426,21 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
           <div className="p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <h2 className="font-display text-base font-semibold text-[#F1F5F5]">
+                <h2 className="font-display text-lg font-semibold text-[#F1F5F5]">
                   {def.tier === 'primary'
                     ? `${def.shortName} Threat Subcategories`
                     : `Implemented V1 ${def.shortName} Checks`}
                 </h2>
-                <p className="text-xs text-[#B3C0C6]">
+                <p className="text-[13px] text-[#C5D1D7] mt-0.5">
                   Select a category to filter mapped findings and focus its 3D substructure.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {selectedCategory !== 'ALL' && (
                   <button
                     type="button"
                     onClick={handleClearSubcategory}
-                    className="font-mono text-xs text-[#75DDB1] hover:underline cursor-pointer"
+                    className="rounded-md border border-[#75DDB1]/40 bg-[#18382E] px-2.5 py-1.5 font-mono text-xs text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
                   >
                     Clear category
                   </button>
@@ -413,12 +450,12 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     <div
                       role="group"
                       aria-label="Subcategory visibility"
-                      className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#0B1117] p-0.5 font-mono text-[11px]"
+                      className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#0B1117] p-0.5 font-mono text-xs"
                     >
                       <button
                         type="button"
                         onClick={() => setShowAllCategories(false)}
-                        className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                        className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
                           !showAllCategories
                             ? 'bg-[#22323D] text-[#F1F5F5]'
                             : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
@@ -429,7 +466,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                       <button
                         type="button"
                         onClick={() => setShowAllCategories(true)}
-                        className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                        className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
                           showAllCategories
                             ? 'bg-[#22323D] text-[#F1F5F5]'
                             : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
@@ -442,7 +479,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {visibleSubcategories.map((sub) => {
                 const idx = def.subcategories.findIndex((item) => item.code === sub.code);
                 const count = summary.subcategoryCounts[sub.code] || 0;
@@ -454,64 +491,83 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     data-taxonomy-code={sub.code}
                     disabled={!sub.v1Implemented}
                     onClick={() => handleSelectSubcategory(sub.code, idx >= 0 ? idx : 0)}
-                    className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                    className={`rounded-lg border px-4 py-3 text-left transition-colors ${
                       !sub.v1Implemented
-                        ? 'border-[#22323D] bg-[#0B1117]/60 opacity-60 cursor-not-allowed'
+                        ? 'border-[#22323D] bg-[#0B1117]/60 opacity-65 cursor-not-allowed'
                         : active
-                          ? 'border-[#75DDB1]/65 bg-[#18382E] cursor-pointer'
+                          ? 'border-[#75DDB1]/70 bg-[#18382E] cursor-pointer'
                           : count > 0
-                            ? 'border-[#E99A68]/35 bg-[#0B1117] hover:border-[#E99A68]/65 cursor-pointer'
-                            : 'border-[#30404B] bg-[#0B1117] hover:border-[#415665] cursor-pointer'
+                            ? 'border-[#E99A68]/40 bg-[#0B1117] hover:border-[#E99A68]/70 hover:bg-[#152029] cursor-pointer'
+                            : 'border-[#30404B] bg-[#0B1117] hover:border-[#415665] hover:bg-[#152029] cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#F1F5F5] truncate">
+                      <span className="font-mono text-[13px] font-semibold text-[#F1F5F5] truncate">
                         {sub.code} · {sub.name}
                       </span>
                       {!sub.v1Implemented ? (
-                        <span className="font-mono text-[11px] text-[#82939C] whitespace-nowrap shrink-0">
-                          Not Tested
+                        <span className="font-mono text-xs text-[#82939C] whitespace-nowrap shrink-0">
+                          Not tested
                         </span>
                       ) : (
                         <span
-                          className="font-mono text-xs font-semibold tabular-nums whitespace-nowrap shrink-0"
+                          className="font-mono text-[13px] font-semibold tabular-nums whitespace-nowrap shrink-0"
                           style={{ color: count > 0 ? '#E99A68' : '#75DDB1' }}
                         >
                           {count}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-[#B3C0C6] line-clamp-2">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#C5D1D7] line-clamp-2">
                       {sub.description}
                     </p>
                   </button>
                 );
               })}
             </div>
+
+            {baseSubcategories.length > 6 && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setExpandSubcategoryGrid((v) => !v)}
+                  className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-1.5 font-mono text-xs text-[#C5D1D7] hover:border-[#415665] hover:text-[#75DDB1] transition-colors cursor-pointer"
+                >
+                  {expandSubcategoryGrid
+                    ? 'Show fewer subcategories'
+                    : `Show all ${baseSubcategories.length} subcategories`}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Filtered Findings List */}
           <div className="p-5 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2.5">
-                <h2 className="font-display text-base font-semibold text-[#F1F5F5]">
-                  Mapped Findings ({filteredFindings.length})
-                </h2>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2.5">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2 className="font-display text-lg font-semibold text-[#F1F5F5]">
+                    Mapped Findings ({filteredFindings.length})
+                  </h2>
+                  <span className="font-mono text-xs text-[#82939C]">
+                    of {scan.findings.length} unique in scan
+                  </span>
+                </div>
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={handleClearAllFilters}
-                    className="font-mono text-[11px] text-[#75DDB1] hover:underline cursor-pointer"
+                    className="rounded-md border border-[#75DDB1]/40 bg-[#18382E] px-2.5 py-1 font-mono text-xs text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
                   >
                     Clear all filters
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div className="relative flex-1 min-w-0">
                   <Search
-                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#82939C]"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#82939C]"
                     aria-hidden="true"
                   />
                   <input
@@ -520,40 +576,52 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter by file, CWE, title..."
                     aria-label="Filter findings"
-                    className="w-44 sm:w-52 rounded-lg border border-[#30404B] bg-[#0B1117] pl-8 pr-3 py-1.5 text-xs text-[#F1F5F5] placeholder:text-[#64747D] focus:border-[#75DDB1] focus:outline-none"
+                    className="w-full min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] pl-9 pr-8 py-2 text-[13px] text-[#F1F5F5] placeholder:text-[#82939C] focus:border-[#75DDB1] focus:outline-none"
                   />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#B3C0C6] hover:text-[#F1F5F5] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
 
-                <select
-                  aria-label="Filter by severity"
-                  value={severityFilter}
-                  onChange={(e) => setSeverityFilter(e.target.value as Severity | 'ALL')}
-                  className="rounded-lg border border-[#30404B] bg-[#0B1117] px-2.5 py-1.5 text-xs text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
-                >
-                  <option value="ALL">All severities</option>
-                  {SEVERITY_ORDER.map((sev) => (
-                    <option key={sev} value={sev}>
-                      {sev}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <select
+                    aria-label="Filter by severity"
+                    value={severityFilter}
+                    onChange={(e) => setSeverityFilter(e.target.value as Severity | 'ALL')}
+                    className="min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2 text-[13px] text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
+                  >
+                    <option value="ALL">All severities</option>
+                    {SEVERITY_ORDER.map((sev) => (
+                      <option key={sev} value={sev}>
+                        {sev}
+                      </option>
+                    ))}
+                  </select>
 
-                <select
-                  aria-label="Sort findings"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as FindingSortOption)}
-                  className="rounded-lg border border-[#30404B] bg-[#0B1117] px-2.5 py-1.5 text-xs text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
-                >
-                  <option value="severity_desc">Severity (Highest)</option>
-                  <option value="confidence_desc">Confidence (Highest)</option>
-                  <option value="file_asc">File Path (A–Z)</option>
-                  <option value="id_asc">ID (Asc)</option>
-                </select>
+                  <select
+                    aria-label="Sort findings"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as FindingSortOption)}
+                    className="min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2 text-[13px] text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
+                  >
+                    <option value="severity_desc">Severity (Highest)</option>
+                    <option value="confidence_desc">Confidence (Highest)</option>
+                    <option value="file_asc">File Path (A–Z)</option>
+                    <option value="id_asc">ID (Asc)</option>
+                  </select>
+                </div>
               </div>
             </div>
 
             {filteredFindings.length === 0 ? (
-              <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-6 text-center space-y-2">
+              <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-6 text-center space-y-2.5">
                 {perspectiveFindings.length === 0 ? (
                   <>
                     <CheckCircle2
@@ -563,9 +631,9 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     <p className="text-sm font-medium text-[#F1F5F5]">
                       No findings mapped to {def.name} within the tested scope.
                     </p>
-                    <p className="text-xs text-[#B3C0C6] max-w-md mx-auto">
-                      This does not guarantee complete immunity outside the evaluated V1 static
-                      checks and selected scan scope.
+                    <p className="text-[13px] text-[#C5D1D7] max-w-md mx-auto leading-relaxed">
+                      Coverage status: {coveragePresentation.fullLabel}. Zero mapped findings does
+                      not guarantee complete immunity outside evaluated static checks.
                     </p>
                   </>
                 ) : (
@@ -577,7 +645,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     <button
                       type="button"
                       onClick={handleClearAllFilters}
-                      className="mt-1 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3 py-1.5 text-xs font-medium text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
+                      className="mt-1 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3.5 py-2 text-xs font-medium text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
                     >
                       Clear all filters
                     </button>
@@ -604,67 +672,77 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                       type="button"
                       data-finding-card={finding.id}
                       onClick={() => onSelectFinding(finding)}
-                      className="group block w-full px-4 py-3.5 text-left transition-colors hover:bg-[#192630] cursor-pointer"
+                      className="group block w-full px-5 py-4 text-left transition-colors hover:bg-[#192630] cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px]">
-                            <span className="font-semibold" style={{ color: sevMeta.color }}>
-                              [{sevMeta.marker}] {finding.severity}
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                            <span
+                              className="inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-semibold uppercase tracking-wide"
+                              style={{
+                                color: sevMeta.color,
+                                backgroundColor: sevMeta.bg,
+                                borderColor: sevMeta.border,
+                              }}
+                            >
+                              <ThreatSeverityIcon severity={finding.severity} color={sevMeta.color} />
+                              {finding.severity}
                             </span>
-                            <span aria-hidden="true" className="text-[#30404B]">·</span>
-                            <span className="text-[#B3C0C6]">{finding.id}</span>
-                            <span aria-hidden="true" className="text-[#30404B]">·</span>
-                            <span style={{ color: verMeta.color }}>
+
+                            <span className="text-[#C5D1D7]">{finding.id}</span>
+
+                            <span
+                              className="rounded border px-2 py-0.5 text-[11px]"
+                              style={{
+                                color: verMeta.color,
+                                borderColor: `${verMeta.color}44`,
+                                backgroundColor: `${verMeta.color}14`,
+                              }}
+                            >
                               {finding.verificationStatus}
                             </span>
-                            <span aria-hidden="true" className="text-[#30404B]">·</span>
-                            <span className="text-[#B3C0C6]">
-                              Confidence: {finding.confidence}
+
+                            <span
+                              className="rounded border border-[#30404B] bg-[#111B23] px-2 py-0.5 text-[11px] text-[#C5D1D7]"
+                              title="Detection confidence (tracked separately from severity)"
+                            >
+                              Confidence: <strong className="text-[#F1F5F5]">{finding.confidence}</strong>
                             </span>
+
                             {finding.language && (
-                              <>
-                                <span aria-hidden="true" className="text-[#30404B]">·</span>
-                                <span className="text-[#75DDB1]">
-                                  {finding.language === 'python' ? 'Python' : finding.language}
-                                  {finding.framework ? ` · ${finding.framework}` : ''}
-                                </span>
-                              </>
+                              <span className="text-[#75DDB1]">
+                                {finding.language === 'python' ? 'Python' : finding.language}
+                                {finding.framework ? ` · ${finding.framework}` : ''}
+                              </span>
                             )}
                             {finding.cweId && (
-                              <>
-                                <span aria-hidden="true" className="text-[#30404B]">·</span>
-                                <span className="text-[#83B8E5]">{finding.cweId}</span>
-                              </>
+                              <span className="text-[#83B8E5]">{finding.cweId}</span>
                             )}
                           </div>
 
-                          <h3 className="font-display text-sm sm:text-[15px] font-semibold text-[#F1F5F5] group-hover:text-[#75DDB1] transition-colors">
+                          <h3 className="font-display text-[15px] sm:text-base font-semibold text-[#F1F5F5] group-hover:text-[#75DDB1] transition-colors leading-snug">
                             {finding.title}
                           </h3>
 
-                          <p className="text-xs text-[#B3C0C6] line-clamp-2">
+                          <p className="text-[13px] leading-relaxed text-[#C5D1D7] line-clamp-2">
                             {finding.userFriendlyExplanation}
                           </p>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono text-[11px] text-[#82939C]">
-                            <span className="text-[#75DDB1]">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 font-mono text-xs text-[#B3C0C6]">
+                            <span className="rounded bg-[#111B23] border border-[#30404B] px-2 py-0.5 text-[#75DDB1]">
                               {finding.primaryFile}:{finding.primaryLine}
                             </span>
-                            <span aria-hidden="true" className="text-[#30404B]">·</span>
                             <span>Categories: {mappedCodes.join(', ')}</span>
                             {otherPerspectivesCount > 0 && (
-                              <>
-                                <span aria-hidden="true" className="text-[#30404B]">·</span>
-                                <span>
-                                  Also affects {otherPerspectivesCount} other perspective(s)
-                                </span>
-                              </>
+                              <span className="text-[#83B8E5]">
+                                Also mapped to {otherPerspectivesCount} other perspective
+                                {otherPerspectivesCount === 1 ? '' : 's'}
+                              </span>
                             )}
                           </div>
                         </div>
                         <ArrowUpRight
-                          className="mt-1 h-4 w-4 text-[#82939C] transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#75DDB1] shrink-0"
+                          className="mt-1 h-4 w-4 text-[#B3C0C6] transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#75DDB1] shrink-0"
                           aria-hidden="true"
                         />
                       </div>

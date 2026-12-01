@@ -43,7 +43,10 @@ import {
   computeVerificationTotals,
   correlateFindings,
 } from './layer5Correlator';
-import { runOptionalNativeScanners } from './nativeScanners';
+import {
+  cleanupOrphanedSentinelTempDirs,
+  runOptionalNativeScanners,
+} from './nativeScanners';
 import { analyzeProjectStructure } from './projectUnderstanding';
 import {
   coordinateConfigDetections,
@@ -341,6 +344,7 @@ export async function runScanPipeline(
     pythonResult = await pythonAdapter.analyze({
       files: ingestion.files,
       mode,
+      signal: options?.signal,
       onlinePyPiOsvLookup: Boolean(options?.onlinePyPiOsvLookup),
     });
     pythonParsingMs = Math.max(0, Math.round((performance.now() - tPyPerfStart) * 100) / 100);
@@ -574,11 +578,16 @@ export async function runScanPipeline(
 
   checkCancelled();
   const tL4Start = Date.now();
-  const layer4 = await runLayer4Dependencies(ingestion.files, mode, options?.osvOptions);
+  const layer4 = await runLayer4Dependencies(ingestion.files, mode, {
+    ...options?.osvOptions,
+    signal: options?.signal,
+  });
   const l4Duration = Date.now() - tL4Start;
 
   checkCancelled();
-  const nativeScanners = await runOptionalNativeScanners(ingestion.files);
+  const nativeScanners = await runOptionalNativeScanners(ingestion.files, {
+    signal: options?.signal,
+  });
 
   const securityConfig = runSecurityConfigAnalysis(ingestion.files, mode, {
     activateJsTs: languagePlan.activateJsTs,
@@ -1109,6 +1118,14 @@ export class ScanSessionManager {
     if (!this.initPromise) {
       this.initPromise = (async () => {
         try {
+          const cleanedTemp = cleanupOrphanedSentinelTempDirs(60 * 60 * 1000);
+          if (cleanedTemp.removed > 0) {
+            logger.info('cleaned_orphaned_temp_dirs', { removed: cleanedTemp.removed });
+          }
+        } catch {
+          // Best-effort orphan temp directory cleanup
+        }
+        try {
           const interrupted = await this.repository.markInFlightScansInterrupted();
           if (interrupted > 0) {
             sentinelMetrics.recordInterruptedRecovery(interrupted);
@@ -1292,6 +1309,7 @@ export class ScanSessionManager {
       timeoutHandle.unref?.();
 
       try {
+        await this.repository.updateScanProgress(scanId, latestStages, 'running').catch(() => {});
         const result = await runScanPipeline(ingestion, mode, {
           scanId,
           fastMode: overrideOptions?.fastMode ?? this.fastMode,
@@ -1304,7 +1322,7 @@ export class ScanSessionManager {
             latestTelemetry = telemetry;
             this.latestStagesByScan.set(scanId, stages);
             this.liveTelemetryByScan.set(scanId, telemetry);
-            void this.repository.updateScanProgress(scanId, stages).catch(() => {});
+            void this.repository.updateScanProgress(scanId, stages, 'running').catch(() => {});
             this.broadcast(scanId, {
               type: 'stage',
               scanId,
@@ -1381,7 +1399,8 @@ export class ScanSessionManager {
       return { cancelled: false, status: 'failed', stages: [] };
     }
 
-    if (!controller && existing.status !== 'running') {
+    const activeStatuses = new Set(['queued', 'initializing', 'running', 'cancelling']);
+    if (!controller && !activeStatuses.has(existing.status)) {
       return { cancelled: false, status: existing.status, stages: existing.stages };
     }
 
@@ -1398,7 +1417,9 @@ export class ScanSessionManager {
         : s,
     );
 
+    await this.repository.updateScanProgress(scanId, cancelledStages, 'cancelling').catch(() => {});
     controller?.abort();
+    await new Promise((r) => setTimeout(r, 25));
 
     const ownerWorkspaceId = this.activeOwners.get(scanId) || existing.ownerWorkspaceId;
     await this.repository
@@ -1483,6 +1504,17 @@ export class ScanSessionManager {
       clearInterval(this.cleanupTimer);
       this.cleanupTimer = null;
     }
+    // Abort all running scan controllers first so Python/CLI child workers terminate cleanly
+    for (const controller of this.activeControllers.values()) {
+      try {
+        controller.abort();
+      } catch {
+        // Ignore abort errors during shutdown
+      }
+    }
+    if (this.activeControllers.size > 0) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     if (this.activeScanIds.size > 0) {
       try {
         const marked = await this.repository.markInFlightScansInterrupted(
@@ -1494,6 +1526,13 @@ export class ScanSessionManager {
       }
       this.activeScanIds.clear();
       this.activeScansByWorkspace.clear();
+      this.activeControllers.clear();
+      this.activeOwners.clear();
+    }
+    try {
+      cleanupOrphanedSentinelTempDirs(0);
+    } catch {
+      // Ignore temp cleanup errors during shutdown
     }
     this.listeners.clear();
     await this.repository.close();

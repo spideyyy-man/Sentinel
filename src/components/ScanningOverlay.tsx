@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   Ban,
   CheckCircle2,
   Circle,
@@ -20,6 +21,7 @@ import type {
   ScanStageState,
   ScanStatus,
 } from '../../shared/types';
+import { getScanCompletionPresentation } from '../utils/coverageTerminology';
 
 interface ScanningOverlayProps {
   projectName: string;
@@ -30,9 +32,11 @@ interface ScanningOverlayProps {
   status?: ScanStatus;
   startedAtMs?: number;
   isTransitioning: boolean;
+  isCoverageIncomplete?: boolean;
   isCancelling?: boolean;
   error: string | null;
   onCancel?: () => void;
+  onSkipTransition?: () => void;
   onRetry: () => void;
 }
 
@@ -60,9 +64,11 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
   status = 'running',
   startedAtMs,
   isTransitioning,
+  isCoverageIncomplete = false,
   isCancelling = false,
   error,
   onCancel,
+  onSkipTransition,
   onRetry,
 }) => {
   const effectiveStart = telemetry?.startedAtMs || startedAtMs || Date.now();
@@ -92,15 +98,35 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
   ).length;
   const runningStage = stages.find((s) => s.status === 'running');
   const isCancelled = status === 'cancelled';
+  const effectiveStatus: ScanStatus = error && !isCancelled ? 'failed' : status;
+  const completionPresentation = getScanCompletionPresentation(
+    effectiveStatus,
+    isCoverageIncomplete,
+  );
+  const accessibleStatusMessage = isTransitioning
+    ? `${completionPresentation.heading}. ${completionPresentation.sublabel} Opening Security Overview.`
+    : isCancelled
+      ? 'Scan cancelled before completion.'
+      : error
+        ? `Analysis failed: ${error}`
+        : runningStage
+          ? `Scanning ${projectName}: ${runningStage.label}`
+          : `Running static security analysis on ${projectName}`;
 
   return (
     <main
       id="sentinel-main"
       className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-3xl flex-col items-center justify-center px-4 py-8 sm:py-10"
     >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {accessibleStatusMessage}
+      </div>
+
       <div
-        className={`sentinel-panel w-full rounded-xl p-5 sm:p-7 transition-opacity duration-300 ${
-          isTransitioning ? 'opacity-30' : 'opacity-100'
+        data-testid="scanning-overlay-card"
+        data-scan-status={effectiveStatus}
+        className={`sentinel-panel w-full rounded-xl p-5 sm:p-7 transition-all duration-300 ${
+          isTransitioning ? 'opacity-95 border-[#75DDB1]/45' : 'opacity-100'
         }`}
       >
         {/* Header & Live Status */}
@@ -108,19 +134,26 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 font-mono text-xs">
               {isTransitioning ? (
-                <span className="inline-flex items-center gap-1.5 text-[#75DDB1]">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Analysis complete · Opening Security Overview
+                <span
+                  className="inline-flex items-center gap-1.5 font-medium"
+                  style={{ color: completionPresentation.color }}
+                >
+                  {completionPresentation.tone === 'warning' ? (
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {completionPresentation.heading} · Opening Security Overview
                 </span>
               ) : isCancelled ? (
-                <span className="inline-flex items-center gap-1.5 text-[#E5C36D]">
+                <span className="inline-flex items-center gap-1.5 text-[#E5C36D] font-medium">
                   <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                  Scan cancelled
+                  {completionPresentation.heading}
                 </span>
               ) : error ? (
-                <span className="inline-flex items-center gap-1.5 text-[#F07178]">
+                <span className="inline-flex items-center gap-1.5 text-[#F07178] font-medium">
                   <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Analysis failed
+                  {completionPresentation.heading}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-[#88BCE8]">
@@ -134,7 +167,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               {projectName}
             </h1>
 
-            <p className="font-mono text-xs text-[#B3C0C6]">
+            <p className="font-mono text-xs text-[#C5D1D7]">
               Scope:{' '}
               <span className="text-[#F1F5F5]">
                 {mode === 'fullstack' ? 'Full Stack' : mode === 'frontend' ? 'Frontend' : 'Backend'}
@@ -145,6 +178,9 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
                 {finishedApplicable}/{Math.max(1, applicableStages.length)}
               </span>
             </p>
+            {isTransitioning && (
+              <p className="text-xs text-[#B3C0C6] pt-0.5">{completionPresentation.sublabel}</p>
+            )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
@@ -152,6 +188,18 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               <Clock className="h-3.5 w-3.5 text-[#82939C]" aria-hidden="true" />
               <span>{formatElapsed(elapsedMs)}</span>
             </div>
+
+            {isTransitioning && onSkipTransition && (
+              <button
+                type="button"
+                onClick={onSkipTransition}
+                data-testid="open-overview-now-button"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#75DDB1] px-3.5 py-1.5 text-xs font-semibold text-[#0B1117] hover:bg-[#97EAC6] transition-colors cursor-pointer"
+              >
+                <span>Open Overview</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
 
             {!isTerminal && onCancel && (
               <button
@@ -174,7 +222,10 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
           aria-hidden="true"
         >
           {isTransitioning ? (
-            <div className="h-full w-full bg-[#75DDB1]" />
+            <div
+              className="h-full w-full"
+              style={{ backgroundColor: completionPresentation.color }}
+            />
           ) : isCancelled ? (
             <div className="h-full w-full bg-[#E5C36D]" />
           ) : error ? (

@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "native-powershell-launcher",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "nativePowerShellExecuted": false,
+  "reason": "Current execution environment is Linux x64 (gVisor) without Windows PowerShell or Windows OS APIs. A Linux run is NOT substituted for native .\\start-sentinel.ps1 verification.",
+  "staticAuditFixesAppliedBeforeWindowsExecution": [
+    "Eliminated npm.cmd and tsx.cmd spawns in scripts/sentinel-ctl.mjs (prevents Node.js 22 Windows CVE-2024-27980 EINVAL errors without using shell: true).",
+    "Added loopback-only, local-secret HMAC-authenticated POST /api/local/shutdown in server.ts and wired scripts/sentinel-ctl.mjs stop to call it first so Windows stop/restart performs a genuine graceful shutdown (flushing/closing SQLite WAL) rather than immediate TerminateProcess()."
+  ],
+  "remediationToCompleteGate": "Run on your actual Windows machine: powershell -ExecutionPolicy Bypass -File .\\scripts\\windows-phase13-5-acceptance.ps1"
+}

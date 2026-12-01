@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Download, ListFilter, RotateCcw, Shield } from 'lucide-react';
+import { ArrowLeft, Download, HardDrive, ListFilter, RotateCcw, Shield } from 'lucide-react';
 import { THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type { Finding, ScanResult, ThreatPerspectiveId } from '../../shared/types';
 
@@ -24,6 +24,7 @@ interface TopBarProps {
   onNewScan: () => void;
   onExportJson: () => void;
   onExportHtml: () => void;
+  onOpenLocalStatus?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -37,6 +38,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNewScan,
   onExportJson,
   onExportHtml,
+  onOpenLocalStatus,
 }) => {
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -228,13 +230,26 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
             </>
           ) : screen === 'home' ? (
-            <button
-              type="button"
-              onClick={() => scrollToSection('sample-projects')}
-              className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-1.5 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#75DDB1]/55 hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Try a sample
-            </button>
+            <>
+              {onOpenLocalStatus && (
+                <button
+                  type="button"
+                  onClick={onOpenLocalStatus}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Inspect local runtime diagnostics, privacy guarantees, and SQLite backups"
+                >
+                  <HardDrive className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Local & Privacy</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => scrollToSection('sample-projects')}
+                className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-1.5 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#75DDB1]/55 hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Try a sample
+              </button>
+            </>
           ) : (
             <button
               type="button"

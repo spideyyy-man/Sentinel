@@ -649,7 +649,16 @@ export interface CoverageSummary {
   languageSelection?: LanguageSelectionSummary;
 }
 
-export type ScanStatus = 'running' | 'completed' | 'partial' | 'failed' | 'interrupted' | 'cancelled';
+export type ScanStatus =
+  | 'queued'
+  | 'initializing'
+  | 'running'
+  | 'cancelling'
+  | 'completed'
+  | 'partial'
+  | 'failed'
+  | 'interrupted'
+  | 'cancelled';
 
 export interface ScanResult {
   scanId: string;

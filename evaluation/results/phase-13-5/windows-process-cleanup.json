@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-process-cleanup",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "windowsProcessInspectionVerified": false,
+  "staticAuditFixesApplied": [
+    "Added Windows process-tree termination (taskkill /PID <pid> /T /F alongside SIGKILL) in server/engine/python/pythonAstParser.ts so cancelling a Python scan launched via py -3 terminates both py.exe and its child python.exe without leaving orphaned workers."
+  ],
+  "priorLinuxEvidence": "evaluation/results/phase-13/scan-recovery-report.json (3/3 recovery and cancellation drills passed on Linux x64)",
+  "remediationToCompleteGate": "Run scripts\\windows-phase13-5-acceptance.ps1 on Windows to execute native Windows cancellation and process-tree inspection."
+}

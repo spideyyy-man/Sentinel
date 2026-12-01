@@ -1,0 +1,9 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-real-project-pilot",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "windowsFilesystemAccessible": false,
+  "projectsScanned": 0,
+  "reason": "The user's local Windows C:\\ filesystem is not accessible from this Linux x64 container, and no personal Windows project paths have been explicitly mounted or supplied.",
+  "remediationToCompleteGate": "On your Windows machine, explicitly supply 4-5 approved project directories to: powershell -ExecutionPolicy Bypass -File .\\scripts\\windows-phase13-5-acceptance.ps1 -ProjectDirs \"C:\\path\\js-proj1\",\"C:\\path\\js-proj2\",\"C:\\path\\py-proj1\",\"C:\\path\\py-proj2\""
+}

@@ -5,8 +5,11 @@ const SENSITIVE_KEY_PATTERN =
 
 const INLINE_SECRET_PATTERNS: RegExp[] = [
   /AKIA[0-9A-Z]{16}/g,
+  /AIza[0-9A-Za-z_-]{20,}/g,
   /sk_(?:live|test)_[A-Za-z0-9]{16,}/g,
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
+  /xox[baprs]-[A-Za-z0-9-]{10,}/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   /Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,
   /postgres(?:ql)?:\/\/[^:\s]+:[^@\s]+@/gi,
   /sentinel_ws=[A-Za-z0-9_%-]+/gi,
@@ -20,6 +23,7 @@ export function redactLogString(value: string): string {
   }
   const activeSecrets = [
     process.env.SENTINEL_SESSION_SECRET,
+    process.env.SENTINEL_LOCAL_SECRET,
     process.env.GEMINI_API_KEY,
     process.env.GITHUB_TOKEN,
     process.env.PGPASSWORD,

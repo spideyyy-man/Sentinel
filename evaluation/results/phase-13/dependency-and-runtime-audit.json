@@ -1,0 +1,115 @@
+{
+  "auditDate": "2026-11-30",
+  "application": {
+    "name": "sentinel-security-intelligence",
+    "version": "1.0.0",
+    "deploymentTarget": "Local single-user Windows desktop (cross-platform Node.js runtime)",
+    "cloudDependenciesRequired": false
+  },
+  "observedEnvironment": {
+    "platform": "linux",
+    "arch": "x64",
+    "nodeVersion": "v22.23.5",
+    "npmVersion": "10.9.9",
+    "pythonVersion": "3.11.2",
+    "semgrepInstalled": false,
+    "gitleaksInstalled": false
+  },
+  "mandatoryRuntimes": [
+    {
+      "name": "Node.js",
+      "requiredVersion": ">=22.5.0 (recommended 22.x LTS)",
+      "reason": "Runs Express backend, Vite build/dev server, JS/TS AST & taint engines, and built-in node:sqlite (DatabaseSync) without native C++ compilation.",
+      "windowsNotes": "Standard Node.js 22 LTS Windows MSI installer includes npm and built-in node:sqlite; no Visual Studio C++ build tools required."
+    }
+  ],
+  "conditionallyRequiredRuntimes": [
+    {
+      "name": "Python 3",
+      "requiredVersion": ">=3.8 (recommended 3.10–3.13)",
+      "requiredFor": "Python (.py) AST parsing, taint tracing, auth/IDOR, Jinja2/Django template analysis, and XXE analysis.",
+      "degradationBehaviour": "If absent, Sentinel starts normally and full JS/TS + config/secret/dependency scanning continues; Python files are transparently reported as 'unavailable' with install guidance.",
+      "windowsProbeOrder": ["py -3", "python", "python3"]
+    }
+  ],
+  "mandatoryNpmDependencies": [
+    { "name": "express", "version": "^4.21.2", "role": "Local HTTP API & static production asset server" },
+    { "name": "@babel/parser", "version": "^8.1.3", "role": "Deterministic JS/TS/JSX AST parser (pure JS, zero native binaries)" },
+    { "name": "jszip", "version": "^3.10.2", "role": "In-memory ZIP extraction with zip-bomb and symlink guards" },
+    { "name": "multer", "version": "^2.5.0", "role": "Multipart memory upload handling for ZIP and folder ingestion" },
+    { "name": "dotenv", "version": "^17.2.3", "role": "Local .env file loading" },
+    { "name": "react / react-dom", "version": "^19.0.1", "role": "Local browser UI framework" },
+    { "name": "three", "version": "^0.187.0", "role": "3D threat visualization environments" },
+    { "name": "lucide-react / motion", "version": "^0.546.0 / ^12.23.24", "role": "UI icons and restrained transitions" },
+    { "name": "vite / @vitejs/plugin-react / @tailwindcss/vite", "version": "^8.3.0 / ^6.1.1 / ^4.3.3", "role": "Frontend bundler and dev middleware" },
+    { "name": "esbuild / tsx / typescript", "version": "^0.25.0 / ^4.21.0 / ^7.0.2", "role": "Production server bundling (dist/server.mjs), dev execution, and type-checking" }
+  ],
+  "optionalIntegrations": [
+    {
+      "name": "Semgrep CLI",
+      "type": "optional-native-binary",
+      "required": false,
+      "envControl": "SENTINEL_SEMGREP_CONFIG, SENTINEL_ENABLE_NATIVE_SCANNERS",
+      "fallback": "Built-in @babel/parser JS/TS AST + Python 3 AST + cross-file taint engines"
+    },
+    {
+      "name": "Gitleaks CLI",
+      "type": "optional-native-binary",
+      "required": false,
+      "envControl": "SENTINEL_ENABLE_NATIVE_SCANNERS",
+      "fallback": "Built-in Layer 1 deterministic secret and credential scanner"
+    },
+    {
+      "name": "OSV.dev HTTPS API",
+      "type": "optional-online-service",
+      "required": false,
+      "envControl": "SENTINEL_OFFLINE_MODE=true disables outbound requests immediately",
+      "fallback": "Local offline verified advisory baseline with explicit partial-coverage disclosure"
+    },
+    {
+      "name": "GitHub Repository Import",
+      "type": "optional-online-service",
+      "required": false,
+      "envControl": "GITHUB_TOKEN (optional for private repos/higher rate limits)",
+      "fallback": "Local folder upload and local ZIP archive upload work 100% offline"
+    },
+    {
+      "name": "Gemini AI Explanation Enrichment (@google/genai)",
+      "type": "optional-online-service",
+      "required": false,
+      "envControl": "GEMINI_API_KEY (user-triggered per single finding only; never sends full repo)",
+      "fallback": "Deterministic plain-English, technical, attack-scenario, and remediation guidance built into every finding"
+    },
+    {
+      "name": "PostgreSQL driver (pg)",
+      "type": "legacy-optional-package",
+      "required": false,
+      "notes": "Retained in package.json for backwards compatibility with Phase 5 tests; NOT used in local desktop SQLite deployment."
+    }
+  ],
+  "nativeBinaryDependencies": {
+    "npmNativeAddons": [],
+    "notes": "Zero node-gyp / native C++ npm packages. SQLite uses Node.js 22 built-in node:sqlite (DatabaseSync), eliminating Windows compilation failures."
+  },
+  "environmentVariables": {
+    "localRequired": [],
+    "localAutoManaged": [
+      "SENTINEL_SESSION_SECRET (auto-generated 48-byte CSPRNG secret stored in data/.local-session-secret when launched via sentinel-ctl / start-sentinel.ps1)",
+      "SENTINEL_STORAGE_PROVIDER=sqlite",
+      "SENTINEL_ALLOW_SINGLE_INSTANCE_SQLITE=true",
+      "HOST=127.0.0.1",
+      "PORT=3000"
+    ],
+    "localOptional": [
+      "SENTINEL_DB_PATH (default: ./data/sentinel.sqlite)",
+      "SENTINEL_BACKUP_DIR (default: ./data/backups)",
+      "SENTINEL_BACKUP_RETENTION (default: 10)",
+      "SENTINEL_OFFLINE_MODE (default: false; set true to disable all outbound network lookups)",
+      "SENTINEL_ENABLE_NATIVE_SCANNERS (default: true)",
+      "SENTINEL_SEMGREP_CONFIG (optional local ruleset path)",
+      "SENTINEL_SCAN_TIMEOUT_MS (default: 120000)",
+      "GITHUB_TOKEN (optional, server-side only)",
+      "GEMINI_API_KEY (optional, server-side only)"
+    ]
+  }
+}

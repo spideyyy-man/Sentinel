@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-environment",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "hostMismatchBlocker": true,
+  "observedHost": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "Linux localhost 4.19.0-gvisor #1 SMP x86_64 GNU/Linux",
+    "nodeVersion": "v22.23.5",
+    "pythonVersion": "3.11.2",
+    "powershellAvailable": false,
+    "pwshAvailable": false,
+    "windowsFilesystemAccessible": false
+  },
+  "windowsRequiredFields": {
+    "windowsEdition": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "windowsVersion": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "windowsArchitecture": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "powershellVersion": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "executionPolicyByScope": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "windowsPythonLaunchers": "UNAVAILABLE_IN_LINUX_CONTAINER",
+    "windowsFreeStorageGb": null
+  },
+  "remediationToCompleteGate": "Run on your actual Windows machine: powershell -ExecutionPolicy Bypass -File .\\scripts\\windows-phase13-5-acceptance.ps1"
+}

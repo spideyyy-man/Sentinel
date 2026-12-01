@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Code2,
   Cpu,
   FileArchive,
@@ -14,6 +16,7 @@ import {
   Loader2,
   Monitor,
   Server,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { INGESTION_LIMITS } from '../../shared/ingestionFilter';
@@ -144,6 +147,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [submittingSampleId, setSubmittingSampleId] = useState<string | null>(null);
   const [lastSubmissionWasSample, setLastSubmissionWasSample] = useState(false);
+  const [showConfigDetails, setShowConfigDetails] = useState(false);
 
   const zipInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -426,12 +430,12 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
     >
       <section
         id="intake-section"
-        className="grid min-h-[calc(100vh-3.75rem)] grid-cols-1 items-center gap-6 py-4 lg:grid-cols-12 lg:gap-8 lg:py-5 scroll-mt-16"
+        className="grid min-h-[calc(100vh-3.75rem)] grid-cols-1 items-center gap-5 py-2.5 lg:grid-cols-12 lg:gap-8 lg:py-3 scroll-mt-16"
       >
         {/* Left column: Hero statement + Integrated graphite intake panel */}
-        <div className="lg:col-span-6 xl:col-span-6 flex flex-col gap-3.5 animate-sentinel-enter">
-          <div className="space-y-2 rounded-xl bg-[#0B1117]/80 p-3 backdrop-blur-[2px] lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-            <h1 className="font-display text-4xl font-semibold leading-[1.06] tracking-[-0.028em] text-[#F1F5F5] sm:text-5xl xl:text-[52px] [text-wrap:balance]">
+        <div className="lg:col-span-6 xl:col-span-6 flex flex-col gap-2.5 animate-sentinel-enter">
+          <div className="space-y-1.5 rounded-xl bg-[#0B1117]/80 p-3 backdrop-blur-[2px] lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <h1 className="font-display text-3xl font-semibold leading-[1.05] tracking-[-0.028em] text-[#F1F5F5] sm:text-4xl xl:text-[44px] [text-wrap:balance]">
               <span className="block">You build.</span>
               <span className="block text-[#F1F5F5]">
                 {typedText || SECOND_PHRASE}
@@ -442,7 +446,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               </span>
             </h1>
 
-            <p className="max-w-xl text-sm leading-relaxed text-[#B3C0C6] sm:text-[15px]">
+            <p className="max-w-xl text-sm leading-snug text-[#C5D1D7] sm:text-[15px]">
               Discover vulnerabilities. Understand the risks. Secure your application before it reaches production.
             </p>
           </div>
@@ -450,7 +454,8 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
           {/* Integrated Intake Panel */}
           <form
             onSubmit={handlePrimarySubmit}
-            className="sentinel-glass rounded-xl p-4 sm:p-5 space-y-3.5"
+            data-testid="intake-form"
+            className="sentinel-glass rounded-xl p-3.5 sm:p-4 space-y-2.5"
             noValidate
           >
             {/* Step 1: Project Source */}
@@ -724,95 +729,129 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               </div>
             )}
 
-            {/* Step 2: Project Language Selector (adjacent to Project Source) */}
+            {/* Compact Grouped Scan Configuration: Language + Scope + Collapsible Details */}
             <div
-              className="space-y-2 border-t border-[#30404B]/70 pt-3"
-              data-testid="project-language-selector"
+              className="space-y-2.5 border-t border-[#30404B]/70 pt-2.5"
+              data-testid="scan-configuration-section"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
-                  <Cpu className="h-3.5 w-3.5 text-[#83B8E5]" aria-hidden="true" />
-                  Project Language
-                </span>
-                <span className="font-mono text-[11px] text-[#82939C]">
-                  JS/TS &amp; Python engines
-                </span>
+              {/* Project Language */}
+              <div className="space-y-1.5" data-testid="project-language-selector">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
+                    <Cpu className="h-3.5 w-3.5 text-[#83B8E5]" aria-hidden="true" />
+                    Project Language
+                  </span>
+                  <span className="font-mono text-[11px] text-[#82939C]">
+                    JS/TS &amp; Python engines
+                  </span>
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Project language"
+                  className="grid grid-cols-1 gap-1.5 sm:grid-cols-3"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => {
+                    const selected = languageMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setLanguageMode(opt.id)}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          selected
+                            ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
+                            : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
+                        }`}
+                      >
+                        <Code2
+                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div
-                role="radiogroup"
-                aria-label="Project language"
-                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-              >
-                {LANGUAGE_OPTIONS.map((opt) => {
-                  const selected = languageMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setLanguageMode(opt.id)}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        selected
-                          ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
-                          : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
-                      }`}
-                    >
-                      <Code2
-                        className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
-                        aria-hidden="true"
-                      />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
+
+              {/* Scan Scope */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
+                    Scan Scope
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={showConfigDetails}
+                    onClick={() => setShowConfigDetails((v) => !v)}
+                    data-testid="toggle-scan-config-details"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[#75DDB1] hover:text-[#97EAC6] transition-colors cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                    <span>{showConfigDetails ? 'Hide scan configuration details' : 'Scan configuration details'}</span>
+                    {showConfigDetails ? (
+                      <ChevronUp className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                <div role="radiogroup" aria-label="Scan scope" className="grid grid-cols-3 gap-1.5">
+                  {SCOPE_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const selected = scanMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setScanMode(opt.id)}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          selected
+                            ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
+                            : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Collapsible Secondary Configuration & Scope Summary */}
+                {showConfigDetails && (
+                  <div
+                    data-testid="scan-config-details-panel"
+                    className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2.5 text-xs space-y-1.5"
+                  >
+                    <p className="text-[#C5D1D7] leading-relaxed">
+                      <span className="font-semibold text-[#F1F5F5]">{activeScopeMeta.label} scope:</span>{' '}
+                      {activeScopeMeta.description}
+                    </p>
+                    <p className="font-mono text-[11px] text-[#82939C]">
+                      Static AST, taint tracing, secrets, dependency advisories &amp; contextual config · Project code is never executed.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Step 3: Scan Scope Selector */}
-            <div className="space-y-2 border-t border-[#30404B]/70 pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
-                  Scan Scope
-                </span>
-                <span className="font-mono text-[11px] text-[#75DDB1]">
-                  Configures active rule suites
-                </span>
-              </div>
-              <div role="radiogroup" aria-label="Scan scope" className="grid grid-cols-3 gap-2">
-                {SCOPE_OPTIONS.map((opt) => {
-                  const Icon = opt.icon;
-                  const selected = scanMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setScanMode(opt.id)}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs sm:text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        selected
-                          ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
-                          : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
-                      }`}
-                    >
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
-                        aria-hidden="true"
-                      />
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs leading-snug text-[#B3C0C6]">{activeScopeMeta.description}</p>
-            </div>
-
-            {/* Step 4: Primary CTA + Built-In Test Fixture */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+            {/* Sticky Primary Action Bar inside Intake Panel */}
+            <div
+              data-testid="intake-action-bar"
+              className="sticky bottom-0 z-10 -mx-3.5 -mb-3.5 sm:-mx-4 sm:-mb-4 mt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-b-xl border-t border-[#30404B]/80 bg-[#111B23]/95 px-3.5 py-3 sm:px-4 backdrop-blur-sm"
+            >
               <button
                 type="submit"
                 disabled={isSubmitting}
+                data-testid="primary-analyze-cta"
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#75DDB1] px-5 py-2.5 text-sm font-semibold text-[#0B1117] transition-colors hover:bg-[#97EAC6] disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 <span>{isSubmitting ? 'Starting Analysis...' : 'Analyse my project'}</span>
@@ -827,7 +866,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   setLastSubmissionWasSample(false);
                   onSubmit({ type: 'fixture', mode: scanMode, languageMode });
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#30404B] bg-[#192630] px-4 py-2.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#22323D] hover:text-[#F1F5F5] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#30404B] bg-[#192630] px-4 py-2.5 text-[13px] font-medium text-[#C5D1D7] transition-colors hover:border-[#415665] hover:bg-[#22323D] hover:text-[#F1F5F5] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 title="Runs Sentinel's real deterministic engines against the built-in TypeScript/React/Express test fixture"
               >
                 <FlaskConical className="h-3.5 w-3.5 text-[#83B8E5] shrink-0" aria-hidden="true" />
@@ -876,7 +915,11 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                         Open →
                       </span>
                     </button>
-                    {onDeleteScan && item.status !== 'running' && (
+                    {onDeleteScan &&
+                      item.status !== 'queued' &&
+                      item.status !== 'initializing' &&
+                      item.status !== 'running' &&
+                      item.status !== 'cancelling' && (
                       <button
                         type="button"
                         aria-label={`Delete scan ${item.projectName}`}
@@ -909,12 +952,12 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
         </div>
 
         {/* Right column: Open space showcasing the 3D application-protection model */}
-        <div className="hidden lg:flex lg:col-span-6 xl:col-span-6 flex-col justify-end min-h-[480px] pointer-events-none">
-          <div className="ml-auto max-w-[300px] sentinel-glass-subtle rounded-xl px-4 py-3 space-y-1">
+        <div className="hidden lg:flex lg:col-span-6 xl:col-span-6 flex-col justify-end min-h-[420px] xl:min-h-[470px] pointer-events-none">
+          <div className="ml-auto max-w-[310px] sentinel-glass-subtle rounded-xl px-3.5 py-2.5 space-y-1">
             <p className="font-mono text-[11px] font-medium text-[#75DDB1]">
               Application Architecture Model
             </p>
-            <p className="text-xs leading-relaxed text-[#B3C0C6]">
+            <p className="text-xs leading-relaxed text-[#C5D1D7]">
               Conceptual view of frontend, backend, API conduits, and database boundaries under static inspection. Sentinel inspects source code before release and does not act as a runtime firewall.
             </p>
           </div>

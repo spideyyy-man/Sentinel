@@ -17,6 +17,7 @@ import { ClassificationDetailScreen } from './components/ClassificationDetailScr
 import { FindingDetailScreen } from './components/FindingDetailScreen';
 import { FindingRegistryScreen } from './components/FindingRegistryScreen';
 import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntakeScreen';
+import { LocalStatusPrivacyModal } from './components/LocalStatusPrivacyModal';
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
 import { SecurityOverviewScreen } from './components/SecurityOverviewScreen';
@@ -112,6 +113,7 @@ export default function App() {
   const [classificationRect, setClassificationRect] = useState<ShowcaseRect | null>(null);
   const [focusedSubcategoryIndex, setFocusedSubcategoryIndex] = useState<number | null>(null);
   const [cameraControl, setCameraControl] = useState<CameraControlSignal | null>(null);
+  const [localStatusOpen, setLocalStatusOpen] = useState(false);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollTimerRef = useRef<number | null>(null);
@@ -273,6 +275,11 @@ export default function App() {
 
       const targetOverview = buildOverviewUrl(result.scanId);
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (transitionTimerRef.current) {
+        window.clearTimeout(transitionTimerRef.current);
+        transitionTimerRef.current = null;
+      }
+
       if (options?.skipTransition || reducedMotion) {
         setIsTransitioning(false);
         if (!options?.preserveSubRoute) {
@@ -281,17 +288,30 @@ export default function App() {
         return;
       }
 
-      // Cinematic ~1.1s camera transition after genuine backend completion
+      // Brief, purposeful 650ms 3D camera transition after genuine backend completion
       setIsTransitioning(true);
       transitionTimerRef.current = window.setTimeout(() => {
+        transitionTimerRef.current = null;
         setIsTransitioning(false);
         if (!options?.preserveSubRoute) {
           navigateTo(targetOverview, { replace: true });
         }
-      }, 1100);
+      }, 650);
     },
     [navigateTo, refreshRecentScans],
   );
+
+  const handleSkipTransition = useCallback(() => {
+    if (transitionTimerRef.current) {
+      window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+    setIsTransitioning(false);
+    const id = scanResult?.scanId || activeScanMeta?.scanId;
+    if (id) {
+      navigateTo(buildOverviewUrl(id), { replace: true });
+    }
+  }, [activeScanMeta?.scanId, navigateTo, scanResult?.scanId]);
 
   const pollScanUntilTerminal = useCallback(
     (scanId: string, preserveSubRoute = false, immediate = false) => {
@@ -507,7 +527,12 @@ export default function App() {
         const data = (await resp.json()) as ScanApiPayload;
         if (cancelled) return;
 
-        if (data.status === 'running') {
+        if (
+          data.status === 'queued' ||
+          data.status === 'initializing' ||
+          data.status === 'running' ||
+          data.status === 'cancelling'
+        ) {
           setActiveScanMeta({
             scanId: data.scanId,
             projectName: data.projectName || 'Active Analysis',
@@ -515,7 +540,7 @@ export default function App() {
           });
           setScanStages(data.stages && data.stages.length > 0 ? data.stages : DEFAULT_STAGES);
           setScanTelemetry(data.telemetry || null);
-          setScanStatus('running');
+          setScanStatus(data.status);
           setScanStartedAtMs(Date.now());
           setScanError(null);
           setRecoveryState(null);
@@ -1107,6 +1132,7 @@ export default function App() {
         onNewScan={handleNewScan}
         onExportJson={() => scanResult && downloadJsonReport(scanResult)}
         onExportHtml={() => scanResult && downloadHtmlReport(scanResult)}
+        onOpenLocalStatus={() => setLocalStatusOpen(true)}
       />
 
       {/* Active Sentinel Screen */}
@@ -1135,9 +1161,20 @@ export default function App() {
           status={scanStatus}
           startedAtMs={scanStartedAtMs}
           isTransitioning={isTransitioning}
+          isCoverageIncomplete={
+            Boolean(
+              scanResult &&
+                (scanResult.status === 'partial' ||
+                  scanResult.coverage.engineExecution.unavailableEngines > 0 ||
+                  scanResult.coverage.engineExecution.partialEngines > 0 ||
+                  scanResult.coverage.engineExecution.failedEngines > 0 ||
+                  scanResult.coverage.securityChecks.notTestedChecks > 0),
+            )
+          }
           isCancelling={isCancelling}
           error={scanError}
           onCancel={handleCancelScan}
+          onSkipTransition={handleSkipTransition}
           onRetry={handleNewScan}
         />
       )}
@@ -1243,6 +1280,16 @@ export default function App() {
           onReturnHome={handleNewScan}
         />
       )}
+
+      <LocalStatusPrivacyModal
+        open={localStatusOpen}
+        onClose={() => setLocalStatusOpen(false)}
+        buildApiHeaders={buildApiHeaders}
+        buildMutatingHeaders={buildMutatingHeaders}
+        onDataRestored={() => {
+          void refreshRecentScans(true);
+        }}
+      />
     </div>
   );
 }

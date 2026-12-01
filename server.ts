@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import multer from 'multer';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { ALL_PERSPECTIVES, SEVERITY_ORDER } from './shared/taxonomy';
@@ -23,7 +25,14 @@ import {
   type RuntimeConfigSummary,
 } from './server/config/runtimeConfig';
 import { enrichFindingWithGemini, isGeminiConfigured } from './server/engine/geminiExplainer';
-import { getNativeScannerCapabilities } from './server/engine/nativeScanners';
+import {
+  cleanupOrphanedSentinelTempDirs,
+  getNativeScannerCapabilities,
+} from './server/engine/nativeScanners';
+import {
+  detectPythonRuntime,
+  getActivePythonWorkerCount,
+} from './server/engine/python/pythonAstParser';
 import { generateRemediationPlan } from './server/engine/remediationIntelligence';
 import { verifyRemediationWorkflow } from './server/engine/remediationVerifier';
 import {
@@ -58,6 +67,7 @@ import {
   createSlidingWindowRateLimiter,
   deriveCsrfToken,
   ensureWorkspaceSession,
+  localHostHeaderGuard,
   resolveWorkspaceId,
   type WorkspaceRequest,
 } from './server/security/workspaceAuth';
@@ -66,6 +76,16 @@ import {
   type PersistedScanRecord,
   type ScanRepository,
 } from './server/storage/scanRepository';
+import {
+  checkDatabaseIntegrity,
+  createValidatedBackup,
+  listBackups,
+  resolveDefaultBackupDir,
+  resolveSafeBackupPath,
+  restoreValidatedBackup,
+  SENTINEL_APP_VERSION,
+  SENTINEL_SCHEMA_VERSION,
+} from './server/storage/sqliteBackupManager';
 import { createConfiguredRepository } from './server/storage/storageFactory';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -87,6 +107,7 @@ const VALID_VERIFICATION = new Set<string>([
 ]);
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FINDING_ID_REGEX = /^SNT-\d{4}$/;
+const ACTIVE_SCAN_STATUSES = new Set(['queued', 'initializing', 'running', 'cancelling']);
 
 function parseScanMode(raw: unknown): ScanMode {
   if (typeof raw === 'string' && VALID_MODES.has(raw as ScanMode)) {
@@ -183,8 +204,43 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     next();
   });
 
+  app.use('/api', localHostHeaderGuard);
   app.use('/api', apiOriginAndCorsGuard);
   app.use(express.json({ limit: '20mb' }));
+
+  // Loopback-only, local-secret HMAC-authenticated graceful shutdown endpoint for local CLI control
+  // (Critical on Windows where process.kill(pid, 'SIGTERM') calls TerminateProcess without running shutdown hooks)
+  app.post('/api/local/shutdown', (req, res) => {
+    const remoteIp = req.socket.remoteAddress || '';
+    const isLoopback =
+      remoteIp === '127.0.0.1' || remoteIp === '::1' || remoteIp === '::ffff:127.0.0.1';
+    if (!isLoopback || req.headers.origin) {
+      res.status(403).json({ error: 'Local control endpoint accepts direct loopback CLI requests only.' });
+      return;
+    }
+    const secret = runtimeEnv.SENTINEL_SESSION_SECRET?.trim() || '';
+    const provided = String(req.headers['x-sentinel-local-control'] || '').trim();
+    if (secret.length < 32 || !provided) {
+      res.status(403).json({ error: 'Missing or invalid local control signature.' });
+      return;
+    }
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update('sentinel-local-shutdown-v1')
+      .digest('hex');
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      res.status(403).json({ error: 'Invalid local control signature.' });
+      return;
+    }
+    res.status(202).json({ status: 'shutting_down' });
+    setImmediate(() => {
+      const trigger = app.locals.triggerGracefulShutdown as (() => void) | undefined;
+      trigger?.();
+    });
+  });
+
   app.use('/api', createCsrfProtectionMiddleware(repository));
 
   const scanCreationLimiter = createSlidingWindowRateLimiter({
@@ -354,6 +410,204 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       },
       metrics: sentinelMetrics.getSnapshot(),
     });
+  });
+
+  // Local operational diagnostics (non-sensitive runtime, DB integrity, Python & engine capabilities, privacy summary)
+  app.get('/api/diagnostics', async (_req, res) => {
+    const storage = await repository.isReady();
+    const nativeCaps = getNativeScannerCapabilities(runtimeEnv);
+    const pythonRuntime = await detectPythonRuntime();
+    const dbPath = repository.getDatabasePath?.();
+    const isSqliteFile = Boolean(dbPath && dbPath !== ':memory:');
+    let integrity: ReturnType<typeof checkDatabaseIntegrity> | null = null;
+    let backupCount = 0;
+    let backupDir: string | null = null;
+
+    if (isSqliteFile && dbPath) {
+      try {
+        integrity = checkDatabaseIntegrity(dbPath);
+      } catch {
+        integrity = null;
+      }
+      try {
+        backupDir = resolveDefaultBackupDir(dbPath);
+        backupCount = listBackups(backupDir).length;
+      } catch {
+        backupCount = 0;
+      }
+    }
+
+    const offlineMode = (runtimeEnv.SENTINEL_OFFLINE_MODE ?? process.env.SENTINEL_OFFLINE_MODE) === 'true';
+    const mem = process.memoryUsage();
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      service: 'sentinel',
+      appVersion: SENTINEL_APP_VERSION,
+      schemaVersion: storage.migrationVersion ?? SENTINEL_SCHEMA_VERSION,
+      environment: isProd ? 'production' : 'development',
+      offlineMode,
+      runtime: {
+        nodeVersion: process.version,
+        platform: process.platform,
+        arch: process.arch,
+        uptimeSec: Math.round(process.uptime()),
+        pid: process.pid,
+        rssMb: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
+        heapUsedMb: Math.round((mem.heapUsed / (1024 * 1024)) * 10) / 10,
+        activeScans: scanManager.getActiveScanCount(),
+        activePythonWorkers: getActivePythonWorkerCount(),
+      },
+      python: {
+        available: pythonRuntime.available,
+        version: pythonRuntime.version ?? null,
+        command: pythonRuntime.command ?? null,
+        reason: pythonRuntime.reason ?? null,
+      },
+      storage: {
+        ready: storage.ok,
+        engine: storage.engine,
+        databasePath: isSqliteFile ? dbPath : storage.location,
+        backupDir,
+        backupCount,
+        walMode: integrity?.journalMode === 'wal',
+        foreignKeysEnabled: integrity?.foreignKeysEnabled ?? false,
+        integrityOk: integrity?.integrityOk ?? storage.ok,
+        sizeBytes: integrity?.sizeBytes ?? 0,
+        walSizeBytes: integrity?.walSizeBytes ?? 0,
+        counts: integrity?.counts ?? null,
+      },
+      engines: {
+        jsTsAstAndTaint: 'available',
+        pythonAstAndTaint: pythonRuntime.available ? 'available' : 'unavailable',
+        configAndSecrets: 'available',
+        osvDependencyLookup: offlineMode ? 'offline-bypassed' : 'optional-online',
+        semgrepCli: nativeCaps.semgrep.installed ? 'available' : 'optional-not-installed',
+        gitleaksCli: nativeCaps.gitleaks.installed ? 'available' : 'optional-not-installed',
+        geminiExplainer: isGeminiConfigured() ? 'optional-configured' : 'optional-not-configured',
+      },
+      privacy: {
+        deploymentModel: 'local-single-user',
+        bindsLoopbackByDefault: true,
+        executesScannedCode: false,
+        modifiesScannedProjects: false,
+        autoScansDisk: false,
+        tempDirectoryRoot: os.tmpdir(),
+        optionalNetworkFeatures: [
+          {
+            feature: 'OSV.dev Dependency Advisory Lookup',
+            destination: 'https://api.osv.dev',
+            dataSent: 'Package names and exact resolved versions only (no source code)',
+            enabled: !offlineMode,
+          },
+          {
+            feature: 'GitHub Public Repository Import',
+            destination: 'https://api.github.com',
+            dataSent: 'User-entered public repository owner/name',
+            enabled: !offlineMode,
+          },
+          {
+            feature: 'AI Finding Walkthrough (Gemini)',
+            destination: 'Google Gemini API',
+            dataSent: 'User-triggered single finding metadata only when explicitly clicked',
+            enabled: isGeminiConfigured() && !offlineMode,
+          },
+        ],
+      },
+    });
+  });
+
+  // Local SQLite Backup & Restore Operations (Strictly local SQLite, CSRF + Host + Origin protected)
+  app.get('/api/storage/backups', async (_req, res) => {
+    const dbPath = repository.getDatabasePath?.();
+    if (!dbPath || dbPath === ':memory:') {
+      res.json({ supported: false, backups: [], backupDir: null });
+      return;
+    }
+    const backupDir = resolveDefaultBackupDir(dbPath);
+    const backups = listBackups(backupDir);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ supported: true, backupDir, backups });
+  });
+
+  app.post('/api/storage/backup', async (req, res) => {
+    const dbPath = repository.getDatabasePath?.();
+    if (!dbPath || dbPath === ':memory:') {
+      res.status(400).json({ error: 'Local SQLite backups are only available for file-backed SQLite databases.' });
+      return;
+    }
+    await ensureWorkspaceSession(req, res, repository);
+    try {
+      const backupDir = resolveDefaultBackupDir(dbPath);
+      const metadata = createValidatedBackup(dbPath, { backupDir });
+      logger.info('local_backup_created', {
+        filename: metadata.filename,
+        sizeBytes: metadata.sizeBytes,
+        scans: metadata.counts.scans,
+      });
+      res.status(201).json({ backup: metadata });
+    } catch (err) {
+      logger.error('local_backup_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      res.status(500).json({ error: 'Failed to create verified local database backup.' });
+    }
+  });
+
+  app.post('/api/storage/restore', async (req, res) => {
+    const dbPath = repository.getDatabasePath?.();
+    if (!dbPath || dbPath === ':memory:') {
+      res.status(400).json({ error: 'Local SQLite restore is only available for file-backed SQLite databases.' });
+      return;
+    }
+    if (scanManager.getActiveScanCount() > 0) {
+      res.status(409).json({
+        error: 'Cannot restore a database backup while a scan is actively running. Cancel or wait for active scans first.',
+      });
+      return;
+    }
+    const filename = typeof req.body?.filename === 'string' ? req.body.filename.trim() : '';
+    if (!filename) {
+      res.status(400).json({ error: 'Please specify a valid backup filename to restore.' });
+      return;
+    }
+    await ensureWorkspaceSession(req, res, repository);
+    const backupDir = resolveDefaultBackupDir(dbPath);
+    let safeBackupPath: string;
+    try {
+      safeBackupPath = resolveSafeBackupPath(backupDir, filename);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid backup filename.' });
+      return;
+    }
+
+    try {
+      const restoreResult = await restoreValidatedBackup(safeBackupPath, dbPath, {
+        backupDir,
+        beforeReplace: async () => {
+          await repository.close();
+        },
+        afterReplace: async () => {
+          await repository.reopen?.();
+        },
+      });
+      logger.info('local_backup_restored', {
+        filename,
+        restored: restoreResult.restored,
+        scans: restoreResult.postRestoreVerification.counts?.scans ?? 0,
+      });
+      res.json({ restore: restoreResult });
+    } catch (err) {
+      await repository.reopen?.().catch(() => {});
+      const msg = err instanceof Error ? err.message : 'Failed to restore backup.';
+      res.status(400).json({ error: msg });
+    }
+  });
+
+  app.post('/api/storage/cleanup-temp', async (req, res) => {
+    await ensureWorkspaceSession(req, res, repository);
+    const result = cleanupOrphanedSentinelTempDirs(0);
+    res.json({ cleaned: result });
   });
 
   // Ensure anonymous workspace session cookie, issue session-bound CSRF token, and return recent workspace scans
@@ -605,6 +859,13 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
   // 3. GitHub Public Repository Scan Ingestion
   app.post('/api/scan/github', scanCreationLimiter, async (req, res) => {
+    if ((runtimeEnv.SENTINEL_OFFLINE_MODE ?? process.env.SENTINEL_OFFLINE_MODE) === 'true') {
+      res.status(503).json({
+        error:
+          'GitHub repository import is disabled while Sentinel is running in Offline Mode (SENTINEL_OFFLINE_MODE=true). Use Local Folder, ZIP upload, or Built-in Sample scanning instead.',
+      });
+      return;
+    }
     const {
       repoUrl,
       mode: rawMode,
@@ -731,7 +992,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
-    if (session.status !== 'running' && !scanManager.isScanActive(session.scanId)) {
+    if (!ACTIVE_SCAN_STATUSES.has(session.status) && !scanManager.isScanActive(session.scanId)) {
       res.status(409).json({
         cancelled: false,
         scanId: session.scanId,
@@ -753,12 +1014,70 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     });
   });
 
+  // 5a-2. Clean Re-Run for Interrupted / Failed / Cancelled Scans (Never fakes mid-stream resume)
+  app.post('/api/scan/:scanId/rerun', scanCreationLimiter, async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
+    if (!session) return;
+
+    if (ACTIVE_SCAN_STATUSES.has(session.status) || scanManager.isScanActive(session.scanId)) {
+      res.status(409).json({
+        error: 'This scan is still active. Wait for completion or cancel it before starting a clean re-run.',
+      });
+      return;
+    }
+
+    let snapshot = scanManager.getIngestionSnapshot(session.scanId);
+    if (!snapshot && session.sourceType === 'sample') {
+      const matchedSample = listSampleProjects().find(
+        (sample) => sample.name === session.projectName || session.projectName.includes(sample.id),
+      );
+      if (matchedSample) {
+        try {
+          snapshot = loadSampleProjectForScan(matchedSample.id);
+        } catch {
+          snapshot = undefined;
+        }
+      }
+    } else if (!snapshot && session.sourceType === 'fixture') {
+      const files = getVulnerableFixtureFiles();
+      snapshot = ingestFileBatch(
+        files.map((f) => ({ path: f.path, content: f.content })),
+        VULNERABLE_FIXTURE_PROJECT_NAME,
+        'fixture',
+        'Built-in Sentinel V1 Test Fixture (nova-commerce-fixture)',
+      );
+    }
+
+    if (!snapshot) {
+      res.status(409).json({
+        error:
+          'Original uploaded source files are not retained across server restarts for privacy. Please re-select the local folder or ZIP archive to run a fresh scan.',
+      });
+      return;
+    }
+
+    const workspaceId = session.ownerWorkspaceId;
+    if (!(await enforceScanConcurrency(workspaceId, res))) return;
+    const languageMode = parseLanguageMode(req.body?.languageMode ?? session.result?.languageMode);
+    const newScanId = await scanManager.startAsyncScanSession(snapshot, session.mode, workspaceId, {
+      languageMode,
+    });
+    res.status(202).json({
+      scanId: newScanId,
+      previousScanId: session.scanId,
+      mode: session.mode,
+      languageMode,
+      projectName: snapshot.projectName,
+      rerunMode: 'clean-restart',
+    });
+  });
+
   // 5b. Delete Scan (Ownership + CSRF Enforced; protects actively running scans)
   app.delete('/api/scan/:scanId', async (req, res) => {
     const session = await authorizeScan(req, res, req.params.scanId);
     if (!session) return;
 
-    if (session.status === 'running' || scanManager.isScanActive(session.scanId)) {
+    if (ACTIVE_SCAN_STATUSES.has(session.status) || scanManager.isScanActive(session.scanId)) {
       res.status(409).json({
         error: 'Cannot delete a scan while analysis is actively running.',
       });
@@ -1171,6 +1490,9 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         mode: session.result.mode,
         languageMode: session.result.languageMode ?? 'auto',
       });
+      await repository
+        .saveRemediationVerification?.(session.scanId, findingId, verification)
+        .catch(() => {});
       res.setHeader('Cache-Control', 'no-store');
       res.json({ verification });
     } catch (err) {
@@ -1181,6 +1503,20 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       });
       res.status(500).json({ error: 'Remediation verification encountered an unexpected error.' });
     }
+  });
+
+  // 11b. Persisted Remediation Verification History (Ownership Enforced)
+  app.get('/api/scan/:scanId/remediation/history', async (req, res) => {
+    const session = await authorizeScan(req, res, req.params.scanId);
+    if (!session) return;
+    const findingId = typeof req.query.findingId === 'string' ? req.query.findingId.trim() : undefined;
+    if (findingId && !FINDING_ID_REGEX.test(findingId)) {
+      res.status(400).json({ error: 'Invalid finding identifier filter.' });
+      return;
+    }
+    const history = (await repository.getRemediationHistory?.(session.scanId, findingId)) ?? [];
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ scanId: session.scanId, history });
   });
 
   // Ensure unknown /api/* routes ALWAYS return JSON 404 and are never swallowed by SPA fallback
@@ -1276,23 +1612,40 @@ function resolveCliFlag(flagName: string): string | undefined {
   return undefined;
 }
 
-function resolveListenConfig(): { port: number; host: string } {
-  const cliPort = Number(resolveCliFlag('--port'));
-  const envPort = Number(process.env.PORT);
-  const nginxPort = Number(process.env.NGINX_PORT);
-  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+export function resolveListenConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  argv: string[] = process.argv.slice(2),
+): { port: number; host: string } {
+  const getArgFlag = (flagName: string): string | undefined => {
+    for (let i = 0; i < argv.length; i++) {
+      const arg = argv[i];
+      if (arg === flagName && argv[i + 1] && !argv[i + 1].startsWith('-')) {
+        return argv[i + 1];
+      }
+      if (arg.startsWith(`${flagName}=`)) {
+        return arg.slice(flagName.length + 1);
+      }
+    }
+    return undefined;
+  };
+  const cliPort = Number(getArgFlag('--port'));
+  const envPort = Number(env.PORT);
+  const nginxPort = Number(env.NGINX_PORT);
+  const defaultAppPort = Number(env.DEFAULT_APP_PORT) || 3000;
 
   let port = defaultAppPort;
   if (Number.isInteger(cliPort) && cliPort > 0) {
     port = cliPort;
   } else if (Number.isInteger(envPort) && envPort > 0) {
     // Avoid colliding with the reverse proxy's NGINX_PORT if inherited in dev
-    port = nginxPort > 0 && envPort === nginxPort && process.env.NODE_ENV !== 'production'
+    port = nginxPort > 0 && envPort === nginxPort && env.NODE_ENV !== 'production'
       ? defaultAppPort
       : envPort;
   }
 
-  const host = resolveCliFlag('--host') || process.env.HOST || '0.0.0.0';
+  // Default strictly to localhost (127.0.0.1) for local desktop security.
+  // Explicit --host or HOST env var can opt in to another interface when needed.
+  const host = getArgFlag('--host') || env.HOST || '127.0.0.1';
   return { port, host };
 }
 
@@ -1354,6 +1707,7 @@ if (checkIsDirectEntry()) {
         server.closeAllConnections?.();
       };
 
+      app.locals.triggerGracefulShutdown = handleShutdown;
       process.on('SIGTERM', handleShutdown);
       process.on('SIGINT', handleShutdown);
     })

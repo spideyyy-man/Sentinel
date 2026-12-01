@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2026-11-30T17:57:53.767Z",
+  "totalDrills": 9,
+  "passedDrills": 9,
+  "allPassed": true,
+  "drills": [
+    {
+      "id": "DRILL-01",
+      "scenario": "Create and verify WAL-safe SQLite backup (VACUUM INTO + SHA-256 + integrity_check + foreign_key_check)",
+      "passed": true,
+      "details": {
+        "filename": "sentinel-backup-2026-11-30T17-57-53-693Z-fbebf9.sqlite",
+        "sizeBytes": 90112,
+        "scans": 1,
+        "sha256Prefix": "56e228804a9d0dc4"
+      }
+    },
+    {
+      "id": "DRILL-02",
+      "scenario": "Reject non-SQLite file during backup validation",
+      "passed": true,
+      "details": {
+        "errors": [
+          "Backup file is empty or truncated (smaller than minimum SQLite header size)."
+        ]
+      }
+    },
+    {
+      "id": "DRILL-03",
+      "scenario": "Reject truncated/corrupted SQLite backup",
+      "passed": true,
+      "details": {
+        "errors": [
+          "Backup file is empty or truncated (smaller than minimum SQLite header size)."
+        ]
+      }
+    },
+    {
+      "id": "DRILL-04",
+      "scenario": "Reject missing backup path",
+      "passed": true,
+      "details": {
+        "errors": [
+          "Backup file not found: missing.sqlite"
+        ]
+      }
+    },
+    {
+      "id": "DRILL-05",
+      "scenario": "Reject backup whose SHA-256 checksum mismatches sidecar metadata",
+      "passed": true,
+      "details": {
+        "checksumMatched": false,
+        "errors": [
+          "Backup SHA-256 checksum does not match metadata sidecar (file may be modified or truncated)."
+        ]
+      }
+    },
+    {
+      "id": "DRILL-06",
+      "scenario": "Block directory traversal backup filenames",
+      "passed": true,
+      "details": {
+        "attempted": "../sentinel.sqlite"
+      }
+    },
+    {
+      "id": "DRILL-07",
+      "scenario": "Restore valid backup with pre-restore recovery snapshot and exact row rollback",
+      "passed": true,
+      "details": {
+        "recoveryBackup": "recovery-pre-restore-2026-11-30T17-57-53-710Z-ecbcd5.sqlite",
+        "restoredScanCount": 1,
+        "integrityOk": true
+      }
+    },
+    {
+      "id": "DRILL-08",
+      "scenario": "Retention pruning trims old standard backups while preserving recovery backups",
+      "passed": true,
+      "details": {
+        "prunedCount": 6,
+        "remainingCount": 3,
+        "recoveryPreserved": true
+      }
+    },
+    {
+      "id": "DRILL-09",
+      "scenario": "Restored schema v001 database migrates cleanly to schema v002 with integrity intact",
+      "passed": true,
+      "details": {
+        "migrationVersion": "002",
+        "integrityOk": true
+      }
+    }
+  ]
+}

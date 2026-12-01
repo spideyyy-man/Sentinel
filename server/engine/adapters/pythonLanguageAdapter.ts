@@ -113,7 +113,8 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     const pyFiles = this.selectFiles(ctx.files);
     const rawDepInventory = buildPythonDependencyInventory(ctx.files);
     const depInventory = await enrichPythonDependencyInventoryWithOsv(rawDepInventory, {
-      onlineLookup: Boolean(ctx.onlinePyPiOsvLookup),
+      onlineLookup:
+        Boolean(ctx.onlinePyPiOsvLookup) && process.env.SENTINEL_OFFLINE_MODE !== 'true',
     });
 
     if (pyFiles.length === 0) {

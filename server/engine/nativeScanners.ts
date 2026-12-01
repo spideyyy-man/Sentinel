@@ -76,11 +76,41 @@ function materializeIsolatedWorkspace(files: IngestedFile[]): string {
  * - Disables Semgrep telemetry/network (--metrics=off) and masks all secret values before returning.
  * - Honestly reports 'unavailable' when binaries are not installed.
  */
+/**
+ * Removes orphaned temporary workspaces created by previous Sentinel runs that exited abruptly.
+ * Strictly confined to os.tmpdir() entries prefixed with `sentinel-native-`.
+ */
+export function cleanupOrphanedSentinelTempDirs(maxAgeMs = 0): { removed: number; errors: number } {
+  const tmpRoot = os.tmpdir();
+  let removed = 0;
+  let errors = 0;
+  const now = Date.now();
+  try {
+    for (const entry of fs.readdirSync(tmpRoot)) {
+      if (!entry.startsWith('sentinel-native-')) continue;
+      const fullPath = path.join(tmpRoot, entry);
+      try {
+        const stat = fs.lstatSync(fullPath);
+        if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
+        if (maxAgeMs > 0 && now - stat.mtimeMs < maxAgeMs) continue;
+        fs.rmSync(fullPath, { recursive: true, force: true });
+        removed++;
+      } catch {
+        errors++;
+      }
+    }
+  } catch {
+    errors++;
+  }
+  return { removed, errors };
+}
+
 export async function runOptionalNativeScanners(
   files: IngestedFile[],
   options?: {
     env?: NodeJS.ProcessEnv;
     timeoutMs?: number;
+    signal?: AbortSignal;
   },
 ): Promise<NativeScannerRunResult> {
   const env = options?.env ?? process.env;
@@ -152,6 +182,8 @@ export async function runOptionalNativeScanners(
           {
             timeout: timeoutMs,
             maxBuffer: NATIVE_SCANNER_MAX_BUFFER_BYTES,
+            signal: options?.signal,
+            windowsHide: true,
             env: { PATH: env.PATH || '' },
           },
         );
@@ -243,6 +275,8 @@ export async function runOptionalNativeScanners(
             {
               timeout: timeoutMs,
               maxBuffer: NATIVE_SCANNER_MAX_BUFFER_BYTES,
+              signal: options?.signal,
+              windowsHide: true,
               env: { PATH: env.PATH || '', SEMGREP_SEND_METRICS: 'off' },
             },
           );

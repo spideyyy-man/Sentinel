@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-11-30T17:57:52.973Z",
+  "scopeNote": "Read-only real-world pilot across local Sentinel source trees and pinned open-source JS/TS and Python applications. Zero frozen evaluation datasets were included. Personal Windows user folders on C:\\ were not accessible from this Linux sandbox and remain a documented Windows-host verification item.",
+  "projects": [
+    {
+      "id": "pilot-01-sentinel-frontend",
+      "name": "Sentinel React/TypeScript Frontend (src/)",
+      "origin": "local-workspace-read-only",
+      "sourceDescriptor": "Local workspace read-only slice: src/ + index.html + vite.config.ts + package.json",
+      "category": "Real TypeScript + React + Three.js Frontend Application",
+      "mode": "frontend",
+      "status": "analyzed",
+      "readOnlyVerified": true,
+      "codeExecuted": false,
+      "dependenciesInstalled": false,
+      "filesModified": 0,
+      "filesTotalSeen": 27,
+      "filesIngested": 27,
+      "filesSkipped": 0,
+      "totalBytesAnalyzed": 513429,
+      "snapshotSha256": "19d1e0a11f8a867f204bca884f3f47d740ea09a718cb129a691a0a8fbdd26fb1",
+      "detectedLanguages": [
+        "TypeScript (React) (14)",
+        "TypeScript (10)",
+        "JSON / Config (1)"
+      ],
+      "detectedFrameworks": [
+        "React",
+        "Express",
+        "Vite"
+      ]
+    },
+    {
+      "id": "pilot-02-sentinel-backend",
+      "name": "Sentinel Express/TypeScript/Python-Bridge Backend (server/)",
+      "origin": "local-workspace-read-only",
+      "sourceDescriptor": "Local workspace read-only slice: server.ts + server/ + shared/ + scripts/ + package.json (tests/fixtures excluded)",
+      "category": "Real TypeScript Express Backend + Python AST Bridge + CLI",
+      "mode": "backend",
+      "status": "analyzed",
+      "readOnlyVerified": true,
+      "codeExecuted": false,
+      "dependenciesInstalled": false,
+      "filesModified": 0,
+      "filesTotalSeen": 50,
+      "filesIngested": 50,
+      "filesSkipped": 0,
+      "totalBytesAnalyzed": 1606991,
+      "snapshotSha256": "2c2179bf368c1cb02ce411e59d0f690227934789475bf5b54dd44b05bd3fbc98",
+      "detectedLanguages": [
+        "TypeScript (47)",
+        "JSON / Config (1)",
+        "JavaScript (ESM) (1)",
+        "Python (1)"
+      ],
+      "detectedFrameworks": [
+        "React",
+        "Express",
+        "Vite"
+      ]
+    },
+    {
+      "id": "pilot-03-realworld-flask-python",
+      "name": "Real-World Python Flask API (gothinkster/flask-realworld-example-app)",
+      "origin": "public-github-read-only",
+      "sourceDescriptor": "https://github.com/gothinkster/flask-realworld-example-app (read-only archive snapshot)",
+      "category": "Real-World Open-Source Python Flask Application",
+      "mode": "backend",
+      "status": "analyzed",
+      "readOnlyVerified": true,
+      "codeExecuted": false,
+      "dependenciesInstalled": false,
+      "filesModified": 0,
+      "filesTotalSeen": 45,
+      "filesIngested": 39,
+      "filesSkipped": 6,
+      "totalBytesAnalyzed": 75287,
+      "snapshotSha256": "aacb0e0c4f62381cf4022f3364176a7d5292d634df84d5d785369313496ec2ec",
+      "detectedLanguages": [
+        "Python (30)"
+      ],
+      "detectedFrameworks": [
+        "Flask"
+      ]
+    },
+    {
+      "id": "pilot-04-realworld-fastapi-python",
+      "name": "Real-World Python FastAPI App (nsidnev/fastapi-realworld-example-app)",
+      "origin": "public-github-read-only",
+      "sourceDescriptor": "https://github.com/nsidnev/fastapi-realworld-example-app (read-only archive snapshot)",
+      "category": "Real-World Open-Source Python FastAPI Application",
+      "mode": "backend",
+      "status": "analyzed",
+      "readOnlyVerified": true,
+      "codeExecuted": false,
+      "dependenciesInstalled": false,
+      "filesModified": 0,
+      "filesTotalSeen": 125,
+      "filesIngested": 114,
+      "filesSkipped": 11,
+      "totalBytesAnalyzed": 338218,
+      "snapshotSha256": "31913a145cc7bd2aa6fe43a20e0b04f431fee188d42768afd5166cb9dd020b5b",
+      "detectedLanguages": [
+        "Python (95)",
+        "SQL (5)",
+        "JSON / Config (1)"
+      ],
+      "detectedFrameworks": [
+        "FastAPI"
+      ]
+    },
+    {
+      "id": "pilot-05-realworld-express-node",
+      "name": "Real-World Node/Express Conduit API (gothinkster/node-express-realworld-example-app)",
+      "origin": "public-github-read-only",
+      "sourceDescriptor": "https://github.com/gothinkster/node-express-realworld-example-app (read-only archive snapshot)",
+      "category": "Real-World Open-Source JavaScript/Express Application",
+      "mode": "backend",
+      "status": "analyzed",
+      "readOnlyVerified": true,
+      "codeExecuted": false,
+      "dependenciesInstalled": false,
+      "filesModified": 0,
+      "filesTotalSeen": 67,
+      "filesIngested": 59,
+      "filesSkipped": 8,
+      "totalBytesAnalyzed": 437683,
+      "snapshotSha256": "88767e2c3c1272f79880ee5a4f6834c3e409ca122d148f281b2b56d9112f63b1",
+      "detectedLanguages": [
+        "TypeScript (38)",
+        "JSON / Config (12)",
+        "SQL (4)",
+        "JavaScript (1)"
+      ],
+      "detectedFrameworks": [
+        "Express"
+      ]
+    }
+  ]
+}

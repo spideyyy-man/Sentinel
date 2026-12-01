@@ -34,6 +34,8 @@ export interface OsvQueryOptions {
   bypassCache?: boolean;
   allowOfflineFallback?: boolean;
   retryDelayMs?: number;
+  signal?: AbortSignal;
+  offlineMode?: boolean;
 }
 
 interface OsvVulnDetail {
@@ -103,8 +105,27 @@ const VERIFIED_KNOWN_NPM_ADVISORIES: Record<
   ],
 };
 
-// In-memory cache for /v1/vulns/:id detail responses across scans
+// Bounded in-memory LRU cache for /v1/vulns/:id detail responses across scans
+const MAX_VULN_DETAIL_CACHE_ENTRIES = 500;
 const vulnDetailCache = new Map<string, OsvVulnDetail>();
+
+function setCachedVulnDetail(vulnId: string, detail: OsvVulnDetail): void {
+  if (vulnDetailCache.has(vulnId)) {
+    vulnDetailCache.delete(vulnId);
+  }
+  vulnDetailCache.set(vulnId, detail);
+  while (vulnDetailCache.size > MAX_VULN_DETAIL_CACHE_ENTRIES) {
+    const oldestKey = vulnDetailCache.keys().next().value;
+    if (oldestKey) vulnDetailCache.delete(oldestKey);
+    else break;
+  }
+}
+
+function buildCombinedSignal(timeoutMs: number, parentSignal?: AbortSignal): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!parentSignal) return timeoutSignal;
+  return AbortSignal.any([parentSignal, timeoutSignal]);
+}
 
 const EXACT_SEMVER_RE = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/;
 
@@ -639,6 +660,9 @@ export async function runLayer4Dependencies(
   const bypassCache = Boolean(options?.bypassCache);
   const allowOfflineFallback = options?.allowOfflineFallback ?? true;
   const retryDelayMs = options?.retryDelayMs ?? 250;
+  const parentSignal = options?.signal;
+  const offlineMode =
+    options?.offlineMode ?? process.env.SENTINEL_OFFLINE_MODE === 'true';
 
   const detections: RawDetection[] = [];
   const pkgFiles = files.filter((f) => {
@@ -923,62 +947,74 @@ export async function runLayer4Dependencies(
 
   const matchedPairs: { dep: ResolvedDependency; vulnId: string }[] = [];
 
-  for (let start = 0; start < uniqueDeps.length; start += BATCH_SIZE) {
-    const batch = uniqueDeps.slice(start, start + BATCH_SIZE);
-    const queries = batch.map((d) => ({
-      version: d.resolvedVersion,
-      package: { name: d.name, ecosystem: 'npm' },
-    }));
+  if (offlineMode) {
+    batchesFailed = 1;
+    sawNetworkError = true;
+    lastHttpError = 'Offline mode enabled (SENTINEL_OFFLINE_MODE=true); live OSV.dev queries were skipped.';
+  } else {
+    for (let start = 0; start < uniqueDeps.length; start += BATCH_SIZE) {
+      if (parentSignal?.aborted) {
+        throw new Error('Scan cancelled during dependency advisory lookup.');
+      }
+      const batch = uniqueDeps.slice(start, start + BATCH_SIZE);
+      const queries = batch.map((d) => ({
+        version: d.resolvedVersion,
+        package: { name: d.name, ecosystem: 'npm' },
+      }));
 
-    try {
-      const resp = await fetchWithRetry(
-        fetchImpl,
-        'https://api.osv.dev/v1/querybatch',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Sentinel-Security-Analyzer/1.0',
+      try {
+        const resp = await fetchWithRetry(
+          fetchImpl,
+          'https://api.osv.dev/v1/querybatch',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'Sentinel-Security-Analyzer/1.0',
+            },
+            body: JSON.stringify({ queries }),
+            signal: buildCombinedSignal(8000, parentSignal),
           },
-          body: JSON.stringify({ queries }),
-          signal: AbortSignal.timeout(8000),
-        },
-        retryDelayMs,
-      );
+          retryDelayMs,
+        );
 
-      if (!resp.ok) {
-        batchesFailed++;
-        lastHttpError =
-          resp.status === 429
-            ? 'OSV.dev API rate limit exceeded (HTTP 429) after retries.'
-            : `OSV.dev API returned HTTP ${resp.status}.`;
-        continue;
-      }
-
-      const data = (await resp.json()) as {
-        results?: { vulns?: { id: string; modified?: string }[] }[];
-      };
-      batchesSucceeded++;
-      const results = data.results || [];
-
-      for (let i = 0; i < batch.length; i++) {
-        const dep = batch[i];
-        const res = results[i];
-        if (!dep || !res?.vulns || res.vulns.length === 0) continue;
-
-        // Capture ALL advisories returned for this package — never truncate to res.vulns[0]
-        const seenForDep = new Set<string>();
-        for (const v of res.vulns) {
-          if (!v?.id || seenForDep.has(v.id)) continue;
-          seenForDep.add(v.id);
-          matchedPairs.push({ dep, vulnId: v.id });
+        if (!resp.ok) {
+          batchesFailed++;
+          lastHttpError =
+            resp.status === 429
+              ? 'OSV.dev API rate limit exceeded (HTTP 429) after retries.'
+              : `OSV.dev API returned HTTP ${resp.status}.`;
+          continue;
         }
+
+        const data = (await resp.json()) as {
+          results?: { vulns?: { id: string; modified?: string }[] }[];
+        };
+        batchesSucceeded++;
+        const results = data.results || [];
+
+        for (let i = 0; i < batch.length; i++) {
+          const dep = batch[i];
+          const res = results[i];
+          if (!dep || !res?.vulns || res.vulns.length === 0) continue;
+
+          // Capture ALL advisories returned for this package — never truncate to res.vulns[0]
+          const seenForDep = new Set<string>();
+          for (const v of res.vulns) {
+            if (!v?.id || seenForDep.has(v.id)) continue;
+            seenForDep.add(v.id);
+            matchedPairs.push({ dep, vulnId: v.id });
+          }
+        }
+      } catch (err) {
+        if (parentSignal?.aborted) {
+          throw err;
+        }
+        batchesFailed++;
+        sawNetworkError = true;
+        lastHttpError =
+          err instanceof Error ? `OSV.dev request failed (${err.message}).` : 'OSV.dev network request failed.';
       }
-    } catch (err) {
-      batchesFailed++;
-      sawNetworkError = true;
-      lastHttpError =
-        err instanceof Error ? `OSV.dev request failed (${err.message}).` : 'OSV.dev network request failed.';
     }
   }
 
@@ -988,8 +1024,11 @@ export async function runLayer4Dependencies(
     const detailMap = new Map<string, OsvVulnDetail>();
 
     await mapWithConcurrency(uniqueVulnIds, 8, async (vulnId) => {
+      if (parentSignal?.aborted) return;
       if (!bypassCache && vulnDetailCache.has(vulnId)) {
-        detailMap.set(vulnId, vulnDetailCache.get(vulnId)!);
+        const cached = vulnDetailCache.get(vulnId)!;
+        setCachedVulnDetail(vulnId, cached);
+        detailMap.set(vulnId, cached);
         return;
       }
       try {
@@ -998,14 +1037,14 @@ export async function runLayer4Dependencies(
           `https://api.osv.dev/v1/vulns/${encodeURIComponent(vulnId)}`,
           {
             headers: { 'User-Agent': 'Sentinel-Security-Analyzer/1.0' },
-            signal: AbortSignal.timeout(5000),
+            signal: buildCombinedSignal(5000, parentSignal),
           },
           retryDelayMs,
         );
         if (detailResp.ok) {
           const detail = (await detailResp.json()) as OsvVulnDetail;
           if (!bypassCache) {
-            vulnDetailCache.set(vulnId, detail);
+            setCachedVulnDetail(vulnId, detail);
           }
           detailMap.set(vulnId, detail);
         }

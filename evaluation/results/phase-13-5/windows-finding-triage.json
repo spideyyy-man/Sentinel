@@ -1,0 +1,8 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-finding-triage",
+  "status": "PENDING_WINDOWS_PILOT",
+  "totalFindingsTriaged": 0,
+  "reason": "Depends on completing the explicit user-approved Windows project directory pilot on the Windows host (windows-real-project-pilot.json). Prior Linux read-only pilot triage remains preserved at evaluation/results/phase-13/finding-triage-report.json.",
+  "findings": []
+}

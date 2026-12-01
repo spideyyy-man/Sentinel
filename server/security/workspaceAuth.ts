@@ -231,6 +231,72 @@ function getAllowedOrigins(req: Request): Set<string> {
   return allowed;
 }
 
+function extractHostnameFromHostHeader(rawHost: string): string | null {
+  const first = rawHost.split(',')[0].trim().toLowerCase();
+  if (!first || /\s|\/|\\|@/.test(first)) return null;
+  if (first.startsWith('[')) {
+    const endBracket = first.indexOf(']');
+    if (endBracket === -1) return null;
+    return first.slice(0, endBracket + 1);
+  }
+  const colonIdx = first.indexOf(':');
+  return colonIdx === -1 ? first : first.slice(0, colonIdx);
+}
+
+function getAllowedHostnames(): Set<string> {
+  const allowed = new Set<string>(['localhost', '127.0.0.1', '[::1]', '::1']);
+  const envUrls = [process.env.APP_URL, process.env.SHARED_APP_URL];
+  for (const candidate of envUrls) {
+    const trimmed = candidate?.trim();
+    if (!trimmed || trimmed === 'MY_APP_URL') continue;
+    try {
+      const parsed = new URL(trimmed);
+      const host = parsed.hostname.toLowerCase();
+      allowed.add(host);
+      if (host.startsWith('ais-dev-')) {
+        allowed.add(`ais-pre-${host.slice('ais-dev-'.length)}`);
+      } else if (host.startsWith('ais-pre-')) {
+        allowed.add(`ais-dev-${host.slice('ais-pre-'.length)}`);
+      }
+    } catch {
+      // Ignore malformed URL
+    }
+  }
+  const extraHosts = (process.env.SENTINEL_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  for (const host of extraHosts) {
+    allowed.add(host);
+  }
+  return allowed;
+}
+
+/**
+ * Localhost DNS-rebinding and Host-header spoofing guard.
+ * Rejects API requests arriving with unexpected Host headers when Sentinel is operated locally.
+ */
+export function localHostHeaderGuard(req: Request, res: Response, next: NextFunction): void {
+  if (process.env.SENTINEL_TRUST_ALL_HOSTS === 'true') {
+    next();
+    return;
+  }
+  const rawHost = (req.headers['x-forwarded-host'] || req.headers.host || '').toString();
+  if (!rawHost) {
+    res.status(400).json({ error: 'Missing Host header.' });
+    return;
+  }
+  const hostname = extractHostnameFromHostHeader(rawHost);
+  const allowed = getAllowedHostnames();
+  if (!hostname || !allowed.has(hostname)) {
+    sentinelMetrics.recordOriginRejection();
+    logger.warn('host_header_rejected', { method: req.method, path: req.path, host: hostname || 'malformed' });
+    res.status(403).json({ error: 'Request Host header rejected by Sentinel local host policy.' });
+    return;
+  }
+  next();
+}
+
 /**
  * Same-origin CORS and Fetch Metadata guard for cookie-authenticated API endpoints.
  * Never sets wildcard Access-Control-Allow-Origin on authenticated routes.

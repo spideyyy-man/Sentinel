@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-11-29T17:21:32.428Z",
+  "sampleCount": 4,
+  "samplesVerified": [
+    {
+      "id": "js-vulnerable-express-api",
+      "uniqueFindingCount": 6,
+      "totalPerspectiveMappings": 18,
+      "consistent": true
+    },
+    {
+      "id": "js-secure-express-api",
+      "uniqueFindingCount": 0,
+      "totalPerspectiveMappings": 0,
+      "consistent": true
+    },
+    {
+      "id": "py-vulnerable-flask-api",
+      "uniqueFindingCount": 10,
+      "totalPerspectiveMappings": 27,
+      "consistent": true
+    },
+    {
+      "id": "py-secure-flask-api",
+      "uniqueFindingCount": 0,
+      "totalPerspectiveMappings": 0,
+      "consistent": true
+    }
+  ],
+  "functionalChecks": {
+    "remediationWorkflow": {
+      "findingId": "SNT-0004",
+      "planStatus": 200,
+      "snapshotAvailable": true,
+      "verifyHttpStatus": 200,
+      "verificationStatus": "Unable to Verify"
+    },
+    "zipUploadJsScoped": {
+      "httpStatus": 202,
+      "status": "partial",
+      "uniqueFindings": 2,
+      "languageMode": "javascript_typescript"
+    },
+    "localFolderPythonScoped": {
+      "httpStatus": 202,
+      "status": "partial",
+      "uniqueFindings": 0,
+      "excludedCount": 1
+    },
+    "githubSsrfValidation": {
+      "httpStatus": 400,
+      "rejectedInvalidHost": true
+    },
+    "scanHistoryAndDelete": {
+      "savedScansBeforeDelete": 7,
+      "deleteHttpStatus": 200
+    }
+  }
+}

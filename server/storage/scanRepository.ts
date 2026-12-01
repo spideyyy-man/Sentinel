@@ -9,6 +9,7 @@ import type {
   Finding,
   PerspectiveSummary,
   ProjectIntelligence,
+  RemediationVerificationResult,
   ScanMode,
   ScanResult,
   ScanSourceType,
@@ -19,6 +20,7 @@ import type {
   ThreatPerspectiveId,
   VerificationStatus,
 } from '../../shared/types';
+import { SENTINEL_SCHEMA_VERSION } from './sqliteBackupManager';
 
 export interface CreateScanRecordInput {
   scanId: string;
@@ -27,6 +29,7 @@ export interface CreateScanRecordInput {
   sourceType: ScanSourceType;
   mode: ScanMode;
   stages: ScanStageState[];
+  initialStatus?: ScanStatus;
 }
 
 export interface PersistedScanRecord {
@@ -99,6 +102,19 @@ export interface ScanRepository {
     windowMs: number,
     maxRequests: number,
   ): Promise<RateLimitConsumeResult>;
+  saveRemediationVerification?(
+    scanId: string,
+    findingId: string,
+    verification: RemediationVerificationResult,
+  ): Promise<boolean>;
+  getRemediationHistory?(
+    scanId: string,
+    findingId?: string,
+  ): Promise<{ id: string; scanId: string; findingId: string; status: string; createdAt: string; verification: RemediationVerificationResult }[]>;
+  getPreference?(key: string): Promise<string | null>;
+  setPreference?(key: string, value: string): Promise<void>;
+  getDatabasePath?(): string;
+  reopen?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -183,6 +199,12 @@ export class SqliteScanRepository implements ScanRepository {
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 5000;
 
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS workspace_sessions (
         token_hash TEXT PRIMARY KEY,
         workspace_id TEXT NOT NULL UNIQUE,
@@ -239,11 +261,51 @@ export class SqliteScanRepository implements ScanRepository {
         FOREIGN KEY (scan_id, finding_id) REFERENCES scan_findings(scan_id, finding_id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS remediation_history (
+        id TEXT PRIMARY KEY,
+        scan_id TEXT NOT NULL,
+        finding_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        verification_json TEXT NOT NULL,
+        FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS app_preferences (
+        pref_key TEXT PRIMARY KEY,
+        pref_value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_scans_owner_created ON scans(owner_workspace_id, created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_scans_status_updated ON scans(status, updated_at);
       CREATE INDEX IF NOT EXISTS idx_findings_scan_sev ON scan_findings(scan_id, severity, verification_status);
       CREATE INDEX IF NOT EXISTS idx_finding_persp ON scan_finding_perspectives(scan_id, perspective_id);
+      CREATE INDEX IF NOT EXISTS idx_remediation_scan_finding ON remediation_history(scan_id, finding_id, created_at DESC);
     `);
+
+    const now = new Date().toISOString();
+    const recordMigration = this.db.prepare(
+      `INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`,
+    );
+    recordMigration.run('001', 'initial_schema', now);
+    recordMigration.run('002', 'remediation_history_and_local_preferences', now);
+  }
+
+  getDatabasePath(): string {
+    return this.dbPath;
+  }
+
+  async reopen(): Promise<void> {
+    if (!this.closed) {
+      await this.close();
+    }
+    if (this.dbPath !== ':memory:') {
+      fs.mkdirSync(path.dirname(path.resolve(this.dbPath)), { recursive: true });
+    }
+    this.db = new DatabaseSync(this.dbPath);
+    this.closed = false;
+    this.initSchema();
   }
 
   private runInTransaction<T>(fn: () => T): T {
@@ -262,6 +324,17 @@ export class SqliteScanRepository implements ScanRepository {
     }
   }
 
+  private getLatestMigrationVersion(): string {
+    try {
+      const row = this.db
+        .prepare('SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1')
+        .get() as { version?: string } | undefined;
+      return row?.version || SENTINEL_SCHEMA_VERSION;
+    } catch {
+      return '001';
+    }
+  }
+
   async isReady(): Promise<StorageReadiness> {
     if (this.closed) {
       return {
@@ -269,11 +342,12 @@ export class SqliteScanRepository implements ScanRepository {
         engine: 'sqlite-wal',
         location: this.dbPath === ':memory:' ? 'in-memory' : 'local-sqlite',
         detail: 'SQLite storage connection is closed.',
-        migrationVersion: '001',
+        migrationVersion: SENTINEL_SCHEMA_VERSION,
       };
     }
     try {
       const row = this.db.prepare('SELECT 1 AS ok').get() as { ok?: number } | undefined;
+      const version = this.getLatestMigrationVersion();
       return {
         ok: row?.ok === 1,
         engine: 'sqlite-wal',
@@ -282,7 +356,7 @@ export class SqliteScanRepository implements ScanRepository {
           this.dbPath === ':memory:'
             ? 'In-memory SQLite test database ready.'
             : 'Single-instance SQLite WAL storage ready (local disk; not shared across multi-instance deployments).',
-        migrationVersion: '001',
+        migrationVersion: version,
       };
     } catch (err) {
       return {
@@ -290,7 +364,7 @@ export class SqliteScanRepository implements ScanRepository {
         engine: 'sqlite-wal',
         location: this.dbPath === ':memory:' ? 'in-memory' : 'local-sqlite',
         detail: err instanceof Error ? err.message : 'SQLite readiness probe failed.',
-        migrationVersion: '001',
+        migrationVersion: SENTINEL_SCHEMA_VERSION,
       };
     }
   }
@@ -330,12 +404,13 @@ export class SqliteScanRepository implements ScanRepository {
 
   async createScan(input: CreateScanRecordInput): Promise<PersistedScanRecord> {
     const now = new Date().toISOString();
+    const initialStatus: ScanStatus = input.initialStatus ?? 'running';
     this.db
       .prepare(
         `INSERT INTO scans (
           scan_id, owner_workspace_id, project_name, source_type, mode, status,
           created_at, updated_at, stages_json
-        ) VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.scanId,
@@ -343,6 +418,7 @@ export class SqliteScanRepository implements ScanRepository {
         input.projectName,
         input.sourceType,
         input.mode,
+        initialStatus,
         now,
         now,
         JSON.stringify(input.stages),
@@ -354,7 +430,7 @@ export class SqliteScanRepository implements ScanRepository {
       projectName: input.projectName,
       sourceType: input.sourceType,
       mode: input.mode,
-      status: 'running',
+      status: initialStatus,
       createdAt: now,
       updatedAt: now,
       stages: input.stages,
@@ -510,8 +586,10 @@ export class SqliteScanRepository implements ScanRepository {
   ): Promise<number> {
     const now = new Date().toISOString();
     const rows = this.db
-      .prepare(`SELECT scan_id, stages_json FROM scans WHERE status = 'running'`)
-      .all() as { scan_id: string; stages_json: string }[];
+      .prepare(
+        `SELECT scan_id, status, stages_json FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')`,
+      )
+      .all() as { scan_id: string; status: ScanStatus; stages_json: string }[];
 
     if (rows.length === 0) return 0;
 
@@ -553,6 +631,123 @@ export class SqliteScanRepository implements ScanRepository {
       .prepare('UPDATE scans SET updated_at = ? WHERE scan_id = ?')
       .run(new Date().toISOString(), scanId);
     return true;
+  }
+
+  async saveRemediationVerification(
+    scanId: string,
+    findingId: string,
+    verification: RemediationVerificationResult,
+  ): Promise<boolean> {
+    const now = new Date().toISOString();
+    return this.runInTransaction(() => {
+      const row = this.db
+        .prepare('SELECT finding_json FROM scan_findings WHERE scan_id = ? AND finding_id = ?')
+        .get(scanId, findingId) as { finding_json?: string } | undefined;
+      if (!row?.finding_json) return false;
+
+      const parsed = safeJsonParse<Finding>(row.finding_json);
+      if (!parsed) return false;
+
+      const updated: Finding = { ...parsed, remediationVerification: verification };
+      this.db
+        .prepare('UPDATE scan_findings SET finding_json = ? WHERE scan_id = ? AND finding_id = ?')
+        .run(JSON.stringify(updated), scanId, findingId);
+
+      this.db
+        .prepare(
+          `INSERT INTO remediation_history (id, scan_id, finding_id, status, created_at, verification_json)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          crypto.randomUUID(),
+          scanId,
+          findingId,
+          verification.status,
+          now,
+          JSON.stringify(verification),
+        );
+
+      this.db.prepare('UPDATE scans SET updated_at = ? WHERE scan_id = ?').run(now, scanId);
+      return true;
+    });
+  }
+
+  async getRemediationHistory(
+    scanId: string,
+    findingId?: string,
+  ): Promise<{ id: string; scanId: string; findingId: string; status: string; createdAt: string; verification: RemediationVerificationResult }[]> {
+    const rows = findingId
+      ? (this.db
+          .prepare(
+            `SELECT id, scan_id, finding_id, status, created_at, verification_json
+             FROM remediation_history
+             WHERE scan_id = ? AND finding_id = ?
+             ORDER BY created_at DESC`,
+          )
+          .all(scanId, findingId) as {
+          id: string;
+          scan_id: string;
+          finding_id: string;
+          status: string;
+          created_at: string;
+          verification_json: string;
+        }[])
+      : (this.db
+          .prepare(
+            `SELECT id, scan_id, finding_id, status, created_at, verification_json
+             FROM remediation_history
+             WHERE scan_id = ?
+             ORDER BY created_at DESC`,
+          )
+          .all(scanId) as {
+          id: string;
+          scan_id: string;
+          finding_id: string;
+          status: string;
+          created_at: string;
+          verification_json: string;
+        }[]);
+
+    const out: {
+      id: string;
+      scanId: string;
+      findingId: string;
+      status: string;
+      createdAt: string;
+      verification: RemediationVerificationResult;
+    }[] = [];
+    for (const r of rows) {
+      const parsed = safeJsonParse<RemediationVerificationResult>(r.verification_json);
+      if (parsed) {
+        out.push({
+          id: r.id,
+          scanId: r.scan_id,
+          findingId: r.finding_id,
+          status: r.status,
+          createdAt: r.created_at,
+          verification: parsed,
+        });
+      }
+    }
+    return out;
+  }
+
+  async getPreference(key: string): Promise<string | null> {
+    const row = this.db
+      .prepare('SELECT pref_value FROM app_preferences WHERE pref_key = ?')
+      .get(key) as { pref_value?: string } | undefined;
+    return row?.pref_value ?? null;
+  }
+
+  async setPreference(key: string, value: string): Promise<void> {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO app_preferences (pref_key, pref_value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(pref_key) DO UPDATE SET pref_value = excluded.pref_value, updated_at = excluded.updated_at`,
+      )
+      .run(key, value, now);
   }
 
   private getScanFindingsSync(scanId: string, filters?: FindingQueryFilters): Finding[] {
@@ -731,12 +926,16 @@ export class SqliteScanRepository implements ScanRepository {
   async countActiveScans(ownerWorkspaceId?: string): Promise<number> {
     if (ownerWorkspaceId) {
       const row = this.db
-        .prepare(`SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running' AND owner_workspace_id = ?`)
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling') AND owner_workspace_id = ?`,
+        )
         .get(ownerWorkspaceId) as { cnt?: number } | undefined;
       return row?.cnt ?? 0;
     }
     const row = this.db
-      .prepare(`SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running'`)
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')`,
+      )
       .get() as { cnt?: number } | undefined;
     return row?.cnt ?? 0;
   }
@@ -749,14 +948,18 @@ export class SqliteScanRepository implements ScanRepository {
   async deleteExpiredScans(retentionMs: number, maxStoredScans: number): Promise<number> {
     const cutoffIso = new Date(Date.now() - Math.max(0, retentionMs)).toISOString();
     return this.runInTransaction(() => {
-      // Never delete actively running scans
+      // Never delete actively running/queued/initializing/cancelling scans
       const expiredRes = this.db
-        .prepare(`DELETE FROM scans WHERE status != 'running' AND updated_at < ?`)
+        .prepare(
+          `DELETE FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling') AND updated_at < ?`,
+        )
         .run(cutoffIso);
       let deleted = Number(expiredRes.changes);
 
       const countRow = this.db
-        .prepare(`SELECT COUNT(*) AS cnt FROM scans WHERE status != 'running'`)
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling')`,
+        )
         .get() as { cnt?: number } | undefined;
       const nonRunningCount = countRow?.cnt ?? 0;
 
@@ -765,7 +968,7 @@ export class SqliteScanRepository implements ScanRepository {
         const overflowRes = this.db
           .prepare(
             `DELETE FROM scans WHERE scan_id IN (
-              SELECT scan_id FROM scans WHERE status != 'running' ORDER BY updated_at ASC LIMIT ?
+              SELECT scan_id FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling') ORDER BY updated_at ASC LIMIT ?
             )`,
           )
           .run(overflow);

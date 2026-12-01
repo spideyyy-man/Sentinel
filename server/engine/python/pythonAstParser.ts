@@ -386,16 +386,27 @@ export interface PythonParseBatchResult {
 
 const MAX_FILES_PER_BATCH = 100;
 const MAX_BYTES_PER_BATCH = 6 * 1024 * 1024;
+const MAX_BRIDGE_STDOUT_BYTES = 32 * 1024 * 1024;
 const BATCH_TIMEOUT_MS = 30_000;
 
 let cachedRuntime: PythonRuntimeInfo | null = null;
+let activePythonWorkers = 0;
+
+export function getActivePythonWorkerCount(): number {
+  return activePythonWorkers;
+}
 
 function resolveBridgeScriptPath(): string {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
-  const localPath = path.join(currentDir, 'pyAstBridge.py');
-  if (fs.existsSync(localPath)) return localPath;
-  const fallback = path.resolve(process.cwd(), 'server/engine/python/pyAstBridge.py');
-  return fallback;
+  const candidates = [
+    path.join(currentDir, 'pyAstBridge.py'),
+    path.resolve(currentDir, '../server/engine/python/pyAstBridge.py'),
+    path.resolve(process.cwd(), 'server/engine/python/pyAstBridge.py'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return candidates[candidates.length - 1];
 }
 
 function probeCandidate(cmd: string, prefixArgs: string[]): Promise<PythonRuntimeInfo | null> {
@@ -499,15 +510,42 @@ function runBridgeBatch(
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
+    activePythonWorkers++;
 
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
     let settled = false;
+
+    const releaseWorker = () => {
+      activePythonWorkers = Math.max(0, activePythonWorkers - 1);
+    };
+
+    const terminateChildTree = () => {
+      if (process.platform === 'win32' && child.pid) {
+        try {
+          execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+            windowsHide: true,
+            timeout: 3000,
+          }, () => {
+            // Best-effort process-tree termination on Windows (handles py.exe -> python.exe)
+          });
+        } catch {
+          // Fall through to direct kill
+        }
+      }
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Process may already have exited
+      }
+    };
 
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        child.kill('SIGKILL');
+        releaseWorker();
+        terminateChildTree();
         reject(new Error(`Python AST bridge timed out after ${BATCH_TIMEOUT_MS}ms`));
       }
     }, BATCH_TIMEOUT_MS);
@@ -516,17 +554,32 @@ function runBridgeBatch(
       if (!settled) {
         settled = true;
         clearTimeout(timer);
-        child.kill('SIGKILL');
+        releaseWorker();
+        terminateChildTree();
         reject(new Error('Python AST parsing aborted'));
       }
     };
     signal?.addEventListener('abort', onAbort, { once: true });
 
     child.stdout.on('data', (chunk: Buffer) => {
+      stdoutBytes += chunk.byteLength;
+      if (stdoutBytes > MAX_BRIDGE_STDOUT_BYTES) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', onAbort);
+          releaseWorker();
+          terminateChildTree();
+          reject(new Error('Python AST bridge output exceeded 32 MB memory safety ceiling.'));
+        }
+        return;
+      }
       stdoutChunks.push(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
-      stderrChunks.push(chunk);
+      if (stderrChunks.length < 16) {
+        stderrChunks.push(chunk);
+      }
     });
 
     child.on('error', (err) => {
@@ -534,6 +587,7 @@ function runBridgeBatch(
         settled = true;
         clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
+        releaseWorker();
         reject(err);
       }
     });
@@ -543,6 +597,7 @@ function runBridgeBatch(
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
+      releaseWorker();
 
       const stdout = Buffer.concat(stdoutChunks).toString('utf8');
       const stderr = Buffer.concat(stderrChunks).toString('utf8');

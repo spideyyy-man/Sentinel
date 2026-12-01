@@ -1,0 +1,8 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-reboot-acceptance",
+  "status": "PENDING",
+  "realWindowsRebootDetected": false,
+  "reason": "A real Windows OS reboot cannot be executed from this Linux x64 container, and an ordinary process restart is never substituted for a Windows reboot.",
+  "remediationToCompleteGate": "Run Stage 1 on Windows (scripts\\windows-phase13-5-acceptance.ps1), manually reboot Windows, then run Stage 2 (scripts\\windows-phase13-5-acceptance.ps1 -PostReboot) which verifies Win32_OperatingSystem.LastBootUpTime advanced and persisted SQLite scan history/backups remain intact."
+}

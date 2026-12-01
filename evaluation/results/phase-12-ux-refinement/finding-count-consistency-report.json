@@ -1,0 +1,102 @@
+{
+  "generatedAt": "2026-11-29T17:21:32.427Z",
+  "allConsistent": true,
+  "reports": [
+    {
+      "target": "js-vulnerable-express-api",
+      "projectName": "Express API",
+      "uniqueFindingCount": 6,
+      "totalPerspectiveMappings": 18,
+      "multiPerspectiveFindingCount": 6,
+      "perPerspectiveCounts": {
+        "user": 3,
+        "hacker": 5,
+        "business": 4,
+        "infrastructure": 3,
+        "data": 2,
+        "supply_chain": 1
+      },
+      "severityTotalSum": 6,
+      "summaryMatchesFindings": true,
+      "discrepancies": [],
+      "relationshipSummary": "6 unique findings mapped across 18 perspective associations (6 findings span multiple threat perspectives)."
+    },
+    {
+      "target": "js-secure-express-api",
+      "projectName": "Express Secure API",
+      "uniqueFindingCount": 0,
+      "totalPerspectiveMappings": 0,
+      "multiPerspectiveFindingCount": 0,
+      "perPerspectiveCounts": {
+        "user": 0,
+        "hacker": 0,
+        "business": 0,
+        "infrastructure": 0,
+        "data": 0,
+        "supply_chain": 0
+      },
+      "severityTotalSum": 0,
+      "summaryMatchesFindings": true,
+      "discrepancies": [],
+      "relationshipSummary": "0 unique findings and 0 perspective mappings across evaluated rules."
+    },
+    {
+      "target": "py-vulnerable-flask-api",
+      "projectName": "Flask API",
+      "uniqueFindingCount": 10,
+      "totalPerspectiveMappings": 27,
+      "multiPerspectiveFindingCount": 10,
+      "perPerspectiveCounts": {
+        "user": 4,
+        "hacker": 10,
+        "business": 4,
+        "infrastructure": 6,
+        "data": 3,
+        "supply_chain": 0
+      },
+      "severityTotalSum": 10,
+      "summaryMatchesFindings": true,
+      "discrepancies": [],
+      "relationshipSummary": "10 unique findings mapped across 27 perspective associations (10 findings span multiple threat perspectives)."
+    },
+    {
+      "target": "py-secure-flask-api",
+      "projectName": "Flask Secure API",
+      "uniqueFindingCount": 0,
+      "totalPerspectiveMappings": 0,
+      "multiPerspectiveFindingCount": 0,
+      "perPerspectiveCounts": {
+        "user": 0,
+        "hacker": 0,
+        "business": 0,
+        "infrastructure": 0,
+        "data": 0,
+        "supply_chain": 0
+      },
+      "severityTotalSum": 0,
+      "summaryMatchesFindings": true,
+      "discrepancies": [],
+      "relationshipSummary": "0 unique findings and 0 perspective mappings across evaluated rules."
+    },
+    {
+      "target": "built-in-fixture",
+      "projectName": "nova-commerce-fixture",
+      "category": "fixture",
+      "uniqueFindingCount": 46,
+      "totalPerspectiveMappings": 147,
+      "multiPerspectiveFindingCount": 46,
+      "perPerspectiveCounts": {
+        "user": 24,
+        "hacker": 42,
+        "business": 38,
+        "infrastructure": 16,
+        "data": 12,
+        "supply_chain": 15
+      },
+      "severityTotalSum": 46,
+      "summaryMatchesFindings": true,
+      "discrepancies": [],
+      "relationshipSummary": "46 unique findings mapped across 147 perspective associations (46 findings span multiple threat perspectives)."
+    }
+  ]
+}

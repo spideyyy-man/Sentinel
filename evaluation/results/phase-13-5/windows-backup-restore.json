@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "windows-backup-restore",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "windowsFilesystemVerified": false,
+  "staticAuditFixesApplied": [
+    "Added bounded retry helper (6 attempts, exponential backoff on EBUSY/EPERM/EACCES) around WAL/SHM removal and staged rename in server/storage/sqliteBackupManager.ts to handle transient Windows NTFS / Defender handle locks during restore."
+  ],
+  "priorLinuxEvidence": "evaluation/results/phase-13/backup-restore-test-results.json (9/9 drills passed on Linux x64)",
+  "remediationToCompleteGate": "Run scripts\\windows-phase13-5-acceptance.ps1 on Windows to execute all 9 isolated SQLite backup/restore drills on NTFS."
+}

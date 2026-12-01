@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ALL_PERSPECTIVES,
   PRIMARY_PERSPECTIVES,
   SECONDARY_PERSPECTIVES,
   SEVERITY_META,
@@ -24,12 +23,17 @@ import {
 } from '../../shared/taxonomy';
 import type {
   Finding,
-  PerspectiveSummary,
   ScanResult,
   ThreatPerspectiveId,
 } from '../../shared/types';
 import type { ProjectedThreatAnchor } from '../three/SentinelSceneCanvas';
 import { clampContextualPanelPosition } from '../three/sceneLifecycle';
+import {
+  computeFindingCountConsistency,
+  getEngineStatusPresentation,
+  getPerspectiveCoveragePresentation,
+  summarizeZeroFindingScope,
+} from '../utils/coverageTerminology';
 import { computeCategoryDistribution } from '../utils/findingFilters';
 
 interface SecurityOverviewScreenProps {
@@ -46,12 +50,6 @@ interface SecurityOverviewScreenProps {
 
 type DockTab = 'analytics' | 'engines' | 'project' | 'quality';
 type MetricHelpId = 'total' | 'critical' | 'high' | 'coverage' | null;
-
-function coverageStatusColor(status: PerspectiveSummary['coverageStatus']): string {
-  if (status === 'Evaluated') return '#75DDB1';
-  if (status === 'Partial (V1 Scope)') return '#E5C36D';
-  return '#82939C';
-}
 
 function formatLanguageModeLabel(mode?: ScanResult['languageMode']): string {
   if (mode === 'javascript_typescript') return 'JS/TS';
@@ -176,22 +174,45 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   const checkCoveragePct =
     sc.applicableChecks > 0 ? Math.round((sc.executedChecks / sc.applicableChecks) * 100) : 0;
 
-  const totalPerspectiveLinks = ALL_PERSPECTIVES.reduce(
-    (sum, id) => sum + scan.perspectives[id].uniqueFindingCount,
-    0,
+  const countConsistency = useMemo(() => computeFindingCountConsistency(scan), [scan]);
+  const zeroScopeDisclosure = useMemo(
+    () => (scan.findings.length === 0 ? summarizeZeroFindingScope(scan) : null),
+    [scan],
   );
+  const classCoverageMap = useMemo(() => {
+    const map = new Map<
+      ThreatPerspectiveId,
+      { implementedCategories: number; totalCategories: number }
+    >();
+    for (const cls of scan.coverage.classificationCoverage) {
+      map.set(cls.perspectiveId, {
+        implementedCategories: cls.implementedCategories,
+        totalCategories: cls.totalCategories,
+      });
+    }
+    return map;
+  }, [scan.coverage.classificationCoverage]);
+
+  const totalPerspectiveLinks = countConsistency.totalPerspectiveMappings;
 
   const hoveredSummary = hoveredPerspective ? scan.perspectives[hoveredPerspective] : null;
   const hoveredDef = hoveredPerspective ? THREAT_PERSPECTIVES[hoveredPerspective] : null;
   const hoveredAnchor = hoveredPerspective
     ? projectedAnchors.find((a) => a.id === hoveredPerspective) || null
     : null;
+  const hoveredCoveragePresentation = hoveredSummary
+    ? getPerspectiveCoveragePresentation(
+        hoveredSummary.coverageStatus,
+        hoveredPerspective ? classCoverageMap.get(hoveredPerspective)?.implementedCategories : undefined,
+        hoveredPerspective ? classCoverageMap.get(hoveredPerspective)?.totalCategories : undefined,
+      )
+    : null;
 
   const contextualPanelBox =
     hoveredAnchor && hoveredAnchor.visible
       ? clampContextualPanelPosition(
           { x: hoveredAnchor.x, y: hoveredAnchor.y },
-          { width: 292, height: 204 },
+          { width: 312, height: 224 },
           { width: safeBounds.width, height: safeBounds.height },
           {
             top: Math.max(150, safeBounds.topSafe),
@@ -206,9 +227,9 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
     { title: string; value: string; basis: string; breakdown: string; limitation: string }
   > = {
     total: {
-      title: 'Unique Global Findings',
-      value: `${uniqueCount} unique finding(s)`,
-      basis: `Deduplicated across all detection layers. These ${uniqueCount} unique findings map to ${totalPerspectiveLinks} threat-perspective associations across the 6 classifications.`,
+      title: 'Unique Findings vs. Perspective Mappings',
+      value: `${uniqueCount} unique · ${totalPerspectiveLinks} perspective mappings`,
+      basis: `${countConsistency.relationshipSummary} Individual threat perspective cards show mapped associations, so their counts do not add up to the deduplicated total.`,
       breakdown: `Confirmed: ${scan.verificationTotals.Confirmed} · Strong Evidence: ${scan.verificationTotals['Strong Evidence']} · Needs Review: ${scan.verificationTotals['Needs Review']}`,
       limitation:
         'Code quality signals are excluded from vulnerability totals. Zero findings only reflects rules executed within the selected scan scope.',
@@ -230,10 +251,12 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         'Review authentication middleware and edge WAF/proxy controls when triaging Needs Review items.',
     },
     coverage: {
-      title: 'Honest Security Coverage & Engine Scope',
-      value: `${ee.executedEngines}/${ee.totalEngines} engines · ${sc.executedChecks}/${sc.applicableChecks} checks (${checkCoveragePct}%)`,
-      basis: `File Processing: ${fp.supportedFilesAnalyzed} supported analyzed of ${fp.totalFilesSeen} seen (${fp.skippedFiles} skipped${fp.unsupportedFiles > 0 ? `, ${fp.unsupportedFiles} unsupported` : ''}). Engines: ${ee.executedEngines} full, ${ee.partialEngines} partial, ${ee.unavailableEngines} unavailable${ee.failedEngines > 0 ? `, ${ee.failedEngines} failed` : ''}.`,
-      breakdown: `Checks: ${sc.denominatorLabel} · ${sc.triggeredChecks} triggered · ${sc.passedChecks} passed · ${sc.notTestedChecks} not tested.`,
+      title: 'Engine Coverage & Analysis Scope',
+      value: isCoverageIncomplete
+        ? `Partial coverage · ${ee.executedEngines}/${ee.totalEngines} engines`
+        : `Full V1 rules · ${ee.executedEngines}/${ee.totalEngines} engines`,
+      basis: `File Processing: ${fp.supportedFilesAnalyzed} supported analyzed of ${fp.totalFilesSeen} seen (${fp.skippedFiles} skipped${fp.unsupportedFiles > 0 ? `, ${fp.unsupportedFiles} unsupported` : ''}). Engines: ${ee.executedEngines} full V1 rules, ${ee.partialEngines} partial coverage, ${ee.unavailableEngines} unavailable${ee.failedEngines > 0 ? `, ${ee.failedEngines} failed` : ''}.`,
+      breakdown: `Checks: ${sc.executedChecks}/${sc.applicableChecks} (${checkCoveragePct}%) · ${sc.triggeredChecks} triggered · ${sc.passedChecks} passed · ${sc.notTestedChecks} not tested.`,
       limitation:
         'Unavailable external engines (Semgrep/Gitleaks CLI) and untested V1 categories are disclosed explicitly and never reported as 100% secure.',
     },
@@ -242,6 +265,12 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   const renderPerspectiveChip = (id: ThreatPerspectiveId, compact = false) => {
     const def = THREAT_PERSPECTIVES[id];
     const summary = scan.perspectives[id];
+    const clsRatio = classCoverageMap.get(id);
+    const covPres = getPerspectiveCoveragePresentation(
+      summary.coverageStatus,
+      clsRatio?.implementedCategories,
+      clsRatio?.totalCategories,
+    );
     const isHovered = hoveredPerspective === id;
     const isPrimary = def.tier === 'primary';
     const hasCrit = summary.severityCounts.Critical > 0;
@@ -269,7 +298,8 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         onFocus={() => onHoverPerspective(id)}
         onBlur={() => onHoverPerspective(null)}
         onClick={() => onSelectPerspective(id)}
-        aria-label={`Inspect ${def.name}: ${summary.uniqueFindingCount} findings`}
+        title={`${def.name}: ${summary.uniqueFindingCount} mapped findings (of ${uniqueCount} unique in scan) · ${covPres.fullLabel} — ${covPres.tooltip}`}
+        aria-label={`Inspect ${def.name}: ${summary.uniqueFindingCount} mapped findings · ${covPres.fullLabel}`}
         className={`group w-full text-left rounded-lg border transition-all cursor-pointer ${
           compact ? 'px-3 py-2' : isPrimary ? 'px-3.5 py-2.5' : 'px-3 py-2'
         } ${
@@ -282,13 +312,13 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <span
-            className={`font-display font-semibold text-[#F1F5F5] whitespace-nowrap truncate ${
-              isPrimary ? 'text-xs sm:text-[13px]' : 'text-xs'
+            className={`font-display font-semibold text-[#F1F5F5] whitespace-nowrap ${
+              isPrimary ? 'text-[13px]' : 'text-xs'
             }`}
           >
             {def.name}
           </span>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <span
               className="font-mono text-xs font-semibold tabular-nums whitespace-nowrap"
               style={{ color: accentColor }}
@@ -306,20 +336,17 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
           </div>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-[#B3C0C6]">
-          <span className="truncate tabular-nums">
+          <span className="tabular-nums whitespace-nowrap">
             {summary.uniqueFindingCount === 0
-              ? 'No findings'
-              : `${summary.severityCounts.Critical}C · ${summary.severityCounts.High}H · ${summary.severityCounts.Medium}M`}
+              ? '0 mapped'
+              : `${summary.severityCounts.Critical}C·${summary.severityCounts.High}H·${summary.severityCounts.Medium}M mapped`}
           </span>
           <span
-            className="shrink-0"
-            style={{ color: coverageStatusColor(summary.coverageStatus) }}
+            className="shrink-0 whitespace-nowrap"
+            style={{ color: covPres.color }}
+            title={covPres.tooltip}
           >
-            {summary.coverageStatus === 'Evaluated'
-              ? 'V1 Full'
-              : summary.coverageStatus === 'Partial (V1 Scope)'
-                ? 'Partial'
-                : 'Scope'}
+            {covPres.shortLabel}
           </span>
         </div>
       </button>
@@ -329,41 +356,50 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
   return (
     <main
       id="sentinel-main"
-      className="relative z-10 flex min-h-[calc(100vh-3.75rem)] flex-col justify-between px-4 py-3.5 sm:px-6 lg:px-8 pointer-events-none"
+      className="relative z-10 flex min-h-[calc(100vh-3.75rem)] flex-col justify-between px-4 py-3 sm:px-6 lg:px-8 pointer-events-none"
     >
       {/* TOP CENTRE: Global Security Status & Metric Strip */}
       <section
         ref={metricsContainerRef}
         aria-label="Global security summary"
         data-testid="global-metrics-bar"
-        className="mx-auto w-full max-w-[1000px] pointer-events-auto relative z-30"
+        className="mx-auto w-full max-w-[1040px] pointer-events-auto relative z-30"
       >
-        <div className="sentinel-glass rounded-xl px-4 py-3 sm:px-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-5">
+        <div className="sentinel-glass rounded-xl px-4 py-2.5 sm:px-5">
+          <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between md:gap-5">
             {/* Truthful Global Status Statement + Project Scope */}
             <div className="min-w-0 flex-1">
               {uniqueCount === 0 ? (
                 <div className="flex items-center gap-2 text-[#75DDB1]">
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.01em]">
-                    No findings detected within tested scope
+                    0 unique findings detected within tested V1 scope
                   </h1>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <ShieldAlert
-                    className={`h-4 w-4 shrink-0 ${
-                      criticalCount > 0 ? 'text-[#F07178]' : 'text-[#E99A68]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#F1F5F5] truncate">
-                    {uniqueCount} unique {uniqueCount === 1 ? 'vulnerability' : 'vulnerabilities'} ·{' '}
-                    {fp.supportedFilesAnalyzed} files analyzed
-                  </h1>
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ShieldAlert
+                      className={`h-4 w-4 shrink-0 ${
+                        criticalCount > 0 ? 'text-[#F07178]' : 'text-[#E99A68]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#F1F5F5] truncate">
+                      {uniqueCount} unique {uniqueCount === 1 ? 'finding' : 'findings'} ·{' '}
+                      {fp.supportedFilesAnalyzed} files analyzed
+                    </h1>
+                  </div>
+                  <span
+                    data-testid="perspective-mappings-badge"
+                    title={countConsistency.relationshipSummary}
+                    className="font-mono text-[11px] text-[#83B8E5] whitespace-nowrap"
+                  >
+                    ({totalPerspectiveLinks} perspective mappings across 6 lenses)
+                  </span>
                 </div>
               )}
-              <p className="mt-0.5 font-mono text-[11px] text-[#B3C0C6] truncate">
+              <p className="mt-0.5 font-mono text-[11px] text-[#C5D1D7] truncate">
                 {scan.project.projectName} · {scan.mode === 'fullstack' ? 'Full Stack' : scan.mode} ·{' '}
                 {langSelection && langSelection.detectedLanguages.length > 0
                   ? langSelection.detectedLanguages
@@ -371,9 +407,18 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                       .join(' + ')
                   : formatLanguageModeLabel(langSelection?.selectedMode ?? scan.languageMode)}{' '}
                 ·{' '}
-                {isCoverageIncomplete
-                  ? `${sc.executedChecks}/${sc.applicableChecks} checks (partial)`
-                  : 'Evaluated'}
+                <span
+                  title={
+                    isCoverageIncomplete
+                      ? 'Partial coverage — some engines or categories were not evaluated in this environment.'
+                      : 'All applicable V1 static rules completed for the selected scan scope.'
+                  }
+                  style={{ color: isCoverageIncomplete ? '#E5C36D' : '#75DDB1' }}
+                >
+                  {isCoverageIncomplete
+                    ? `Partial coverage (${sc.executedChecks}/${sc.applicableChecks} checks)`
+                    : 'Full coverage within V1 supported rules'}
+                </span>
               </p>
             </div>
 
@@ -514,13 +559,13 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
       </section>
 
       {/* SPATIAL 3D REGIONS (Desktop) + TOUCH GRID (Mobile/Tablet) */}
-      <div className="relative my-2 flex-1 min-h-[260px] lg:min-h-[360px]">
+      <div className="relative my-2 flex-1 min-h-[240px] lg:min-h-[300px]">
         <div className="hidden lg:block absolute inset-0 pointer-events-none">
           {projectedAnchors.map((anchor) => {
             if (!anchor.visible) return null;
             const isPrimary = THREAT_PERSPECTIVES[anchor.id].tier === 'primary';
-            const chipWidth = isPrimary ? 214 : 196;
-            const halfW = chipWidth / 2 + 14;
+            const chipWidth = isPrimary ? 236 : 226;
+            const halfW = chipWidth / 2 + 12;
             const left = Math.max(halfW, Math.min(safeBounds.width - halfW, anchor.x));
             const maxTop = Math.max(safeBounds.topSafe + 10, safeBounds.bottomSafe - 62);
             const top = Math.max(safeBounds.topSafe + 6, Math.min(maxTop, anchor.y - 10));
@@ -535,14 +580,16 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                   width: `${chipWidth}px`,
                   transform: 'translate(-50%, 0)',
                 }}
-                className="fixed z-20 pointer-events-auto"
+                className={`fixed z-20 transition-opacity duration-200 ${
+                  dockExpanded ? 'opacity-20 pointer-events-none' : 'opacity-100 pointer-events-auto'
+                }`}
               >
                 {renderPerspectiveChip(anchor.id)}
               </div>
             );
           })}
 
-          {hoveredDef && hoveredSummary && contextualPanelBox && !activeMetricHelp && (
+          {!dockExpanded && hoveredDef && hoveredSummary && hoveredCoveragePresentation && contextualPanelBox && !activeMetricHelp && (
             <aside
               aria-live="polite"
               data-testid="threat-contextual-panel"
@@ -550,20 +597,25 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                 left: `${contextualPanelBox.left}px`,
                 top: `${contextualPanelBox.top}px`,
               }}
-              className="fixed z-30 w-72 sentinel-glass-card animate-sentinel-panel rounded-xl p-4 space-y-2.5 pointer-events-none"
+              className="fixed z-30 w-[312px] sentinel-glass-card animate-sentinel-panel rounded-xl p-4 space-y-2.5 pointer-events-none"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-sm font-semibold text-[#F1F5F5]">
-                  {hoveredDef.name}
-                </span>
-                <span
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-semibold text-[#F1F5F5]">
+                    {hoveredDef.name}
+                  </span>
+                  <span className="font-mono text-[11px] text-[#83B8E5] shrink-0">
+                    {hoveredSummary.uniqueFindingCount} of {uniqueCount} unique
+                  </span>
+                </div>
+                <p
                   className="font-mono text-[11px]"
-                  style={{ color: coverageStatusColor(hoveredSummary.coverageStatus) }}
+                  style={{ color: hoveredCoveragePresentation.color }}
                 >
-                  {hoveredSummary.coverageStatus}
-                </span>
+                  {hoveredCoveragePresentation.fullLabel}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-[#B3C0C6]">{hoveredDef.summary}</p>
+              <p className="text-xs leading-relaxed text-[#C5D1D7]">{hoveredDef.summary}</p>
               <div className="grid grid-cols-3 gap-1.5 pt-1 font-mono text-[11px] tabular-nums">
                 <div className="rounded bg-[#0B1117] border border-[#30404B] px-2 py-1">
                   <span className="text-[#F07178]">CRIT</span>{' '}
@@ -581,7 +633,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-[#30404B] pt-2 text-[11px]">
-                <span className="text-[#B3C0C6] truncate">{hoveredSummary.coverageDetail}</span>
+                <span className="text-[#B3C0C6] line-clamp-2">{hoveredSummary.coverageDetail}</span>
               </div>
             </aside>
           )}
@@ -616,13 +668,19 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
         ref={dockContainerRef}
         aria-label="Global security analytics"
         data-testid="analytics-dock"
-        className="mx-auto w-full max-w-[960px] pointer-events-auto relative z-30"
+        className={
+          dockExpanded
+            ? 'fixed inset-x-4 bottom-3 z-40 mx-auto w-[calc(100%-2rem)] max-w-[1040px] pointer-events-auto shadow-2xl'
+            : 'mx-auto w-full max-w-[1040px] pointer-events-auto relative z-30'
+        }
       >
         <div className="flex justify-center">
           <button
             type="button"
+            aria-expanded={dockExpanded}
+            data-testid="analytics-dock-toggle"
             onClick={() => setDockExpanded((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-t-lg border border-b-0 border-[#30404B] bg-[#111B23] px-4 py-1 font-mono text-[11px] text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-t-lg border border-b-0 border-[#30404B] bg-[#111B23] px-4 py-1.5 font-mono text-[11px] text-[#C5D1D7] transition-colors hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
           >
             {dockExpanded ? (
               <>
@@ -632,7 +690,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
             ) : (
               <>
                 <ChevronUp className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
-                <span>Expand Global Analytics</span>
+                <span>Expand Analytics · Categories, Coverage, App Intel &amp; Quality</span>
               </>
             )}
           </button>
@@ -640,7 +698,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
 
         <div className="sentinel-glass rounded-xl overflow-hidden">
           {/* Dock Navigation Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#30404B] px-3 py-2">
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 border-b border-[#30404B] px-3 py-1.5">
             <div
               role="tablist"
               aria-label="Analytics views"
@@ -668,15 +726,15 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                   key={tab.id}
                   type="button"
                   role="tab"
-                  aria-selected={dockTab === tab.id}
+                  aria-selected={dockTab === tab.id && dockExpanded}
                   onClick={() => {
                     setDockTab(tab.id);
                     setDockExpanded(true);
                   }}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     dockTab === tab.id && dockExpanded
                       ? 'bg-[#22323D] text-[#F1F5F5] border border-[#30404B]'
-                      : 'text-[#B3C0C6] hover:text-[#F1F5F5] border border-transparent'
+                      : 'text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] border border-transparent'
                   }`}
                 >
                   {tab.label}
@@ -684,8 +742,8 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-2.5 pr-1 font-mono text-[11px] tabular-nums">
-              <div className="hidden md:flex items-center gap-2.5">
+            <div className="flex items-center gap-2 pr-0.5 font-mono text-[11px] tabular-nums shrink-0">
+              <div className="hidden xl:flex items-center gap-2">
                 <span className="text-[#F07178]">C:{scan.severityTotals.Critical}</span>
                 <span className="text-[#E99A68]">H:{scan.severityTotals.High}</span>
                 <span className="text-[#E5C36D]">M:{scan.severityTotals.Medium}</span>
@@ -701,14 +759,17 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                 className="inline-flex items-center gap-1 rounded-md border border-[#75DDB1]/45 bg-[#18382E] px-2.5 py-1 text-[11px] font-medium text-[#75DDB1] hover:bg-[#1F4A3D] hover:text-[#97EAC6] whitespace-nowrap cursor-pointer"
               >
                 <ListFilter className="h-3 w-3" aria-hidden="true" />
-                <span>All Findings</span>
+                <span>All Findings ({uniqueCount})</span>
               </button>
             </div>
           </div>
 
-          {/* Expandable Dock Body */}
+          {/* Expandable Dock Body (responsive max-height so short screens never clip content) */}
           {dockExpanded && (
-            <div className="p-4 max-h-[260px] overflow-y-auto">
+            <div
+              data-testid="analytics-dock-body"
+              className="p-4 max-h-[min(340px,calc(100vh-13.5rem))] overflow-y-auto bg-[#111B23]/95"
+            >
               {dockTab === 'analytics' && (
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
                   {/* Severity & Category Distribution */}
@@ -819,14 +880,32 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                       </div>
                     </div>
 
-                    {scan.findings.length === 0 ? (
-                      <div className="rounded-lg border border-[#75DDB1]/35 bg-[#18382E]/50 p-4 text-xs text-[#B3C0C6]">
-                        <p className="font-medium text-[#75DDB1]">
-                          No findings detected within the tested scope.
+                    {scan.findings.length === 0 && zeroScopeDisclosure ? (
+                      <div
+                        data-testid="overview-zero-finding-disclosure"
+                        className="rounded-lg border border-[#30404B] bg-[#0B1117] p-4 text-xs space-y-2.5"
+                      >
+                        <p className="font-semibold text-[#75DDB1]">
+                          0 findings detected within tested V1 static rules
                         </p>
-                        <p className="mt-1">
-                          Static checks passed for analyzed files in {scan.mode} mode. Review
-                          Coverage &amp; Engines for areas outside static scan scope.
+                        <p className="text-[#C5D1D7] leading-relaxed">
+                          <strong className="text-[#F1F5F5]">Scanned:</strong>{' '}
+                          {zeroScopeDisclosure.filesScannedSummary} ({scan.mode} mode).
+                        </p>
+                        <p className="text-[#C5D1D7] leading-relaxed">
+                          <strong className="text-[#F1F5F5]">Engines ran:</strong>{' '}
+                          {zeroScopeDisclosure.enginesRan.map((e) => e.name).join(', ') || 'None'}
+                        </p>
+                        {zeroScopeDisclosure.enginesSkippedOrUnavailable.length > 0 && (
+                          <p className="text-[#E5C36D] leading-relaxed">
+                            <strong>Not tested / skipped:</strong>{' '}
+                            {zeroScopeDisclosure.enginesSkippedOrUnavailable
+                              .map((e) => `${e.name} (${e.statusLabel})`)
+                              .join(', ')}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-[#82939C] border-t border-[#22323D] pt-2 leading-relaxed">
+                          {zeroScopeDisclosure.outOfScopeReminder}
                         </p>
                       </div>
                     ) : (
@@ -925,22 +1004,27 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                         Threat Classifications
                       </p>
                       <div className="space-y-0.5 font-mono text-[11px]">
-                        {scan.coverage.classificationCoverage.map((cls) => (
-                          <div
-                            key={cls.perspectiveId}
-                            className="flex items-center justify-between gap-2"
-                          >
-                            <span className="text-[#F1F5F5] truncate">
-                              {THREAT_PERSPECTIVES[cls.perspectiveId].shortName}
-                            </span>
-                            <span
-                              className="shrink-0"
-                              style={{ color: coverageStatusColor(cls.status) }}
+                        {scan.coverage.classificationCoverage.map((cls) => {
+                          const clsPres = getPerspectiveCoveragePresentation(
+                            cls.status,
+                            cls.implementedCategories,
+                            cls.totalCategories,
+                          );
+                          return (
+                            <div
+                              key={cls.perspectiveId}
+                              title={`${clsPres.fullLabel} — ${clsPres.tooltip}`}
+                              className="flex items-center justify-between gap-2"
                             >
-                              {cls.implementedCategories}/{cls.totalCategories}
-                            </span>
-                          </div>
-                        ))}
+                              <span className="text-[#F1F5F5] truncate">
+                                {THREAT_PERSPECTIVES[cls.perspectiveId].shortName}
+                              </span>
+                              <span className="shrink-0" style={{ color: clsPres.color }}>
+                                {cls.implementedCategories}/{cls.totalCategories} · {clsPres.shortLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1057,23 +1141,17 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                       </h2>
                       <div className="divide-y divide-[#22323D] rounded-lg border border-[#30404B] bg-[#0B1117]">
                         {scan.engines.map((eng) => {
-                          const statusColor =
-                            eng.status === 'executed'
-                              ? '#75DDB1'
-                              : eng.status === 'partial'
-                                ? '#E5C36D'
-                                : eng.status === 'failed'
-                                  ? '#F07178'
-                                  : '#82939C';
+                          const engPres = getEngineStatusPresentation(eng.status);
                           return (
                             <div key={eng.id} className="px-3 py-2 text-xs">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-medium text-[#F1F5F5]">{eng.name}</span>
                                 <span
-                                  className="font-mono text-[11px] uppercase"
-                                  style={{ color: statusColor }}
+                                  className="font-mono text-[11px]"
+                                  style={{ color: engPres.color }}
+                                  title={engPres.tooltip}
                                 >
-                                  {eng.status}
+                                  {engPres.label}
                                 </span>
                               </div>
                               <p className="mt-0.5 font-mono text-[11px] text-[#B3C0C6] tabular-nums">

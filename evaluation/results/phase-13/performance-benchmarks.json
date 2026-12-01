@@ -1,0 +1,169 @@
+{
+  "generatedAt": "2026-11-30T17:57:59.883Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "nodeVersion": "v22.23.5",
+    "cpuCount": 4,
+    "totalMemoryGb": 12
+  },
+  "databaseAfterAllBenchmarks": {
+    "sizeKb": 4,
+    "walSizeKb": 917.4,
+    "integrityOk": true,
+    "foreignKeyIssues": 0,
+    "counts": {
+      "workspaces": 1,
+      "scans": 6,
+      "findings": 47,
+      "remediationHistory": 0,
+      "preferences": 0
+    }
+  },
+  "benchmarks": [
+    {
+      "category": "small_single_language_js_ts",
+      "label": "Small JS/TS (Express API)",
+      "filesIngested": 8,
+      "uniqueFindings": 6,
+      "status": "partial",
+      "durationMs": 51.21,
+      "cpuUserMs": 70,
+      "cpuSystemMs": 0,
+      "rssMbBefore": 228.9,
+      "rssMbAfter": 229.1,
+      "heapUsedMbAfter": 37.3,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 2.08,
+        "languageDetectionMs": 0.1,
+        "jsTsParsingMs": 35.09,
+        "pythonParsingMs": 0,
+        "totalScanMs": 49.18
+      }
+    },
+    {
+      "category": "medium_python",
+      "label": "Medium Python (Flask API)",
+      "filesIngested": 11,
+      "uniqueFindings": 10,
+      "status": "partial",
+      "durationMs": 172.76,
+      "cpuUserMs": 70,
+      "cpuSystemMs": 10,
+      "rssMbBefore": 229.1,
+      "rssMbAfter": 231.7,
+      "heapUsedMbAfter": 41,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 4.18,
+        "languageDetectionMs": 0.11,
+        "jsTsParsingMs": 0,
+        "pythonParsingMs": 161.95,
+        "totalScanMs": 170.77
+      }
+    },
+    {
+      "category": "mixed_js_ts_python",
+      "label": "Mixed JS/TS + Python (Express API + Flask API)",
+      "filesIngested": 19,
+      "uniqueFindings": 13,
+      "status": "partial",
+      "durationMs": 143.62,
+      "cpuUserMs": 110,
+      "cpuSystemMs": 10,
+      "rssMbBefore": 231.7,
+      "rssMbAfter": 232.4,
+      "heapUsedMbAfter": 45.3,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.33,
+        "jsTsParsingMs": 17.24,
+        "pythonParsingMs": 101.62,
+        "totalScanMs": 140.61
+      }
+    },
+    {
+      "category": "large_real_codebase",
+      "label": "Large Real Codebase (Sentinel src+server+shared)",
+      "filesIngested": 72,
+      "uniqueFindings": 14,
+      "status": "partial",
+      "durationMs": 5355.65,
+      "cpuUserMs": 10780,
+      "cpuSystemMs": 60,
+      "rssMbBefore": 232.4,
+      "rssMbAfter": 304.5,
+      "heapUsedMbAfter": 98.4,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.41,
+        "jsTsParsingMs": 3799.79,
+        "pythonParsingMs": 64.34,
+        "totalScanMs": 5353.55
+      }
+    },
+    {
+      "category": "many_dependencies_250_lockfile",
+      "label": "Many Dependencies (250 resolved packages, offline)",
+      "filesIngested": 3,
+      "uniqueFindings": 2,
+      "status": "partial",
+      "durationMs": 8.17,
+      "cpuUserMs": 0,
+      "cpuSystemMs": 0,
+      "rssMbBefore": 304.5,
+      "rssMbAfter": 304.5,
+      "heapUsedMbAfter": 99.3,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.06,
+        "jsTsParsingMs": 0.98,
+        "pythonParsingMs": 0,
+        "totalScanMs": 6.95
+      }
+    },
+    {
+      "category": "complex_cross_file_polyglot",
+      "label": "Complex Cross-File Taint Flows (TS + Python)",
+      "filesIngested": 6,
+      "uniqueFindings": 2,
+      "status": "partial",
+      "durationMs": 55.88,
+      "cpuUserMs": 20,
+      "cpuSystemMs": 0,
+      "rssMbBefore": 304.5,
+      "rssMbAfter": 304.5,
+      "heapUsedMbAfter": 100.3,
+      "openFdsBefore": 32,
+      "openFdsAfter": 32,
+      "activePythonWorkersAfter": 0,
+      "sqliteDbSizeKb": 4,
+      "stageTimingsMs": {
+        "fileDiscoveryMs": 0,
+        "languageDetectionMs": 0.04,
+        "jsTsParsingMs": 2.54,
+        "pythonParsingMs": 49.84,
+        "totalScanMs": 54.66
+      }
+    }
+  ]
+}

@@ -1,0 +1,425 @@
+{
+  "generatedAt": "2026-11-30T18:02:00.000Z",
+  "methodology": "Manual, code-evidence-based triage of all 32 unique findings emitted across the 5 real-world read-only pilot projects (zero frozen evaluation datasets included). Each finding was classified honestly into Confirmed, Strong Evidence, Needs Review, False Positive, or Unsupported / Insufficient Evidence without modifying detection rules during Phase 13.",
+  "summary": {
+    "totalProjects": 5,
+    "totalFindingsTriaged": 32,
+    "classificationTotals": {
+      "Confirmed": 9,
+      "Strong Evidence": 1,
+      "Needs Review": 6,
+      "False Positive": 16,
+      "Unsupported / Insufficient Evidence": 0
+    },
+    "externalRealWorldProjectsOnly": {
+      "projects": [
+        "pilot-03-realworld-flask-python",
+        "pilot-04-realworld-fastapi-python",
+        "pilot-05-realworld-express-node"
+      ],
+      "totalFindings": 17,
+      "confirmedOrStrongEvidence": 8,
+      "needsReview": 4,
+      "falsePositives": 5,
+      "actionableOrReviewWorthyRatePct": 70.6,
+      "confirmedOrStrongEvidenceRatePct": 47.1
+    },
+    "sentinelSelfScanProjectsOnly": {
+      "projects": [
+        "pilot-01-sentinel-frontend",
+        "pilot-02-sentinel-backend"
+      ],
+      "totalFindings": 15,
+      "confirmedOrStrongEvidence": 2,
+      "needsReview": 2,
+      "falsePositives": 11,
+      "rootCauseNote": "10 of 11 self-scan false positives occurred because line/string scanners matched rule descriptions, comments, and remediation examples inside Sentinel's own SAST rule files (layer1ConfigSecrets.ts, layer2AstAnalyzer.ts, layer3SourceToSink.ts, pythonTaintAnalyzer.ts, evidenceHelper.ts, taxonomy.ts). 1 false positive occurred because BE-CSRF-MISSING did not recognize Sentinel's custom createCsrfProtectionMiddleware factory."
+    }
+  },
+  "triagedFindings": [
+    {
+      "pilotId": "pilot-01-sentinel-frontend",
+      "findingId": "SNT-0001",
+      "ruleId": "SC-MISSING-LOCKFILE",
+      "file": "package.json",
+      "line": 1,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Low",
+      "rationale": "Verified in workspace: no package-lock.json, yarn.lock, or pnpm-lock.yaml is committed in the repository root, preventing deterministic dependency version pinning and full transitive CVE scanning."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0001",
+      "ruleId": "SEC-DB-CONN",
+      "file": "server/engine/evidenceHelper.ts",
+      "line": 11,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "False Positive",
+      "severity": "Critical",
+      "rationale": "Line 11 is a JavaScript single-line comment documenting Sentinel's credential redaction regex pattern, not an active database credential."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0002",
+      "ruleId": "BE-UNRESTRICTED-UPLOAD",
+      "file": "server.ts",
+      "line": 229,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "Needs Review",
+      "severity": "High",
+      "rationale": "zipUpload uses multer.memoryStorage() with explicit size/file limits (maxUploadBytes, files: 1) and enforces ZIP magic-byte, path-traversal, symlink, and zip-bomb checks immediately downstream in safeIngest.ts, but lacks an inline multer fileFilter callback."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0003",
+      "ruleId": "BE-UNRESTRICTED-UPLOAD",
+      "file": "server.ts",
+      "line": 237,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "Needs Review",
+      "severity": "High",
+      "rationale": "folderUpload configures explicit limits (fileSize, files, fieldSize) and validates allowlisted extensions downstream in safeIngest.ts, but does not define an inline multer fileFilter callback."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0004",
+      "ruleId": "BE-CSRF-MISSING",
+      "file": "server.ts",
+      "line": 498,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Sentinel mounts createCsrfProtectionMiddleware(repository), same-origin CORS, and Fetch Metadata validation globally via app.use('/api', ...). The AST analyzer only recognized standard third-party CSRF library names and did not resolve Sentinel's custom CSRF middleware factory."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0005",
+      "ruleId": "CFG-TLS-DISABLED",
+      "file": "server/engine/layer1ConfigSecrets.ts",
+      "line": 307,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Self-scan artifact: matches the string literal describing the CFG-TLS-DISABLED rule inside the scanner's own rule definition file."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0006",
+      "ruleId": "CFG-TLS-DISABLED",
+      "file": "server/engine/layer1ConfigSecrets.ts",
+      "line": 312,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Self-scan artifact: matches the remediation guidance string literal inside Sentinel's own rule definition file."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0007",
+      "ruleId": "CFG-TLS-DISABLED",
+      "file": "server/engine/remediationIntelligence.ts",
+      "line": 438,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Self-scan artifact: matches a single-line comment documenting Sentinel's TLS auto-remediation transformer."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0008",
+      "ruleId": "CFG-TLS-DISABLED",
+      "file": "shared/taxonomy.ts",
+      "line": 185,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Self-scan artifact: matches the static taxonomy description string for subcategory IT-05."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0009",
+      "ruleId": "BE-EXCESSIVE-USER-DATA",
+      "file": "server/engine/layer2AstAnalyzer.ts",
+      "line": 1698,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "Medium",
+      "rationale": "Self-scan artifact: matches the description text string of Sentinel's own BE-EXCESSIVE-USER-DATA rule."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0010",
+      "ruleId": "BE-EXCESSIVE-USER-DATA",
+      "file": "server/engine/layer2AstAnalyzer.ts",
+      "line": 1706,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "Medium",
+      "rationale": "Self-scan artifact: matches the verification rationale string of Sentinel's own BE-EXCESSIVE-USER-DATA rule."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0011",
+      "ruleId": "BE-EXCESSIVE-USER-DATA",
+      "file": "server/engine/layer3SourceToSink.ts",
+      "line": 1711,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "Medium",
+      "rationale": "Self-scan artifact: matches a static remediation advice string demonstrating a parameterized SQL query."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0012",
+      "ruleId": "BE-EXCESSIVE-USER-DATA",
+      "file": "server/engine/python/pythonTaintAnalyzer.ts",
+      "line": 1712,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "Medium",
+      "rationale": "Self-scan artifact: matches a Python parameterized query example string inside Sentinel's remediation text."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0013",
+      "ruleId": "BE-EXCESSIVE-USER-DATA",
+      "file": "server/engine/python/pythonTaintAnalyzer.ts",
+      "line": 1713,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "Medium",
+      "rationale": "Self-scan artifact: matches a remediationAfter template string inside Sentinel's Python taint analyzer."
+    },
+    {
+      "pilotId": "pilot-02-sentinel-backend",
+      "findingId": "SNT-0014",
+      "ruleId": "SC-MISSING-LOCKFILE",
+      "file": "package.json",
+      "line": 1,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Low",
+      "rationale": "Verified in workspace: repository root lacks a committed lockfile."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0001",
+      "ruleId": "PY-IDOR-BOLA",
+      "file": "conduit/articles/views.py",
+      "line": 91,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "Critical",
+      "rationale": "Domain-intent mismatch: POST /api/articles/<slug>/favorite intentionally permits any authenticated user to favorite any public article in the RealWorld Conduit specification; article ownership is not required."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0002",
+      "ruleId": "PY-IDOR-BOLA",
+      "file": "conduit/articles/views.py",
+      "line": 104,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "Critical",
+      "rationale": "Domain-intent mismatch: DELETE /api/articles/<slug>/favorite removes the authenticated caller's own favorite relation on a public article, not the article itself."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0003",
+      "ruleId": "PY-IDOR-BOLA",
+      "file": "conduit/articles/views.py",
+      "line": 150,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "Critical",
+      "rationale": "Domain-intent mismatch: POST /api/articles/<slug>/comments intentionally allows any authenticated user to post a comment on another author's public article."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0004",
+      "ruleId": "PY-IDOR-BOLA",
+      "file": "conduit/articles/views.py",
+      "line": 161,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Needs Review",
+      "severity": "Critical",
+      "rationale": "Warrants manual authorization review: while the parent article lookup by slug is public, DELETE /api/articles/<slug>/comments/<cid> deletes a comment resource and must verify comment ownership against current_user. Sentinel flagged the initial Article.query.filter_by(slug) lookup rather than the downstream Comment ownership filter."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0005",
+      "ruleId": "PY-IDOR-BOLA",
+      "file": "conduit/articles/views.py",
+      "line": 81,
+      "engineStatus": "Confirmed",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Domain-intent mismatch: GET /api/articles/<slug> serves public blog articles by design in the Conduit specification."
+    },
+    {
+      "pilotId": "pilot-03-realworld-flask-python",
+      "findingId": "SNT-0006",
+      "ruleId": "CFG-CTX-SECRET",
+      "file": "conduit/settings.py",
+      "line": 10,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Medium",
+      "rationale": "Genuine vulnerability: SECRET_KEY = os.environ.get('CONDUIT_SECRET', 'secret-key') silently falls back to a publicly committed hardcoded key if CONDUIT_SECRET is omitted in deployment."
+    },
+    {
+      "pilotId": "pilot-04-realworld-fastapi-python",
+      "findingId": "SNT-0001",
+      "ruleId": "SEC-DB-CONN",
+      "file": ".github/workflows/conduit.yml",
+      "line": 63,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "Needs Review",
+      "severity": "Critical",
+      "rationale": "Ephemeral CI test credential: embedded PostgreSQL credentials pointing to localhost inside a GitHub Actions workflow file. Safe in isolated CI runners but flagged as embedded DB credentials hygiene."
+    },
+    {
+      "pilotId": "pilot-04-realworld-fastapi-python",
+      "findingId": "SNT-0002",
+      "ruleId": "SEC-DB-CONN",
+      "file": ".github/workflows/tests.yml",
+      "line": 64,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "Needs Review",
+      "severity": "Critical",
+      "rationale": "Ephemeral CI test credential: embedded PostgreSQL credentials pointing to localhost inside a GitHub Actions test workflow."
+    },
+    {
+      "pilotId": "pilot-04-realworld-fastapi-python",
+      "findingId": "SNT-0003",
+      "ruleId": "SEC-DB-CONN",
+      "file": "docker-compose.yml",
+      "line": 10,
+      "engineStatus": "Strong Evidence",
+      "triageClassification": "Needs Review",
+      "severity": "Critical",
+      "rationale": "Local development default credential hardcoded in docker-compose.yml (db/postgres). Acceptable only for local dev; risky if reused in shared/staging environments without env substitution."
+    },
+    {
+      "pilotId": "pilot-04-realworld-fastapi-python",
+      "findingId": "SNT-0004",
+      "ruleId": "INFRA-DOCKER-ROOT",
+      "file": "Dockerfile",
+      "line": 22,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Medium",
+      "rationale": "Genuine container hardening issue: Dockerfile has no non-root USER directive, causing the FastAPI runtime to execute as UID 0 (root)."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0001",
+      "ruleId": "CFG-CTX-SECRET",
+      "file": "src/app/routes/auth/auth.ts",
+      "line": 16,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "High",
+      "rationale": "Genuine critical-impact misconfiguration: process.env.JWT_SECRET || 'superSecret' allows trivial JWT forgery whenever JWT_SECRET is unset in the deployment environment."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0002",
+      "ruleId": "CFG-CTX-SECRET",
+      "file": "src/app/routes/auth/auth.ts",
+      "line": 21,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "High",
+      "rationale": "Genuine misconfiguration: optional JWT middleware uses the same hardcoded fallback secret ('superSecret')."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0003",
+      "ruleId": "CFG-CTX-SECRET",
+      "file": "src/app/routes/auth/token.utils.ts",
+      "line": 4,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "High",
+      "rationale": "Genuine misconfiguration: jwt.sign(...) falls back to hardcoded 'superSecret' if JWT_SECRET is absent."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0004",
+      "ruleId": "BE-BOLA-IDOR",
+      "file": "src/app/routes/profile/profile.controller.ts",
+      "line": 19,
+      "engineStatus": "Needs Review",
+      "triageClassification": "False Positive",
+      "severity": "High",
+      "rationale": "Domain-intent mismatch: GET /profiles/:username is intentionally public in the Conduit API; req.auth?.user?.id is passed solely to calculate the following boolean. Sentinel appropriately graded this Needs Review (Medium confidence) rather than Confirmed."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0005",
+      "ruleId": "INFRA-DOCKER-ROOT",
+      "file": "Dockerfile",
+      "line": 25,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Medium",
+      "rationale": "Genuine container hardening issue: Dockerfile executes the Node.js application as root without a non-root USER instruction."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0006",
+      "ruleId": "OSV-OFFLINE-GHSA-rv95-896h-c2vc",
+      "file": "package-lock.json",
+      "line": 5992,
+      "engineStatus": "Confirmed",
+      "triageClassification": "Confirmed",
+      "severity": "Medium",
+      "rationale": "Genuine verified CVE detected 100% offline: package-lock.json pins express@4.18.2, which is vulnerable to GHSA-rv95-896h-c2vc / CVE-2024-29041 (Open Redirect, fixed in 4.19.2)."
+    },
+    {
+      "pilotId": "pilot-05-realworld-express-node",
+      "findingId": "SNT-0007",
+      "ruleId": "BE-SEC-HEADERS-MISSING",
+      "file": "src/main.ts",
+      "line": 7,
+      "engineStatus": "Needs Review",
+      "triageClassification": "Strong Evidence",
+      "severity": "Medium",
+      "rationale": "Accurate app-layer finding: src/main.ts mounts express() without helmet() or custom CSP/X-Frame-Options/X-Content-Type-Options middleware. Properly marked Needs Review in case a reverse proxy sets headers externally."
+    }
+  ],
+  "observedBlindSpotsAndFutureTuning": [
+    {
+      "id": "BLIND-01",
+      "area": "SAST rule/comment self-matching (Layer 1 & Layer 2)",
+      "observation": "CFG-TLS-DISABLED, SEC-DB-CONN, and BE-EXCESSIVE-USER-DATA matched string literals and single-line comments inside Sentinel's own security rule files.",
+      "futureRecommendation": "Filter single-line/block comments and non-executable string literals in CFG-TLS-DISABLED and BE-EXCESSIVE-USER-DATA (restrict BE-EXCESSIVE-USER-DATA to SQL execution call arguments rather than arbitrary strings)."
+    },
+    {
+      "id": "BLIND-02",
+      "area": "Public-resource vs private-resource intent in IDOR/BOLA rules",
+      "observation": "PY-IDOR-BOLA emitted Confirmed on intentionally public social endpoints (GET /articles/<slug>, POST /articles/<slug>/favorite, POST /articles/<slug>/comments) because static AST cannot distinguish public content models from private tenant objects.",
+      "futureRecommendation": "Downgrade PY-IDOR-BOLA on GET routes or social sub-resource actions (favorite/comments/profiles) from Confirmed to Needs Review unless explicit private-resource indicators exist."
+    },
+    {
+      "id": "BLIND-03",
+      "area": "Custom CSRF middleware recognition",
+      "observation": "BE-CSRF-MISSING missed Sentinel's custom createCsrfProtectionMiddleware factory mounted via app.use('/api', ...).",
+      "futureRecommendation": "Recognize mounted middleware identifiers containing 'csrf' or custom Origin/Fetch-Metadata guards in Layer 2's Express middleware graph."
+    },
+    {
+      "id": "BLIND-04",
+      "area": "Offline Python PyPI dependency CVE coverage",
+      "observation": "In pilot-03 (45 packages) and pilot-04 (99 packages), Python manifests were parsed accurately, but PyPI OSV advisory lookup is offline by default and the offline baseline is minimal.",
+      "futureRecommendation": "Optional user-triggered online OSV scan or periodically refreshed local signed advisory bundle in a future phase."
+    },
+    {
+      "id": "BLIND-05",
+      "area": "CI/dev credential severity grading",
+      "observation": "Hardcoded localhost Postgres URLs in .github/workflows/*.yml and docker-compose.yml were graded Critical (SEC-DB-CONN) identically to production credentials.",
+      "futureRecommendation": "Apply contextual environment downgrade (similar to Phase 11 config analyzer) for .github/workflows/* and localhost/docker-compose dev-only credentials."
+    }
+  ]
+}

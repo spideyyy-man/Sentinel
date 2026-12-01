@@ -1,0 +1,8 @@
+{
+  "generatedAt": "2026-11-30T18:28:00.000Z",
+  "gate": "local-network-security-windows",
+  "status": "BLOCKED_NON_WINDOWS_HOST",
+  "windowsSocketInspectionExecuted": false,
+  "reason": "Windows networking tools (Get-NetTCPConnection / netstat.exe on Windows host) are unavailable in this Linux x64 container. Loopback 127.0.0.1 default, Host-header DNS-rebinding guard, CORS/CSRF, and /api/local/shutdown HMAC guards are verified in automated tests, but live Windows socket inspection must execute on the target Windows host.",
+  "remediationToCompleteGate": "Run scripts\\windows-phase13-5-acceptance.ps1 on Windows to inspect Get-NetTCPConnection and run live HTTP probes against 127.0.0.1 and localhost."
+}

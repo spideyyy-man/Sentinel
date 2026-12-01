@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-11-29T17:27:50.010Z",
+  "verifiedIn": "Headless Chromium (Playwright CLI)",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "allViewportsZeroHorizontalOverflow": true,
+  "allScreensZeroV1FullTokens": true,
+  "primaryCtaAboveFoldOnAllViewports": true,
+  "viewports": {
+    "1440x900": {
+      "home": { "scrollWidth": 1440, "clientWidth": 1440, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 708, "viewportHeight": 900 },
+      "overview": { "scrollWidth": 1440, "clientWidth": 1440, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 1440, "clientWidth": 1440, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 1440, "clientWidth": 1440, "horizontalOverflowPx": 0, "hasV1Full": false }
+    },
+    "1364x636": {
+      "home": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 590, "viewportHeight": 636 },
+      "overview": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false }
+    },
+    "1364x678": {
+      "home": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 597, "viewportHeight": 678 },
+      "overview": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 1364, "clientWidth": 1364, "horizontalOverflowPx": 0, "hasV1Full": false }
+    },
+    "1280x720": {
+      "home": { "scrollWidth": 1280, "clientWidth": 1280, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 618, "viewportHeight": 720 },
+      "overview": { "scrollWidth": 1280, "clientWidth": 1280, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 1280, "clientWidth": 1280, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 1280, "clientWidth": 1280, "horizontalOverflowPx": 0, "hasV1Full": false }
+    },
+    "768x1024": {
+      "home": { "scrollWidth": 768, "clientWidth": 768, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 773, "viewportHeight": 1024 },
+      "overview": { "scrollWidth": 768, "clientWidth": 768, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 768, "clientWidth": 768, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 768, "clientWidth": 768, "horizontalOverflowPx": 0, "hasV1Full": false }
+    },
+    "390x844": {
+      "home": { "scrollWidth": 390, "clientWidth": 390, "horizontalOverflowPx": 0, "hasV1Full": false, "ctaVisibleAboveFold": true, "ctaBottom": 765, "viewportHeight": 844 },
+      "overview": { "scrollWidth": 390, "clientWidth": 390, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "classification": { "scrollWidth": 390, "clientWidth": 390, "horizontalOverflowPx": 0, "hasV1Full": false },
+      "findings": { "scrollWidth": 390, "clientWidth": 390, "horizontalOverflowPx": 0, "hasV1Full": false }
+    }
+  },
+  "checks": {
+    "collapsibleScanConfigWorks": true,
+    "overviewAudit": {
+      "mappingsBadge": "(147 perspective mappings across 6 lenses)",
+      "analyticsToggleClickable": true,
+      "truncatedPerspectiveChips": []
+    },
+    "expandedDockAt1364x636": {
+      "dockVisibleInViewport": true,
+      "bodyHeight": 340,
+      "dockTop": 204,
+      "dockBottom": 624,
+      "viewportHeight": 636,
+      "backgroundChipsDimmed": true
+    },
+    "dockTabsVerified": [
+      "Coverage & Engines",
+      "Application Intel",
+      "Code Quality",
+      "Severity & Categories"
+    ],
+    "paginationPresent": true,
+    "filterStatePreservedAcrossDetailNavigation": true,
+    "zeroFindingDisclosureVerifiedOnSecureExpress": true,
+    "screenshotsCaptured": [
+      "after-home-1364x636.png",
+      "after-mobile-home-390x844.png",
+      "after-overview-1364x636.png",
+      "after-overview-analytics-1364x636.png",
+      "after-classification-1440x900.png",
+      "after-findings-1440x900.png",
+      "after-secure-zero-findings-1440x900.png"
+    ]
+  }
+}

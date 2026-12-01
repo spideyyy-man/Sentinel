@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-11-30T18:30:00.000Z",
+  "gate": "regression",
+  "status": "PARTIAL_LINUX_ONLY_PENDING_WINDOWS_EXECUTION",
+  "executedOnPlatform": "linux/x64",
+  "windowsHostExecuted": false,
+  "linuxPreFlightResults": {
+    "typescriptLintPassed": true,
+    "productionBuildPassed": true,
+    "automatedTestsTotal": 120,
+    "automatedTestsPassed": 120,
+    "automatedTestsFailed": 0,
+    "gracefulLoopbackShutdownVerified": true,
+    "frozenDatasetsUnmodified": true
+  },
+  "remediationToCompleteGate": "Run scripts\\windows-phase13-5-acceptance.ps1 on your actual Windows machine to execute npm run lint, npm run build, and npm test natively on Windows."
+}
