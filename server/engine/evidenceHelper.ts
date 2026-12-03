@@ -2,6 +2,8 @@ import type { CodeEvidenceLocation, IngestedFile } from '../../shared/types';
 
 export function redactSecretsInText(input: string): string {
   return input
+    // Registry authentication values, including contextual evidence lines.
+    .replace(/(_authToken\s*=\s*)[^\r\n]+/gi, '$1[REDACTED]')
     // Stripe keys
     .replace(/\b(sk|rk)_(live|test)_[A-Za-z0-9]{12,}\b/g, (m) => `${m.slice(0, 10)}********${m.slice(-4)}`)
     // AWS access keys
@@ -29,8 +31,8 @@ export function buildCodeEvidence(
   const shouldRedact = options?.redact !== false;
 
   const formatLine = (raw: string) => {
-    const trimmedRight = raw.slice(0, 240);
-    return shouldRedact ? redactSecretsInText(trimmedRight) : trimmedRight;
+    const safe = shouldRedact ? redactSecretsInText(raw) : raw;
+    return safe.slice(0, 240);
   };
 
   const contextBefore: { line: number; text: string }[] = [];

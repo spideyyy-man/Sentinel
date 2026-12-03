@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createAdaptiveResolution, type VisualQuality } from './adaptiveResolution';
+import { motionDelta, motionEase } from './motionTiming';
+import { createPendingResource } from './renderResources';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { PerspectiveSummary, ThreatPerspectiveId } from '../../shared/types';
 import {
@@ -29,6 +32,7 @@ export interface CameraControlSignal {
 interface SentinelSceneCanvasProps {
   sceneMode: SceneMode;
   paused?: boolean;
+  visualQuality?: VisualQuality;
   focusedPerspective: ThreatPerspectiveId | null;
   focusedSubcategoryIndex?: number | null;
   hoveredPerspective: ThreatPerspectiveId | null;
@@ -95,6 +99,7 @@ function isDevWebGLDiagEnabled(): boolean {
 export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
   sceneMode,
   paused = false,
+  visualQuality = 'balanced',
   focusedPerspective,
   focusedSubcategoryIndex = null,
   hoveredPerspective,
@@ -106,6 +111,10 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
   onProjectAnchors,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
+  const qualityRef = useRef(visualQuality);
+  qualityRef.current = visualQuality;
+  const updateQualityRef = useRef<((value: VisualQuality) => void) | null>(null);
+  useEffect(() => { updateQualityRef.current?.(visualQuality); }, [visualQuality]);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [devDiag, setDevDiag] = useState<WebGLDiagSnapshot | null>(null);
 
@@ -153,6 +162,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
   const prevModeRef = useRef<SceneMode>(sceneMode);
   const prevFocusedRef = useRef<ThreatPerspectiveId | null>(focusedPerspective);
   const resumeLoopRef = useRef<(() => void) | null>(null);
+  const stopLoopRef = useRef<(() => void) | null>(null);
   const requestRenderRef = useRef<(() => void) | null>(null);
   const invalidateProjectionRef = useRef<(() => void) | null>(null);
 
@@ -243,7 +253,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
 
   // Resume render loop cleanly when un-pausing (e.g., leaving Screen 04 Finding Detail)
   useEffect(() => {
-    if (!paused) {
+    if (paused) {
+      stopLoopRef.current?.();
+    } else {
       resumeLoopRef.current?.();
     }
   }, [paused]);
@@ -257,7 +269,8 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reducedMotion = motionPreference.matches;
     const { isSoftwareGl, gpuRenderer } = detectWebGLInfo();
     const diagEnabled = isDevWebGLDiagEnabled();
     const frameTimesMs: number[] = [];
@@ -280,7 +293,8 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    const adaptiveResolution = createAdaptiveResolution(window.devicePixelRatio, isSoftwareGl, qualityRef.current);
+    renderer.setPixelRatio(adaptiveResolution.ratio);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -364,6 +378,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const handleContextLost = (e: Event) => {
       e.preventDefault();
       contextLostCount += 1;
+      stopLoopRef.current?.();
       setWebglUnavailable(true);
     };
     const handleContextRestored = () => {
@@ -517,10 +532,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       updateLayoutPositions(w, h);
-      if (!disposed && !propsRef.current.paused) {
-        renderer.render(scene, camera);
+      if (!disposed && !propsRef.current.paused && document.visibilityState !== 'hidden') {
+        requestRenderRef.current?.();
       }
-      requestRenderRef.current?.();
     };
 
     const resizeObserver = new ResizeObserver(() => handleResize());
@@ -531,6 +545,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     let disposed = false;
     let loopActive = false;
     let frameId = 0;
+    const pendingSync = createPendingResource<WebGLSync>(sync => {
+      (renderer.getContext() as WebGL2RenderingContext).deleteSync(sync);
+    });
     let lastTime = performance.now();
     let elapsed = 0;
     let lastProjectionCheckMs = 0;
@@ -540,17 +557,19 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (gl && typeof gl.fenceSync === 'function') {
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        pendingSync.replace(sync);
         gl.flush();
         const poll = () => {
-          if (disposed || !loopActive) {
-            if (sync) gl.deleteSync(sync);
+          if (disposed || !loopActive || propsRef.current.paused || document.visibilityState === 'hidden') {
+            stopLoop();
             return;
           }
-          const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+          const active = pendingSync.current;
+          const status = active ? gl.getSyncParameter(active, gl.SYNC_STATUS) : gl.SIGNALED;
           if (status === gl.UNSIGNALED) {
             frameId = window.setTimeout(poll, 6);
           } else {
-            if (sync) gl.deleteSync(sync);
+            pendingSync.clear();
             frameId = window.setTimeout(cb, 80);
           }
         };
@@ -562,7 +581,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
 
     function stepAndRender(now: number) {
       if (disposed) return;
-      const dt = Math.min(0.08, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = motionDelta(now, lastTime);
       lastTime = now;
       if (!reducedMotion) {
         elapsed += dt;
@@ -595,17 +614,17 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
           isNarrow ? 11.4 : 10.1,
         );
         _targetLookAt.set(isNarrow ? 0 : 0.28, isNarrow ? 0.6 : 0.05, 0);
-        heroHandle.update(elapsed, 0);
+        heroHandle.update(elapsed, 0, qualityRef.current);
       } else if (mode === 'scanning') {
         heroHandle.root.position.set(0, 0.15, 0);
         _targetCamPos.set(0, 0.45, 7.6);
         _targetLookAt.set(0, 0.1, 0);
-        heroHandle.update(elapsed, 0.85);
+        heroHandle.update(elapsed, 0.85, qualityRef.current);
       } else if (mode === 'transition') {
         heroHandle.root.position.set(0, 0.1, 0);
         _targetCamPos.set(0, 0.1, 1.35);
         _targetLookAt.set(0, 0.05, -3.6);
-        heroHandle.update(elapsed, 1.85);
+        heroHandle.update(elapsed, 1.85, qualityRef.current);
       } else if (mode === 'overview') {
         const isCompactDesktop = w < 1340;
         const camZ = isCompactDesktop ? 14.8 : 14.2;
@@ -713,14 +732,10 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         }
       }
 
-      if (mode === 'classification' && camera.position.distanceTo(_targetCamPos) > 0.6) {
-        camera.position.copy(_targetCamPos);
-        _currentLookAt.copy(_targetLookAt);
-      } else {
-        const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-6.2 * dt);
-        camera.position.lerp(_targetCamPos, dampFactor);
-        _currentLookAt.lerp(_targetLookAt, dampFactor);
-      }
+      // Smooth camera movement; reduced-motion users get the settled framing immediately.
+      const dampFactor = motionEase(mode === 'classification' ? 9 : 5.8, dt, reducedMotion);
+      camera.position.lerp(_targetCamPos, dampFactor);
+      _currentLookAt.lerp(_targetLookAt, dampFactor);
       camera.lookAt(_currentLookAt);
       camera.updateMatrixWorld();
 
@@ -783,6 +798,8 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       loopActive = false;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      frameId = 0;
+      pendingSync.clear();
     }
 
     function tick() {
@@ -791,7 +808,12 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         stopLoop();
         return;
       }
-      stepAndRender(performance.now());
+      const frameNow = performance.now();
+      if (!reducedMotion && !isSoftwareGl) {
+        const ratio = adaptiveResolution.observe(frameNow - lastTime);
+        if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+      }
+      stepAndRender(frameNow);
       if (reducedMotion) {
         loopActive = false;
         return;
@@ -807,11 +829,20 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       if (disposed || loopActive) return;
       if (propsRef.current.paused || document.visibilityState === 'hidden') return;
       loopActive = true;
+      adaptiveResolution.resetSamples();
       lastTime = performance.now();
       tick();
     }
 
     resumeLoopRef.current = startLoop;
+    stopLoopRef.current = stopLoop;
+    updateQualityRef.current = value => {
+      const ratio = adaptiveResolution.setQuality(value);
+      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+      renderer.domElement.dataset.visualQuality = value;
+      requestRenderRef.current?.();
+    };
+    renderer.domElement.dataset.visualQuality = qualityRef.current;
     requestRenderRef.current = () => {
       if (disposed || propsRef.current.paused || document.visibilityState === 'hidden') return;
       if (reducedMotion) {
@@ -833,6 +864,12 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
+    const handleMotionPreference = () => {
+      reducedMotion = motionPreference.matches;
+      stopLoop();
+      if (!propsRef.current.paused && document.visibilityState !== 'hidden') startLoop();
+    };
+    motionPreference.addEventListener('change', handleMotionPreference);
 
     // Kick off initial render & loop
     startLoop();
@@ -840,9 +877,14 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     return () => {
       disposed = true;
       stopLoop();
+      resumeLoopRef.current = null;
+      stopLoopRef.current = null;
+      updateQualityRef.current = null;
+      requestRenderRef.current = null;
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibility);
+      motionPreference.removeEventListener('change', handleMotionPreference);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
@@ -859,9 +901,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     };
   }, []);
 
-  if (webglUnavailable) {
-    return (
-      <div
+  return (
+    <>
+      {webglUnavailable && <div
         data-testid="sentinel-3d-fallback"
         aria-hidden="true"
         className="fixed inset-0 z-0 pointer-events-none bg-[#0B1015]"
@@ -869,19 +911,14 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
           backgroundImage:
             'radial-gradient(circle at 68% 45%, rgba(105, 221, 165, 0.09) 0%, rgba(17, 25, 32, 0.45) 38%, rgba(11, 16, 21, 1) 75%)',
         }}
-      />
-    );
-  }
-
-  return (
-    <>
+      />}
       <div
         ref={mountRef}
         data-testid="sentinel-3d-canvas"
         data-scene-mode={sceneMode}
         data-webgl-paused={paused ? 'true' : 'false'}
         className={`fixed inset-0 z-0 transition-opacity duration-200 ${
-          paused ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          paused || webglUnavailable ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}
       />
       {import.meta.env.DEV && devDiag && (

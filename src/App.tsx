@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Finding,
   LanguageSelectionMode,
@@ -13,28 +13,25 @@ import type {
   ScanSummaryItem,
   ThreatPerspectiveId,
 } from '../shared/types';
-import { ClassificationDetailScreen } from './components/ClassificationDetailScreen';
-import { FindingDetailScreen } from './components/FindingDetailScreen';
-import { FindingRegistryScreen } from './components/FindingRegistryScreen';
 import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntakeScreen';
-import { LocalStatusPrivacyModal } from './components/LocalStatusPrivacyModal';
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
-import { SecurityOverviewScreen } from './components/SecurityOverviewScreen';
 import { TopBar, type ActiveScreen } from './components/TopBar';
-import {
-  SentinelSceneCanvas,
-  type CameraControlSignal,
-  type ProjectedThreatAnchor,
-  type SceneMode,
-  type ShowcaseRect,
+import type {
+  CameraControlSignal,
+  ProjectedThreatAnchor,
+  SceneMode,
+  ShowcaseRect,
 } from './three/SentinelSceneCanvas';
 import { shouldSuspendWebGL } from './three/sceneLifecycle';
+import { parseVisualQuality, type VisualQuality } from './three/adaptiveResolution';
 import {
   DEFAULT_FINDING_FILTERS,
   type FindingFilterState,
 } from './utils/findingFilters';
 import { downloadHtmlReport, downloadJsonReport } from './utils/reportExport';
+import { FindingReviewPanel, ScanManagementPanel } from './components/ScanManagementPanel';
+import type { ReviewState, compareScanFindings } from '../shared/findingReview';
 import {
   buildClassificationUrl,
   buildFindingsUrl,
@@ -46,6 +43,13 @@ import {
   parseRoute,
   type SentinelRoute,
 } from './utils/router';
+
+const ClassificationDetailScreen = lazy(() => import('./components/ClassificationDetailScreen').then(m => ({ default: m.ClassificationDetailScreen })));
+const FindingDetailScreen = lazy(() => import('./components/FindingDetailScreen').then(m => ({ default: m.FindingDetailScreen })));
+const FindingRegistryScreen = lazy(() => import('./components/FindingRegistryScreen').then(m => ({ default: m.FindingRegistryScreen })));
+const SecurityOverviewScreen = lazy(() => import('./components/SecurityOverviewScreen').then(m => ({ default: m.SecurityOverviewScreen })));
+const LocalStatusPrivacyModal = lazy(() => import('./components/LocalStatusPrivacyModal').then(m => ({ default: m.LocalStatusPrivacyModal })));
+const SentinelSceneCanvas = lazy(() => import('./three/SentinelSceneCanvas').then(m => ({ default: m.SentinelSceneCanvas })));
 
 const DEFAULT_STAGES: ScanStageState[] = [
   { id: 'ingestion', label: 'Project ingestion', status: 'running', detail: 'Validating archive structure and file boundaries' },
@@ -79,6 +83,13 @@ interface RecoveryState {
 }
 
 export default function App() {
+  const [visualQuality, setVisualQuality] = useState<VisualQuality>(() => {
+    try { return parseVisualQuality(localStorage.getItem('sentinel-visual-quality')); }
+    catch { return 'balanced'; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('sentinel-visual-quality', visualQuality); } catch { /* optional preference */ }
+  }, [visualQuality]);
   const [route, setRoute] = useState<SentinelRoute>(() =>
     parseRoute(window.location.pathname, window.location.search),
   );
@@ -919,6 +930,28 @@ export default function App() {
     [navigateTo, route, scanResult?.scanId],
   );
 
+  const handleSaveReview = async (findingId: string, state: ReviewState) => {
+    if (!scanResult) throw new Error('Scan not loaded.');
+    const scanId = scanResult.scanId;
+    const headers = await buildMutatingHeaders();
+    const resp = await fetch(`/api/scan/${encodeURIComponent(scanId)}/findings/${encodeURIComponent(findingId)}/review`, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ state }),
+    });
+    syncSessionTokensFromResponse(resp);
+    const data = await resp.json() as { review?: Finding['review']; reviewHistory?: Finding['reviewHistory'] };
+    if (!resp.ok || !data.review) throw new Error('Review save failed.');
+    setScanResult(prev => prev?.scanId === scanId ? { ...prev, findings: prev.findings.map(f => f.id === findingId ? { ...f, review: data.review, reviewHistory: data.reviewHistory } : f) } : prev);
+  };
+
+  const handleCompareScan = async (baselineId: string): Promise<NonNullable<ReturnType<typeof compareScanFindings>>> => {
+    if (!scanResult) throw new Error('Scan not loaded.');
+    const resp = await fetch(`/api/scan/${encodeURIComponent(scanResult.scanId)}/compare/${encodeURIComponent(baselineId)}`, { headers: buildApiHeaders(), credentials: 'same-origin' });
+    syncSessionTokensFromResponse(resp);
+    const data = await resp.json() as { comparison?: NonNullable<ReturnType<typeof compareScanFindings>> };
+    if (!resp.ok || !data.comparison) throw new Error('Comparison unavailable.');
+    return data.comparison;
+  };
+
   const handleEnrichFinding = async (findingId: string) => {
     if (!scanResult) return;
     const headers = await buildMutatingHeaders();
@@ -1083,15 +1116,19 @@ export default function App() {
       data-webgl-paused={webglPaused ? 'true' : 'false'}
       className="relative min-h-screen w-full overflow-x-hidden bg-[#0B1117] text-[#F1F5F5]"
     >
+      {/* Decorative, non-blocking screen reveal. Keyed only by screen, never by progress updates. */}
+      <div key={activeScreen} aria-hidden="true" className="sentinel-screen-reveal" />
       {/* Keyboard Accessibility Skip Link */}
       <a href="#sentinel-main" className="sentinel-skip-link">
         Skip to main content
       </a>
 
       {/* Single Shared Three.js WebGL Architecture (suspended on Findings Registry, Finding Detail & recovery views) */}
+      <Suspense fallback={<div aria-hidden="true" className="sentinel-scene-placeholder fixed inset-0 pointer-events-none"/>}>
       <SentinelSceneCanvas
         sceneMode={sceneMode}
         paused={webglPaused}
+        visualQuality={visualQuality}
         focusedPerspective={selectedPerspective}
         focusedSubcategoryIndex={focusedSubcategoryIndex}
         hoveredPerspective={hoveredPerspective}
@@ -1102,6 +1139,7 @@ export default function App() {
         onSelectPerspective={handleSelectPerspective}
         onProjectAnchors={setProjectedAnchors}
       />
+      </Suspense>
 
       {/* Atmospheric veil */}
       {activeScreen === 'classification' && (
@@ -1133,9 +1171,16 @@ export default function App() {
         onExportJson={() => scanResult && downloadJsonReport(scanResult)}
         onExportHtml={() => scanResult && downloadHtmlReport(scanResult)}
         onOpenLocalStatus={() => setLocalStatusOpen(true)}
+        visualQuality={visualQuality}
+        onVisualQualityChange={setVisualQuality}
       />
 
+      {activeScreen === 'findings' && isScanHydrated && scanResult && (
+        <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} />
+      )}
+
       {/* Active Sentinel Screen */}
+      <Suspense fallback={<main id="sentinel-main" className="relative z-10 p-8 text-[#B3C0C6]" role="status">Loading workspace...</main>}>
       {activeScreen === 'home' && (
         <HomeIntakeScreen
           isSubmitting={isSubmitting}
@@ -1238,6 +1283,7 @@ export default function App() {
             )
           }
           onEnrichFinding={handleEnrichFinding}
+          reviewPanel={<FindingReviewPanel key={scanResult.scanId + ':' + selectedFinding.id} finding={selectedFinding} onSave={state => handleSaveReview(selectedFinding.id, state)} />}
           onFetchRemediationPlan={handleFetchRemediationPlan}
           onVerifyRemediation={handleVerifyRemediation}
         />
@@ -1281,6 +1327,8 @@ export default function App() {
         />
       )}
 
+      </Suspense>
+      {localStatusOpen && <Suspense fallback={<div role="status" className="fixed inset-x-4 top-20 z-50 rounded-lg bg-[#192630] p-4">Loading local status...</div>}>
       <LocalStatusPrivacyModal
         open={localStatusOpen}
         onClose={() => setLocalStatusOpen(false)}
@@ -1290,6 +1338,7 @@ export default function App() {
           void refreshRecentScans(true);
         }}
       />
+      </Suspense>}
     </div>
   );
 }

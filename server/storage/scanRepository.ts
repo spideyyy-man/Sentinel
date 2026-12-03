@@ -21,6 +21,7 @@ import type {
   VerificationStatus,
 } from '../../shared/types';
 import { SENTINEL_SCHEMA_VERSION } from './sqliteBackupManager';
+import { appendFindingReview } from '../../shared/findingReview';
 
 export interface CreateScanRecordInput {
   scanId: string;
@@ -89,6 +90,7 @@ export interface ScanRepository {
     findingId: string,
     aiEnriched: NonNullable<Finding['aiEnriched']>,
   ): Promise<boolean>;
+  updateFindingReview?(scanId: string, findingId: string, review: NonNullable<Finding['review']>): Promise<boolean>;
   getScan(scanId: string): Promise<PersistedScanRecord | null>;
   listScansByOwner(ownerWorkspaceId: string, limit?: number): Promise<ScanSummaryItem[]>;
   getScanFindings(scanId: string, filters?: FindingQueryFilters): Promise<Finding[]>;
@@ -585,15 +587,14 @@ export class SqliteScanRepository implements ScanRepository {
     reason = 'Analysis was interrupted by a server restart before completion. Please start a new scan.',
   ): Promise<number> {
     const now = new Date().toISOString();
-    const rows = this.db
-      .prepare(
-        `SELECT scan_id, status, stages_json FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')`,
-      )
-      .all() as { scan_id: string; status: ScanStatus; stages_json: string }[];
-
-    if (rows.length === 0) return 0;
-
+    // Acquire the transaction before selecting unfinished records.
     return this.runInTransaction(() => {
+      const rows = this.db
+        .prepare(
+          `SELECT scan_id, status, stages_json FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')`,
+        )
+        .all() as { scan_id: string; status: ScanStatus; stages_json: string }[];
+      if (rows.length === 0) return 0;
       const updateStmt = this.db.prepare(
         `UPDATE scans SET status = 'interrupted', error_message = ?, stages_json = ?, updated_at = ? WHERE scan_id = ?`,
       );
@@ -631,6 +632,18 @@ export class SqliteScanRepository implements ScanRepository {
       .prepare('UPDATE scans SET updated_at = ? WHERE scan_id = ?')
       .run(new Date().toISOString(), scanId);
     return true;
+  }
+
+  async updateFindingReview(scanId: string, findingId: string, review: NonNullable<Finding['review']>): Promise<boolean> {
+    return this.runInTransaction(() => {
+      const row = this.db.prepare('SELECT finding_json FROM scan_findings WHERE scan_id = ? AND finding_id = ?').get(scanId, findingId) as { finding_json?: string } | undefined;
+      const finding = safeJsonParse<Finding>(row?.finding_json);
+      if (!finding) return false;
+      const updated = appendFindingReview(finding, review);
+      this.db.prepare('UPDATE scan_findings SET finding_json = ? WHERE scan_id = ? AND finding_id = ?').run(JSON.stringify(updated), scanId, findingId);
+      this.db.prepare('UPDATE scans SET updated_at = ? WHERE scan_id = ?').run(new Date().toISOString(), scanId);
+      return true;
+    });
   }
 
   async saveRemediationVerification(

@@ -168,6 +168,8 @@ export function runLayer1ConfigAndSecrets(
     const basename = lowerPath.split('/').pop() || lowerPath;
     const isExampleEnv = basename.endsWith('.example') || basename.endsWith('.sample') || basename.endsWith('.template');
     const isFrontend = isClientSideFile(file.path);
+    const normalizedPath = lowerPath.replace(/\\/g, '/');
+    const isTestContext = /(?:^|\/)(?:tests?|__tests__|fixtures?)(?:\/|$)/.test(normalizedPath) || /(?:^|\/)(?:test_[^/]+\.py|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?)$/.test(normalizedPath);
 
     // Respect scan mode boundaries
     if (mode === 'frontend' && !isFrontend && basename !== 'package.json' && !basename.startsWith('.env')) {
@@ -249,7 +251,8 @@ export function runLayer1ConfigAndSecrets(
               confidence: pattern.confidence,
               verificationStatus: 'Strong Evidence',
               verificationRationale:
-                'Deterministic secret pattern match found in source/config text. Sentinel does not call external APIs to verify whether the credential is currently active.',
+                'Deterministic secret pattern match found in source/config text. Sentinel does not call external APIs to verify whether the credential is currently active.' + (isTestContext ? ' The file is in a test or fixture context; the literal may be synthetic, but this is not proof that it is safe.' : ''),
+              ...(isTestContext ? { analysisLimitations: ['Test/fixture context detected. Review provenance before treating this as an actual exposure; severity and detection confidence are retained.'] } : {}),
               engine: 'Layer 1 — Config & Secret Analyzer (Gitleaks fallback)',
               file: file.path,
               line: lineNum,
@@ -264,8 +267,9 @@ export function runLayer1ConfigAndSecrets(
                 'Embedding high-privilege API keys, database passwords, or JWT signing secrets directly in source files couples secret lifecycle to code distribution and allows trivial extraction from bundles or git history.',
               attackScenario: pattern.attackScenario,
               potentialImpact: pattern.potentialImpact,
-              recommendedRemediation:
-                'Immediately revoke and rotate the exposed credential. Move secret usage exclusively to server-side `process.env` variables injected at runtime.',
+              recommendedRemediation: isTestContext
+                ? 'Verify the literal is a deliberately generated, nonfunctional test value. If it is real or its provenance is uncertain, revoke and rotate it and use runtime secret injection. Never use operational credentials in tests.'
+                : 'Immediately revoke and rotate the exposed credential. Move secret usage exclusively to server-side `process.env` variables injected at runtime.',
               remediationExample: {
                 beforeLabel: 'Server-side secret lookup',
                 afterCode: `const secret = process.env.${pattern.envVarExample};\nif (!secret) throw new Error("Missing ${pattern.envVarExample}");`,
@@ -358,8 +362,15 @@ export function runLayer1ConfigAndSecrets(
     }
 
     // 3. .npmrc token check
-    if (basename === '.npmrc' && /_authToken\s*=/.test(file.content)) {
-      const tokenLine = lines.findIndex((l) => /_authToken\s*=/.test(l)) + 1;
+    if (basename === '.npmrc') {
+      for (let idx = 0; idx < lines.length; idx++) {
+        const line = lines[idx].trim();
+        if (!line || /^[#;]/.test(line)) continue;
+        const match = /(?:^|:)_authToken\s*=\s*(.*)$/i.exec(line);
+        if (!match) continue;
+        const value = match[1].trim().replace(/^(["'])(.*)\1$/, '$2');
+        if (!value || /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(value)) continue;
+        const tokenLine = idx + 1;
       detections.push({
         ruleId: 'SC-NPMRC-TOKEN',
         vulnFamily: 'npmrc-exposed-token',
@@ -371,7 +382,7 @@ export function runLayer1ConfigAndSecrets(
         severity: 'Critical',
         confidence: 'High',
         verificationStatus: 'Strong Evidence',
-        verificationRationale: 'Direct `_authToken=` directive found inside `.npmrc`.',
+        verificationRationale: 'A nonempty registry authentication value is stored in an active `_authToken` directive; it is not solely an environment variable reference. Its validity has not been verified.',
         engine: 'Layer 1 — Config & Secret Analyzer',
         file: file.path,
         line: Math.max(1, tokenLine),
@@ -391,7 +402,8 @@ export function runLayer1ConfigAndSecrets(
         verificationMethod: 'Confirm token revocation in npm registry settings.',
         references: [{ standard: 'CWE', id: 'CWE-798', label: 'Use of Hard-coded Credentials' }],
         affectedComponents: ['Package Registry Config'],
-      });
+        });
+      }
     }
 
     // 4. Dockerfile checks (Backend / Full Stack)

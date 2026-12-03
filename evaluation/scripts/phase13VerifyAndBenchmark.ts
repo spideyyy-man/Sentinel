@@ -200,7 +200,7 @@ async function runStartupVerification() {
       },
       nativeWindowsPowerShellVerified: false,
       nativeWindowsNote:
-        'start-sentinel.ps1 was authored and syntax-checked against Windows PowerShell conventions, but could not be executed natively because this verification environment runs Linux x64. All cross-platform launcher logic in scripts/sentinel-ctl.mjs was verified live against the compiled dist/server.mjs bundle.',
+        'This verifier exercises scripts/sentinel-ctl.mjs directly on the current host. Native Windows PowerShell start-sentinel.ps1 is separately executed and recorded by the Phase 13.5 Windows acceptance runner (windows-startup-verification.json).',
       allExecutedChecksPassed: Object.values(checks).every((c) => (c as { passed: boolean }).passed),
       checks,
     };

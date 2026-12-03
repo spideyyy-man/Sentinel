@@ -77,8 +77,18 @@ if ($Stop) {
     if ($Foreground) { $cliArgs += "--foreground" }
 }
 
-& node @cliArgs
-$exitCode = $LASTEXITCODE
+# Native tools may write expected diagnostics to stderr on non-zero exits (for example, port
+# conflict returns exit code 2). Windows PowerShell 5.1 promotes native stderr to NativeCommandError
+# when ErrorActionPreference=Stop, so capture the process result under Continue and propagate the
+# exact exit code explicitly instead of aborting before callers can inspect it.
+$previousErrorActionPreference = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    & node @cliArgs
+    $exitCode = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previousErrorActionPreference
+}
 
 if ($exitCode -ne 0) {
     exit $exitCode

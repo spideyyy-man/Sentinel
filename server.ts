@@ -7,6 +7,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { ALL_PERSPECTIVES, SEVERITY_ORDER } from './shared/taxonomy';
+import { parseReviewState, REVIEW_REASON, compareScanFindings } from './shared/findingReview';
 import {
   buildHtmlReport,
   buildJsonReportPayload,
@@ -1234,6 +1235,38 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return;
     }
     res.json({ scanId: session.scanId, finding });
+  });
+
+  // Advisory review state; authorization and CSRF are enforced by the existing API middleware.
+  app.post('/api/scan/:scanId/findings/:findingId/review', async (req, res) => {
+    const { scanId, findingId } = req.params;
+    if (!FINDING_ID_REGEX.test(findingId)) { res.status(400).json({ error: 'Invalid finding identifier.' }); return; }
+    const session = await authorizeScan(req, res, scanId);
+    if (!session) return;
+    if (!session.result || !['completed', 'partial'].includes(session.status)) { res.status(409).json({ error: 'Review requires a finished scan.' }); return; }
+    const state = parseReviewState(req.body?.state);
+    if (!state) { res.status(400).json({ error: 'Invalid review state.' }); return; }
+    if (!repository.updateFindingReview) { res.status(501).json({ error: 'Finding review is not available for this storage backend.' }); return; }
+    const review = { state, reason: REVIEW_REASON[state], reviewedAt: new Date().toISOString() };
+    try {
+      if (!await repository.updateFindingReview(session.scanId, findingId, review)) { res.status(404).json({ error: 'Finding not found.' }); return; }
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Review history capacity reached.') { res.status(409).json({ error: 'Review history capacity reached.' }); return; }
+      throw err;
+    }
+    const saved = await repository.getFinding(session.scanId, findingId);
+    res.json({ review: saved?.review, reviewHistory: saved?.reviewHistory });
+  });
+
+  // Compare only explicitly selected, authorized scan records.
+  app.get('/api/scan/:scanId/compare/:baselineId', async (req, res) => {
+    const current = await authorizeScan(req, res, req.params.scanId);
+    if (!current) return;
+    const baseline = await authorizeScan(req, res, req.params.baselineId);
+    if (!baseline) return;
+    const comparison = current.result && baseline.result ? compareScanFindings(current.result, baseline.result) : null;
+    if (!comparison) { res.status(409).json({ error: 'Select a comparable finished scan of the same project, source type, and analysis mode.' }); return; }
+    res.json({ comparison });
   });
 
   // 7c. Retrieve Scan Coverage Summary

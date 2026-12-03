@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { appendFindingReview } from '../../shared/findingReview';
 import { Pool, type PoolConfig } from 'pg';
 import type {
   CodeQualitySignal,
@@ -241,17 +242,19 @@ export class PostgresScanRepository implements ScanRepository {
 
   async createScan(input: CreateScanRecordInput): Promise<PersistedScanRecord> {
     const now = new Date().toISOString();
+    const initialStatus: ScanStatus = input.initialStatus ?? 'running';
     await this.pool.query(
       `INSERT INTO scans (
         scan_id, owner_workspace_id, project_name, source_type, mode, status,
         created_at, updated_at, stages_json
-      ) VALUES ($1, $2, $3, $4, $5, 'running', $6, $7, $8)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         input.scanId,
         input.ownerWorkspaceId,
         input.projectName,
         input.sourceType,
         input.mode,
+        initialStatus,
         now,
         now,
         JSON.stringify(input.stages),
@@ -264,7 +267,7 @@ export class PostgresScanRepository implements ScanRepository {
       projectName: input.projectName,
       sourceType: input.sourceType,
       mode: input.mode,
-      status: 'running',
+      status: initialStatus,
       createdAt: now,
       updatedAt: now,
       stages: input.stages,
@@ -429,7 +432,7 @@ export class PostgresScanRepository implements ScanRepository {
   ): Promise<number> {
     return this.runInTransaction(async (client) => {
       const res = await client.query<{ scan_id: string; stages_json: string }>(
-        `SELECT scan_id, stages_json FROM scans WHERE status = 'running'`,
+        `SELECT scan_id, stages_json FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling') ORDER BY scan_id FOR UPDATE`,
       );
       if (res.rows.length === 0) return 0;
 
@@ -456,8 +459,10 @@ export class PostgresScanRepository implements ScanRepository {
     aiEnriched: NonNullable<Finding['aiEnriched']>,
   ): Promise<boolean> {
     return this.runInTransaction(async (client) => {
+      const scan = await client.query('SELECT scan_id FROM scans WHERE scan_id = $1 FOR UPDATE', [scanId]);
+      if (!scan.rows.length) return false;
       const res = await client.query<{ finding_json: string }>(
-        'SELECT finding_json FROM scan_findings WHERE scan_id = $1 AND finding_id = $2',
+        'SELECT finding_json FROM scan_findings WHERE scan_id = $1 AND finding_id = $2 FOR UPDATE',
         [scanId, findingId],
       );
       const raw = res.rows[0]?.finding_json;
@@ -474,6 +479,25 @@ export class PostgresScanRepository implements ScanRepository {
         new Date().toISOString(),
         scanId,
       ]);
+      return true;
+    });
+  }
+
+  async updateFindingReview(scanId: string, findingId: string, review: NonNullable<Finding['review']>): Promise<boolean> {
+    return this.runInTransaction(async (client) => {
+      // Lock the scan before its finding, matching the scan-result save lock order.
+      const scan = await client.query('SELECT scan_id FROM scans WHERE scan_id = $1 FOR UPDATE', [scanId]);
+      if (!scan.rows.length) return false;
+      const res = await client.query<{ finding_json: string }>(
+        'SELECT finding_json FROM scan_findings WHERE scan_id = $1 AND finding_id = $2 FOR UPDATE',
+        [scanId, findingId],
+      );
+      const finding = safeJsonParse<Finding>(res.rows[0]?.finding_json);
+      if (!finding) return false;
+      const updated = appendFindingReview(finding, review);
+      await client.query('UPDATE scan_findings SET finding_json = $1 WHERE scan_id = $2 AND finding_id = $3',
+        [JSON.stringify(updated), scanId, findingId]);
+      await client.query('UPDATE scans SET updated_at = $1 WHERE scan_id = $2', [new Date().toISOString(), scanId]);
       return true;
     });
   }
@@ -657,13 +681,13 @@ export class PostgresScanRepository implements ScanRepository {
   async countActiveScans(ownerWorkspaceId?: string): Promise<number> {
     if (ownerWorkspaceId) {
       const res = await this.pool.query<{ cnt: string | number }>(
-        `SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running' AND owner_workspace_id = $1`,
+        `SELECT COUNT(*) AS cnt FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling') AND owner_workspace_id = $1`,
         [ownerWorkspaceId],
       );
       return Number(res.rows[0]?.cnt ?? 0);
     }
     const res = await this.pool.query<{ cnt: string | number }>(
-      `SELECT COUNT(*) AS cnt FROM scans WHERE status = 'running'`,
+      `SELECT COUNT(*) AS cnt FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')`,
     );
     return Number(res.rows[0]?.cnt ?? 0);
   }
@@ -677,13 +701,13 @@ export class PostgresScanRepository implements ScanRepository {
     const cutoffIso = new Date(Date.now() - Math.max(0, retentionMs)).toISOString();
     return this.runInTransaction(async (client) => {
       const expiredRes = await client.query(
-        `DELETE FROM scans WHERE status != 'running' AND updated_at < $1`,
+        `DELETE FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling') AND updated_at < $1`,
         [cutoffIso],
       );
       let deleted = expiredRes.rowCount ?? 0;
 
       const countRes = await client.query<{ cnt: string | number }>(
-        `SELECT COUNT(*) AS cnt FROM scans WHERE status != 'running'`,
+        `SELECT COUNT(*) AS cnt FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling')`,
       );
       const nonRunningCount = Number(countRes.rows[0]?.cnt ?? 0);
 
@@ -691,7 +715,7 @@ export class PostgresScanRepository implements ScanRepository {
         const overflow = nonRunningCount - maxStoredScans;
         const overflowRes = await client.query(
           `DELETE FROM scans WHERE scan_id IN (
-            SELECT scan_id FROM scans WHERE status != 'running' ORDER BY updated_at ASC LIMIT $1
+            SELECT scan_id FROM scans WHERE status NOT IN ('queued', 'initializing', 'running', 'cancelling') ORDER BY updated_at ASC LIMIT $1
           )`,
           [overflow],
         );

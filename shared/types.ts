@@ -149,6 +149,9 @@ export interface AdvisoryMetadata {
 export interface Finding {
   id: string;
   fingerprint: string;
+  /** Advisory human review, separate from scanner evidence and severity. */
+  review?: import('./findingReview').FindingReview;
+  reviewHistory?: import('./findingReview').FindingReview[];
   title: string;
   description: string;
   vulnerabilityCategory: string;
@@ -452,6 +455,8 @@ export interface DependencyInventoryReport {
 }
 
 export interface ProjectIntelligence {
+  /** Local identity of admitted text only; absent on legacy records. */
+  assessedSnapshot?: import('./snapshotIdentity').AssessedSnapshotIdentity;
   projectName: string;
   sourceType: ScanSourceType;
   sourceLabel: string;

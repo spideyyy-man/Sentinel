@@ -160,18 +160,32 @@ test('Phase 9.5: sample registry rejects unknown IDs, path traversal, and symlin
     fs.writeFileSync(path.join(sampleSubdir, 'README.md'), '# Test\n');
     const outsideSecret = path.join(tmpRoot, 'outside-secret.txt');
     fs.writeFileSync(outsideSecret, 'TOP_SECRET_VALUE');
-    fs.symlinkSync(outsideSecret, path.join(sampleSubdir, 'leak.js'));
+    let linkedRelativePath = 'leak.js';
+    try {
+      // POSIX symlinks and Windows developer/admin-enabled file symlinks.
+      fs.symlinkSync(outsideSecret, path.join(sampleSubdir, 'leak.js'));
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      // On unprivileged Windows hosts, file symlink creation may be denied. A directory
+      // junction exercises the same lstat/realpath escape boundary without requiring elevation.
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(code || '')) throw err;
+      const outsideDir = path.join(tmpRoot, 'outside-dir');
+      fs.mkdirSync(outsideDir, { recursive: true });
+      fs.writeFileSync(path.join(outsideDir, 'outside-secret.js'), 'TOP_SECRET_VALUE');
+      fs.symlinkSync(outsideDir, path.join(sampleSubdir, 'linked'), 'junction');
+      linkedRelativePath = 'linked/outside-secret.js';
+    }
 
     assert.throws(
       () => loadSampleProjectForScan('js-vulnerable-express-api', tmpRoot),
       (err: unknown) => err instanceof SampleProjectError && /symbolic link/i.test(err.message),
-      'Symlink inside sample directory must be rejected',
+      'Symlink or junction inside sample directory must be rejected',
     );
 
     assert.throws(
-      () => resolveSafeSampleFilePath('js-vulnerable-express-api', 'leak.js', tmpRoot),
+      () => resolveSafeSampleFilePath('js-vulnerable-express-api', linkedRelativePath, tmpRoot),
       (err: unknown) => err instanceof SampleProjectError && /symbolic link/i.test(err.message),
-      'Direct symlink file resolution must be rejected',
+      'Direct symlink/junction path resolution must be rejected',
     );
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

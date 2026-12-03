@@ -169,6 +169,18 @@ export async function ensureWorkspaceSession(
   res: Response,
   repo: ScanRepository,
 ): Promise<string> {
+  // A preceding rate-limit middleware may have bootstrapped this request's
+  // workspace. Reuse that identity instead of issuing a second session.
+  const attached = req as WorkspaceRequest;
+  if (attached.workspaceId && attached.workspaceToken) {
+    res.setHeader(CSRF_RESPONSE_HEADER_NAME, deriveCsrfToken(attached.workspaceId));
+    res.setHeader(WORKSPACE_RESPONSE_HEADER_NAME, attached.workspaceToken);
+    if (extractCookieWorkspaceToken(req)) {
+      res.setHeader(COOKIE_AUTH_RESPONSE_HEADER_NAME, '1');
+    }
+    return attached.workspaceId;
+  }
+
   const cookieToken = extractCookieWorkspaceToken(req);
   const existingRawToken = cookieToken || extractHeaderWorkspaceToken(req);
   if (existingRawToken) {
@@ -438,38 +450,57 @@ export function createSlidingWindowRateLimiter(options: {
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     let resolvedKey = (req as WorkspaceRequest).workspaceId;
+    let bootstrappedWorkspace = false;
     if (!resolvedKey && options.repository) {
       try {
         resolvedKey = (await resolveWorkspaceId(req, options.repository)) || undefined;
+        if (!resolvedKey) {
+          // Establish the workspace before choosing the limiter bucket. Otherwise
+          // request one is keyed by IP and requests two onward by workspace ID.
+          resolvedKey = await ensureWorkspaceSession(req, res, options.repository);
+          bootstrappedWorkspace = true;
+        }
       } catch {
         // Fall back to IP key if storage is temporarily unavailable
       }
     }
 
-    const identityKey = resolvedKey || req.ip || req.socket.remoteAddress || 'unknown';
-    const fullBucketKey = `${prefix}:${identityKey}`;
+    const clientAddress = req.ip || req.socket.remoteAddress || 'unknown';
+    const identityKeys = new Set<string>();
+    if (resolvedKey) {
+      identityKeys.add(prefix + ':' + resolvedKey);
+    } else {
+      identityKeys.add(prefix + ':' + clientAddress);
+    }
+    if (bootstrappedWorkspace) {
+      // A client that discards the newly issued session cookie must not evade
+      // throttling by creating a fresh anonymous workspace on every request.
+      identityKeys.add(prefix + ':bootstrap:' + clientAddress);
+    }
 
     if (options.repository?.consumeRateLimitBucket) {
       try {
-        const result = await options.repository.consumeRateLimitBucket(
-          fullBucketKey,
-          options.windowMs,
-          options.maxRequests,
-        );
-        if (!result.allowed) {
-          sentinelMetrics.recordRateLimitHit();
-          logger.warn('rate_limit_exceeded', {
-            bucketPrefix: prefix,
-            retryAfterSec: result.retryAfterSec,
-            sharedStore: true,
-          });
-          res.setHeader('Retry-After', String(result.retryAfterSec));
-          res.status(429).json({
-            error: options.errorMessage
-              ? options.errorMessage(result.retryAfterSec)
-              : `Too many requests. Please wait ${result.retryAfterSec} seconds before retrying.`,
-          });
-          return;
+        for (const fullBucketKey of identityKeys) {
+          const result = await options.repository.consumeRateLimitBucket(
+            fullBucketKey,
+            options.windowMs,
+            options.maxRequests,
+          );
+          if (!result.allowed) {
+            sentinelMetrics.recordRateLimitHit();
+            logger.warn('rate_limit_exceeded', {
+              bucketPrefix: prefix,
+              retryAfterSec: result.retryAfterSec,
+              sharedStore: true,
+            });
+            res.setHeader('Retry-After', String(result.retryAfterSec));
+            res.status(429).json({
+              error: options.errorMessage
+                ? options.errorMessage(result.retryAfterSec)
+                : 'Too many requests. Please wait ' + result.retryAfterSec + ' seconds before retrying.',
+            });
+            return;
+          }
         }
         next();
         return;
@@ -480,28 +511,34 @@ export function createSlidingWindowRateLimiter(options: {
 
     const now = Date.now();
     const windowStart = now - options.windowMs;
-    const existing = buckets.get(fullBucketKey) || [];
-    const recent = existing.filter((ts) => ts > windowStart);
+    const bucketUpdates: Array<{ key: string; recent: number[] }> = [];
+    for (const fullBucketKey of identityKeys) {
+      const existing = buckets.get(fullBucketKey) || [];
+      const recent = existing.filter((ts) => ts > windowStart);
 
-    if (recent.length >= options.maxRequests) {
-      const retryAfterSec = Math.max(1, Math.ceil((recent[0] + options.windowMs - now) / 1000));
-      sentinelMetrics.recordRateLimitHit();
-      logger.warn('rate_limit_exceeded', {
-        bucketPrefix: prefix,
-        retryAfterSec,
-        sharedStore: false,
-      });
-      res.setHeader('Retry-After', String(retryAfterSec));
-      res.status(429).json({
-        error: options.errorMessage
-          ? options.errorMessage(retryAfterSec)
-          : `Too many scan requests. Please wait ${retryAfterSec} seconds before starting another analysis.`,
-      });
-      return;
+      if (recent.length >= options.maxRequests) {
+        const retryAfterSec = Math.max(1, Math.ceil((recent[0] + options.windowMs - now) / 1000));
+        sentinelMetrics.recordRateLimitHit();
+        logger.warn('rate_limit_exceeded', {
+          bucketPrefix: prefix,
+          retryAfterSec,
+          sharedStore: false,
+        });
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+          error: options.errorMessage
+            ? options.errorMessage(retryAfterSec)
+            : `Too many scan requests. Please wait ${retryAfterSec} seconds before starting another analysis.`,
+        });
+        return;
+      }
+      bucketUpdates.push({ key: fullBucketKey, recent });
     }
 
-    recent.push(now);
-    buckets.set(fullBucketKey, recent);
+    for (const update of bucketUpdates) {
+      update.recent.push(now);
+      buckets.set(update.key, update.recent);
+    }
 
     // Prevent unbounded memory growth across many unique clients
     if (buckets.size > 2000) {

@@ -1,4 +1,6 @@
 import React from 'react';
+import { parseVisualQuality, type VisualQuality } from '../three/adaptiveResolution';
+import { evaluateReleaseGate } from '../utils/releaseGate';
 import { ArrowLeft, Download, HardDrive, ListFilter, RotateCcw, Shield } from 'lucide-react';
 import { THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type { Finding, ScanResult, ThreatPerspectiveId } from '../../shared/types';
@@ -25,6 +27,8 @@ interface TopBarProps {
   onExportJson: () => void;
   onExportHtml: () => void;
   onOpenLocalStatus?: () => void;
+  visualQuality?: VisualQuality;
+  onVisualQualityChange?: (value: VisualQuality) => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -39,6 +43,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onExportJson,
   onExportHtml,
   onOpenLocalStatus,
+  visualQuality = 'balanced',
+  onVisualQualityChange,
 }) => {
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -54,8 +60,10 @@ export const TopBar: React.FC<TopBarProps> = ({
       screen === 'classification' ||
       screen === 'finding');
 
+  const gate = scan ? evaluateReleaseGate(scan) : null;
+
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-[#30404B] bg-[#0B1117]/95 backdrop-blur-sm">
+    <header className="sentinel-command-bar sticky top-0 z-30 w-full border-b border-[#30404B] bg-[#0B1117]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Brand Wordmark */}
         <button
@@ -262,6 +270,24 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </div>
+      {onVisualQualityChange && ['home','overview','classification'].includes(screen) && (
+        <div className="sentinel-display-controls mx-auto flex max-w-[1440px] items-center justify-end gap-2 px-4 py-1.5 sm:px-6">
+          <label htmlFor="sentinel-visual-quality">3D detail</label>
+          <select id="sentinel-visual-quality" value={visualQuality} onChange={e => onVisualQualityChange(parseVisualQuality(e.target.value))} aria-describedby="sentinel-quality-note">
+            <option value="economy">Economy</option>
+            <option value="balanced">Balanced</option>
+            <option value="cinematic">Cinematic</option>
+          </select>
+          <span id="sentinel-quality-note" className="sr-only">Changes render resolution only. Software rendering and reduced motion retain their limits.</span>
+        </div>
+      )}
+      {inScanWorkspace && gate && (screen === 'overview' || screen === 'findings') && (
+        <div role="status" className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#30404B] px-4 py-1.5 text-xs text-[#B3C0C6]">
+          <span className="font-semibold text-[#F1F5F5]">Release review: {gate.status === 'blocked' ? 'Blocked' : gate.status === 'review-required' ? 'Review required' : 'No gate blockers detected'}</span>
+          <span>{gate.blockers} high/critical evidence-backed findings · {gate.unresolved} require review{gate.incomplete ? ' · incomplete coverage' : ''}</span>
+          <span className="text-[#82939C]">Static checks only; not a security guarantee.</span>
+        </div>
+      )}
     </header>
   );
 };

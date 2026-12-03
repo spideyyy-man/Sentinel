@@ -437,6 +437,10 @@ test('Phase 11.7: Remediation HTTP endpoints enforce ownership, CSRF, explicit a
   } finally {
     server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    // Close the ScanSessionManager's SQLite repository before removing its temporary database.
+    // Windows keeps SQLite file handles locked until the native connection is explicitly closed.
+    const shutdown = app.locals.shutdown as (() => Promise<void>) | undefined;
+    await shutdown?.();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

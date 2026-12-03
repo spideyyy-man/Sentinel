@@ -14,10 +14,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { applyNodeSqliteCompat } from './node-sqlite-compat.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
+
+// Node 22.5–22.12 and 23.0–23.3 need the experimental flag for node:sqlite.
+// Add it to NODE_OPTIONS so every backend/tsx/npm child inherits the same runtime compatibility.
+applyNodeSqliteCompat(process.env);
 
 function parseArgs(argv) {
   const positional = [];
@@ -459,6 +464,16 @@ async function handleStart(mode, flags) {
     { encoding: 'utf8', mode: 0o600 },
   );
 
+  // The tsx development launcher may spawn a separate backend process.
+  // Record the actual serving PID so authenticated stop works in both modes.
+  const recordBackendPid = (diag) => {
+    const actualPid = diag?.runtime?.pid;
+    if (diag?.service !== 'sentinel' || !Number.isInteger(actualPid) || actualPid <= 0) return;
+    const info = readPidFile(pidFile);
+    if (info?.pid !== child.pid || actualPid === child.pid) return;
+    fs.writeFileSync(pidFile, JSON.stringify({ ...info, launcherPid: child.pid, pid: actualPid }, null, 2), { encoding: 'utf8', mode: 0o600 });
+  };
+
   if (foreground) {
     const forwardStop = () => {
       try {
@@ -472,6 +487,7 @@ async function handleStart(mode, flags) {
     const ready = await waitForHealth(host, port, child, 25_000);
     if (ready.ok) {
       const diag = await fetchDiagnostics(host, port);
+      recordBackendPid(diag);
       if (diag && !jsonOut) printBanner(url, diag, mode);
     }
     child.on('exit', (code) => {
@@ -489,7 +505,7 @@ async function handleStart(mode, flags) {
   const ready = await waitForHealth(host, port, child, 25_000);
   if (!ready.ok) {
     try {
-      if (isPidAlive(child.pid)) process.kill(child.pid, 'SIGTERM');
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
       if (fs.existsSync(pidFile)) fs.unlinkSync(pidFile);
     } catch {
       // Ignore cleanup errors
@@ -504,6 +520,7 @@ async function handleStart(mode, flags) {
   }
 
   const diag = await fetchDiagnostics(host, port);
+  recordBackendPid(diag);
   if (jsonOut) {
     console.log(
       JSON.stringify(
@@ -566,9 +583,26 @@ async function handleStop(flags) {
     return;
   }
 
-  // Attempt authenticated loopback graceful shutdown FIRST so Windows cleanly flushes
-  // SQLite WAL, aborts active scans, and removes temp dirs (process.kill SIGTERM on Windows
-  // calls TerminateProcess immediately without firing Node shutdown handlers).
+  // Never signal a detached PID from a file: an OS PID can be reused by an
+  // unrelated process. Only an authenticated, matching local server may stop itself.
+  const refuseStop = (reason) => {
+    if (jsonOut) console.log(JSON.stringify({ action: 'stop_refused', pid: info.pid, port, reason }));
+    else console.error(`[sentinel] Stop refused: ${reason}. No OS termination signal was sent.`);
+    process.exitCode = 1;
+  };
+  if (!['127.0.0.1', 'localhost'].includes(host)) {
+    return refuseStop('Local shutdown requires a loopback address');
+  }
+  const diag = await fetchDiagnostics(host, port);
+  const samePath = (a, b) => {
+    if (typeof a !== 'string' || typeof b !== 'string') return false;
+    const normalize = (v) => process.platform === 'win32' ? path.resolve(v).toLowerCase() : path.resolve(v);
+    return normalize(a) === normalize(b);
+  };
+  if (diag?.service !== 'sentinel' || diag.runtime?.pid !== info.pid ||
+      !samePath(diag.storage?.databasePath, dbPath)) {
+    return refuseStop('Stored process identity could not be verified against local Sentinel diagnostics');
+  }
   let gracefulRequested = false;
   const localSecret = (() => {
     const envSecret = process.env.SENTINEL_SESSION_SECRET?.trim();
@@ -590,48 +624,26 @@ async function handleStop(flags) {
       const resp = await fetch(`http://${host}:${port}/api/local/shutdown`, {
         method: 'POST',
         headers: { 'X-Sentinel-Local-Control': sig },
+        redirect: 'error',
         signal: AbortSignal.timeout(2500),
       });
-      if (resp.ok || resp.status === 202) {
-        gracefulRequested = true;
-      }
+      gracefulRequested = resp.status === 202;
     } catch {
-      // Fall back to OS process signal below
+      // No OS signal fallback: only the authenticated server may stop itself.
     }
   }
 
-  if (gracefulRequested) {
-    const gracefulDeadline = Date.now() + 6000;
-    while (Date.now() < gracefulDeadline && isPidAlive(info.pid)) {
-      await new Promise((r) => setTimeout(r, 150));
-    }
+  if (!gracefulRequested) {
+    return refuseStop('Authenticated shutdown was not acknowledged');
   }
-
+  const gracefulDeadline = Date.now() + 10000;
+  while (Date.now() < gracefulDeadline && isPidAlive(info.pid)) {
+    await new Promise((r) => setTimeout(r, 150));
+  }
   if (isPidAlive(info.pid)) {
-    try {
-      process.kill(info.pid, 'SIGTERM');
-    } catch (err) {
-      if (err && err.code !== 'ESRCH') {
-        console.error(`[sentinel] Failed to send SIGTERM to PID ${info.pid}: ${err.message}`);
-        process.exit(1);
-      }
-    }
-
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline && isPidAlive(info.pid)) {
-      await new Promise((r) => setTimeout(r, 150));
-    }
+    return refuseStop('Server did not exit before the graceful shutdown deadline');
   }
-
-  let forced = false;
-  if (isPidAlive(info.pid)) {
-    try {
-      process.kill(info.pid, 'SIGKILL');
-      forced = true;
-    } catch {
-      // Process may have just exited
-    }
-  }
+  const forced = false;
 
   try {
     if (fs.existsSync(pidFile)) fs.unlinkSync(pidFile);
@@ -725,6 +737,7 @@ async function main() {
       break;
     case 'restart':
       await handleStop(flags);
+      if (process.exitCode) break;
       await handleStart(flags.dev ? 'dev' : 'prod', flags);
       break;
     case 'status':

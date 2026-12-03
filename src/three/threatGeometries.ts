@@ -8,6 +8,10 @@ import {
   type ThreatVisualState,
 } from './sceneLifecycle';
 import type { SharedMaterials } from './threatMaterials';
+import { buildCinematicStage } from './cinematicStage';
+import { createMotionPhase } from './motionTiming';
+import { buildStudioDetail } from './studioDetail';
+import type { VisualQuality } from './adaptiveResolution';
 
 export { PHASE3_COLORS as SENTINEL_COLORS } from './sceneLifecycle';
 export { createSharedMaterials, type SharedMaterials } from './threatMaterials';
@@ -47,7 +51,7 @@ export interface HeroContainerHandle {
   threatDarts: { mesh: THREE.Mesh; baseRadius: number; angle: number; y: number; speed: number }[];
   signalBeads: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number }[];
   coreGroup: THREE.Group;
-  update: (elapsed: number, scanningBoost: number) => void;
+  update: (elapsed: number, scanningBoost: number, quality?: VisualQuality) => void;
 }
 
 // Module-level scratch objects to ensure zero per-frame GC allocations
@@ -273,6 +277,11 @@ function updateMarkersForState(
  */
 export function buildHeroContainer(materials: SharedMaterials): HeroContainerHandle {
   const root = new THREE.Group();
+  const studioStage = buildCinematicStage(materials);
+  const motionPhase = createMotionPhase();
+  root.add(studioStage.root);
+  const studioDetail = buildStudioDetail(materials);
+  root.add(studioDetail.root);
   const coreGroup = new THREE.Group();
   root.add(coreGroup);
 
@@ -429,17 +438,19 @@ export function buildHeroContainer(materials: SharedMaterials): HeroContainerHan
     threatDarts,
     signalBeads,
     coreGroup,
-    update: (elapsed: number, scanningBoost: number) => {
-      const speedMult = 1 + scanningBoost * 2.4;
-      coreGroup.rotation.y = elapsed * 0.15 * speedMult;
+    update: (elapsed: number, scanningBoost: number, quality: VisualQuality = 'balanced') => {
+      studioStage.update(elapsed, scanningBoost);
+      studioDetail.update(elapsed, scanningBoost, quality);
+      const phase = motionPhase.update(elapsed, scanningBoost);
+      coreGroup.rotation.y = phase * 0.15;
       coreGroup.position.y = Math.sin(elapsed * 0.85) * 0.07;
-      scanRing.rotation.z = elapsed * 0.36 * speedMult;
-      outerArcA.rotation.z = -elapsed * 0.14 * speedMult;
-      outerArcB.rotation.z = -elapsed * 0.14 * speedMult;
+      scanRing.rotation.z = phase * 0.36;
+      outerArcA.rotation.z = -phase * 0.14;
+      outerArcB.rotation.z = -phase * 0.14;
       scanRing.scale.setScalar(1 + scanningBoost * 0.14 * Math.sin(elapsed * 4.5));
 
       for (const sb of signalBeads) {
-        const t = (elapsed * (0.42 + scanningBoost * 0.5) + sb.offset) % 1;
+        const t = (phase * 0.42 + sb.offset) % 1;
         sb.curve.getPointAt(t, sb.mesh.position);
       }
 

@@ -16,12 +16,29 @@
 param(
     [int]$TestPort = 3195,
     [string[]]$ProjectDirs = @(),
-    [switch]$PostReboot
+    [switch]$PostReboot,
+    [string]$ResultsDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
+
+# Node 22.5–22.12 and 23.0–23.3 expose node:sqlite behind an experimental flag.
+# Scope the compatibility option to this acceptance process tree; do not change machine/user settings.
+$nodeRuntimeVersion = (& node -p "process.versions.node").Trim()
+$nodeParts = $nodeRuntimeVersion.Split(".")
+if ($nodeParts.Length -ge 2) {
+    $nodeMajor = [int]$nodeParts[0]
+    $nodeMinor = [int]$nodeParts[1]
+    $needsExperimentalSqlite = (($nodeMajor -eq 22 -and $nodeMinor -ge 5 -and $nodeMinor -lt 13) -or ($nodeMajor -eq 23 -and $nodeMinor -lt 4))
+    if ($needsExperimentalSqlite -and $env:NODE_OPTIONS -notmatch "(^|\s)--experimental-sqlite(\s|$)") {
+        $env:NODE_OPTIONS = if ([string]::IsNullOrWhiteSpace($env:NODE_OPTIONS)) { "--experimental-sqlite" } else { "$($env:NODE_OPTIONS) --experimental-sqlite" }
+        Write-Host "[phase-13.5] Enabled --experimental-sqlite for Node $nodeRuntimeVersion in this process tree."
+    }
+}
+
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$ResultsDir = Join-Path $RepoRoot "evaluation\results\phase-13-5"
+Set-Location -LiteralPath $RepoRoot
+$ResultsDir = if ($ResultsDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ResultsDirectory) } else { Join-Path $RepoRoot "evaluation\results\phase-13-5" }
 $StartScript = Join-Path $RepoRoot "start-sentinel.ps1"
 $HelperScript = Join-Path $RepoRoot "scripts\windows-phase13-5-helper.mjs"
 $RebootStatePath = Join-Path $ResultsDir "windows-reboot-verification.json"
@@ -55,21 +72,27 @@ if ($PostReboot) {
         $oldPidAlive = [bool](Get-Process -Id $state.preReboot.pid -ErrorAction SilentlyContinue)
     }
 
+    if (Get-NetTCPConnection -LocalPort $TestPort -State Listen -ErrorAction SilentlyContinue) {
+        throw "Post-reboot test port is already occupied. No existing process will be stopped."
+    }
     & $StartScript -Mode prod -Port $TestPort -NoBrowser
     $startExit = $LASTEXITCODE
+    if ($startExit -ne 0) { exit $startExit }
+    $ready = Invoke-RestMethod -Uri "http://127.0.0.1:${TestPort}/api/ready" -TimeoutSec 10
     $diag = Invoke-RestMethod -Uri "http://127.0.0.1:${TestPort}/api/diagnostics" -TimeoutSec 10
     $backups = Invoke-RestMethod -Uri "http://127.0.0.1:${TestPort}/api/storage/backups" -TimeoutSec 10
     $listeners = @(Get-NetTCPConnection -LocalPort $TestPort -State Listen -ErrorAction SilentlyContinue)
 
     $postResult = @{
         verifiedAt = (Get-Date).ToUniversalTime().ToString("o")
-        status = if ($rebootOccurred -and $startExit -eq 0 -and $diag.storage.integrityOk -and (-not $oldPidAlive) -and ($listeners.Count -eq 1)) { "PASSED" } else { "FAILED_OR_NO_REBOOT_DETECTED" }
+        status = if ($rebootOccurred -and $startExit -eq 0 -and $diag.storage.integrityOk -and (-not $oldPidAlive) -and ($listeners.Count -eq 1) -and ($listeners[0].LocalAddress -eq "127.0.0.1") -and ($ready.status -eq "ready")) { "PASSED" } else { "FAILED_OR_NO_REBOOT_DETECTED" }
         realWindowsRebootDetected = $rebootOccurred
         preReboot = $state.preReboot
         postReboot = @{
             lastBootUpTimeUtc = $currentBoot
             previousProcessGone = (-not $oldPidAlive)
             launcherExitCode = $startExit
+            readinessStatus = $ready.status
             storageIntegrityOk = $diag.storage.integrityOk
             walMode = $diag.storage.walMode
             schemaVersion = $diag.schemaVersion
@@ -81,8 +104,11 @@ if ($PostReboot) {
     }
 
     & $StartScript -Stop -Port $TestPort | Out-Null
+    $postResult.postReboot.stopExitCode = $LASTEXITCODE
+    if ($LASTEXITCODE -ne 0) { $postResult.status = "FAILED_SHUTDOWN" }
     $postResult | ConvertTo-Json -Depth 10 | Set-Content -Path $RebootStatePath -Encoding UTF8
     Write-Host "[phase-13.5] Post-reboot verification saved to $RebootStatePath (status=$($postResult.status))"
+    if ($postResult.status -ne "PASSED") { exit 1 }
     exit 0
 }
 
@@ -219,8 +245,16 @@ $blockerPort = $TestPort + 1
 $tcpListener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $blockerPort)
 $tcpListener.Start()
 try {
-    $conflictOut = (& $StartScript -Mode prod -Port $blockerPort -NoBrowser 2>&1) -join "`n"
-    $conflictExit = $LASTEXITCODE
+    # An expected non-zero native exit writes stderr; Windows PowerShell 5.1 can promote that
+    # stderr stream to NativeCommandError when ErrorActionPreference=Stop. Capture it without aborting.
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $conflictOut = (& $StartScript -Mode prod -Port $blockerPort -NoBrowser 2>&1) -join "`n"
+        $conflictExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
 } finally {
     $tcpListener.Stop()
 }

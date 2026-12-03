@@ -134,20 +134,20 @@ function createInMemoryFakePgPool(): PgPoolLike & {
       if (scans.has(scanId)) {
         return { rows: [], rowCount: 0 };
       }
-      if (values.length <= 8) {
+      if (values.length === 9) {
         scans.set(scanId, {
           scan_id: scanId,
           owner_workspace_id: values[1],
           project_name: values[2],
           source_type: values[3],
           mode: values[4],
-          status: 'running',
-          created_at: values[5],
-          updated_at: values[6],
+          status: values[5],
+          created_at: values[6],
+          updated_at: values[7],
           completed_at: null,
           duration_ms: null,
           error_message: null,
-          stages_json: values[7],
+          stages_json: values[8],
           project_json: null,
           coverage_json: null,
           engines_json: null,
@@ -227,9 +227,9 @@ function createInMemoryFakePgPool(): PgPoolLike & {
       if (row) row.updated_at = values[0];
       return { rows: [], rowCount: row ? 1 : 0 };
     }
-    if (/^SELECT scan_id, stages_json FROM scans WHERE status = 'running'/i.test(sql)) {
+    if (sql === "SELECT scan_id, stages_json FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling') ORDER BY scan_id FOR UPDATE") {
       const running = Array.from(scans.values())
-        .filter((s) => s.status === 'running')
+        .filter((s) => ['queued', 'initializing', 'running', 'cancelling'].includes(String(s.status)))
         .map((s) => ({ scan_id: s.scan_id, stages_json: s.stages_json }));
       return { rows: running as unknown as T[], rowCount: running.length };
     }
@@ -294,10 +294,10 @@ function createInMemoryFakePgPool(): PgPoolLike & {
       if (f) f.finding_json = values[0];
       return { rows: [], rowCount: f ? 1 : 0 };
     }
-    if (/^SELECT COUNT\(\*\) AS cnt FROM scans WHERE status = 'running'/i.test(sql)) {
+    if (sql.startsWith("SELECT COUNT(*) AS cnt FROM scans WHERE status IN ('queued', 'initializing', 'running', 'cancelling')")) {
       const owner = values[0] ? String(values[0]) : undefined;
       const cnt = Array.from(scans.values()).filter(
-        (s) => s.status === 'running' && (!owner || s.owner_workspace_id === owner),
+        (s) => ['queued', 'initializing', 'running', 'cancelling'].includes(String(s.status)) && (!owner || s.owner_workspace_id === owner),
       ).length;
       return { rows: [{ cnt } as unknown as T], rowCount: 1 };
     }

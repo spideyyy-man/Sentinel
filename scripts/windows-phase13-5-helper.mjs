@@ -17,10 +17,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 
-const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RESULTS_DIR = path.join(REPO_ROOT, 'evaluation', 'results', 'phase-13-5');
 fs.mkdirSync(RESULTS_DIR, { recursive: true });
 
@@ -165,12 +166,15 @@ async function runWindowsDirectoryPilot(dirs) {
   }
   const tsxCli = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const script = `
-    import fs from 'node:fs';
-    import path from 'node:path';
-    import { performance } from 'node:perf_hooks';
-    import { ingestFileBatch } from './server/ingestion/safeIngest.ts';
-    import { runScanPipeline } from './server/engine/scanOrchestrator.ts';
-    import { redactLogString } from './server/observability/logger.ts';
+  void (async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { performance } = await import('node:perf_hooks');
+    const { pathToFileURL } = await import('node:url');
+    const fromRepo = (relativePath) => import(pathToFileURL(path.join(process.cwd(), relativePath)).href);
+    const { ingestFileBatch } = await fromRepo('server/ingestion/safeIngest.ts');
+    const { runScanPipeline } = await fromRepo('server/engine/scanOrchestrator.ts');
+    const { redactLogString } = await fromRepo('server/observability/logger.ts');
 
     const skipDirs = new Set(['node_modules', '.git', 'dist', 'build', '.venv', 'venv', '__pycache__', '.next', 'coverage']);
     const allowedExts = new Set(['.ts','.tsx','.js','.jsx','.mjs','.cjs','.py','.json','.yml','.yaml','.html','.css','.toml','.txt','.ini','.cfg','.env','.sql']);
@@ -239,6 +243,7 @@ async function runWindowsDirectoryPilot(dirs) {
       findings,
       peakRssMb: Math.round((process.memoryUsage().rss / (1024 * 1024)) * 10) / 10,
     }));
+  })().catch((err) => { console.error(err); process.exitCode = 1; });
   `;
 
   const projects = [];

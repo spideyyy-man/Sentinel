@@ -435,7 +435,8 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
         {/* Left column: Hero statement + Integrated graphite intake panel */}
         <div className="lg:col-span-6 xl:col-span-6 flex flex-col gap-2.5 animate-sentinel-enter">
           <div className="space-y-1.5 rounded-xl bg-[#0B1117]/80 p-3 backdrop-blur-[2px] lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-            <h1 className="font-display text-3xl font-semibold leading-[1.05] tracking-[-0.028em] text-[#F1F5F5] sm:text-4xl xl:text-[44px] [text-wrap:balance]">
+            <div className="sentinel-editorial-kicker"><span aria-hidden="true" className="sentinel-kicker-mark"/>SENTINEL / LOCAL WORKSPACE</div>
+            <h1 className="font-display sentinel-hero-heading text-3xl font-semibold leading-[1.05] tracking-[-0.028em] text-[#F1F5F5] sm:text-4xl xl:text-[44px] [text-wrap:balance]">
               <span className="block">You build.</span>
               <span className="block text-[#F1F5F5]">
                 {typedText || SECOND_PHRASE}
@@ -455,7 +456,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
           <form
             onSubmit={handlePrimarySubmit}
             data-testid="intake-form"
-            className="sentinel-glass rounded-xl p-3.5 sm:p-4 space-y-2.5"
+            className="sentinel-glass sentinel-intake-studio rounded-xl p-3.5 sm:p-4 space-y-2.5"
             noValidate
           >
             {/* Step 1: Project Source */}
@@ -953,7 +954,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
 
         {/* Right column: Open space showcasing the 3D application-protection model */}
         <div className="hidden lg:flex lg:col-span-6 xl:col-span-6 flex-col justify-end min-h-[420px] xl:min-h-[470px] pointer-events-none">
-          <div className="ml-auto max-w-[310px] sentinel-glass-subtle rounded-xl px-3.5 py-2.5 space-y-1">
+          <div className="ml-auto max-w-[310px] sentinel-glass-subtle sentinel-model-caption rounded-xl px-3.5 py-2.5 space-y-1">
             <p className="font-mono text-[11px] font-medium text-[#75DDB1]">
               Application Architecture Model
             </p>

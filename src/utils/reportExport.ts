@@ -6,6 +6,23 @@ import {
   maskReportSecrets,
 } from '../../shared/reportBuilder';
 import type { ScanResult } from '../../shared/types';
+import { buildSarifReport } from '../../shared/sarifReport';
+import { buildDependencySbom } from '../../shared/dependencySbom';
+import { buildAssuranceReport } from '../../shared/assuranceReport';
+
+export function downloadAssuranceReport(scan: ScanResult): void {
+  triggerDownload('sentinel-assurance-evidence.json', JSON.stringify(buildAssuranceReport(scan), null, 2), 'application/json;charset=utf-8');
+}
+
+export function downloadDependencySbom(scan: ScanResult): void {
+  const filename = buildSafeReportFilename(scan, 'json').replace(/\.json$/, '.cdx.json');
+  triggerDownload(filename, JSON.stringify(buildDependencySbom(scan), null, 2), 'application/json;charset=utf-8');
+}
+
+export function downloadSarifReport(scan: ScanResult): void {
+  const filename = buildSafeReportFilename(scan, 'json').replace(/\.json$/, '.sarif');
+  triggerDownload(filename, JSON.stringify(buildSarifReport(scan), null, 2), 'application/sarif+json;charset=utf-8');
+}
 
 export { buildHtmlReport, buildJsonReportPayload, buildSafeReportFilename, escapeHtml, maskReportSecrets };
 

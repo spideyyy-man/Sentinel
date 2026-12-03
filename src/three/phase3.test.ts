@@ -174,3 +174,111 @@ test('clampContextualPanelPosition keeps hover panels strictly inside viewport s
   assert.ok(rightEdgeBox.left + 288 <= 1280 - 20);
   assert.ok(rightEdgeBox.top + 196 <= 720 - 96);
 });
+
+test('pending render resource is released once on replacement or repeated stop', async () => {
+  const {createPendingResource}=await import('./renderResources');
+  const released:number[]=[];
+  const slot=createPendingResource<number>(value=>released.push(value));
+  slot.replace(1);slot.replace(1);
+  assert.deepEqual(released,[]);
+  slot.replace(2);
+  assert.deepEqual(released,[1]);
+  slot.clear();slot.clear();
+  assert.equal(slot.current,null);
+  assert.deepEqual(released,[1,2]);
+});
+test('pending render resource handles absent fences and supports restart',async()=>{
+  const {createPendingResource}=await import('./renderResources');
+  const released:object[]=[];
+  const slot=createPendingResource<object>(value=>released.push(value));
+  slot.replace(null);slot.clear();
+  assert.equal(released.length,0);
+  const a={},b={};
+  slot.replace(a);slot.clear();slot.replace(b);slot.replace(null);slot.clear();
+  assert.deepEqual(released,[a,b]);
+});
+
+test('cinematic studio stage uses bounded geometry and finite animation', async()=>{
+  const {buildCinematicStage}=await import('./cinematicStage');
+  const {createSharedMaterials}=await import('./threatMaterials');
+  const materials=createSharedMaterials(true);
+  const stage=buildCinematicStage(materials);
+  try{
+    const objects: any[]=[];
+    stage.root.traverse(obj=>objects.push(obj));
+    assert.ok(objects.length<12);
+    const ticks=objects.find(o=>o.isInstancedMesh);
+    assert.equal(ticks.count,48);
+    const dust=objects.find(o=>o.isPoints);
+    assert.equal(dust.geometry.getAttribute('position').count,72);
+    for(const [t,intensity] of [[0,0],[4,1],[30,8],[NaN,NaN]]){
+      stage.update(t,intensity);
+      for(const o of objects){
+        assert.ok(o.position.toArray().every(Number.isFinite));
+        assert.ok([o.rotation.x,o.rotation.y,o.rotation.z].every(Number.isFinite));
+      }
+    }
+    const report=disposeObject3DResources(stage.root,materials.sharedSet);
+    assert.equal(report.geometriesDisposed,5);
+    assert.equal(report.materialsDisposed,2);
+  }finally{materials.dispose()}
+});
+
+test('visual quality selection respects resolution caps and resets adaptive samples',async()=>{
+  const {createAdaptiveResolution,parseVisualQuality}=await import('./adaptiveResolution');
+  assert.equal(parseVisualQuality('invalid'),'balanced');
+  const hardware=createAdaptiveResolution(3,false,'balanced');
+  assert.equal(hardware.ratio,1.5);
+  assert.equal(hardware.setQuality('economy'),0.75);
+  for(let i=0;i<360;i++)hardware.observe(12);
+  assert.equal(hardware.ratio,0.75);
+  assert.equal(hardware.setQuality('cinematic'),2);
+  const software=createAdaptiveResolution(3,true,'cinematic');
+  assert.equal(software.ratio,1);
+  assert.equal(software.setQuality('economy'),0.75);
+  assert.equal(software.setQuality('balanced'),1);
+});
+
+test('motion timing is bounded, frame-rate independent, and honors reduced motion',async()=>{
+  const {motionDelta,motionEase}=await import('./motionTiming');
+  assert.equal(motionDelta(5000,0),0.12);
+  assert.equal(motionDelta(0,100),0);
+  assert.equal(motionDelta(NaN,0),0);
+  assert.equal(motionEase(6,0,true),1);
+  const a=motionEase(6,0.016), b=motionEase(6,0.032);
+  assert.ok(Math.abs((1-a)*(1-a)-(1-b))<1e-10);
+});
+test('hero motion phase stays continuous when animation speed changes',async()=>{
+  const {createMotionPhase}=await import('./motionTiming');
+  const motion=createMotionPhase();
+  motion.update(0,0);
+  let t=0;
+  for(let i=0;i<120;i++){t+=0.016;motion.update(t,0)}
+  const before=motion.update(t,0);
+  const after=motion.update(t+0.016,1.85);
+  assert.ok(after>before&&after-before<0.1);
+  assert.equal(motion.update(t+0.016,0),after);
+  assert.equal(motion.update(NaN,0),after);
+});
+
+test('studio detail has bounded geometry, quality tiers and shared-resource cleanup',async()=>{
+  const {buildStudioDetail}=await import('./studioDetail');
+  const {createSharedMaterials}=await import('./threatMaterials');
+  const materials=createSharedMaterials(true);
+  const detail=buildStudioDetail(materials);
+  try{
+    assert.equal(detail.root.children.length,5);
+    const instances=detail.root.children.slice(0,3) as any[];
+    assert.deepEqual(instances.map(m=>m.count),[48,16,24]);
+    for(const mode of ['economy','balanced','cinematic'] as const){
+      detail.update(4,1,mode);
+      assert.equal(detail.root.children[0].visible,mode!=='economy');
+      assert.equal(detail.root.children[3].visible,mode!=='economy');
+      assert.equal(detail.root.children[4].visible,mode==='cinematic');
+    }
+    detail.update(NaN,NaN,'cinematic');
+    const report=disposeObject3DResources(detail.root,materials.sharedSet);
+    assert.equal(report.geometriesDisposed,5);
+    assert.equal(report.materialsDisposed,2);
+  }finally{materials.dispose()}
+});

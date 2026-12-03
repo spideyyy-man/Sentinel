@@ -45,6 +45,7 @@ interface FindingDetailScreenProps {
   onBackPerspective: (id: ThreatPerspectiveId) => void;
   onSelectFinding: (finding: Finding) => void;
   onEnrichFinding: (findingId: string) => Promise<void>;
+  reviewPanel?: React.ReactNode;
   onFetchRemediationPlan?: (
     findingId: string,
   ) => Promise<{ remediationPlan: RemediationPlan; snapshotAvailable: boolean }>;
@@ -122,6 +123,7 @@ export const FindingDetailScreen: React.FC<FindingDetailScreenProps> = ({
   onBackPerspective,
   onSelectFinding,
   onEnrichFinding,
+  reviewPanel,
   onFetchRemediationPlan,
   onVerifyRemediation,
 }) => {
@@ -236,6 +238,7 @@ export const FindingDetailScreen: React.FC<FindingDetailScreenProps> = ({
       id="sentinel-main"
       className="relative z-10 mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8 space-y-6"
     >
+      {reviewPanel}
       {/* Top Breadcrumb & Context Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
