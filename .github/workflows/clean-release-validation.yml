@@ -1,0 +1,78 @@
+name: Clean release validation
+
+on:
+  push:
+    branches:
+      - main
+      - sentinel/clean-release-validation
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-release:
+    name: Clean release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    env:
+      CI: 'true'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Record actual toolchain
+        run: |
+          mkdir -p evaluation/results/clean-release
+          node -e 'console.log(JSON.stringify({commit:process.env.GITHUB_SHA,node:process.version,platform:process.platform,arch:process.arch},null,2))' > evaluation/results/clean-release/environment.json
+          bun --version > evaluation/results/clean-release/bun-version.txt
+      - name: Install locked dependencies without restoring node_modules
+        run: bun install --frozen-lockfile
+      - name: Typecheck, test and build
+        # The integration suite uses mocked HTTP responses; global offline mode skips those paths.
+        env:
+          SENTINEL_OFFLINE_MODE: 'false'
+        run: npm run ci:verify
+      - name: Capture initial build inventory
+        run: |
+          set -euo pipefail
+          node scripts/release-integrity.mjs create > evaluation/results/clean-release/receipt-location.json
+          node -e 'const fs=require("node:fs"); const r=JSON.parse(fs.readFileSync("evaluation/results/clean-release/receipt-location.json","utf8")); fs.copyFileSync(r.receipt,"evaluation/results/clean-release/build-inventory.json")'
+      - name: Rebuild from an empty output directory
+        run: |
+          node -e 'require("node:fs").rmSync("dist",{recursive:true,force:true})'
+          npm run build
+      - name: Verify repeat build against initial inventory
+        run: |
+          set -euo pipefail
+          node scripts/release-integrity.mjs verify evaluation/results/clean-release/build-inventory.json | tee evaluation/results/clean-release/verification.json
+      - name: Retain validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-release-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evaluation/results/clean-release/
+          if-no-files-found: warn
+          retention-days: 14
