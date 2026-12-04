@@ -1,0 +1,26 @@
+# Core V5 — Local folder monitoring (initial stage)
+
+Run only against a folder you own or are authorized to inspect. Use a dedicated source folder, not a drive root or a live system directory. The monitor does not execute the files or modify the monitored project.
+
+With Node 22.23.4, from the Sentinel repository:
+
+```powershell
+node scripts/folder-monitor.mjs capture "D:\MyProject"
+```
+
+Save the JSON output as UTF-8 in a private file outside the monitored directory. PowerShell users can use `Out-File -Encoding utf8` with PowerShell 7; Windows PowerShell 5.1 adds a BOM, so use a UTF-8 editor or a BOM-free output method.
+
+```powershell
+node scripts/folder-monitor.mjs check "D:\MyProject" "D:\PrivateReceipts\baseline.json"
+node scripts/folder-monitor.mjs watch "D:\MyProject" "D:\PrivateReceipts\baseline.json"
+```
+
+The watch command checks every 30 seconds after each observation completes, until interrupted or reassessment becomes necessary. It does not run as a service.
+
+- Exit 0: observed scope unchanged at check time, not verified secure.
+- Exit 2: changed content, changed dependency declarations, expired baseline (24 hours), unavailable evidence, or observation error. Reassess manually before relying on older scan results.
+- Exit 1: invalid CLI usage.
+
+Scope: regular files under the selected folder, excluding directories named .git, node_modules and dist (case-insensitive). File and entry counts, total bytes, per-file size and depth are bounded. Unsupported or inaccessible entries stop the observation instead of silently passing. A dependency digest covers recognized manifest/lockfile names, not installed packages or new advisory disclosures. Hashes and counts are local evidence; they may still reveal information and should be kept private. Folder reads are not an atomic snapshot; transient changes between polls can be missed. Do not interpret unchanged as verified, safe, or unchanged deployment state.
+
+A capture is a monitoring baseline, not a Sentinel scan identity or certificate. For this initial stage, perform a fresh authorized scan and capture a new baseline after reviewing drift. Automatic scan scheduling, durable monitoring records, scan identity binding, UI integration, advisory refresh and production acceptance remain follow-up work. Never renew a baseline alone as a substitute for reassessment.
