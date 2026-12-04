@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { assessEvidenceAge } from '../../shared/evidenceAge';
 import { assessAssurance } from '../../shared/assuranceAssessment';
 import { compareAssessedSnapshots } from '../../shared/snapshotIdentity';
 import type { Finding, ScanResult, ScanSummaryItem } from '../../shared/types';
@@ -35,8 +36,11 @@ export function FindingReviewPanel({ finding, onSave }: { finding: Finding; onSa
   </section>;
 }
 type Comparison = NonNullable<ReturnType<typeof compareScanFindings>>;
-export function ScanManagementPanel({ scan, recentScans, onCompare }: { scan: ScanResult; recentScans: ScanSummaryItem[]; onCompare: (baselineId: string) => Promise<Comparison> }) {
+export function ScanManagementPanel({ scan, recentScans, onCompare, onReassess }: { scan: ScanResult; recentScans: ScanSummaryItem[]; onCompare: (baselineId: string) => Promise<Comparison>; onReassess: () => void }) {
   const assurance = useMemo(() => assessAssurance(scan), [scan]);
+  const [now,setNow] = useState(Date.now);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
+  const age = assessEvidenceAge(scan,now);
   const candidates = recentScans.filter(s => s.scanId !== scan.scanId && s.projectName === scan.project.projectName && s.mode === scan.mode && s.sourceType === scan.project.sourceType && ['completed','partial'].includes(s.status) && s.createdAt <= scan.createdAt);
   const [baseline,setBaseline] = useState('');
   const [comparison,setComparison] = useState<Comparison|null>(null);
@@ -65,6 +69,12 @@ export function ScanManagementPanel({ scan, recentScans, onCompare }: { scan: Sc
         <p className="text-xs text-[#82939C]">Local readiness assessment only. A lack of findings is not proof of security.</p>
         <button type="button" className={control} onClick={() => downloadAssuranceReport(scan)}>Download assurance evidence</button>
         <p className="text-xs text-[#B3C0C6]">Aggregate counts and recorded input identifier only. Independent review is not performed. Review before sharing.</p>
+      </section>
+      <section aria-label="Evidence age and reassessment" className="rounded-lg border border-[#30404B] p-3 space-y-2">
+        <h3 className="font-semibold">Reassessment status</h3>
+        <p role="status">Evidence: {age.status.replaceAll('-', ' ')} · {age.reassessmentDue ? 'Reassessment due' : 'Within age policy'}</p>
+        <p className="text-xs text-[#B3C0C6]">Age: {age.ageMs === null ? 'Unknown' : Math.floor(age.ageMs / 3600000) + ' hours'} · Review interval: {age.policyHours} hours. Live folder freshness is unknown. Folder monitoring is a separate opt-in CLI command, not connected to this scan record.</p>
+        <button type="button" className={control} onClick={onReassess}>Start fresh assessment</button>
       </section>
       <p className="text-[#B3C0C6]">{scan.findings.filter(f => f.review && f.review.state !== 'unreviewed').length} of {scan.findings.length} findings have a review annotation.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={control} onClick={() => downloadSarifReport(scan)}>Download SARIF</button>
