@@ -27,7 +27,6 @@ jobs:
         os: [ubuntu-24.04, windows-2025]
     env:
       CI: 'true'
-      SENTINEL_OFFLINE_MODE: 'true'
     defaults:
       run:
         shell: bash
@@ -39,11 +38,11 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22.23.4'
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
       - name: Record actual toolchain
         run: |
           mkdir -p evaluation/results/clean-release
@@ -52,6 +51,9 @@ jobs:
       - name: Install locked dependencies without restoring node_modules
         run: bun install --frozen-lockfile
       - name: Typecheck, test and build
+        # The integration suite uses mocked HTTP responses; global offline mode skips those paths.
+        env:
+          SENTINEL_OFFLINE_MODE: 'false'
         run: npm run ci:verify
       - name: Capture initial build inventory
         run: |
