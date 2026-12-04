@@ -296,8 +296,8 @@ function printBanner(url, diag, mode) {
 async function waitForHealth(host, port, child, timeoutMs = 25_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (child && child.exitCode !== null) {
-      return { ok: false, reason: `Server process exited prematurely with code ${child.exitCode}.` };
+    if (child && (child.exitCode !== null || child.signalCode !== null)) {
+      return { ok: false, reason: child.signalCode ? `Server process ended prematurely with signal ${child.signalCode}.` : `Server process exited prematurely with code ${child.exitCode}.` };
     }
     const probe = await probeSentinelHealth(host, port, 1200);
     if (probe.running && probe.isSentinel) {
@@ -321,6 +321,11 @@ async function handleStart(mode, flags) {
   const offlineMode = Boolean(flags.offline || process.env.SENTINEL_OFFLINE_MODE === 'true');
   const foreground = Boolean(flags.foreground);
   const jsonOut = Boolean(flags.json);
+  const startupTimeoutMs = flags['startup-timeout-ms'] === undefined ? 25_000 : Number(flags['startup-timeout-ms']);
+  if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1_000 || startupTimeoutMs > 120_000) {
+    console.error('[sentinel] Startup timeout must be an integer from 1000 to 120000 milliseconds.');
+    process.exit(1);
+  }
 
   const nodeCheck = checkNodeVersion();
   if (!nodeCheck.ok) {
@@ -484,7 +489,7 @@ async function handleStart(mode, flags) {
     };
     process.on('SIGINT', forwardStop);
     process.on('SIGTERM', forwardStop);
-    const ready = await waitForHealth(host, port, child, 25_000);
+    const ready = await waitForHealth(host, port, child, startupTimeoutMs);
     if (ready.ok) {
       const diag = await fetchDiagnostics(host, port);
       recordBackendPid(diag);
@@ -502,7 +507,7 @@ async function handleStart(mode, flags) {
   }
 
   child.unref();
-  const ready = await waitForHealth(host, port, child, 25_000);
+  const ready = await waitForHealth(host, port, child, startupTimeoutMs);
   if (!ready.ok) {
     try {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
@@ -751,7 +756,7 @@ async function main() {
       break;
     default:
       console.log('Usage: node scripts/sentinel-ctl.mjs <start|prod|dev|stop|restart|status|backup|backups|restore> [options]');
-      console.log('Options: --port <3000> --host <127.0.0.1> --db <path> --offline --foreground --json');
+      console.log('Options: --port <3000> --host <127.0.0.1> --db <path> --offline --foreground --json --startup-timeout-ms <25000>');
       process.exit(1);
   }
 }

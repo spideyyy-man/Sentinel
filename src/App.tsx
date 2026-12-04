@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Finding,
   LanguageSelectionMode,
@@ -16,21 +16,22 @@ import type {
 import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntakeScreen';
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
-import { TopBar, type ActiveScreen } from './components/TopBar';
+import { TopBar } from './components/TopBar';
 import type {
   CameraControlSignal,
   ProjectedThreatAnchor,
-  SceneMode,
+
   ShowcaseRect,
 } from './three/SentinelSceneCanvas';
-import { shouldSuspendWebGL } from './three/sceneLifecycle';
-import { parseVisualQuality, type VisualQuality } from './three/adaptiveResolution';
+import { deriveWorkspacePresentation } from './app/workspacePresentation';
+import { useVisualQuality } from './app/useVisualQuality';
+import { exportReport } from './app/reportActions';
+import { ClassificationDetailScreen, FindingDetailScreen, FindingRegistryScreen, SecurityOverviewScreen, LocalStatusPrivacyModal, SentinelSceneCanvas, ScanManagementPanel, FindingReviewPanel } from './app/lazyViews';
 import {
   DEFAULT_FINDING_FILTERS,
   type FindingFilterState,
 } from './utils/findingFilters';
-import { downloadHtmlReport, downloadJsonReport } from './utils/reportExport';
-import { FindingReviewPanel, ScanManagementPanel } from './components/ScanManagementPanel';
+
 import type { ReviewState, compareScanFindings } from '../shared/findingReview';
 import {
   buildClassificationUrl,
@@ -44,12 +45,7 @@ import {
   type SentinelRoute,
 } from './utils/router';
 
-const ClassificationDetailScreen = lazy(() => import('./components/ClassificationDetailScreen').then(m => ({ default: m.ClassificationDetailScreen })));
-const FindingDetailScreen = lazy(() => import('./components/FindingDetailScreen').then(m => ({ default: m.FindingDetailScreen })));
-const FindingRegistryScreen = lazy(() => import('./components/FindingRegistryScreen').then(m => ({ default: m.FindingRegistryScreen })));
-const SecurityOverviewScreen = lazy(() => import('./components/SecurityOverviewScreen').then(m => ({ default: m.SecurityOverviewScreen })));
-const LocalStatusPrivacyModal = lazy(() => import('./components/LocalStatusPrivacyModal').then(m => ({ default: m.LocalStatusPrivacyModal })));
-const SentinelSceneCanvas = lazy(() => import('./three/SentinelSceneCanvas').then(m => ({ default: m.SentinelSceneCanvas })));
+
 
 const DEFAULT_STAGES: ScanStageState[] = [
   { id: 'ingestion', label: 'Project ingestion', status: 'running', detail: 'Validating archive structure and file boundaries' },
@@ -83,13 +79,7 @@ interface RecoveryState {
 }
 
 export default function App() {
-  const [visualQuality, setVisualQuality] = useState<VisualQuality>(() => {
-    try { return parseVisualQuality(localStorage.getItem('sentinel-visual-quality')); }
-    catch { return 'balanced'; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem('sentinel-visual-quality', visualQuality); } catch { /* optional preference */ }
-  }, [visualQuality]);
+  const [visualQuality, setVisualQuality] = useVisualQuality();
   const [route, setRoute] = useState<SentinelRoute>(() =>
     parseRoute(window.location.pathname, window.location.search),
   );
@@ -1072,43 +1062,13 @@ export default function App() {
     scanResult !== null &&
     scanResult.scanId === route.scanId;
 
-  const isMissingFinding =
-    route.kind === 'finding' && isScanHydrated && !selectedFinding && !recoveryState;
-
-  let activeScreen: ActiveScreen;
-  if (route.kind === 'not_found') {
-    activeScreen = 'not_found';
-  } else if (recoveryState || isMissingFinding) {
-    activeScreen = 'recovery';
-  } else if (route.kind === 'home') {
-    activeScreen = 'home';
-  } else if (route.kind === 'scanning' || isTransitioning) {
-    activeScreen = 'scanning';
-  } else if (route.kind === 'overview') {
-    activeScreen = isScanHydrated ? 'overview' : 'recovery';
-  } else if (route.kind === 'findings') {
-    activeScreen = isScanHydrated ? 'findings' : 'recovery';
-  } else if (route.kind === 'classification') {
-    activeScreen = isScanHydrated ? 'classification' : 'recovery';
-  } else {
-    activeScreen = isScanHydrated && selectedFinding ? 'finding' : 'recovery';
-  }
-
-  const sceneMode: SceneMode =
-    activeScreen === 'home'
-      ? 'home'
-      : activeScreen === 'scanning'
-        ? isTransitioning
-          ? 'transition'
-          : 'scanning'
-        : activeScreen === 'overview'
-          ? 'overview'
-          : 'classification';
-
-  const webglPaused =
-    activeScreen === 'not_found' ||
-    activeScreen === 'recovery' ||
-    shouldSuspendWebGL(activeScreen, false);
+  const { isMissingFinding, activeScreen, sceneMode, webglPaused } = deriveWorkspacePresentation({
+    routeKind: route.kind,
+    isScanHydrated,
+    hasSelectedFinding: Boolean(selectedFinding),
+    hasRecovery: Boolean(recoveryState),
+    isTransitioning,
+  });
 
   return (
     <div
@@ -1168,15 +1128,17 @@ export default function App() {
         onNavigateFindings={handleNavigateFindings}
         onNavigateClassification={handleSelectPerspective}
         onNewScan={handleNewScan}
-        onExportJson={() => scanResult && downloadJsonReport(scanResult)}
-        onExportHtml={() => scanResult && downloadHtmlReport(scanResult)}
+        onExportJson={() => void exportReport(scanResult, 'json')}
+        onExportHtml={() => void exportReport(scanResult, 'html')}
         onOpenLocalStatus={() => setLocalStatusOpen(true)}
         visualQuality={visualQuality}
         onVisualQualityChange={setVisualQuality}
       />
 
       {activeScreen === 'findings' && isScanHydrated && scanResult && (
-        <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} />
+        <Suspense fallback={<div role="status" className="relative z-10 mx-4 p-4 text-sm text-[#B3C0C6]">Loading reporting tools...</div>}>
+          <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} />
+        </Suspense>
       )}
 
       {/* Active Sentinel Screen */}
@@ -1233,8 +1195,8 @@ export default function App() {
           onSelectPerspective={handleSelectPerspective}
           onSelectFinding={(finding, p) => handleSelectFinding(finding, p ?? 'overview')}
           onOpenFindingsRegistry={handleNavigateFindings}
-          onExportJson={() => downloadJsonReport(scanResult)}
-          onExportHtml={() => downloadHtmlReport(scanResult)}
+          onExportJson={() => void exportReport(scanResult, 'json')}
+          onExportHtml={() => void exportReport(scanResult, 'html')}
         />
       )}
 
@@ -1246,8 +1208,8 @@ export default function App() {
           onSelectFinding={(finding) => handleSelectFinding(finding, 'findings')}
           onBackToOverview={handleNavigateOverview}
           onSelectPerspective={handleSelectPerspective}
-          onExportJson={() => downloadJsonReport(scanResult)}
-          onExportHtml={() => downloadHtmlReport(scanResult)}
+          onExportJson={() => void exportReport(scanResult, 'json')}
+          onExportHtml={() => void exportReport(scanResult, 'html')}
         />
       )}
 
@@ -1283,7 +1245,7 @@ export default function App() {
             )
           }
           onEnrichFinding={handleEnrichFinding}
-          reviewPanel={<FindingReviewPanel key={scanResult.scanId + ':' + selectedFinding.id} finding={selectedFinding} onSave={state => handleSaveReview(selectedFinding.id, state)} />}
+          reviewPanel={<Suspense fallback={<p role="status">Loading review tools...</p>}><FindingReviewPanel key={scanResult.scanId + ':' + selectedFinding.id} finding={selectedFinding} onSave={state => handleSaveReview(selectedFinding.id, state)} /></Suspense>}
           onFetchRemediationPlan={handleFetchRemediationPlan}
           onVerifyRemediation={handleVerifyRemediation}
         />

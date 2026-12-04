@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createAdaptiveResolution, type VisualQuality } from './adaptiveResolution';
 import { motionDelta, motionEase } from './motionTiming';
-import { createPendingResource } from './renderResources';
+import { canRenderScene, createPendingResource, createResourceEpoch } from './renderResources';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { PerspectiveSummary, ThreatPerspectiveId } from '../../shared/types';
 import {
@@ -313,12 +313,18 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     scene.fog = new THREE.FogExp2(PHASE3_COLORS.bg, 0.032);
 
     // Procedural Studio RoomEnvironment for crisp metallic & smoked-glass reflections
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    function createEnvironment() {
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      try {
+        return pmremGenerator.fromScene(roomEnv, 0.04);
+      } finally {
+        roomEnv.dispose();
+        pmremGenerator.dispose();
+      }
+    }
+    let envRT: THREE.WebGLRenderTarget | null = createEnvironment();
     scene.environment = envRT.texture;
-    roomEnv.dispose();
-    pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 120);
     const initNarrow = initW < 1024;
@@ -374,16 +380,54 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       renderer.compile(scene, camera);
     }
 
-    // WebGL context loss & recovery listeners
+    // Context loss is a separate suspension reason from visibility and user preferences.
+    let contextReady = true;
+    // Three replaces its GL caches on restoration. Release bindings while the
+    // old caches still own their listeners; the CPU scene remains reusable.
+    const gpuResources = createResourceEpoch(() => {
+      scene.traverse(object => {
+        if (object instanceof THREE.InstancedMesh) object.dispose();
+      });
+      disposeObject3DResources(scene, materials.sharedSet);
+      materials.dispose();
+      scene.environment = null;
+      envRT?.dispose();
+      envRT = null;
+    });
+    function isContextReady() {
+      return contextReady && !disposed && !renderer.getContext().isContextLost();
+    }
+    function mayRender() {
+      return canRenderScene({ contextReady: isContextReady(), paused: propsRef.current.paused,
+        hidden: document.visibilityState === 'hidden', disposed });
+    }
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      if (disposed) return;
+      contextReady = false;
       contextLostCount += 1;
-      stopLoopRef.current?.();
+      orbitStateRef.current.isDragging = false;
+      stopLoop();
       setWebglUnavailable(true);
+      gpuResources.release();
     };
     const handleContextRestored = () => {
-      setWebglUnavailable(false);
-      resumeLoopRef.current?.();
+      if (disposed || contextReady || renderer.getContext().isContextLost()) return;
+      // Render targets lose their contents with the context; regenerate reflections.
+      try {
+        gpuResources.reopen();
+        envRT = createEnvironment();
+        scene.environment = envRT.texture;
+        renderer.setPixelRatio(adaptiveResolution.ratio);
+        contextReady = true;
+        setWebglUnavailable(false);
+        handleResize();
+        startLoop();
+      } catch {
+        contextReady = false;
+        stopLoop();
+        setWebglUnavailable(true);
+      }
     };
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
@@ -409,7 +453,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     };
 
     const performRaycast = (clientX: number, clientY: number): ThreatPerspectiveId | null => {
-      if (propsRef.current.sceneMode !== 'overview') return null;
+      if (!mayRender() || propsRef.current.sceneMode !== 'overview') return null;
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return null;
       _pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -530,9 +574,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       const h = Math.max(1, container.clientHeight || window.innerHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      if (isContextReady()) renderer.setSize(w, h);
       updateLayoutPositions(w, h);
-      if (!disposed && !propsRef.current.paused && document.visibilityState !== 'hidden') {
+      if (mayRender()) {
         requestRenderRef.current?.();
       }
     };
@@ -546,21 +590,22 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     let loopActive = false;
     let frameId = 0;
     const pendingSync = createPendingResource<WebGLSync>(sync => {
-      (renderer.getContext() as WebGL2RenderingContext).deleteSync(sync);
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!gl.isContextLost()) gl.deleteSync(sync);
     });
     let lastTime = performance.now();
     let elapsed = 0;
     let lastProjectionCheckMs = 0;
 
     function afterDraw(cb: () => void) {
-      if (disposed || !loopActive) return;
+      if (!mayRender() || !loopActive) return;
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (gl && typeof gl.fenceSync === 'function') {
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
         pendingSync.replace(sync);
         gl.flush();
         const poll = () => {
-          if (disposed || !loopActive || propsRef.current.paused || document.visibilityState === 'hidden') {
+          if (!mayRender() || !loopActive) {
             stopLoop();
             return;
           }
@@ -580,7 +625,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     }
 
     function stepAndRender(now: number) {
-      if (disposed) return;
+      if (!mayRender()) return;
       const dt = motionDelta(now, lastTime);
       lastTime = now;
       if (!reducedMotion) {
@@ -803,8 +848,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     }
 
     function tick() {
-      if (disposed) return;
-      if (propsRef.current.paused || document.visibilityState === 'hidden') {
+      if (!mayRender()) {
         stopLoop();
         return;
       }
@@ -826,8 +870,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     }
 
     function startLoop() {
-      if (disposed || loopActive) return;
-      if (propsRef.current.paused || document.visibilityState === 'hidden') return;
+      if (loopActive || !mayRender()) return;
       loopActive = true;
       adaptiveResolution.resetSamples();
       lastTime = performance.now();
@@ -838,13 +881,13 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     stopLoopRef.current = stopLoop;
     updateQualityRef.current = value => {
       const ratio = adaptiveResolution.setQuality(value);
-      if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+      if (isContextReady() && ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
       renderer.domElement.dataset.visualQuality = value;
       requestRenderRef.current?.();
     };
     renderer.domElement.dataset.visualQuality = qualityRef.current;
     requestRenderRef.current = () => {
-      if (disposed || propsRef.current.paused || document.visibilityState === 'hidden') return;
+      if (!mayRender()) return;
       if (reducedMotion) {
         stepAndRender(performance.now());
       } else if (!loopActive) {
@@ -855,7 +898,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
         stopLoop();
-      } else if (!propsRef.current.paused) {
+      } else if (mayRender()) {
         if (reducedMotion) {
           stepAndRender(performance.now());
         } else {
@@ -867,7 +910,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const handleMotionPreference = () => {
       reducedMotion = motionPreference.matches;
       stopLoop();
-      if (!propsRef.current.paused && document.visibilityState !== 'hidden') startLoop();
+      if (mayRender()) startLoop();
     };
     motionPreference.addEventListener('change', handleMotionPreference);
 
@@ -881,6 +924,8 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       stopLoopRef.current = null;
       updateQualityRef.current = null;
       requestRenderRef.current = null;
+      invalidateProjectionRef.current = null;
+      threatHandlesRef.current = [];
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -893,11 +938,10 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
 
-      // Complete GPU disposal without double-disposing shared materials
-      disposeObject3DResources(scene, materials.sharedSet);
-      materials.dispose();
-      envRT.dispose();
+      // Release the current generation only if context loss did not release it.
+      gpuResources.release();
       renderer.dispose();
+      renderer.domElement.remove();
     };
   }, []);
 

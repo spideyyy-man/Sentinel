@@ -44,3 +44,18 @@ test('managed stop and restart refuse an unrelated live PID and preserve its rec
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('invalid startup timeout is rejected before creating a data directory', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-startup-timeout-test-'));
+  const dataDir = path.join(dir, 'not-created');
+  const db = path.join(dataDir, 'sentinel.sqlite');
+  try {
+    for (const value of ['0', '120001', '1.5', 'NaN']) {
+      await assert.rejects(run(process.execPath, [cli, 'prod', '--db', db, '--startup-timeout-ms', value], { timeout: 15000, windowsHide: true }),
+        error => error.code === 1 && error.stderr.includes('Startup timeout must be an integer'));
+      assert.equal(fs.existsSync(dataDir), false);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

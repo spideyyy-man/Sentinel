@@ -1,4 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { appendRuntimeSample, type RuntimeSample } from '../app/runtimeHistory';
+import { OperationalHealthPanel } from './OperationalHealthPanel';
+import { StorageMaintenancePanel } from './StorageMaintenancePanel';
+import type { InventoryState } from '../app/storageOverview';
 import {
   CheckCircle2,
   Database,
@@ -108,15 +112,23 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
   onDataRestored,
 }) => {
   const [diag, setDiag] = useState<LocalDiagnosticsResponse | null>(null);
+  const [history, setHistory] = useState<RuntimeSample[]>([]);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [stale, setStale] = useState(false);
+  const inFlight = useRef(false);
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [backupsSupported, setBackupsSupported] = useState(false);
+  const [inventory, setInventory] = useState<InventoryState>('unknown');
   const [loading, setLoading] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmRestoreFile, setConfirmRestoreFile] = useState<string | null>(null);
 
   const loadDiagnostics = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
+    setStale(false);
     try {
       const headers = buildApiHeaders();
       const [diagResp, backupsResp] = await Promise.all([
@@ -124,19 +136,38 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
         fetch('/api/storage/backups', { headers, credentials: 'same-origin' }),
       ]);
       if (diagResp.ok) {
-        setDiag((await diagResp.json()) as LocalDiagnosticsResponse);
+        const next = (await diagResp.json()) as LocalDiagnosticsResponse;
+        const at = Date.now();
+        setDiag(next);
+        setHistory(prev => appendRuntimeSample(prev, next.runtime, at));
+        setLastUpdated(at);
+      } else {
+        setStale(true);
+        setStatusMessage({kind:'err', text:'Local diagnostics refresh failed.'});
       }
       if (backupsResp.ok) {
         const bData = (await backupsResp.json()) as {
           supported: boolean;
           backups: BackupEntry[];
         };
-        setBackupsSupported(Boolean(bData.supported));
-        setBackups(Array.isArray(bData.backups) ? bData.backups : []);
+        const validList = Array.isArray(bData.backups);
+        setBackupsSupported(bData.supported === true && validList);
+        setInventory(bData.supported === false ? 'unsupported' : bData.supported === true && validList ? 'ready' : 'unavailable');
+        setBackups(bData.supported === true && validList ? bData.backups : []);
+      } else {
+        setBackupsSupported(false);
+        setInventory('unavailable');
+        setBackups([]);
+        setStatusMessage({kind:'err', text:'Backup listing unavailable; refresh to retry.'});
       }
     } catch {
+      setStale(true);
+      setBackupsSupported(false);
+      setInventory('unavailable');
+      setBackups([]);
       setStatusMessage({ kind: 'err', text: 'Unable to load local diagnostics from the Sentinel backend.' });
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   }, [buildApiHeaders]);
@@ -231,17 +262,17 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#30404B] bg-[#111B23] text-[#F1F5F5] shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#30404B] bg-[#111B23] text-[#F1F5F5] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#30404B] bg-[#16222B] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-[#75DDB1]" aria-hidden="true" />
             <div>
               <h2 id="local-status-privacy-title" className="font-display text-base font-semibold text-[#F1F5F5]">
-                Local Runtime, Privacy & Backups
+                Sentinel Command Center
               </h2>
               <p className="text-xs text-[#9BB0BA]">
-                Single-user local security analyzer — zero cloud upload required
+                Local runtime, privacy and maintenance
               </p>
             </div>
           </div>
@@ -280,6 +311,11 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             </div>
           )}
 
+          {diag ? <OperationalHealthPanel runtime={diag.runtime} storage={diag.storage} history={history} lastUpdated={lastUpdated} stale={stale}/> :
+            <p role="status" className="rounded-lg border border-[#30404B] p-3 text-xs text-[#9BB0BA]">{loading?'Loading operational health…':'No diagnostic snapshot available. Refresh to retry.'}</p>}
+
+          {diag && <StorageMaintenancePanel storage={diag.storage} backups={backups} inventory={inventory} stale={stale} loading={loading} lastUpdated={lastUpdated}/>}
+
           {/* Section 1: Runtime & Engine Readiness */}
           <section className="space-y-2.5">
             <h3 className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.08em] text-[#9BB0BA]">
@@ -312,11 +348,11 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                 </div>
                 <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
                   <div className="text-[11px] text-[#82939C]">SQLite Database Integrity</div>
-                  <div className="mt-1 flex items-center gap-1.5 font-mono text-xs text-[#75DDB1]">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <div className={`mt-1 flex items-center gap-1.5 font-mono text-xs ${diag.storage.ready && diag.storage.integrityOk && !stale ? 'text-[#75DDB1]' : 'text-[#F6C177]'}`}>
+                    {diag.storage.ready && diag.storage.integrityOk && !stale && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                     <span>
                       {diag.storage.engine} · WAL={diag.storage.walMode ? 'ON' : 'OFF'} ·{' '}
-                      {diag.storage.integrityOk ? 'Integrity OK' : 'Check Needed'}
+                      {stale ? 'Last reading' : !diag.storage.ready ? 'Unavailable' : diag.storage.integrityOk ? 'Integrity OK' : 'Check Needed'}
                     </span>
                   </div>
                   <div className="mt-1 truncate font-mono text-[11px] text-[#82939C]" title={diag.storage.databasePath}>
@@ -386,13 +422,13 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-display text-xs font-semibold uppercase tracking-[0.08em] text-[#9BB0BA]">
                 <Database className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
-                Verified Local SQLite Backups ({backups.length})
+                Local SQLite Backups ({inventory === 'ready' ? backups.length : 'unknown'})
               </h3>
               {backupsSupported && (
                 <button
                   type="button"
                   onClick={() => void handleCreateBackup()}
-                  disabled={busyAction !== null}
+                  disabled={busyAction !== null || loading || stale || !diag?.storage.ready}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3 py-1.5 text-xs font-semibold text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer disabled:opacity-50"
                 >
                   <Database className="h-3.5 w-3.5" aria-hidden="true" />
@@ -404,7 +440,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
               {!backupsSupported ? (
                 <p className="text-xs text-[#82939C]">
-                  Local SQLite backup/restore is available when running against a file-backed SQLite database.
+                  {inventory === 'unsupported' ? 'Local SQLite backup/restore requires file-backed SQLite storage.' : 'Backup inventory unavailable. Refresh to retry.'}
                 </p>
               ) : backups.length === 0 ? (
                 <p className="text-xs text-[#82939C]">
@@ -445,7 +481,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                           <button
                             type="button"
                             onClick={() => setConfirmRestoreFile(b.filename)}
-                            disabled={busyAction !== null || (diag?.runtime.activeScans ?? 0) > 0}
+                            disabled={busyAction !== null || loading || stale || !diag || diag.runtime.activeScans > 0}
                             className="inline-flex items-center gap-1 rounded border border-[#30404B] bg-[#111B23] px-2.5 py-1 text-[11px] font-medium text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer disabled:opacity-40"
                             title="Restore this verified SQLite backup (saves a recovery backup first)"
                           >

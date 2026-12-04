@@ -16,3 +16,21 @@ export function createPendingResource<T>(release: (resource: T) => void) {
     clear,
   };
 }
+
+/** A lost context must not resume because of a visibility or preference event. */
+export function canRenderScene(state: { contextReady: boolean; paused: boolean; hidden: boolean; disposed: boolean }): boolean {
+  return state.contextReady && !state.paused && !state.hidden && !state.disposed;
+}
+
+/** Release a resource generation once, then permit a newly initialized generation. */
+export function createResourceEpoch(releaseResources: () => void) {
+  let released = false;
+  return {
+    release() {
+      if (released) return;
+      released = true;
+      releaseResources();
+    },
+    reopen() { released = false; },
+  };
+}

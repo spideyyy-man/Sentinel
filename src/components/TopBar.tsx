@@ -244,10 +244,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   type="button"
                   onClick={onOpenLocalStatus}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
-                  title="Inspect local runtime diagnostics, privacy guarantees, and SQLite backups"
+                  title="Open Command Center: local runtime, privacy and maintenance"
                 >
                   <HardDrive className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Local & Privacy</span>
+                  <span className="hidden sm:inline">Command Center</span>
                 </button>
               )}
               <button

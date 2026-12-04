@@ -282,3 +282,32 @@ test('studio detail has bounded geometry, quality tiers and shared-resource clea
     assert.equal(report.materialsDisposed,2);
   }finally{materials.dispose()}
 });
+
+test('scene availability requires a restored context even after pause and visibility change', async () => {
+  const { canRenderScene } = await import('./renderResources');
+  for (const contextReady of [false, true]) {
+    for (const paused of [false, true]) {
+      for (const hidden of [false, true]) {
+        for (const disposed of [false, true]) {
+          assert.equal(canRenderScene({contextReady, paused, hidden, disposed}),
+            contextReady && !paused && !hidden && !disposed);
+        }
+      }
+    }
+  }
+});
+
+test('resource epochs release once per context generation and tolerate duplicate cleanup', async () => {
+  const {createResourceEpoch}=await import('./renderResources');
+  let releases=0;
+  const epoch=createResourceEpoch(()=>{releases++});
+  for(let i=0;i<6;i++){
+    epoch.release();
+    epoch.release();
+    assert.equal(releases,i+1);
+    epoch.reopen();
+  }
+  epoch.release();
+  epoch.release();
+  assert.equal(releases,7);
+});
