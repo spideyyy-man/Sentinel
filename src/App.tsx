@@ -1137,7 +1137,7 @@ export default function App() {
 
       {activeScreen === 'findings' && isScanHydrated && scanResult && (
         <Suspense fallback={<div role="status" className="relative z-10 mx-4 p-4 text-sm text-[#B3C0C6]">Loading reporting tools...</div>}>
-          <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} />
+          <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} onReassess={handleNewScan} />
         </Suspense>
       )}
 
