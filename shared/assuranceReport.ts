@@ -1,4 +1,5 @@
 import type { ScanResult } from './types';
+import { assessEvidenceAge } from './evidenceAge';
 import { assessAssurance } from './assuranceAssessment';
 import { compareAssessedSnapshots } from './snapshotIdentity';
 
@@ -25,6 +26,7 @@ export function buildAssuranceReport(scan: ScanResult) {
     assessment,
     identity,
     freshness:'unknown-current-folder',
+    evidenceAge:assessEvidenceAge(scan),
     scope:'Recorded ingested text and local reported coverage only; not a live folder or deployment assessment.',
     coverage:{
       engines:{total:numberOrUnknown(e?.totalEngines),executed:numberOrUnknown(e?.executedEngines),
