@@ -21,6 +21,8 @@ export async function observeFolder(folder, options = {}) {
   if (!(await fs.lstat(root)).isDirectory() || path.parse(root).root === root) throw fail();
   const rootId = digest(canonical(root));
   const all = createHash('sha256'), deps = createHash('sha256');
+  // Traversal is sequential. Reuse one read buffer per observation, never across concurrent observations.
+  const buf = Buffer.allocUnsafe(64*1024);
   let files=0, bytes=0, dependencyFiles=0, excludedDirectories=0, entriesSeen=0;
   const checkCancelled=()=>{ if(options.signal?.aborted) throw fail(); };
   async function walk(dir, prefix='', depth=0) {
@@ -50,8 +52,8 @@ export async function observeFolder(folder, options = {}) {
         if (!opened.isFile() || !stable(initial,opened)) throw fail();
         const hash = createHash('sha256');
         const collect=options.collectFile?.(relative,initial.size)===true;
-        const chunks=collect?[]:null;
-        const buf = Buffer.allocUnsafe(64*1024);
+        // Exact-size independent allocation prevents chunk duplication and avoids exposing the scratch buffer.
+        const collected=collect?Buffer.allocUnsafe(initial.size):null;
         let count=0;
         while (true) {
           checkCancelled();
@@ -60,10 +62,10 @@ export async function observeFolder(folder, options = {}) {
           count += bytesRead;
           if (count > initial.size || bytes + count > MAX_BYTES) throw fail();
           hash.update(buf.subarray(0,bytesRead));
-          if(chunks) chunks.push(Buffer.from(buf.subarray(0,bytesRead)));
+          if(collected) buf.copy(collected,count-bytesRead,0,bytesRead);
         }
         if (count !== initial.size || !stable(initial,await handle.stat()) || !stable(initial,await fs.lstat(full))) throw fail();
-        if(chunks) options.onFile(relative,Buffer.concat(chunks,count));
+        if(collected) options.onFile(relative,collected);
         bytes += count;
         const record = JSON.stringify([relative,count,hash.digest('hex')])+'\n';
         all.update(record);
