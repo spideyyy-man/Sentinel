@@ -57,3 +57,13 @@ node scripts/reassess-runner.mjs status "D:\MyProject" "D:\PrivateReceipts\monit
 ```
 
 Requires the pinned Node runtime and installed repository dependencies. The runner matches the canonical folder identifier against a pending request, launches only the fixed Sentinel worker, uses offline mode with optional native scanners disabled, and collects only bounded eligible input. It does not run project code or install packages. The worker compares observations before and after analysis; transient changes can still be missed. It stores aggregate scan evidence in the dedicated history database, not the primary scan repository. One running attempt per history database, three attempts per event, 120-second wall timeout with a short termination grace period, and a 768 MB Node heap setting are initial limits. The heap setting is not an OS-wide memory cap. Cancellation and worker failures retain attempt status; a hard crash can leave a running claim requiring manual administrative recovery rather than automatically risking a duplicate scan. No unattended service, automatic queue resolution, or approval is enabled. The output is local unsigned evidence and may be partial. The scanner's coverage limitations and generated directory exclusions still apply.
+
+## Command Center monitoring dashboard
+
+Export a read-only aggregate monitoring snapshot using the dedicated history database:
+
+```powershell
+node scripts/monitor-dashboard.mjs "D:\PrivateReceipts\monitor.sqlite"
+```
+
+Save the JSON output privately as UTF-8, then select it in Sentinel Command Center → Monitoring & reassessment. The panel shows observation counts, pending requests, attempt counts, and up to 20 recent entries in each category. Older histories without an attempts table report unknown attempt counts. The export excludes paths, full root identifiers, scan evidence and source snippets. Shortened identifiers are display labels, not identity proof. The file is parsed locally in the browser; it is not uploaded or automatically saved. It is an unsigned historical snapshot, not live status. Refresh by exporting and importing a new snapshot. Importing never executes a scan or resolves a queue request.
