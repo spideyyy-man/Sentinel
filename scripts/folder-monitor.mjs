@@ -90,10 +90,29 @@ export function compareObservations(baseline,current,now=Date.now(),maxAgeMs=MAX
   return {status,reassessmentRequired:status!=='unchanged-observed',verified:false,contentChanged,dependenciesChanged};
 }
 
+
+/** Compare unsigned scan export to one local observation. Never resolves a queue or issues approval. */
+export function compareScanObservation(report,current,now=Date.now()) {
+  const answer=(status,contentMatches=null)=>({status,contentMatches,verified:false,queueResolutionAllowed:false});
+  const m=report?.monitorContent, identity=report?.identity;
+  if(report?.format!=='sentinel-assurance-evidence-v1'||report?.assessment?.verified!==false||
+      m?.format!=='sentinel-monitor-content-v1'||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)||
+      !Number.isSafeInteger(m.files)||m.files<=0||!Number.isSafeInteger(m.bytes)||m.bytes<0||
+      identity?.format!=='sentinel-ingested-text-v1'||typeof identity.digest!=='string'||!/^[a-f0-9]{64}$/.test(identity.digest)||
+      identity.includedFiles!==m.files||identity.reportedFilesSeen!==m.files||identity.reportedSkippedFiles!==0||
+      !valid(current)||!Number.isFinite(now)||typeof report.assessedAt!=='string') return answer('unavailable');
+  const assessed=Date.parse(report.assessedAt), observed=Date.parse(current.observedAt);
+  if(!Number.isFinite(assessed)||assessed>observed||observed>now||now-observed>=MAX_AGE_MS) return answer('unavailable');
+  const matches=m.digest===current.digest&&m.files===current.files&&m.bytes===current.bytes;
+  if(!matches) return answer('different-scoped-content',false);
+  if(now-assessed>=MAX_AGE_MS) return answer('expired-scan-evidence',true);
+  return answer('matching-scoped-content',true);
+}
+
 async function main() {
   const [mode,folder,baselinePath,...extra]=process.argv.slice(2);
-  if (!folder || extra.length || !['capture','check','watch'].includes(mode) || (mode==='capture'?!!baselinePath:!baselinePath)) {
-    console.error('Usage: node scripts/folder-monitor.mjs capture <folder> | check <folder> <baseline.json> | watch <folder> <baseline.json>');
+  if (!folder || extra.length || !['capture','check','watch','match-scan'].includes(mode) || (mode==='capture'?!!baselinePath:!baselinePath)) {
+    console.error('Usage: node scripts/folder-monitor.mjs capture <folder> | check <folder> <baseline.json> | watch <folder> <baseline.json> | match-scan <folder> <assurance.json>');
     process.exitCode=1; return;
   }
   if (mode==='capture') { console.log(JSON.stringify(await observeFolder(folder),null,2)); return; }
@@ -101,8 +120,15 @@ async function main() {
   const relative=path.relative(canonical(root),canonical(receipt));
   if (!relative || (!relative.startsWith('..'+path.sep) && relative!=='..' && !path.isAbsolute(relative))) throw new Error('Store the baseline outside the monitored folder.');
   const stat=await fs.stat(receipt);
-  if (!stat.isFile() || stat.size>16384) throw fail();
-  const baseline=JSON.parse(await fs.readFile(receipt,'utf8'));
+  if (!stat.isFile() || stat.size>(mode==='match-scan'?65536:16384)) throw fail();
+  const baseline=JSON.parse((await fs.readFile(receipt,'utf8')).replace(/^\uFEFF/,''));
+  if(mode==='match-scan') {
+    const current=await observeFolder(root);
+    const result=compareScanObservation(baseline,current);
+    console.log(JSON.stringify({...result,observedAt:current.observedAt,files:current.files,excludedDirectories:current.excludedDirectories,scope:'Unsigned scan export compared with observed files only; no canonical folder binding, queue resolution, or security approval.'}));
+    if(result.status!=='matching-scoped-content') process.exitCode=2;
+    return;
+  }
   do {
     const current=await observeFolder(root);
     const result=compareObservations(baseline,current);
