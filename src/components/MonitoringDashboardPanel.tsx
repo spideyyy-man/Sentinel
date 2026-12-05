@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AdvisoryComparisonPanel } from './AdvisoryComparisonPanel';
 import { MONITOR_SNAPSHOT_MAX_BYTES, parseMonitorDashboardSnapshot, type MonitorDashboardSnapshot } from '../../shared/monitorDashboard';
 
 export function MonitoringDashboardPanel(){
@@ -43,5 +44,6 @@ export function MonitoringDashboardPanel(){
         <p className="text-xs text-[#82939C]">Up to 20 recent rows per category. Project labels are shortened identifiers, not authenticated project names. Pending requests are not resolved by importing this file.</p>
       </>}
     </div>
+    <AdvisoryComparisonPanel />
   </section>;
 }

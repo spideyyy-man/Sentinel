@@ -67,3 +67,18 @@ node scripts/monitor-dashboard.mjs "D:\PrivateReceipts\monitor.sqlite"
 ```
 
 Save the JSON output privately as UTF-8, then select it in Sentinel Command Center → Monitoring & reassessment. The panel shows observation counts, pending requests, attempt counts, and up to 20 recent entries in each category. Older histories without an attempts table report unknown attempt counts. The export excludes paths, full root identifiers, scan evidence and source snippets. Shortened identifiers are display labels, not identity proof. The file is parsed locally in the browser; it is not uploaded or automatically saved. It is an unsigned historical snapshot, not live status. Refresh by exporting and importing a new snapshot. Importing never executes a scan or resolves a queue request.
+
+## Advisory refresh
+
+For an authorized project, export its Sentinel CycloneDX dependency inventory. Review it first: online refresh sends eligible package names, ecosystems and exact versions to OSV.dev. Private package metadata may be sensitive. No source files are sent. Refresh requires explicit online consent and refuses to run when Sentinel offline mode is enabled.
+
+```powershell
+node scripts/advisory-refresh.mjs refresh "D:\PrivateReceipts\project.cdx.json" --online
+node scripts/advisory-refresh.mjs compare "D:\PrivateReceipts\previous-advisories.json" "D:\PrivateReceipts\current-advisories.json"
+```
+
+Save refresh output in private UTF-8 files. The comparison accepts matching exact-version query sets only and flags newly observed matches, changed matches, differing inventories or unavailable/stale observations. A newly observed match is not necessarily a newly disclosed vulnerability. The lookup is bounded to 200 exact versions, batches of 50, 15 seconds per batch and 1 MiB response per batch; incomplete or paginated responses fail rather than silently claiming success. Unsupported and unresolved entries are not queried. This is unsigned manifest-based evidence, not a verified installed dependency graph or security certificate. No background scheduler, dashboard notification wiring or automatic queue mutation is enabled. Re-run explicitly on a suitable cadence.
+
+### Advisory comparison in Command Center
+
+Under Monitoring & reassessment, import the previous and current advisory observation JSON files. The comparison uses the same validation and age policy as the CLI, and automatically reevaluates age every 30 seconds while open. It displays aggregate query coverage, existing match count, newly observed and no-longer-observed matches, and a reassessment recommendation. Inputs are limited to 2 MiB each; malformed or duplicate match records are rejected. Importing does not query OSV, persist the files, trigger a scan, or resolve a queued request. Refresh the observations externally using explicit consent. A no-new-matches result is not a clean bill of health.
