@@ -78,3 +78,7 @@ node scripts/advisory-refresh.mjs compare "D:\PrivateReceipts\previous-advisorie
 ```
 
 Save refresh output in private UTF-8 files. The comparison accepts matching exact-version query sets only and flags newly observed matches, changed matches, differing inventories or unavailable/stale observations. A newly observed match is not necessarily a newly disclosed vulnerability. The lookup is bounded to 200 exact versions, batches of 50, 15 seconds per batch and 1 MiB response per batch; incomplete or paginated responses fail rather than silently claiming success. Unsupported and unresolved entries are not queried. This is unsigned manifest-based evidence, not a verified installed dependency graph or security certificate. No background scheduler, dashboard notification wiring or automatic queue mutation is enabled. Re-run explicitly on a suitable cadence.
+
+### Advisory comparison in Command Center
+
+Under Monitoring & reassessment, import the previous and current advisory observation JSON files. The comparison uses the same validation and age policy as the CLI, and automatically reevaluates age every 30 seconds while open. It displays aggregate query coverage, existing match count, newly observed and no-longer-observed matches, and a reassessment recommendation. Inputs are limited to 2 MiB each; malformed or duplicate match records are rejected. Importing does not query OSV, persist the files, trigger a scan, or resolve a queued request. Refresh the observations externally using explicit consent. A no-new-matches result is not a clean bill of health.
