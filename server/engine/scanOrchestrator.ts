@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { identifyIngestedSnapshot } from '../storage/snapshotIdentity';
+import { identifyMonitorContent } from '../storage/monitorContentIdentity';
 import { performance } from 'node:perf_hooks';
 import { ALL_PERSPECTIVES, THREAT_PERSPECTIVES } from '../../shared/taxonomy';
 import type {
@@ -1319,6 +1320,7 @@ export class ScanSessionManager {
       try {
         await this.repository.updateScanProgress(scanId, latestStages, 'running').catch(() => {});
         const assessedSnapshot = identifyIngestedSnapshot(ingestion, ownerWorkspaceId);
+        const monitorContent = identifyMonitorContent(ingestion);
         const result = await runScanPipeline(ingestion, mode, {
           scanId,
           fastMode: overrideOptions?.fastMode ?? this.fastMode,
@@ -1346,6 +1348,7 @@ export class ScanSessionManager {
         if (timedOut || controller.signal.aborted) return;
 
         if (assessedSnapshot) result.project.assessedSnapshot = assessedSnapshot;
+        if (monitorContent && result.status === 'completed') result.project.monitorContent = monitorContent;
         await this.repository.saveScanResult(scanId, result);
         sentinelMetrics.recordScanFinished(result.status, result.durationMs, result.engines);
         logger.info('scan_finished', {

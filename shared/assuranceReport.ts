@@ -20,11 +20,18 @@ export function buildAssuranceReport(scan: ScanResult) {
     ? {format:snapshot.format,digest:snapshot.digest,includedFiles:snapshot.includedFiles,
         reportedFilesSeen:snapshot.reportedFilesSeen,reportedSkippedFiles:snapshot.reportedSkippedFiles}
     : null;
+  const m = scan.project?.monitorContent;
+  const monitorContent = scan.status === 'completed' && scan.project?.sourceType === 'folder' && identity &&
+    identity.reportedSkippedFiles === 0 && identity.includedFiles === identity.reportedFilesSeen &&
+    m?.format === 'sentinel-monitor-content-v1' && typeof m.digest === 'string' && /^[a-f0-9]{64}$/.test(m.digest) &&
+    m.files === identity.includedFiles && Number.isSafeInteger(m.bytes) && m.bytes >= 0
+    ? {format:m.format,digest:m.digest,files:m.files,bytes:m.bytes} : null;
   return {
     format:'sentinel-assurance-evidence-v1',
     assessedAt:dateOrUnknown(scan.completedAt),
     assessment,
     identity,
+    monitorContent,
     freshness:'unknown-current-folder',
     evidenceAge:assessEvidenceAge(scan),
     scope:'Recorded ingested text and local reported coverage only; not a live folder or deployment assessment.',

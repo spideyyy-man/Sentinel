@@ -36,3 +36,13 @@ node scripts/monitor-history.mjs status "D:\PrivateReceipts\monitor.sqlite"
 ```
 
 Each completed observation is recorded transactionally. Changed, expired or unavailable observations create or update one pending reassessment request per observed folder identifier. History survives process restart; a matching observation or new baseline does not clear a pending request. The command never launches a scan and stops when reassessment is required. A human must review the request and initiate a new assessment. Automatic resolution, scan binding, dashboard history integration and a service scheduler remain pending. The store retains up to 10,000 events, then stops rather than silently removing evidence. Archive it privately before beginning a new history database. History is unsigned and contains aggregate identifiers; it is not proof of security or a tamper-proof audit trail.
+
+## Compare a completed scan with a local folder observation
+
+For newly completed folder scans with no skipped input and losslessly represented text, the assurance export includes an optional aggregate monitor-compatible content identity. Use the downloaded assurance JSON outside the monitored folder:
+
+```powershell
+node scripts/folder-monitor.mjs match-scan "D:\MyProject" "D:\PrivateReceipts\assurance.json"
+```
+
+Matching scoped content returns exit 0; changed, expired, or unavailable evidence returns exit 2. Legacy scans, skipped input and incomplete scans are ineligible. A match is only equality of the recorded relative paths and UTF-8 bytes with the observed file set. Generated directory exclusions still apply. This export is unsigned; it does not bind a canonical local path to an authenticated scan, resolve a pending request, certify security or establish that deployment or dependencies are safe. Do not use it as an automatic queue-clearing mechanism.

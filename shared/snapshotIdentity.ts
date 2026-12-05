@@ -21,3 +21,11 @@ export function compareAssessedSnapshots(a?: AssessedSnapshotIdentity,b?: Assess
       a.includedFiles !== b.includedFiles) return 'scope-differs';
   return a.digest===b.digest?'matching-ingested-text':'different-ingested-text';
 }
+
+/** Aggregate fingerprint of a losslessly represented folder upload. */
+export interface MonitorContentIdentity {
+  format: 'sentinel-monitor-content-v1';
+  digest: string;
+  files: number;
+  bytes: number;
+}
