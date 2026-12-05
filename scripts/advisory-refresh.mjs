@@ -3,11 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const MAX_COMPONENTS=200, MAX_AGE_MS=24*60*60*1000;
-const MAX_RESPONSE=1024*1024, MAX_MATCHES=5000;
+import { MAX_COMPONENTS, MAX_AGE_MS, MAX_MATCHES, advisoryId, compareAdvisories } from '../shared/advisoryObservation.mjs';
+export { MAX_COMPONENTS, MAX_AGE_MS, compareAdvisories };
+const MAX_RESPONSE=1024*1024;
 const hash=s=>createHash('sha256').update(s).digest('hex');
-const advisoryId=s=>typeof s==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(s);
-const validCount=n=>Number.isSafeInteger(n)&&n>=0;
 const exactNpm=/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const exactPyPI=/^(?:\d+!)?\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?(?:\+[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?$/i;
 const property=(properties,name)=>Array.isArray(properties)?properties.find(p=>p?.name===name)?.value:undefined;
@@ -75,25 +74,6 @@ export async function refreshAdvisories(bom,{online=false,fetchImpl=globalThis.f
   return {format:'sentinel-advisory-observation-v1',checkedAt:new Date().toISOString(),inventoryDigest:selected.inventoryDigest,
     queried:selected.queries.length,skipped:selected.skipped,omittedEntries:selected.omittedEntries,matches,verified:false,
     scope:'OSV matches for selected exact manifest versions only; not installed dependencies, disclosure dates, complete coverage or security approval.'};
-}
-function valid(value){
-  return value?.format==='sentinel-advisory-observation-v1'&&value.verified===false&&
-    typeof value.inventoryDigest==='string'&&/^[a-f0-9]{64}$/.test(value.inventoryDigest)&&
-    typeof value.checkedAt==='string'&&Number.isFinite(Date.parse(value.checkedAt))&&
-    validCount(value.queried)&&value.queried>0&&value.queried<=MAX_COMPONENTS&&validCount(value.skipped)&&
-    (value.omittedEntries===null||validCount(value.omittedEntries))&&Array.isArray(value.matches)&&value.matches.length<=MAX_MATCHES&&
-    value.matches.every(m=>typeof m?.component==='string'&&/^[a-f0-9]{64}$/.test(m.component)&&advisoryId(m.id));
-}
-export function compareAdvisories(previous,current,now=Date.now()){
-  const result=(status,newlyObserved=null,noLongerObserved=null)=>({status,newlyObserved,noLongerObserved,reassessmentRequired:status!=='no-new-matches',verified:false});
-  if(!valid(previous)||!valid(current)||!Number.isFinite(now))return result('unavailable');
-  const before=Date.parse(previous.checkedAt),after=Date.parse(current.checkedAt);
-  if(before>after||after>now||now-after>=MAX_AGE_MS)return result('stale-or-unavailable');
-  if(previous.inventoryDigest!==current.inventoryDigest||previous.queried!==current.queried||previous.skipped!==current.skipped||previous.omittedEntries!==current.omittedEntries)return result('inventory-differs');
-  const key=m=>JSON.stringify([m.component,m.id]);
-  const old=new Set(previous.matches.map(key)),latest=new Set(current.matches.map(key));
-  const added=[...latest].filter(k=>!old.has(k)).length,removed=[...old].filter(k=>!latest.has(k)).length;
-  return result(added?'new-matches':removed?'matches-changed':'no-new-matches',added,removed);
 }
 async function readJSON(filename){
   const stat=await fs.stat(filename);
