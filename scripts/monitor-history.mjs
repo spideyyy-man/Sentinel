@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +29,9 @@ export class MonitoringHistory {
     if (!hex(rootId) || !validDate(observedAt) || !states.has(result?.status) ||
         result.verified !== false || result.reassessmentRequired !== (result.status !== 'unchanged-observed') ||
         ![result.contentChanged,result.dependenciesChanged].every(v=>v===null||typeof v==='boolean') ||
-        (result.status==='unchanged-observed' && (result.contentChanged!==false||result.dependenciesChanged!==false))) {
+        (['unchanged-observed','expired'].includes(result.status) && (result.contentChanged!==false||result.dependenciesChanged!==false)) ||
+        (result.status==='changed' && result.contentChanged!==true && result.dependenciesChanged!==true) ||
+        (result.status==='unavailable' && (result.contentChanged!==null||result.dependenciesChanged!==null))) {
       throw new Error('Invalid monitoring observation.');
     }
     const flag = v => v===null?null:Number(v);
@@ -90,7 +93,8 @@ async function main() {
   const stat=await fs.stat(receipt);
   if (!stat.isFile()||stat.size>16384) throw new Error('Invalid baseline.');
   const baseline=JSON.parse((await fs.readFile(receipt,'utf8')).replace(/^\uFEFF/,''));
-  if (baseline?.format!==FORMAT||!hex(baseline.rootId)) throw new Error('Invalid baseline.');
+  const expectedRoot=createHash('sha256').update(canonical(root)).digest('hex');
+  if (baseline?.format!==FORMAT||baseline.rootId!==expectedRoot) throw new Error('Invalid baseline or folder identity mismatch.');
   const filename=await privateDatabasePath(historyPath,root);
   if (canonical(filename)===canonical(receipt)) throw new Error('Baseline and history must be separate files.');
   const history=new MonitoringHistory(filename);
@@ -98,9 +102,8 @@ async function main() {
     do {
       const current=await observeFolder(root).catch(()=>null);
       const result=compareObservations(baseline,current??undefined);
-      // Use the actual root identity when observed; unavailable observations remain
-      // associated with the supplied baseline and are never treated as successful.
-      const rootId=current?.rootId??baseline.rootId;
+      // Bind every observation to the explicitly selected canonical root.
+      const rootId=expectedRoot;
       const time=current?.observedAt??new Date().toISOString();
       history.record(rootId,time,result);
       console.log(JSON.stringify({result,history:history.summary()}));
