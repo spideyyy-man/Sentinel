@@ -457,6 +457,8 @@ export interface DependencyInventoryReport {
 export interface ProjectIntelligence {
   /** Local identity of admitted text only; absent on legacy records. */
   assessedSnapshot?: import('./snapshotIdentity').AssessedSnapshotIdentity;
+  /** Optional scoped raw-content comparison for unskipped folder uploads. */
+  monitorContent?: import('./snapshotIdentity').MonitorContentIdentity;
   projectName: string;
   sourceType: ScanSourceType;
   sourceLabel: string;
