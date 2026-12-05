@@ -1,12 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IngestionResult } from '../../shared/types';
 
-export interface MonitorContentIdentity {
-  format: 'sentinel-monitor-content-v1';
-  digest: string;
-  files: number;
-  bytes: number;
-}
+import type { MonitorContentIdentity } from '../../shared/snapshotIdentity';
 
 /** Match the monitor's depth-first lexicographic ordering by path component. */
 function comparePaths(a: string, b: string): number {
