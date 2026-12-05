@@ -39,6 +39,7 @@ async function startTestServer(options?: CreateAppOptions) {
   const app = await createApp({
     disableFrontendStatic: true,
     dbPath: options?.env ? undefined : options?.dbPath ?? ':memory:',
+    ...options,
     scanManagerOptions: {
       fastMode: true,
       osvOptions: {
@@ -50,7 +51,6 @@ async function startTestServer(options?: CreateAppOptions) {
       },
       ...(options?.scanManagerOptions || {}),
     },
-    ...options,
   });
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -685,10 +685,11 @@ test('Part 5, 6 & 8: Concurrency limits, Gemini explain rate limit, /api/metrics
 
     // Wait for first scan completion
     let completedResult: ScanResult | undefined;
-    for (let i = 0; i < 100; i++) {
+    const completionDeadline = Date.now() + 30_000;
+    while (Date.now() < completionDeadline) {
       const poll = await fetch(`${baseUrl}/api/scan/${scanId}`, { headers: { Cookie: cookie } });
       const data = (await poll.json()) as { status: string; result?: ScanResult };
-      if (data.status !== 'running') {
+      if (data.status !== 'running' && data.status !== 'queued') {
         completedResult = data.result;
         break;
       }
