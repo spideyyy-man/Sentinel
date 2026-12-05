@@ -46,3 +46,14 @@ node scripts/folder-monitor.mjs match-scan "D:\MyProject" "D:\PrivateReceipts\as
 ```
 
 Matching scoped content returns exit 0; changed, expired, or unavailable evidence returns exit 2. Legacy scans, skipped input and incomplete scans are ineligible. A match is only equality of the recorded relative paths and UTF-8 bytes with the observed file set. Generated directory exclusions still apply. This export is unsigned; it does not bind a canonical local path to an authenticated scan, resolve a pending request, certify security or establish that deployment or dependencies are safe. Do not use it as an automatic queue-clearing mechanism.
+
+## Controlled offline reassessment runner
+
+After a monitoring event has created a pending request, explicitly initiate a static reassessment of the authorized folder:
+
+```powershell
+node scripts/reassess-runner.mjs run "D:\MyProject" "D:\PrivateReceipts\monitor.sqlite"
+node scripts/reassess-runner.mjs status "D:\MyProject" "D:\PrivateReceipts\monitor.sqlite"
+```
+
+Requires the pinned Node runtime and installed repository dependencies. The runner matches the canonical folder identifier against a pending request, launches only the fixed Sentinel worker, uses offline mode with optional native scanners disabled, and collects only bounded eligible input. It does not run project code or install packages. The worker compares observations before and after analysis; transient changes can still be missed. It stores aggregate scan evidence in the dedicated history database, not the primary scan repository. One running attempt per history database, three attempts per event, 120-second wall timeout with a short termination grace period, and a 768 MB Node heap setting are initial limits. The heap setting is not an OS-wide memory cap. Cancellation and worker failures retain attempt status; a hard crash can leave a running claim requiring manual administrative recovery rather than automatically risking a duplicate scan. No unattended service, automatic queue resolution, or approval is enabled. The output is local unsigned evidence and may be partial. The scanner's coverage limitations and generated directory exclusions still apply.

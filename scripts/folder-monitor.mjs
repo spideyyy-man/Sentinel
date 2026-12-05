@@ -16,13 +16,15 @@ const canonical = value => process.platform === 'win32' ? value.toLowerCase() : 
 const stable = (a,b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 const fail = () => new Error('Folder observation unavailable: unsupported, inaccessible, changing or over-budget input.');
 
-export async function observeFolder(folder) {
+export async function observeFolder(folder, options = {}) {
   const root = await fs.realpath(folder);
   if (!(await fs.lstat(root)).isDirectory() || path.parse(root).root === root) throw fail();
   const rootId = digest(canonical(root));
   const all = createHash('sha256'), deps = createHash('sha256');
   let files=0, bytes=0, dependencyFiles=0, excludedDirectories=0, entriesSeen=0;
+  const checkCancelled=()=>{ if(options.signal?.aborted) throw fail(); };
   async function walk(dir, prefix='', depth=0) {
+    checkCancelled();
     if (depth > 64) throw fail();
     const before = await fs.lstat(dir);
     if (!before.isDirectory() || canonical(await fs.realpath(dir)) !== canonical(dir)) throw fail();
@@ -33,6 +35,7 @@ export async function observeFolder(folder) {
     }
     entries.sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const entry of entries) {
+      checkCancelled();
       const full = path.join(dir,entry.name);
       const relative = prefix + entry.name;
       if (entry.isDirectory() && exclusions.has(entry.name.toLowerCase())) { excludedDirectories++; continue; }
@@ -46,16 +49,21 @@ export async function observeFolder(folder) {
         const opened = await handle.stat();
         if (!opened.isFile() || !stable(initial,opened)) throw fail();
         const hash = createHash('sha256');
+        const collect=options.collectFile?.(relative,initial.size)===true;
+        const chunks=collect?[]:null;
         const buf = Buffer.allocUnsafe(64*1024);
         let count=0;
         while (true) {
+          checkCancelled();
           const { bytesRead } = await handle.read(buf,0,buf.length,null);
           if (!bytesRead) break;
           count += bytesRead;
           if (count > initial.size || bytes + count > MAX_BYTES) throw fail();
           hash.update(buf.subarray(0,bytesRead));
+          if(chunks) chunks.push(Buffer.from(buf.subarray(0,bytesRead)));
         }
         if (count !== initial.size || !stable(initial,await handle.stat()) || !stable(initial,await fs.lstat(full))) throw fail();
+        if(chunks) options.onFile(relative,Buffer.concat(chunks,count));
         bytes += count;
         const record = JSON.stringify([relative,count,hash.digest('hex')])+'\n';
         all.update(record);
