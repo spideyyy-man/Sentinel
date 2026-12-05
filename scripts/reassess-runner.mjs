@@ -68,7 +68,7 @@ export function runWorker(folder,rootId,{signal,timeoutMs=TIMEOUT_MS}={}){
     signal?.addEventListener('abort',cancel,{once:true});
     if(signal?.aborted)cancel();
     child.stdout.setEncoding('utf8');
-    child.stdout.on('data',chunk=>{output+=chunk;if(Buffer.byteLength(output)>256*1024){output='';stop('failed');}});
+    child.stdout.on('data',chunk=>{if(reason)return;output+=chunk;if(Buffer.byteLength(output)>256*1024){output='';stop('failed');}});
     child.on('error',()=>settle({status:reason??'failed'}));
     child.on('close',code=>{
       if(reason||code!==0){settle({status:reason??'failed'});return;}
@@ -76,7 +76,7 @@ export function runWorker(folder,rootId,{signal,timeoutMs=TIMEOUT_MS}={}){
         const lines=output.split(/\r?\n/).filter(l=>l.startsWith('SENTINEL_REASSESSMENT_RESULT '));
         if(lines.length!==1)throw new Error();
         const evidence=JSON.parse(lines[0].slice('SENTINEL_REASSESSMENT_RESULT '.length));
-        if(!validEvidence(evidence,rootId))throw new Error();
+        if(!validEvidence(evidence,rootId)||Buffer.byteLength(JSON.stringify(evidence))>65536)throw new Error();
         settle({status:evidence.scanStatus,evidence});
       }catch{settle({status:'failed'});}
     });
