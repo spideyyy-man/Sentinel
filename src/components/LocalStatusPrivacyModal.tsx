@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { appendRuntimeSample, type RuntimeSample } from '../app/runtimeHistory';
 import { OperationalHealthPanel } from './OperationalHealthPanel';
+import { MonitoringDashboardPanel } from './MonitoringDashboardPanel';
 import { StorageMaintenancePanel } from './StorageMaintenancePanel';
 import type { InventoryState } from '../app/storageOverview';
 import {
@@ -315,6 +316,8 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             <p role="status" className="rounded-lg border border-[#30404B] p-3 text-xs text-[#9BB0BA]">{loading?'Loading operational health…':'No diagnostic snapshot available. Refresh to retry.'}</p>}
 
           {diag && <StorageMaintenancePanel storage={diag.storage} backups={backups} inventory={inventory} stale={stale} loading={loading} lastUpdated={lastUpdated}/>}
+
+          <MonitoringDashboardPanel />
 
           {/* Section 1: Runtime & Engine Readiness */}
           <section className="space-y-2.5">
