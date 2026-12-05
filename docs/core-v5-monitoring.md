@@ -24,3 +24,15 @@ The watch command checks every 30 seconds after each observation completes, unti
 Scope: regular files under the selected folder, excluding directories named .git, node_modules and dist (case-insensitive). File and entry counts, total bytes, per-file size and depth are bounded. Unsupported or inaccessible entries stop the observation instead of silently passing. A dependency digest covers recognized manifest/lockfile names, not installed packages or new advisory disclosures. Hashes and counts are local evidence; they may still reveal information and should be kept private. Folder reads are not an atomic snapshot; transient changes between polls can be missed. Do not interpret unchanged as verified, safe, or unchanged deployment state.
 
 A capture is a monitoring baseline, not a Sentinel scan identity or certificate. For this initial stage, perform a fresh authorized scan and capture a new baseline after reviewing drift. Automatic scan scheduling, durable monitoring records, scan identity binding, UI integration, advisory refresh and production acceptance remain follow-up work. Never renew a baseline alone as a substitute for reassessment.
+
+## Persistent history and reassessment requests
+
+Use a dedicated private SQLite file in an existing directory outside the monitored project. Do not point this command at Sentinel's main database or an unrelated database. The history mode is opt-in:
+
+```powershell
+node scripts/monitor-history.mjs tick "D:\MyProject" "D:\PrivateReceipts\baseline.json" "D:\PrivateReceipts\monitor.sqlite"
+node scripts/monitor-history.mjs watch "D:\MyProject" "D:\PrivateReceipts\baseline.json" "D:\PrivateReceipts\monitor.sqlite"
+node scripts/monitor-history.mjs status "D:\PrivateReceipts\monitor.sqlite"
+```
+
+Each completed observation is recorded transactionally. Changed, expired or unavailable observations create or update one pending reassessment request per observed folder identifier. History survives process restart; a matching observation or new baseline does not clear a pending request. The command never launches a scan and stops when reassessment is required. A human must review the request and initiate a new assessment. Automatic resolution, scan binding, dashboard history integration and a service scheduler remain pending. The store retains up to 10,000 events, then stops rather than silently removing evidence. Archive it privately before beginning a new history database. History is unsigned and contains aggregate identifiers; it is not proof of security or a tamper-proof audit trail.
