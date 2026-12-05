@@ -82,3 +82,9 @@ Save refresh output in private UTF-8 files. The comparison accepts matching exac
 ### Advisory comparison in Command Center
 
 Under Monitoring & reassessment, import the previous and current advisory observation JSON files. The comparison uses the same validation and age policy as the CLI, and automatically reevaluates age every 30 seconds while open. It displays aggregate query coverage, existing match count, newly observed and no-longer-observed matches, and a reassessment recommendation. Inputs are limited to 2 MiB each; malformed or duplicate match records are rejected. Importing does not query OSV, persist the files, trigger a scan, or resolve a queued request. Refresh the observations externally using explicit consent. A no-new-matches result is not a clean bill of health.
+
+## Core V5 release acceptance
+
+Run `npm run test:monitor-acceptance` with installed locked dependencies and the pinned Node toolchain. The suite exercises the real CLI sequence on a temporary synthetic project, including baseline capture, change detection, durable queue creation, offline reassessment, aggregate dashboard export and duplicate prevention. It also tests a wrong-folder baseline, unsupported file input, history capacity and worker timeout. A 258-file synthetic observation reports measured latency in the test log; this is not a production-scale benchmark or a latency guarantee.
+
+Release acceptance requires passing the Windows and Linux regression suites, successful builds and repeat-build integrity checks. Full production acceptance additionally requires an authorized real-project pilot, recovery and operational review, and independent security assessment. The command center uses imported historical snapshots; unattended scheduling, live notifications and authenticated queue resolution remain outside this release. A stuck running attempt is not automatically cleared. Review locally before sharing any monitoring or advisory evidence.
