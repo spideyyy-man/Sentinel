@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectQueries,refreshAdvisories,compareAdvisories,MAX_AGE_MS} from './advisory-refresh.mjs';
+import {parseAdvisoryObservation} from '../shared/advisoryObservation.mjs';
 
 function component(name,version,ecosystem='npm',status='reported-resolved'){
   return {name,version,properties:[{name:'sentinel:ecosystem',value:ecosystem},{name:'sentinel:versionStatus',value:status}]};
@@ -53,4 +54,15 @@ test('comparison identifies newly observed matches, changed scope and stale evid
   assert.equal(compareAdvisories(before,{...after,skipped:1}).status,'inventory-differs');
   assert.equal(compareAdvisories(before,after,Date.parse(after.checkedAt)+MAX_AGE_MS).status,'stale-or-unavailable');
   assert.equal(compareAdvisories(before,{...after,verified:true}).status,'unavailable');
+});
+
+test('dashboard import strips extraneous data and rejects duplicate matches and unsafe fields',async()=>{
+  const observation=await refreshAdvisories(bom(),{online:true,fetchImpl:async()=>respond({results:[{vulns:[{id:'TEST-A'}]}]})});
+  const imported=parseAdvisoryObservation({...observation,raw:'PRIVATE',matches:[{...observation.matches[0],raw:'PRIVATE'}]});
+  assert.ok(!JSON.stringify(imported).includes('PRIVATE'));
+  assert.equal(compareAdvisories(observation,imported).status,'no-new-matches');
+  for(const invalid of [{...observation,matches:[...observation.matches,...observation.matches]},{...observation,matches:[{component:'invalid',id:'TEST-A'}]},{...observation,verified:true}]){
+    assert.throws(()=>parseAdvisoryObservation(invalid));
+    assert.equal(compareAdvisories(observation,invalid).status,'unavailable');
+  }
 });
