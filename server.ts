@@ -586,9 +586,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       const restoreResult = await restoreValidatedBackup(safeBackupPath, dbPath, {
         backupDir,
         beforeReplace: async () => {
+          scanManager.clearIncrementalCache();
           await repository.close();
         },
         afterReplace: async () => {
+          scanManager.clearIncrementalCache();
           await repository.reopen?.();
         },
       });
@@ -1086,7 +1088,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     const deleted = await repository.deleteScan(session.scanId);
-    scanManager.deleteIngestionSnapshot(session.scanId);
+    scanManager.deleteIngestionSnapshot(session.scanId, session.ownerWorkspaceId);
     logger.info('scan_deleted', { scanId: session.scanId, deleted });
     res.json({ deleted, scanId: session.scanId });
   });
