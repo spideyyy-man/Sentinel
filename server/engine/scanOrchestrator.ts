@@ -1159,7 +1159,9 @@ export class ScanSessionManager {
 
   async runRetentionCleanup(): Promise<number> {
     try {
-      return await this.repository.deleteExpiredScans(this.retentionMs, this.maxStoredScans);
+      const deleted=await this.repository.deleteExpiredScans(this.retentionMs, this.maxStoredScans);
+      if(deleted>0)this.parseCache?.clear();
+      return deleted;
     } catch {
       return 0;
     }
@@ -1507,9 +1509,13 @@ export class ScanSessionManager {
     return this.ingestionSnapshots.get(scanId);
   }
 
-  deleteIngestionSnapshot(scanId: string): void {
+  deleteIngestionSnapshot(scanId: string, workspaceId?: string): void {
     this.ingestionSnapshots.delete(scanId);
+    if(workspaceId)this.parseCache?.invalidateWorkspace(workspaceId);
+    else this.parseCache?.clear();
   }
+
+  clearIncrementalCache(): void { this.parseCache?.clear(); }
 
   isScanActive(scanId: string): boolean {
     return this.activeScanIds.has(scanId);
