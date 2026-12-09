@@ -94,6 +94,7 @@ export async function observeFolder(folder, options = {}) {
     if(profiling)timing.directoryMs+=clock()-finalDirStart;
   }
   await walk(root);
+  checkCancelled();
   if (!files) throw fail();
   const observation={ format:FORMAT, observedAt:new Date().toISOString(), rootId, digest:all.digest('hex'), dependencyDigest:deps.digest('hex'), files, bytes, dependencyFiles, excludedDirectories };
   if(profiling){
