@@ -18,6 +18,9 @@ const stable = (a,b) => a.dev === b.dev && a.ino === b.ino && a.size === b.size 
 const fail = () => new Error('Folder observation unavailable: unsupported, inaccessible, changing or over-budget input.');
 
 export async function observeFolder(folder, options = {}) {
+  const concurrency=options.concurrency??1;
+  if(!Number.isSafeInteger(concurrency)||concurrency<1||concurrency>4||
+      (concurrency>1&&(options.collectFile||options.onFile))) throw fail();
   const profiling = typeof options.onProfile === 'function';
   const clock = () => profiling ? performance.now() : 0;
   const started = clock();
@@ -27,10 +30,50 @@ export async function observeFolder(folder, options = {}) {
   if (!(await fs.lstat(root)).isDirectory() || path.parse(root).root === root) throw fail();
   const rootId = digest(canonical(root));
   const all = createHash('sha256'), deps = createHash('sha256');
-  // Traversal is sequential. Reuse one read buffer per observation, never across concurrent observations.
-  const buf = Buffer.allocUnsafe(64*1024);
+  // Bounded sibling batches, each with its own scratch buffer. Collection remains sequential.
+  const buffers=Array.from({length:concurrency},()=>Buffer.allocUnsafe(64*1024));
+  let reservedBytes=0;
   let files=0, bytes=0, dependencyFiles=0, excludedDirectories=0, entriesSeen=0;
   const checkCancelled=()=>{ if(options.signal?.aborted) throw fail(); };
+  async function readFile(full,relative,name,buf) {
+    checkCancelled();
+    const setupStart=clock();
+    const initial=await fs.lstat(full);
+    if(!initial.isFile()||initial.size>MAX_FILE_BYTES||reservedBytes+initial.size>MAX_BYTES)throw fail();
+    // Reserve synchronously before another batch member can reserve its share.
+    reservedBytes+=initial.size;
+    if(canonical(await fs.realpath(full))!==canonical(full))throw fail();
+    const handle=await fs.open(full,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
+    try{
+      const opened=await handle.stat();
+      if(!opened.isFile()||!stable(initial,opened))throw fail();
+      const hash=createHash('sha256');
+      const collect=options.collectFile?.(relative,initial.size)===true;
+      const collected=collect?Buffer.allocUnsafe(initial.size):null;
+      let count=0;
+      if(profiling)timing.fileSetupMs+=clock()-setupStart;
+      const readStart=clock();
+      while(true){
+        checkCancelled();
+        const {bytesRead}=await handle.read(buf,0,buf.length,null);
+        if(profiling)readCalls++;
+        if(!bytesRead)break;
+        count+=bytesRead;
+        if(count>initial.size)throw fail();
+        hash.update(buf.subarray(0,bytesRead));
+        if(collected)buf.copy(collected,count-bytesRead,0,bytesRead);
+      }
+      if(profiling)timing.readHashMs+=clock()-readStart;
+      const finalizeStart=clock();
+      if(count!==initial.size||!stable(initial,await handle.stat())||!stable(initial,await fs.lstat(full)))throw fail();
+      checkCancelled();
+      if(collected){options.onFile(relative,collected);if(profiling)collectedBytes+=count;}
+      const record=JSON.stringify([relative,count,hash.digest('hex')])+'\n';
+      const dependency=dependencyNames.has(name.toLowerCase())||/^requirements[-_.].+\.txt$/i.test(name);
+      if(profiling)timing.fileFinalizeMs+=clock()-finalizeStart;
+      return {record,count,dependency};
+    }finally{const closeStart=clock();await handle.close();if(profiling)timing.fileFinalizeMs+=clock()-closeStart;}
+  }
   async function walk(dir, prefix='', depth=0) {
     checkCancelled();
     if (depth > 64) throw fail();
@@ -44,51 +87,31 @@ export async function observeFolder(folder, options = {}) {
     }
     entries.sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     if(profiling){directories++;timing.directoryMs+=clock()-dirStart;}
+    const batch=[];
+    async function flush(){
+      if(!batch.length)return;
+      const jobs=batch.splice(0);
+      // Drain every opened handle before reporting failure. Commit only in traversal order.
+      const results=await Promise.allSettled(jobs.map((job,i)=>readFile(job.full,job.relative,job.name,buffers[i])));
+      if(results.some(r=>r.status!=='fulfilled'))throw fail();
+      checkCancelled();
+      for(const result of results){
+        const {record,count,dependency}=result.value;
+        bytes+=count;all.update(record);
+        if(dependency){deps.update(record);dependencyFiles++;}
+      }
+    }
     for (const entry of entries) {
       checkCancelled();
       const full = path.join(dir,entry.name);
       const relative = prefix + entry.name;
       if (entry.isDirectory() && exclusions.has(entry.name.toLowerCase())) { excludedDirectories++; continue; }
-      if (entry.isDirectory()) { await walk(full,relative+'/',depth+1); continue; }
+      if (entry.isDirectory()) { await flush();await walk(full,relative+'/',depth+1); continue; }
       if (!entry.isFile() || ++files > MAX_FILES) throw fail();
-      const setupStart=clock();
-      const initial = await fs.lstat(full);
-      if (!initial.isFile() || initial.size > MAX_FILE_BYTES || bytes + initial.size > MAX_BYTES ||
-          canonical(await fs.realpath(full)) !== canonical(full)) throw fail();
-      const handle = await fs.open(full,constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
-      try {
-        const opened = await handle.stat();
-        if (!opened.isFile() || !stable(initial,opened)) throw fail();
-        const hash = createHash('sha256');
-        const collect=options.collectFile?.(relative,initial.size)===true;
-        // Exact-size independent allocation prevents chunk duplication and avoids exposing the scratch buffer.
-        const collected=collect?Buffer.allocUnsafe(initial.size):null;
-        let count=0;
-        if(profiling)timing.fileSetupMs+=clock()-setupStart;
-        const readStart=clock();
-        while (true) {
-          checkCancelled();
-          const { bytesRead } = await handle.read(buf,0,buf.length,null);
-          if(profiling)readCalls++;
-          if (!bytesRead) break;
-          count += bytesRead;
-          if (count > initial.size || bytes + count > MAX_BYTES) throw fail();
-          hash.update(buf.subarray(0,bytesRead));
-          if(collected) buf.copy(collected,count-bytesRead,0,bytesRead);
-        }
-        if(profiling)timing.readHashMs+=clock()-readStart;
-        const finalizeStart=clock();
-        if (count !== initial.size || !stable(initial,await handle.stat()) || !stable(initial,await fs.lstat(full))) throw fail();
-        if(collected){options.onFile(relative,collected);if(profiling)collectedBytes+=count;}
-        bytes += count;
-        const record = JSON.stringify([relative,count,hash.digest('hex')])+'\n';
-        all.update(record);
-        if (dependencyNames.has(entry.name.toLowerCase()) || /^requirements[-_.].+\.txt$/i.test(entry.name)) {
-          deps.update(record); dependencyFiles++;
-        }
-        if(profiling)timing.fileFinalizeMs+=clock()-finalizeStart;
-      } finally { const closeStart=clock();await handle.close();if(profiling)timing.fileFinalizeMs+=clock()-closeStart; }
+      batch.push({full,relative,name:entry.name});
+      if(batch.length===concurrency)await flush();
     }
+    await flush();
     const finalDirStart=clock();
     if (!stable(before,await fs.lstat(dir))) throw fail();
     if(profiling)timing.directoryMs+=clock()-finalDirStart;
@@ -101,7 +124,7 @@ export async function observeFolder(folder, options = {}) {
     const totalMs=clock()-started;
     const accounted=Object.values(timing).reduce((sum,value)=>sum+value,0);
     options.onProfile({format:'sentinel-observation-profile-v1',files,bytes,directories,readCalls,collectedBytes,
-      totalMs,...timing,otherMs:Math.max(0,totalMs-accounted)});
+      totalMs,...timing,otherMs:Math.max(0,totalMs-accounted),concurrency,phaseTiming:concurrency===1?'sequential-wall':'summed-overlapping-io'});
   }
   return observation;
 }

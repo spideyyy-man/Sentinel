@@ -52,3 +52,24 @@ test('repeatable profiling covers file-count and byte-volume workloads',{timeout
     console.log('SENTINEL_V6_PROFILE '+JSON.stringify({platform:process.platform,node:process.version,...report}));
   }
 });
+
+test('paired synthetic benchmark compares sequential and bounded concurrency on identical input',{timeout:120000},async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sentinel-parallel-benchmark-'));
+  try{
+    for(let i=0;i<512;i++)await fs.writeFile(path.join(dir,'file-'+i+'.txt'),Buffer.alloc(4096,0x61));
+    const warm=await observeFolder(dir);
+    const samples={1:[],2:[],4:[]};
+    for(const order of [[1,2,4],[4,1,2],[2,4,1]]){
+      for(const concurrency of order){
+        let profile;
+        const result=await observeFolder(dir,{concurrency,onProfile:p=>{profile=p;}});
+        assert.equal(result.digest,warm.digest);
+        assert.equal(result.dependencyDigest,warm.dependencyDigest);
+        assert.equal(result.bytes,warm.bytes);
+        samples[concurrency].push(Math.round(profile.totalMs*100)/100);
+      }
+    }
+    const medians=Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,[...v].sort((a,b)=>a-b)[1]]));
+    console.log('SENTINEL_V6_PARALLEL '+JSON.stringify({platform:process.platform,files:512,bytes:2097152,samples,medians,matchingFingerprints:true}));
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
