@@ -104,3 +104,44 @@ test('cancellation still aborts collection without publishing an incomplete obse
   const controller=new AbortController();
   await assert.rejects(observeFolder(root,{signal:controller.signal,collectFile:()=>true,onFile:()=>controller.abort()}));
 }));
+
+test('bounded parallel observations preserve traversal order and dependency digest',()=>fixture(async root=>{
+  await fs.mkdir(path.join(root,'a'));
+  await fs.mkdir(path.join(root,'a-'));
+  await fs.writeFile(path.join(root,'a','package.json'),'{}');
+  await fs.writeFile(path.join(root,'a-','note.txt'),'nested');
+  await fs.writeFile(path.join(root,'z-large.txt'),Buffer.alloc(150000,0x61));
+  await fs.writeFile(path.join(root,'z-empty.txt'),'');
+  const sequential=await observeFolder(root);
+  for(const concurrency of [2,4]){
+    const actual=await observeFolder(root,{concurrency});
+    assert.deepEqual({...actual,observedAt:sequential.observedAt},sequential);
+  }
+  await fs.writeFile(path.join(root,'a','package.json'),'{"name":"changed"}');
+  const changed=await observeFolder(root,{concurrency:4});
+  assert.notEqual(changed.digest,sequential.digest);
+  assert.notEqual(changed.dependencyDigest,sequential.dependencyDigest);
+}));
+test('parallel input limits and sequential collection contract remain enforced',()=>fixture(async root=>{
+  for(const concurrency of [0,5,1.5,NaN]){
+    await assert.rejects(observeFolder(root,{concurrency}));
+  }
+  await assert.rejects(observeFolder(root,{concurrency:2,collectFile:()=>true,onFile:()=>{}}));
+  const large=await fs.open(path.join(root,'oversized.bin'),'w');
+  try{await large.truncate(33*1024*1024);}finally{await large.close();}
+  let published=false;
+  await assert.rejects(observeFolder(root,{concurrency:4,onProfile:()=>{published=true;}}));
+  assert.equal(published,false);
+  await fs.unlink(path.join(root,'oversized.bin'));
+  assert.equal((await observeFolder(root,{concurrency:4})).digest,(await observeFolder(root)).digest);
+}));
+test('parallel mode rejects pre-cancellation and labels overlapping phase timings',()=>fixture(async root=>{
+  const controller=new AbortController();controller.abort();
+  let p;
+  await assert.rejects(observeFolder(root,{concurrency:4,signal:controller.signal,onProfile:value=>{p=value;}}));
+  assert.equal(p,undefined);
+  await observeFolder(root,{concurrency:4,onProfile:value=>{p=value;}});
+  assert.equal(p.concurrency,4);
+  assert.equal(p.phaseTiming,'summed-overlapping-io');
+  assert.ok(Number.isFinite(p.totalMs)&&p.totalMs>=0);
+}));
