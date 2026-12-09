@@ -37,8 +37,12 @@ export class IncrementalParseCache {
   close(){this.closed=true;this.clear();}
   summary(){this.prune();return {...this.stats,entries:this.entries.size,accountedBytes:this.bytes};}
   parse(workspace:string,path:string,code:string,parseFresh:()=>AstNode|null):AstNode|null{
-    if(this.closed||!workspace||workspace.length>512||path.length>2048||code.length>PARSE_CACHE_LIMITS.sourceChars)return parseFresh();
+    if(this.closed||!workspace||workspace.length>512||path.length>2048)return parseFresh();
     this.prune();
+    if(code.length>PARSE_CACHE_LIMITS.sourceChars){
+      for(const [key,item] of this.entries)if(item.workspace===workspace&&item.path===path){this.remove(key);this.stats.invalidations++;}
+      return parseFresh();
+    }
     const key=this.key(workspace,path,code), existing=this.entries.get(key);
     // Keep only the current source version for a workspace/path; other paths are independent.
     for(const [oldKey,item] of this.entries)if(oldKey!==key&&item.workspace===workspace&&item.path===path){this.remove(oldKey);this.stats.invalidations++;}
