@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { identifyIngestedSnapshot } from '../storage/snapshotIdentity';
+import { IncrementalParseCache, withIncrementalParseCache } from './incrementalParseCache';
 import { identifyMonitorContent } from '../storage/monitorContentIdentity';
 import { performance } from 'node:perf_hooks';
 import { ALL_PERSPECTIVES, THREAT_PERSPECTIVES } from '../../shared/taxonomy';
@@ -115,6 +116,7 @@ export async function runScanPipeline(
   mode: ScanMode,
   options?: {
     scanId?: string;
+    parseCache?: {cache:IncrementalParseCache;workspace:string};
     onStageUpdate?: (stages: ScanStageState[], telemetry: ScanLiveTelemetry) => void;
     fastMode?: boolean;
     osvOptions?: OsvQueryOptions;
@@ -264,13 +266,13 @@ export async function runScanPipeline(
     checkCancelled();
     const tJsPerfStart = performance.now();
     const tAstStart = Date.now();
-    astResult = runLayer2AstAnalysis(ingestion.files, mode);
+    astResult = options?.parseCache ? withIncrementalParseCache(options.parseCache.cache,options.parseCache.workspace,()=>runLayer2AstAnalysis(ingestion.files,mode)) : runLayer2AstAnalysis(ingestion.files, mode);
     appCtxResult = runAppSecurityContextAnalysis(ingestion.files, mode);
     astDuration = Date.now() - tAstStart;
 
     checkCancelled();
     const tTaintStart = Date.now();
-    taintResult = runLayer3SourceToSink(ingestion.files, mode);
+    taintResult = options?.parseCache ? withIncrementalParseCache(options.parseCache.cache,options.parseCache.workspace,()=>runLayer3SourceToSink(ingestion.files,mode)) : runLayer3SourceToSink(ingestion.files, mode);
     taintDuration = Date.now() - tTaintStart;
     jsTsParsingMs = Math.max(0, Math.round((performance.now() - tJsPerfStart) * 100) / 100);
     telemetry.filesAnalyzed = Math.min(
@@ -1071,6 +1073,7 @@ export async function runScanPipeline(
 }
 
 export interface ScanSessionManagerOptions {
+  incrementalParseCache?: boolean;
   retentionMs?: number;
   maxStoredScans?: number;
   scanTimeoutMs?: number;
@@ -1091,6 +1094,7 @@ export class ScanSessionManager {
   private readonly liveTelemetryByScan = new Map<string, ScanLiveTelemetry>();
   private readonly ingestionSnapshots = new Map<string, IngestionResult>();
   private readonly maxIngestionSnapshots = 32;
+  private readonly parseCache?: IncrementalParseCache;
   private readonly retentionMs: number;
   private readonly maxStoredScans: number;
   private readonly scanTimeoutMs: number;
@@ -1103,6 +1107,7 @@ export class ScanSessionManager {
 
   constructor(repository: ScanRepository, options?: ScanSessionManagerOptions) {
     this.repository = repository;
+    if(options?.incrementalParseCache ?? (process.env.SENTINEL_INCREMENTAL_PARSE_CACHE === 'true')) this.parseCache=new IncrementalParseCache();
     const retentionHours = Number(process.env.SENTINEL_SCAN_RETENTION_HOURS) || 168; // 7 days default
     this.retentionMs = options?.retentionMs ?? Math.max(60_000, retentionHours * 60 * 60 * 1000);
     this.maxStoredScans =
@@ -1118,6 +1123,7 @@ export class ScanSessionManager {
     this.osvOptions = options?.osvOptions;
 
     this.cleanupTimer = setInterval(() => {
+      this.parseCache?.prune();
       void this.runRetentionCleanup();
     }, 15 * 60 * 1000);
     this.cleanupTimer.unref();
@@ -1323,6 +1329,7 @@ export class ScanSessionManager {
         const monitorContent = identifyMonitorContent(ingestion);
         const result = await runScanPipeline(ingestion, mode, {
           scanId,
+          parseCache:this.parseCache?{cache:this.parseCache,workspace:ownerWorkspaceId}:undefined,
           fastMode: overrideOptions?.fastMode ?? this.fastMode,
           osvOptions: overrideOptions?.osvOptions ?? this.osvOptions,
           languageMode: overrideOptions?.languageMode ?? 'auto',
@@ -1513,6 +1520,7 @@ export class ScanSessionManager {
   }
 
   async shutdown(): Promise<void> {
+    this.parseCache?.close();
     if (this.cleanupTimer) {
       clearInterval(this.cleanupTimer);
       this.cleanupTimer = null;
