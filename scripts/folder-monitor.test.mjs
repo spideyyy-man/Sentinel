@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -70,4 +71,36 @@ test('symbolic links and oversized files are not silently omitted',()=>fixture(a
   try { await fs.symlink(path.join(root,'app.txt'),path.join(root,'link.txt'),'file'); }
   catch(error) { if(process.platform==='win32' && ['EPERM','EACCES'].includes(error.code)) return; throw error; }
   await assert.rejects(observeFolder(root));
+}));
+
+test('reused read buffer preserves exact digests and independent collected file contents',()=>fixture(async root=>{
+  const large=Buffer.alloc(150003,0x7a);
+  large[65536]=0x31;large[131072]=0x32;
+  await fs.writeFile(path.join(root,'large.txt'),large);
+  await fs.writeFile(path.join(root,'empty.txt'),'');
+  const retained=new Map();
+  const observed=await observeFolder(root,{collectFile:()=>true,onFile:(name,data)=>retained.set(name,data)});
+  const ordinary=await observeFolder(root);
+  assert.equal(observed.digest,ordinary.digest);
+  assert.equal(observed.dependencyDigest,ordinary.dependencyDigest);
+  const expected=createHash('sha256');
+  for(const name of ['app.txt','empty.txt','large.txt','package.json']){
+    const bytes=await fs.readFile(path.join(root,name));
+    assert.deepEqual(retained.get(name),bytes);
+    expected.update(JSON.stringify([name,bytes.length,createHash('sha256').update(bytes).digest('hex')])+'\n');
+  }
+  assert.equal(observed.digest,expected.digest('hex'));
+  assert.equal(retained.get('empty.txt').length,0);
+}));
+test('concurrent independent observations do not share scratch memory',()=>fixture(async first=>fixture(async second=>{
+  await fs.writeFile(path.join(first,'large.txt'),Buffer.alloc(200000,0x61));
+  await fs.writeFile(path.join(second,'large.txt'),Buffer.alloc(200000,0x62));
+  const [a,b]=await Promise.all([observeFolder(first),observeFolder(second)]);
+  assert.notEqual(a.digest,b.digest);
+  assert.equal(a.digest,(await observeFolder(first)).digest);
+  assert.equal(b.digest,(await observeFolder(second)).digest);
+})));
+test('cancellation still aborts collection without publishing an incomplete observation',()=>fixture(async root=>{
+  const controller=new AbortController();
+  await assert.rejects(observeFolder(root,{signal:controller.signal,collectFile:()=>true,onFile:()=>controller.abort()}));
 }));
