@@ -1,4 +1,5 @@
 import { parse, type ParserPlugin } from '@babel/parser';
+import { memoizedSourceParse } from './incrementalParseCache';
 
 export interface AstNode {
   type: string;
@@ -14,6 +15,10 @@ export interface AstNode {
 const MAX_AST_WALK_NODES = 60_000;
 
 export function parseSourceAst(code: string, filePath: string): AstNode | null {
+  return memoizedSourceParse(code,filePath,()=>parseFreshSourceAst(code,filePath));
+}
+
+function parseFreshSourceAst(code: string, filePath: string): AstNode | null {
   const lower = filePath.toLowerCase();
   const isTs = lower.endsWith('.ts') || lower.endsWith('.tsx');
   const isJsx = lower.endsWith('.tsx') || lower.endsWith('.jsx') || lower.endsWith('.js');
