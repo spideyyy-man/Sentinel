@@ -25,6 +25,9 @@ test('workspace, path and exact source edits cannot reuse another syntax entry',
   parse('a','a.ts',code);parse('b','a.ts',code);parse('a','b.ts',code);parse('a','a.ts',code.replace('42','43'));
   assert.equal(cache.summary().hits,0);assert.equal(cache.summary().misses,4);
   parse('a','a.ts',code);
+  assert.equal(cache.summary().hits,0); // Previous version was invalidated.
+  assert.equal(cache.summary().misses,5);
+  parse('a','a.ts',code);
   assert.equal(cache.summary().hits,1);
   cache.close();
 });
@@ -58,5 +61,51 @@ test('file-local analysis is recomputed and equivalent on warm syntax reuse',()=
   assert.ok(cache.summary().hits>0);
   const edited=[file('src/app.ts',code.replace('42','43')),original[1]];
   assert.deepEqual(analyze(edited),runLayer2AstAnalysis(edited,'fullstack'));
+  cache.close();
+});
+
+test('corrupted serialized syntax is discarded and parsed fresh',()=>{
+  const cache=new IncrementalParseCache();
+  const parse=()=>withIncrementalParseCache(cache,'a',()=>parseSourceAst(code,'a.ts'));
+  const fresh=parse()!;
+  // Controlled in-process fault injection against an otherwise private implementation detail.
+  const entries=(cache as unknown as {entries:Map<string,{payload:Buffer}>}).entries;
+  const entry=[...entries.values()][0];
+  entry.payload[0]^=0xff;
+  const recovered=parse()!;
+  const canonical=(v:unknown)=>JSON.parse(JSON.stringify(v));
+  assert.deepEqual(canonical(recovered),canonical(fresh));
+  assert.equal(cache.summary().integrityFailures,1);
+  assert.equal(cache.summary().hits,0);
+  parse();assert.equal(cache.summary().hits,1);
+  cache.close();
+});
+test('workspace invalidation preserves other workspaces and clears only aggregate state',()=>{
+  const cache=new IncrementalParseCache();
+  const parse=(workspace:string)=>withIncrementalParseCache(cache,workspace,()=>parseSourceAst(code,'a.ts'));
+  parse('a');parse('b');
+  cache.invalidateWorkspace('a');
+  assert.equal(cache.summary().entries,1);assert.equal(cache.summary().invalidations,1);
+  parse('b');assert.equal(cache.summary().hits,1);
+  parse('a');assert.equal(cache.summary().misses,3);
+  cache.clear();assert.equal(cache.summary().entries,0);assert.equal(cache.summary().accountedBytes,0);
+  cache.close();
+});
+test('clock rollback invalidates reusable entries',()=>{
+  let time=1000;const cache=new IncrementalParseCache(()=>time);
+  const parse=()=>withIncrementalParseCache(cache,'a',()=>parseSourceAst(code,'a.ts'));
+  parse();time=999;parse();
+  assert.equal(cache.summary().hits,0);assert.equal(cache.summary().misses,2);
+  time=NaN;parse();assert.equal(cache.summary().entries,0);
+  cache.close();
+});
+test('oversized and invalid replacements invalidate old versions',()=>{
+  const cache=new IncrementalParseCache();
+  const parse=(source:string)=>withIncrementalParseCache(cache,'a',()=>parseSourceAst(source,'a.ts'));
+  parse(code);
+  parse('const =');assert.equal(cache.summary().entries,0);
+  parse(code);
+  parse(' '.repeat(PARSE_CACHE_LIMITS.sourceChars+1));assert.equal(cache.summary().entries,0);
+  parse(code);assert.equal(cache.summary().hits,0);
   cache.close();
 });
