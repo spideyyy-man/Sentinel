@@ -18,7 +18,7 @@ test('profiling preserves digest, coverage and collected bytes without exposing 
     assert.equal(original.digest,profiled.digest);
     assert.equal(original.dependencyDigest,profiled.dependencyDigest);
     assert.equal(p.files,2);assert.equal(p.directories,2);assert.equal(p.bytes,70002);
-    assert.equal(p.collectedBytes,p.bytes);assert.equal(p.readCalls,5);
+    assert.equal(p.collectedBytes,p.bytes);assert.ok(p.readCalls>=5); // Short reads may occur on some filesystems.
     const phases=['directoryMs','fileSetupMs','readHashMs','fileFinalizeMs','otherMs'];
     for(const key of ['totalMs',...phases])assert.ok(Number.isFinite(p[key])&&p[key]>=0,key);
     assert.ok(Math.abs(phases.reduce((sum,key)=>sum+p[key],0)-p.totalMs)<1);
