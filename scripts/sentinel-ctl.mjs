@@ -309,6 +309,15 @@ async function waitForHealth(host, port, child, timeoutMs = 25_000) {
 }
 
 async function handleStart(mode, flags) {
+  const startedAt = performance.now();
+  const startupTimings = {};
+  let stageStartedAt = startedAt;
+  const markStage = (name) => {
+    const now = performance.now();
+    startupTimings[name] = Math.round(now - stageStartedAt);
+    stageStartedAt = now;
+  };
+  const timingSummary = () => ({ ...startupTimings, elapsedMs: Math.round(performance.now() - startedAt) });
   const host = String(flags.host || process.env.HOST || '127.0.0.1');
   const port = Number(flags.port || process.env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -390,10 +399,13 @@ async function handleStart(mode, flags) {
     process.exit(2);
   }
 
+  markStage('preflightMs');
   const pyProbe = probePythonQuick();
   if (!pyProbe.available && !jsonOut) {
     console.warn('[sentinel] WARNING: Python 3.8+ was not detected in PATH. JavaScript/TypeScript & Config scanning remain fully operational.');
   }
+
+  markStage('pythonProbeMs');
 
   // 3. Ensure production bundle exists when starting in prod mode
   const distServer = path.join(REPO_ROOT, 'dist', 'server.mjs');
@@ -401,6 +413,8 @@ async function handleStart(mode, flags) {
   if (mode === 'prod' && (!fs.existsSync(distServer) || !fs.existsSync(distIndex))) {
     buildProductionBundle();
   }
+
+  markStage('bundlePreparationMs');
 
   // 4. Prepare local-only production environment (strictly loopback + local SQLite WAL + CSPRNG secret)
   const localSecret = ensureLocalSessionSecret(dataDir);
@@ -434,6 +448,7 @@ async function handleStart(mode, flags) {
   const logPath = path.join(dataDir, `sentinel-${port}.log`);
   const logFd = foreground ? undefined : fs.openSync(logPath, 'a');
 
+  markStage('environmentPreparationMs');
   const child = spawn(spawnCmd, spawnArgs, {
     cwd: REPO_ROOT,
     env: childEnv,
@@ -506,8 +521,10 @@ async function handleStart(mode, flags) {
     return;
   }
 
+  markStage('launchMs');
   child.unref();
   const ready = await waitForHealth(host, port, child, startupTimeoutMs);
+  markStage('healthWaitMs');
   if (!ready.ok) {
     try {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
@@ -516,7 +533,7 @@ async function handleStart(mode, flags) {
       // Ignore cleanup errors
     }
     if (jsonOut) {
-      console.log(JSON.stringify({ action: 'start_failed', error: ready.reason, logPath }, null, 2));
+      console.log(JSON.stringify({ action: 'start_failed', error: ready.reason, logPath, startupTimings: timingSummary() }, null, 2));
     } else {
       console.error(`[sentinel] Startup failed: ${ready.reason}`);
       console.error(`[sentinel] Inspect local log file: ${logPath}`);
@@ -526,6 +543,7 @@ async function handleStart(mode, flags) {
 
   const diag = await fetchDiagnostics(host, port);
   recordBackendPid(diag);
+  markStage('diagnosticsMs');
   if (jsonOut) {
     console.log(
       JSON.stringify(
@@ -537,6 +555,7 @@ async function handleStart(mode, flags) {
           logPath,
           health: ready.health,
           diagnostics: diag,
+          startupTimings: timingSummary(),
         },
         null,
         2,

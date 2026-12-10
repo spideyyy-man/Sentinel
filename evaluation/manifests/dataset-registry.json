@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-30T18:31:08.416Z",
+  "updatedAt": "2026-12-04T09:46:01.825Z",
   "scannerIdentity": {
     "sentinelVersion": "1.6.0-phase11",
-    "gitCommit": null,
-    "gitAvailable": false,
-    "engineSourceSha256": "001459fe56c85c510b6588c89c89f65a67389ca625e808839a56245c2c42bfcf",
+    "gitCommit": "615b90ec6bea9a58dc8af1eb7cf596ca1a674162",
+    "gitAvailable": true,
+    "engineSourceSha256": "1328546f842a0efa753278e06174f5b8e1e47a6c8583adc0fe617303aba26dae",
     "engineFilesHashed": 33
   },
   "datasets": [
