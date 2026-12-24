@@ -292,6 +292,7 @@ export function getRulePerspectives(
       ];
 
     case 'BE-INSECURE-RANDOM':
+    case 'BE-PREDICTABLE-SESSION-ID':
     case 'PY-INSECURE-RANDOM':
     case 'BE-WEAK-KEY-SIZE':
     case 'BE-SHORT-SECRET':

@@ -166,6 +166,16 @@ const RULES = {
     example: 'if (request.headers.origin !== APP_ORIGIN) return socket.destroy();',
     verify: 'Connect with a foreign Origin and confirm the handshake fails.',
   }),
+  'BE-PREDICTABLE-SESSION-ID': rule({
+    family: 'predictable-session-id', title: 'Session Id Is a Counter',
+    description: 'The session cookie holds a number that grows by one for every sign-in.',
+    category: 'Broken Authentication', cwe: 'CWE-340', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'High',
+    attack: 'An attacker signs in, then tries the numbers next to their own.',
+    impact: 'Takeover of any active session.',
+    fix: 'Use an unguessable id such as crypto.randomUUID().',
+    example: 'const sid = crypto.randomUUID();',
+    verify: 'Sign in twice and confirm the two ids are unrelated.',
+  }),
   'BE-LOGOUT-SESSION-KEPT': { ...rule({
     family: 'logout-session-kept', title: 'Logout Leaves the Session Valid on the Server',
     description: 'Sessions are stored on the server, but logging out only clears the browser\'s cookie and nothing ever removes the stored session.',

@@ -58,6 +58,9 @@ const DATA_RECEIVER = /^(?!(?:Object|Array|Buffer|Promise|Symbol|URL|Map|Set|Ref
 /** A hit counter, or a link that carries its own secret, does nothing in the visitor's name. */
 const COUNTER = /\$inc\b|increment|\b(?:views?|visits?|clicks?|hits)\b/i;
 const SECRET_LINK = /token|code|verify|confirm|activat|unsubscribe|hash|signature|callback|webhook/i;
+const SECRET_PARAM = /:\w*(?:token|code|hash|signature)/i;
+/** `if (!checkCsrf(req, reply)) return;` inside the handler. */
+const CSRF_CHECK = /\b(?!(?:generate|create|get|new|make|set|issue)_?(?:csrf|xsrf))\w*(?:csrf|xsrf)\w*\(\s*req/i;
 
 /** The write in a GET handler that a link from another site can steer, or null. */
 function steerableWrite(src: string, handler: AstNode, identity: boolean): string | null {
@@ -274,7 +277,14 @@ export function runAppSecurityContextAnalysis(
   }
 
   // `router.post('/x', update)` is judged by what `update` does, wherever it is declared.
-  const namedHandlers = new Map<string, { text: string; node: AstNode; src: string }>();
+  type NamedHandler = { text: string; node: AstNode; src: string };
+  const namedHandlers = new Map<string, NamedHandler>();
+  const byModule = new Map<string, NamedHandler>();
+  // `auth.verify` and `helpers.verify` are different functions: prefer the file named after the object.
+  const handlerNamed = (path: string): NamedHandler | undefined => {
+    const [name, owner] = path.split('.').reverse();
+    return (owner && byModule.get(`${owner.toLowerCase()}.${name}`)) || namedHandlers.get(name);
+  };
   for (const file of files) {
     if (!isJsTsFile(file.path) || isClientOnlyFile(file.path) || !/=>|function/.test(file.content)) continue;
     const ast = parseSourceAst(file.content, file.path);
@@ -284,7 +294,10 @@ export function runAppSecurityContextAnalysis(
       if (!id || !body || !/Function|ObjectMethod/.test(body.type)) return;
       const name = String(id.type === 'Identifier' ? id.name : getMemberName(id));
       // `module.exports = { requireLogin: (req, res, next) => ... }` gives way to a real declaration of the same name.
-      if (!/^Object/.test(n.type) || !namedHandlers.has(name)) namedHandlers.set(name, { text: nodeText(file.content, body), node: body, src: file.content });
+      const handler = { text: nodeText(file.content, body), node: body, src: file.content };
+      if (!/^Object/.test(n.type) || !namedHandlers.has(name)) namedHandlers.set(name, handler);
+      const module = `${file.path.split(/[\\/]/).pop()!.split('.')[0].toLowerCase()}.${name}`;
+      if (!/^Object/.test(n.type) || !byModule.has(module)) byModule.set(module, handler);
     });
   }
 
@@ -298,7 +311,7 @@ export function runAppSecurityContextAnalysis(
   const guardIdentity = (guard: string, onRoute: boolean): boolean => {
     if (/=>|\bfunction\b/.test(guard)) return REFUSES.test(guard) && readsIdentity(guard);
     return (guard.replace(/(['"`]).*?\1/g, '').match(/[A-Za-z_$][\w$.]*/g) ?? []).some((path) => {
-      const body = namedHandlers.get(path.split('.').pop()!)?.text;
+      const body = handlerNamed(path)?.text;
       if (body) return (onRoute || REFUSES.test(body)) && readsIdentity(body);
       return onRoute && AUTH_GUARD_NAME.test(path) && !NOT_A_GUARD.test(path);
     });
@@ -626,11 +639,12 @@ export function runAppSecurityContextAnalysis(
           const handlerNode = args[args.length - 1];
           const middlewareText = middlewareArgs.map((m) => nodeText(src, m)).join(' ');
           const handlerName = handlerNode.type === 'Identifier' ? String(handlerNode.name) : handlerNode.type === 'MemberExpression' ? getMemberName(handlerNode) : null;
-          const named = handlerName ? namedHandlers.get(handlerName) : undefined;
+          const named = handlerName ? handlerNamed(handlerNode.type === 'MemberExpression' ? nodeText(src, handlerNode) : handlerName) : undefined;
           const handlerText = named?.text || nodeText(src, handlerNode);
 
           const hasRouteCsrfMiddleware =
             routerHasCsrfInFile.has(routerVar) ||
+            CSRF_CHECK.test(handlerText.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')) ||
             /\b(?:csurf|csrfProtection|csrfMiddleware|doubleCsrfProtection|verifyCsrf|csrfCheck|validateCsrf)\b/i.test(
               middlewareText,
             );
@@ -651,7 +665,7 @@ export function runAppSecurityContextAnalysis(
           const identity = middlewareArgs.some((m) => guardIdentity(nodeText(src, m), true)) || (routerGuards.get(routerVar) ?? []).some((g) => guardIdentity(g, false))
             ? 'guard' : readsIdentity(handlerText) ? 'handler' : null;
           let mutationHint: string | null = null;
-          if (methodName === 'get' && !SIGN_IN_PATH.test(routePath) && !(bearerOnly && guards.length > 0) && (identity || !SECRET_LINK.test(routePath))) {
+          if (methodName === 'get' && !SIGN_IN_PATH.test(routePath) && !(bearerOnly && guards.length > 0) && !SECRET_PARAM.test(routePath) && (identity || !SECRET_LINK.test(routePath))) {
             mutationHint = steerableWrite(named?.src ?? src, named?.node ?? handlerNode, !!identity)
               // `user.addItem(item)`: association helpers of an ORM.
               ?? (/req\.(?:query|params)\b/.test(handlerText) && /\bdb\.|findOne|findByPk/.test(handlerText)

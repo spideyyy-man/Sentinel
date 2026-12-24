@@ -14,10 +14,13 @@ export function browserTrust(p: Parsed, out: RawDetection[]) {
 
 /** Server-side sessions that no code ever removes, in a project whose logout only clears the cookie. */
 export function logoutKeepsSession(parsed: Parsed[], out: RawDetection[]) {
-  const code = parsed.map((p) => p.code).join('\n');
-  if (!/\binsert\s+into\s+["'`]?\w*sessions?\b|\bsessions\.set\(|\bsessions\[[^\]]+\]\s*=(?!=)/i.test(code)) return;
-  if (/\bdelete\s+from\s+["'`]?\w*sessions?\b|\bupdate\s+["'`]?\w*sessions?\b|\bsessions?\.(?:delete|clear|remove|destroy)|\bdelete\s+\w*sessions\[|\btruncate\b|(?:delete|destroy|remove|revoke|invalidate|end)\w*Session/i.test(code)) return;
+  const all = parsed.map((p) => p.code).join('\n');
+  const stores = (code: string) => /\binsert\s+into\s+["'`]?\w*sessions?\b|\bsessions\.set\(|\bsessions\[[^\]]+\]\s*=(?!=)/i.test(code);
+  const removes = (code: string) => /\bdelete\s+from\s+["'`]?\w*sessions?\b|\bupdate\s+["'`]?\w*sessions?\b|\bsessions?\.(?:delete|clear|remove|destroy)|\bdelete\s+\w*sessions\[|\btruncate\b|(?:delete|destroy|remove|revoke|invalidate|end)\w*Session/i.test(code);
   for (const p of parsed) {
+    // A file that creates the sessions itself is a whole app; otherwise the store may be anywhere in the project.
+    const code = stores(p.code) ? p.code : all;
+    if (!stores(code) || removes(code)) continue;
     walkAst(p.ast, (n) => {
       if (n.type !== 'CallExpression' || !/^(?:get|post|delete|all)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
       const [path, ...rest] = args(n);

@@ -849,7 +849,7 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
       const name = getStringValue(first) ?? nodeText(p.code, first);
       const options = args(n)[2];
       const sequential = second.type === 'Identifier' ? counted.get(String(second.name)) : undefined;
-      if (sequential && /sess|token|auth|^sid$/i.test(name)) report(p, 'BE-INSECURE-RANDOM', sequential, out);
+      if (sequential && /sess|token|auth|^sid$/i.test(name)) report(p, 'BE-PREDICTABLE-SESSION-ID', sequential, out);
       const literal = options?.type === 'Identifier' ? literals.get(String(options.name)) : options;
       if (!/csrf|xsrf/i.test(name) && literal?.type === 'ObjectExpression' &&
         (flagOff(literal) || (/sess|token|auth|jwt|^sid$/i.test(name) && clientChosen.has(nodeText(p.code, property(literal, 'httpOnly')))) || (/sess|token|auth|jwt|^sid$/i.test(name) && !property(literal, 'httpOnly') && !spreads(literal) && !/^(?:''|""|null)$/.test(nodeText(p.code, second))))) {
