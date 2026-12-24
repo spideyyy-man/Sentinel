@@ -293,18 +293,22 @@ export function localHostHeaderGuard(req: Request, res: Response, next: NextFunc
     next();
     return;
   }
-  const rawHost = (req.headers['x-forwarded-host'] || req.headers.host || '').toString();
-  if (!rawHost) {
+  if (!req.headers.host) {
     res.status(400).json({ error: 'Missing Host header.' });
     return;
   }
-  const hostname = extractHostnameFromHostHeader(rawHost);
   const allowed = getAllowedHostnames();
-  if (!hostname || !allowed.has(hostname)) {
-    sentinelMetrics.recordOriginRejection();
-    logger.warn('host_header_rejected', { method: req.method, path: req.path, host: hostname || 'malformed' });
-    res.status(403).json({ error: 'Request Host header rejected by Sentinel local host policy.' });
-    return;
+  // X-Forwarded-Host is caller-controlled (a DNS-rebound page can set it), so it never replaces Host:
+  // every value present must be allowed.
+  for (const raw of [req.headers.host, req.headers['x-forwarded-host']]) {
+    if (!raw) continue;
+    const hostname = extractHostnameFromHostHeader(raw.toString());
+    if (!hostname || !allowed.has(hostname)) {
+      sentinelMetrics.recordOriginRejection();
+      logger.warn('host_header_rejected', { method: req.method, path: req.path, host: hostname || 'malformed' });
+      res.status(403).json({ error: 'Request Host header rejected by Sentinel local host policy.' });
+      return;
+    }
   }
   next();
 }

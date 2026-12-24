@@ -294,8 +294,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     let session: PersistedScanRecord | null;
+    let callerWorkspaceId: string | null;
     try {
       session = await scanManager.getScanSession(scanId);
+      // Express 4 does not catch async rejections: a storage error here would kill the process.
+      callerWorkspaceId = await resolveWorkspaceId(req, repository);
     } catch {
       res.status(503).json({ error: 'Scan storage is temporarily unavailable.' });
       return null;
@@ -306,7 +309,6 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       return null;
     }
 
-    const callerWorkspaceId = await resolveWorkspaceId(req, repository);
     if (!callerWorkspaceId || callerWorkspaceId !== session.ownerWorkspaceId) {
       res.status(403).json({
         error: 'Access denied. This scan belongs to another workspace session.',
@@ -608,6 +610,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   app.post('/api/storage/cleanup-temp', async (req, res) => {
+    // Age 0 removes every sentinel temp dir, including the inputs of a scan still running.
+    if (scanManager.getActiveScanCount() > 0) {
+      res.status(409).json({ error: 'Cannot clean temporary files while a scan is actively running.' });
+      return;
+    }
     await ensureWorkspaceSession(req, res, repository);
     const result = cleanupOrphanedSentinelTempDirs(0);
     res.json({ cleaned: result });
@@ -1607,6 +1614,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         appType: 'spa',
       });
       app.locals.viteServer = vite;
+      // Vite serves the project root (including data/*.sqlite): keep DNS-rebound pages out.
+      app.use(localHostHeaderGuard);
       app.use(vite.middlewares);
     } else {
       const distDir =

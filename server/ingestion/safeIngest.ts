@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { crc32 } from 'zlib';
 import {
   INGESTION_LIMITS,
   classifyPathForIngestion,
@@ -14,6 +15,38 @@ export function sanitizeArchivePath(
   rawPath: string,
 ): { ok: true; normalized: string } | { ok: false; reason: string } {
   return sanitizeRelativePath(rawPath);
+}
+
+const CORRUPT_ZIP_MESSAGE = 'Corrupted or unsupported ZIP archive. Could not parse archive entries.';
+
+/** Size and checksum the archive declares for an entry (JSZip keeps them on a private field). */
+function declaredEntryInfo(entry: JSZip.JSZipObject): { size?: number; crc?: number } {
+  const data = (entry as unknown as { _data?: { uncompressedSize?: number; crc32?: number } })._data;
+  return {
+    size: typeof data?.uncompressedSize === 'number' ? data.uncompressedSize >>> 0 : undefined,
+    crc: typeof data?.crc32 === 'number' ? data.crc32 >>> 0 : undefined,
+  };
+}
+
+/** Inflates one entry, stopping as soon as it grows past `limit` instead of after it is all in memory. */
+function inflateBounded(entry: JSZip.JSZipObject, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const stream = entry.nodeStream();
+    stream.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > limit) {
+        stream.pause();
+        chunks.length = 0;
+        reject(new Error(CORRUPT_ZIP_MESSAGE));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    stream.on('error', () => reject(new Error(CORRUPT_ZIP_MESSAGE)));
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+  });
 }
 
 function stripSingleRootPrefix(files: IngestedFile[]): IngestedFile[] {
@@ -51,9 +84,10 @@ export async function ingestZipBuffer(
 
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(buffer, { checkCRC32: true });
+    // No checkCRC32 here: it inflates every entry, unbounded. CRC is verified per accepted entry below.
+    zip = await JSZip.loadAsync(buffer);
   } catch {
-    throw new Error('Corrupted or unsupported ZIP archive. Could not parse archive entries.');
+    throw new Error(CORRUPT_ZIP_MESSAGE);
   }
 
   const files: IngestedFile[] = [];
@@ -125,18 +159,24 @@ export async function ingestZipBuffer(
       continue;
     }
 
-    const rawBytes = await entry.async('uint8array');
-    if (rawBytes.byteLength > INGESTION_LIMITS.maxFileBytes) {
+    const declared = declaredEntryInfo(entry);
+    if ((declared.size ?? 0) > INGESTION_LIMITS.maxFileBytes) {
       recordSkip('File exceeded 1.5 MB single-file analysis limit');
       continue;
     }
 
-    totalUncompressedBytes += rawBytes.byteLength;
-    if (totalUncompressedBytes > INGESTION_LIMITS.maxUncompressedBytes) {
+    if (totalUncompressedBytes + (declared.size ?? 0) > INGESTION_LIMITS.maxUncompressedBytes) {
       throw new Error(
         `Archive exceeded the ${Math.round(INGESTION_LIMITS.maxUncompressedBytes / (1024 * 1024))} MB safe decompression ceiling (zip-bomb guard).`,
       );
     }
+
+    // An entry that inflates past its own declared size is lying about it: stop there.
+    const rawBytes = await inflateBounded(entry, declared.size ?? INGESTION_LIMITS.maxFileBytes);
+    if (declared.crc !== undefined && crc32(rawBytes) !== declared.crc) {
+      throw new Error(CORRUPT_ZIP_MESSAGE);
+    }
+    totalUncompressedBytes += rawBytes.byteLength;
 
     if (looksLikeBinaryBytes(rawBytes)) {
       recordSkip('Binary file skipped (content signature)');
@@ -450,6 +490,30 @@ export interface GitHubIngestionOptions {
   githubToken?: string;
 }
 
+/** Reads a download body, aborting once it passes the upload limit (Content-Length is often absent). */
+async function readArchiveBounded(resp: Response): Promise<Buffer> {
+  const tooLarge = 'Repository archive exceeds the 25 MB download size limit.';
+  if (!resp.body) {
+    const buffer = Buffer.from(await resp.arrayBuffer());
+    if (buffer.byteLength > INGESTION_LIMITS.maxUploadBytes) throw new Error(tooLarge);
+    return buffer;
+  }
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > INGESTION_LIMITS.maxUploadBytes) {
+      await reader.cancel();
+      throw new Error(tooLarge);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function ingestGitHubRepository(
   rawUrl: string,
   options?: GitHubIngestionOptions,
@@ -533,11 +597,7 @@ export async function ingestGitHubRepository(
     throw new Error('Repository archive exceeds the 25 MB download size limit.');
   }
 
-  const arrayBuffer = await zipResp.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  if (buffer.byteLength > INGESTION_LIMITS.maxUploadBytes) {
-    throw new Error('Repository archive exceeds the 25 MB download size limit.');
-  }
+  const buffer = await readArchiveBounded(zipResp);
 
   return ingestZipBuffer(
     buffer,
