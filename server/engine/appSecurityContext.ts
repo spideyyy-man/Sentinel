@@ -28,6 +28,7 @@ interface ExpressAppLocation {
 }
 
 interface RouteRegistration {
+  bearerOnly: boolean;
   file: IngestedFile;
   line: number;
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -179,6 +180,23 @@ export function runAppSecurityContextAnalysis(
     if (lower.includes('permissions-policy')) proxyConfiguredHeaders.add('permissions-policy');
   }
 
+  // Names of middleware that authenticate from the Authorization header and never from a cookie.
+  const bearerGuards = new Set<string>();
+  for (const file of files) {
+    if (!isJsTsFile(file.path) || !/authorization/i.test(file.content)) continue;
+    const ast = parseSourceAst(file.content, file.path);
+    if (!ast) continue;
+    walkAst(ast, (n) => {
+      const id = (n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
+      if (!id) return;
+      const body = (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined;
+      const text = nodeText(file.content, body);
+      if (/Function/.test(body?.type ?? '') && /headers(?:\.authorization|\[\s*['"]authorization)/i.test(text) && !/req\.(?:cookies|session)/.test(text)) {
+        bearerGuards.add(String(id.type === 'Identifier' ? id.name : getMemberName(id)));
+      }
+    });
+  }
+
   // 2. Inspect backend JS/TS files via AST for Express apps, CSRF context, and Security Header configs
   for (const file of files) {
     if (!isJsTsFile(file.path) || isClientOnlyFile(file.path)) continue;
@@ -206,6 +224,7 @@ export function runAppSecurityContextAnalysis(
     }
 
     const routerHasCsrfInFile = new Set<string>();
+    const routerGuards = new Map<string, string[]>();
 
     walkAst(ast, (node) => {
       // Detect `const app = express()`
@@ -248,6 +267,8 @@ export function runAppSecurityContextAnalysis(
       if (methodName === 'use' && callee?.type === 'MemberExpression' && args.length >= 1) {
         const targetObj = nodeText(src, callee.object as AstNode);
         const callArgsText = args.map((a) => nodeText(src, a)).join(', ');
+
+        routerGuards.set(targetObj, [...(routerGuards.get(targetObj) ?? []), ...args.map((a) => nodeText(src, a))]);
 
         // Session middleware
         if (/\b(?:session|cookieSession|cookieParser)\s*\(/.test(callArgsText)) {
@@ -519,7 +540,13 @@ export function runAppSecurityContextAnalysis(
             }
           }
 
+          const guards = [...(routerGuards.get(routerVar) ?? []), ...middlewareArgs.map((m) => nodeText(src, m))];
+          const bearerOnly =
+            guards.some((g) => /passport\.authenticate\(\s*['"](?:jwt|bearer)|express-?jwt/i.test(g) || bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)) ||
+            (/headers(?:\.authorization|\[\s*['"]authorization)/i.test(handlerText) && !/req\.(?:cookies|session)/.test(handlerText));
+
           routes.push({
+            bearerOnly,
             file,
             line: nodeLine(node),
             method: methodName as RouteRegistration['method'],
@@ -679,7 +706,7 @@ export function runAppSecurityContextAnalysis(
     // Check for cookie-authenticated mutation routes with NO global or local CSRF protection
     if (!hasGlobalCsrfMiddleware && !hasGlobalOriginRefererCheck) {
       const unprotectedMutations = mutationRoutes.filter(
-        (r) => !r.hasRouteCsrfMiddleware && !r.hasOriginCheckInHandler,
+        (r) => !r.hasRouteCsrfMiddleware && !r.hasOriginCheckInHandler && !r.bearerOnly,
       );
 
       if (unprotectedMutations.length > 0) {

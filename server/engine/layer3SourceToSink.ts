@@ -1769,7 +1769,8 @@ export function runLayer3SourceToSink(
               evalRes.props.size === 1 &&
               !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(sCode);
             const hit = isEvaluatedSqlWhereObj ? null : getPropertyTaintOrWhole(evalRes, 'nosql');
-            if (hit) {
+            // A route parameter is always a string; only `$where` can still be injected through it.
+            if (hit && !(/\breq\.params\b/.test(hit.taint.sourceLabel) && !/\$where\b/.test(nodeText(sCode, filterArg)))) {
               const tv = hit.taint;
               emitOnce({
                 ruleId: 'TAINT-NOSQL-INJECTION',

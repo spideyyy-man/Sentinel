@@ -14,6 +14,7 @@ import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { extendedFinding, findExtendedAstHits } from './extendedRules';
+import { runJsSecurityRules } from './jsSecurityRules';
 
 const JS_TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -84,6 +85,22 @@ function isScalarCoercedExpr(code: string, node: AstNode | null | undefined): bo
     if (/ObjectId$/.test(calleeName)) return true;
   }
   return false;
+}
+
+/** True when a function holding the query also sends a response body. */
+function answersWithQueryResult(ast: AstNode, code: string, literal: AstNode): boolean {
+  let answers = false;
+  walkAst(ast, (n) => {
+    if (!/Function|Method/.test(n.type) || Number(n.start) > Number(literal.start) || Number(n.end) < Number(literal.end)) return;
+    if (/\b(?:res|response|reply)\b[\w.()]*\.(?:json|send|render|end)\s*\(/.test(nodeText(code, n))) answers = true;
+  });
+  return answers;
+}
+
+/** Express route parameters are always strings, so they cannot carry query operators. */
+function onlyRouteParams(code: string, node: AstNode): boolean {
+  const text = nodeText(code, node);
+  return /\breq\.params\b/.test(text) && !/\breq\.(?:body|query|headers|cookies)\b/.test(text);
 }
 
 function hasDirectUntrustedRequestRef(code: string, node: AstNode | null | undefined): boolean {
@@ -1124,7 +1141,11 @@ export function runLayer2AstAnalysis(
                 );
               const touchesDb = /pool\.query|db\.|prisma\.|findById|findOne|SELECT\s+/i.test(fullText);
 
-              if (touchesDb && (!hasAuthMw || !hasOwnerCheck)) {
+              const publicRead = httpMethod === 'get' && !hasAuthMw && /\/(?:public|products?|posts?|articles?|categories|blogs?|news|catalog)\b/i.test(routePath);
+              const alreadyChecked =
+                /isAdmin|\.role\b|authorize|canAccess|checkOwner|isOwner|hasPermission|ensureOwner|requireOwner/i.test(fullText);
+
+              if (touchesDb && !publicRead && !alreadyChecked && (!hasAuthMw || !hasOwnerCheck)) {
                 addDetection({
                   node,
                   ruleId: 'BE-BOLA-IDOR',
@@ -1700,6 +1721,7 @@ export function runLayer2AstAnalysis(
                   if (
                     val &&
                     hasDirectUntrustedRequestRef(file.content, val) &&
+                    !onlyRouteParams(file.content, val) &&
                     !isScalarCoercedExpr(file.content, val) &&
                     !hasScalarTypeGuardInFile(file.content, nodeText(file.content, val))
                   ) {
@@ -1748,6 +1770,7 @@ export function runLayer2AstAnalysis(
                 }
               } else if (
                 hasDirectUntrustedRequestRef(file.content, firstArg) &&
+                !onlyRouteParams(file.content, firstArg) &&
                 !isScalarCoercedExpr(file.content, firstArg) &&
                 !/mongoSanitize|sanitizeFilter/.test(filterText)
               ) {
@@ -1796,7 +1819,7 @@ export function runLayer2AstAnalysis(
         // 10. Broad SELECT * FROM users OR unprojected User.find() returned directly in API responses
         if (node.type === 'StringLiteral' || node.type === 'TemplateLiteral') {
           const raw = nodeText(file.content, node);
-          if (/SELECT\s+\*\s+FROM\s+users\b/i.test(raw)) {
+          if (/SELECT\s+\*\s+FROM\s+users\b/i.test(raw) && answersWithQueryResult(ast, file.content, node)) {
             addDetection({
               node,
               ruleId: 'BE-EXCESSIVE-USER-DATA',
@@ -1891,6 +1914,8 @@ export function runLayer2AstAnalysis(
       }
     }
   }
+
+  detections.push(...runJsSecurityRules(files.filter((f) => !isThirdPartyBuild(f.content)), { backend: mode !== 'frontend', frontend: mode !== 'backend' }));
 
   return {
     detections,

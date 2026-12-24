@@ -10,6 +10,7 @@ import type {
 import { buildCodeEvidence } from './evidenceHelper';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { extendedFinding, findExtendedTextHits } from './extendedRules';
+import { findHardcodedCredentials } from './hardcodedCredentials';
 
 export interface RawDetection {
   ruleId: string;
@@ -370,6 +371,11 @@ export function runLayer1ConfigAndSecrets(
           });
         }
       });
+    }
+
+    if (!isExampleEnv && !isDocFile) {
+      const reported = new Set(detections.filter((d) => d.file === file.path && d.vulnFamily.startsWith('secret-')).map((d) => d.line));
+      detections.push(...findHardcodedCredentials(file, reported));
     }
 
     // 3. .npmrc token check
