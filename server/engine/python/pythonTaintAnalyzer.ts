@@ -762,13 +762,31 @@ class PythonTaintSession {
     return found;
   }
 
-  private lambdaFor(fn: PyFunctionSymbol, mod: PyModuleInfo, name: string): PyLambda | undefined {
-    let found: PyAstNode | undefined = mod.topLevelAssigns.get(name)?.value;
+  private mentions(fn: PyFunctionSymbol, state: ReadonlyMap<string, unknown>): boolean {
+    let found = false;
     walkPyAst(fn.node, (n) => {
-      if (n._type === 'Assign' && (n as PyAssign).targets.some((t) => getDottedName(t) === name)) found = (n as PyAssign).value;
-      return;
+      if (n._type === 'Name' && state.has(`${fn.file}::${(n as PyName).id}`)) found = true;
+      return !found;
     });
-    return found?._type === 'Lambda' ? (found as PyLambda) : undefined;
+    return found;
+  }
+
+  private readonly lambdas = new Map<string, Map<string, PyLambda>>();
+
+  private lambdaFor(fn: PyFunctionSymbol, mod: PyModuleInfo, name: string): PyLambda | undefined {
+    let local = this.lambdas.get(fn.id);
+    if (!local) {
+      const found = new Map<string, PyLambda>();
+      walkPyAst(fn.node, (n) => {
+        if (n._type === 'Assign' && (n as PyAssign).value._type === 'Lambda') {
+          for (const t of (n as PyAssign).targets) found.set(getDottedName(t) || '', (n as PyAssign).value as PyLambda);
+        }
+        return;
+      });
+      this.lambdas.set(fn.id, (local = found));
+    }
+    const shared = mod.topLevelAssigns.get(name)?.value;
+    return local.get(name) ?? (shared?._type === 'Lambda' ? (shared as PyLambda) : undefined);
   }
 
   /** `flt.min_age` where the model declares `min_age: int`, or a field constrained by an anchored pattern. */
@@ -1760,6 +1778,12 @@ class PythonTaintSession {
     // Serialised text is still the client's; JSON responses built from it are not HTML.
     if (resolvedDotted === 'json.dumps') return argTaints[0] ? withSanitizer(argTaints[0], 'html_escape') : null;
     if (resolvedDotted === 'json.loads' && argTaints[0]) {
+      // A dumps/loads round trip gives back the original values, escaping and all.
+      const inner = call.args[0]?._type === 'Call' ? (call.args[0] as PyCall) : undefined;
+      if (inner && resolveDottedSymbol(mod, getDottedName(inner.func) || '') === 'json.dumps') {
+        const original = this.evalExpr(inner.args[0], mod, fn, env, ctx);
+        if (original) return { ...cloneTaint(original), isStructuredDict: true };
+      }
       const copy = cloneTaint(argTaints[0]);
       copy.isStructuredDict = true;
       return copy;
@@ -1942,7 +1966,9 @@ class PythonTaintSession {
 
     // A function defined inside this one reads its variables without being passed them.
     const closure = !!found && env.size > 0 && found.file === mod.file && found.id !== fn.id && this.isNestedIn(found, fn);
-    if (found && (anyArgTainted || receiverTaint || readsRequest || closure)) {
+    // A getter over a module-level container some other function filled with request data.
+    const readsShared = !!found && this.moduleState.size > 0 && this.mentions(found, this.moduleState);
+    if (found && (anyArgTainted || receiverTaint || readsRequest || closure || readsShared)) {
         const callee = found;
         if (ctx.depth >= MAX_CALL_DEPTH) {
           this.flowsSkippedDueToBudgets++;
