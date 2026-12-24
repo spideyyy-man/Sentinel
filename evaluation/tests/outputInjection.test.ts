@@ -263,7 +263,7 @@ test('python templates: stored loop columns, serialised data and filters after s
 
 test('what the server itself fixed or checked does not count as attacker controlled', () => {
   pairs((body) => count(taint(body), /XSS/), [
-    ["res.type('application/javascript').send(`${req.query.done}(${list});`);", "const done = req.query.done;\n  if (!/^\\w+$/.test(done)) return res.status(400).end();\n  res.type('application/javascript').send(`${done}(${list});`);"],
+    ["res.type('application/javascript').send(`${req.query.done}(${list});`);", "const done = req.query.done;\n  if (typeof done !== 'string' || !/^\\w+$/.test(done)) { return res.status(400).end(); }\n  res.type('application/javascript').send(`${done}(${list});`);"],
     ["res.send('Total ' + eval(req.query.sum));", "res.send('Total ' + eval('1 + 1'));"],
   ]);
   pairs((body) => count(taint(body), /OPEN-REDIRECT/), [

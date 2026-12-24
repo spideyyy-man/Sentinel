@@ -2900,7 +2900,8 @@ export function runLayer3SourceToSink(
             && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode.split('\n').slice(Math.max(0, line - 15), line).join('\n'));
           // `${callback}(${json})`: whatever the caller names runs in the page that loads the script.
           const script = bodyArg.type === 'Identifier' ? new RegExp(`\\b${String(bodyArg.name)}\\s*=\\s*([^;]+)`).exec(sCode)?.[1] ?? '' : bodyArgText;
-          const checkedName = [...script.matchAll(/[A-Za-z_$][\w$]*/g)].slice(0, 1).some((m) => new RegExp(`\\.test\\(\\s*(?:String\\()?${m[0].replace(/\$/g, '\\$')}\\b`).test(sCode));
+          const name = /(?:^|\$\{)\s*([A-Za-z_$][\w$.]*)/.exec(script.trim())?.[1];
+          const checkedName = name && new RegExp(`\\.test\\(\\s*(?:String\\()?${name.replace(/[$.]/g, '\\$&')}\\b`).test(sCode);
           if (!checkedName && /^`\s*(?:\/\*\*\/\s*)?\$\{[^}]+\}\s*\(|^[\w.]+\s*\+\s*['"]\(/.test(script.trim()) && isUnsanitizedFor(evalRes.value, 'html') && !looksLikeHtmlResponse) {
             emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'JSONP Callback Name Taken From the Request', 'Accept only word characters in the callback name, use res.jsonp(), or answer with JSON and CORS.', evalRes.value, sFile, line, col, fullSnippet);
           }
@@ -2918,7 +2919,7 @@ export function runLayer3SourceToSink(
                 owaspCategory: 'A03:2021 Injection',
                 severity: 'High',
                 // Reflecting a body needs a cross-site form post, and a JSON body may not be a string.
-                confidence: echoed && /^req\.body/.test(tainted.sourceLabel) && !looksLikeHtmlResponse ? 'Medium' : 'High',
+                confidence: tainted.certainty === 'potential' || (echoed && /^req\.body/.test(tainted.sourceLabel) && !looksLikeHtmlResponse) ? 'Medium' : 'High',
                 verificationStatus: 'Strong Evidence',
                 verificationRationale: `Bounded inter-procedural taint trace confirmed untrusted input \`${tainted.sourceLabel}\` (${tainted.sourceFile}:${tainted.sourceLine}) interpolated directly into HTML response \`${objName}.${mName}()\` without HTML escaping.`,
                 engine: 'Layer 3 — Bounded Inter-Procedural Taint Engine',
