@@ -726,7 +726,8 @@ function extractGuardFromCondition(
           results.push({ kind: 'cmd-validated', varName: argNode.name, negated });
         }
         const tested = checkedName(code, args[0]);
-        if (pattern && isStrictCmdSafeRegex(pattern) && tested) results.push({ kind: 'safe-charset', varName: tested, negated });
+        // With no dot or slash in the pattern, the value cannot walk out of a directory either.
+        if (pattern && isStrictCmdSafeRegex(pattern) && tested) results.push({ kind: /[./]|\\[SWD]/.test(pattern) ? 'safe-charset' : 'closed', varName: tested, negated });
       }
 
       // 2c. `/^[a-f0-9]{24}$/.test(id)`: one repeated character class with no dot or slash
@@ -2116,6 +2117,7 @@ export function runLayer3SourceToSink(
 
         if (beCtx && calleeName === 'RegExp' && args.length >= 1 && !/escape/i.test(nodeText(sCode, args[0]))) {
           const tv = evaluateExpr(args[0], curEnv).value;
+          if (tv && !isUnsanitizedFor(tv, 'code')) provenSafeSinks.add(`${sFile.path}:${line}`);
           if (isUnsanitizedFor(tv, 'code')) emitFinding('BE-REGEXP-INJECTION', 'regexp-injection', 'CWE-1333', 'Medium', 'Regular Expression Built From Request Input', 'Escape the input before building the expression, or match it as plain text.', tv, sFile, line, col, fullSnippet);
         }
 
