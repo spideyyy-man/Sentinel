@@ -323,21 +323,32 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   /**
    * Enforces per-workspace and global active scan concurrency governance.
    */
-  const enforceScanConcurrency = async (
+  const reserveScanSlot = async (
     workspaceId: string,
     res: Response,
-  ): Promise<boolean> => {
-    const check = await scanManager.checkConcurrencyAllowance(workspaceId);
-    if (!check.allowed) {
+  ): Promise<(() => void) | null> => {
+    const check = await scanManager.reserveScanSlot(workspaceId);
+    if (!check.release) {
       sentinelMetrics.recordConcurrencyLimitHit();
       logger.warn('scan_concurrency_rejected', { scope: check.scope });
       res.setHeader('Retry-After', '10');
       res.status(429).json({
         error: check.error || 'Too many concurrent scans active. Please retry shortly.',
       });
+      return null;
+    }
+    return check.release;
+  };
+
+  // Express 4 does not catch async rejections: a storage error must not escape these handlers.
+  const attachWorkspaceSession = async (req: Request, res: Response): Promise<boolean> => {
+    try {
+      await ensureWorkspaceSession(req, res, repository);
+      return true;
+    } catch {
+      res.status(503).json({ error: 'Unable to initialize workspace session storage.' });
       return false;
     }
-    return true;
   };
 
   // Liveness probe: confirms Express server is running and reports non-sensitive runtime status
@@ -540,7 +551,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.status(400).json({ error: 'Local SQLite backups are only available for file-backed SQLite databases.' });
       return;
     }
-    await ensureWorkspaceSession(req, res, repository);
+    if (!(await attachWorkspaceSession(req, res))) return;
     try {
       const backupDir = resolveDefaultBackupDir(dbPath);
       const metadata = createValidatedBackup(dbPath, { backupDir });
@@ -575,7 +586,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.status(400).json({ error: 'Please specify a valid backup filename to restore.' });
       return;
     }
-    await ensureWorkspaceSession(req, res, repository);
+    if (!(await attachWorkspaceSession(req, res))) return;
     const backupDir = resolveDefaultBackupDir(dbPath);
     let safeBackupPath: string;
     try {
@@ -616,13 +627,32 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.status(409).json({ error: 'Cannot clean temporary files while a scan is actively running.' });
       return;
     }
-    await ensureWorkspaceSession(req, res, repository);
+    if (!(await attachWorkspaceSession(req, res))) return;
     const result = cleanupOrphanedSentinelTempDirs(0);
     res.json({ cleaned: result });
   });
 
   // Ensure anonymous workspace session cookie, issue session-bound CSRF token, and return recent workspace scans
-  app.get('/api/session', async (req, res) => {
+  // Only requests that would create a workspace are limited; existing sessions pass freely.
+  // No repository here: with one, the limiter would create the workspace before counting.
+  // shortcut: per-process buckets, move to the shared store if running multiple instances.
+  const sessionCreationLimiter = createSlidingWindowRateLimiter({
+    bucketPrefix: 'session-create',
+    windowMs: runtimeConfig.governance.scanRateLimitWindowMs,
+    maxRequests: 60,
+    errorMessage: (retryAfterSec) =>
+      `Too many new sessions. Please wait ${retryAfterSec} seconds before retrying.`,
+  });
+  const limitNewSessions = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (await resolveWorkspaceId(req, repository)) return next();
+    } catch {
+      // Storage is failing: the handler answers 503.
+    }
+    await sessionCreationLimiter(req, res, next);
+  };
+
+  app.get('/api/session', limitNewSessions, async (req, res) => {
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
       const recentScans = await repository.listScansByOwner(workspaceId, 12);
@@ -706,9 +736,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
       const mode = parseScanMode(req.body?.mode);
       const languageMode = parseLanguageMode(req.body?.languageMode);
+      let releaseSlot: (() => void) | null = null;
       try {
         const workspaceId = await ensureWorkspaceSession(req, res, repository);
-        if (!(await enforceScanConcurrency(workspaceId, res))) return;
+        releaseSlot = await reserveScanSlot(workspaceId, res);
+        if (!releaseSlot) return;
         const ingestion = await ingestZipBuffer(req.file.buffer, req.file.originalname, 'zip');
         const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
           languageMode,
@@ -720,6 +752,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         const isSizeLimit = /exceeds.*limit|ceiling/i.test(msg);
         const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
         res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
+      } finally {
+        releaseSlot?.();
       }
     });
   });
@@ -764,9 +798,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
         const mode = parseScanMode(req.body?.mode);
         const languageMode = parseLanguageMode(req.body?.languageMode);
 
+        let releaseSlot: (() => void) | null = null;
         try {
           const workspaceId = await ensureWorkspaceSession(req, res, repository);
-          if (!(await enforceScanConcurrency(workspaceId, res))) return;
+          releaseSlot = await reserveScanSlot(workspaceId, res);
+          if (!releaseSlot) return;
           const ingestion = ingestUploadedFolderFiles(
             uploadedFiles.map((f) => ({
               originalname: f.originalname,
@@ -802,6 +838,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
           const isSizeLimit = /exceeds.*limit/i.test(msg);
           const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
           res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
+        } finally {
+          releaseSlot?.();
         }
       });
       return;
@@ -830,9 +868,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     const mode = parseScanMode(rawMode);
     const languageMode = parseLanguageMode(rawLanguageMode);
+    let releaseSlot: (() => void) | null = null;
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
-      if (!(await enforceScanConcurrency(workspaceId, res))) return;
+      releaseSlot = await reserveScanSlot(workspaceId, res);
+      if (!releaseSlot) return;
       const ingestion = ingestFileBatch(
         files,
         typeof projectName === 'string' ? projectName : 'local-folder',
@@ -865,6 +905,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       const isSizeLimit = /exceeds.*limit/i.test(msg);
       const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
       res.status(isStorageErr ? 503 : isSizeLimit ? 413 : 400).json({ error: msg });
+    } finally {
+      releaseSlot?.();
     }
   });
 
@@ -889,9 +931,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
 
     const mode = parseScanMode(rawMode);
     const languageMode = parseLanguageMode(rawLanguageMode);
+    let releaseSlot: (() => void) | null = null;
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
-      if (!(await enforceScanConcurrency(workspaceId, res))) return;
+      releaseSlot = await reserveScanSlot(workspaceId, res);
+      if (!releaseSlot) return;
       const ingestion = await ingestGitHubRepository(repoUrl, options?.githubIngestionOptions);
       if (ingestion.files.length === 0) {
         res.status(400).json({
@@ -911,6 +955,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       const safeMsg = token ? rawMsg.split(token).join('[REDACTED]') : rawMsg;
       const isStorageErr = /Storage is not configured|PostgreSQL/i.test(safeMsg);
       res.status(isStorageErr ? 503 : 400).json({ error: safeMsg });
+    } finally {
+      releaseSlot?.();
     }
   });
 
@@ -918,9 +964,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   app.post('/api/scan/fixture', scanCreationLimiter, async (req, res) => {
     const mode = parseScanMode(req.body?.mode);
     const languageMode = parseLanguageMode(req.body?.languageMode);
+    let releaseSlot: (() => void) | null = null;
     try {
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
-      if (!(await enforceScanConcurrency(workspaceId, res))) return;
+      releaseSlot = await reserveScanSlot(workspaceId, res);
+      if (!releaseSlot) return;
       const files = getVulnerableFixtureFiles();
       const ingestion = ingestFileBatch(
         files.map((f) => ({ path: f.path, content: f.content })),
@@ -934,6 +982,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.status(202).json({ scanId, mode, languageMode, projectName: ingestion.projectName });
     } catch {
       res.status(503).json({ error: 'Unable to persist scan session. Please retry.' });
+    } finally {
+      releaseSlot?.();
     }
   });
 
@@ -953,10 +1003,12 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     const mode = parseScanMode(rawMode);
     const languageMode = parseLanguageMode(rawLanguageMode);
 
+    let releaseSlot: (() => void) | null = null;
     try {
       const ingestion = loadSampleProjectForScan(sampleId.trim());
       const workspaceId = await ensureWorkspaceSession(req, res, repository);
-      if (!(await enforceScanConcurrency(workspaceId, res))) return;
+      releaseSlot = await reserveScanSlot(workspaceId, res);
+      if (!releaseSlot) return;
       const scanId = await scanManager.startAsyncScanSession(ingestion, mode, workspaceId, {
         languageMode,
       });
@@ -975,6 +1027,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       const msg = err instanceof Error ? err.message : 'Unable to start sample project scan.';
       const isStorageErr = /Storage is not configured|PostgreSQL/i.test(msg);
       res.status(isStorageErr ? 503 : 400).json({ error: msg });
+    } finally {
+      releaseSlot?.();
     }
   });
 
@@ -1069,19 +1123,27 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     }
 
     const workspaceId = session.ownerWorkspaceId;
-    if (!(await enforceScanConcurrency(workspaceId, res))) return;
-    const languageMode = parseLanguageMode(req.body?.languageMode ?? session.result?.languageMode);
-    const newScanId = await scanManager.startAsyncScanSession(snapshot, session.mode, workspaceId, {
-      languageMode,
-    });
-    res.status(202).json({
-      scanId: newScanId,
-      previousScanId: session.scanId,
-      mode: session.mode,
-      languageMode,
-      projectName: snapshot.projectName,
-      rerunMode: 'clean-restart',
-    });
+    let releaseSlot: (() => void) | null = null;
+    try {
+      releaseSlot = await reserveScanSlot(workspaceId, res);
+      if (!releaseSlot) return;
+      const languageMode = parseLanguageMode(req.body?.languageMode ?? session.result?.languageMode);
+      const newScanId = await scanManager.startAsyncScanSession(snapshot, session.mode, workspaceId, {
+        languageMode,
+      });
+      res.status(202).json({
+        scanId: newScanId,
+        previousScanId: session.scanId,
+        mode: session.mode,
+        languageMode,
+        projectName: snapshot.projectName,
+        rerunMode: 'clean-restart',
+      });
+    } catch {
+      res.status(503).json({ error: 'Unable to persist scan session. Please retry.' });
+    } finally {
+      releaseSlot?.();
+    }
   });
 
   // 5b. Delete Scan (Ownership + CSRF Enforced; protects actively running scans)
@@ -1166,6 +1228,9 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       telemetry: scanManager.getLiveTelemetry(scanId),
     });
 
+    // The client may already have gone while authorization was awaiting storage.
+    if (res.destroyed) return;
+
     const keepalive = setInterval(() => {
       if (!closed && !res.writableEnded) {
         res.write(': keepalive\n\n');
@@ -1181,16 +1246,24 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       unsubscribe?.();
     };
 
-    unsubscribe = await scanManager.subscribeToScanSession(scanId, (update) => {
-      sendEvent(update);
-      if (update.type === 'complete' || update.type === 'error' || update.type === 'cancelled') {
-        cleanup();
-        if (!res.writableEnded) res.end();
-      }
-    });
-
-    req.on('close', cleanup);
+    // Listen before awaiting: a disconnect during the subscription would otherwise be missed.
+    res.on('close', cleanup);
     req.on('error', cleanup);
+
+    try {
+      const off = await scanManager.subscribeToScanSession(scanId, (update) => {
+        sendEvent(update);
+        if (update.type === 'complete' || update.type === 'error' || update.type === 'cancelled') {
+          cleanup();
+          if (!res.writableEnded) res.end();
+        }
+      });
+      if (closed) off?.();
+      else unsubscribe = off;
+    } catch {
+      cleanup();
+      if (!res.writableEnded) res.end();
+    }
   });
 
   // 7. Retrieve Findings with Optional Classification / Severity / Verification Filters

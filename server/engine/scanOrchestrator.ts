@@ -1091,6 +1091,8 @@ export class ScanSessionManager {
   private readonly listeners = new Map<string, Set<(update: ScanProgressUpdate) => void>>();
   private readonly activeScanIds = new Set<string>();
   private readonly activeScansByWorkspace = new Map<string, Set<string>>();
+  private readonly pendingByWorkspace = new Map<string, number>();
+  private pendingSlots = 0;
   private readonly activeControllers = new Map<string, AbortController>();
   private readonly activeOwners = new Map<string, string>();
   private readonly latestStagesByScan = new Map<string, ScanStageState[]>();
@@ -1197,8 +1199,36 @@ export class ScanSessionManager {
     }
   }
 
-  async checkConcurrencyAllowance(ownerWorkspaceId: string): Promise<ConcurrencyCheckResult> {
-    const localWorkspaceActive = this.activeScansByWorkspace.get(ownerWorkspaceId)?.size ?? 0;
+  /**
+   * Checks capacity and holds a slot while the caller ingests, so parallel requests cannot all pass.
+   * Call release() once the scan has started (it is then tracked as active) or on any failure.
+   */
+  async reserveScanSlot(
+    ownerWorkspaceId: string,
+  ): Promise<ConcurrencyCheckResult & { release?: () => void }> {
+    const persisted = await this.checkConcurrencyAllowance(ownerWorkspaceId);
+    if (!persisted.allowed) return persisted;
+    // Re-check and claim with no await in between.
+    const local = this.checkLocalAllowance(ownerWorkspaceId);
+    if (!local.allowed) return local;
+    this.pendingByWorkspace.set(ownerWorkspaceId, (this.pendingByWorkspace.get(ownerWorkspaceId) ?? 0) + 1);
+    this.pendingSlots += 1;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      this.pendingSlots -= 1;
+      const left = (this.pendingByWorkspace.get(ownerWorkspaceId) ?? 1) - 1;
+      if (left > 0) this.pendingByWorkspace.set(ownerWorkspaceId, left);
+      else this.pendingByWorkspace.delete(ownerWorkspaceId);
+    };
+    return { allowed: true, release };
+  }
+
+  private checkLocalAllowance(ownerWorkspaceId: string): ConcurrencyCheckResult {
+    const localWorkspaceActive =
+      (this.activeScansByWorkspace.get(ownerWorkspaceId)?.size ?? 0) +
+      (this.pendingByWorkspace.get(ownerWorkspaceId) ?? 0);
     if (localWorkspaceActive >= this.maxActiveScansPerWorkspace) {
       return {
         allowed: false,
@@ -1207,13 +1237,20 @@ export class ScanSessionManager {
       };
     }
 
-    if (this.activeScanIds.size >= this.maxGlobalActiveScans) {
+    if (this.activeScanIds.size + this.pendingSlots >= this.maxGlobalActiveScans) {
       return {
         allowed: false,
         scope: 'global',
         error: `Sentinel analysis capacity is temporarily full (${this.maxGlobalActiveScans} concurrent scans active). Please retry shortly.`,
       };
     }
+
+    return { allowed: true };
+  }
+
+  async checkConcurrencyAllowance(ownerWorkspaceId: string): Promise<ConcurrencyCheckResult> {
+    const local = this.checkLocalAllowance(ownerWorkspaceId);
+    if (!local.allowed) return local;
 
     try {
       const persistedWorkspaceActive = await this.repository.countActiveScans(ownerWorkspaceId);
