@@ -63,7 +63,7 @@ export const TEXT_EXTENSIONS = new Set([
   '.lock',
   '.env', '.example', '.sample', '.local', '.development', '.production', '.staging', '.test',
   '.html', '.htm', '.ejs', '.j2', '.jinja', '.jinja2', '.css', '.scss', '.sass', '.less',
-  '.vue', '.svelte', '.astro', '.pug', '.jade',
+  '.vue', '.svelte', '.astro', '.pug', '.jade', '.hbs', '.handlebars', '.marko',
   '.sql', '.graphql', '.gql', '.prisma',
   '.py', '.rb', '.go', '.java', '.kt', '.kts', '.php', '.rs', '.cs', '.swift',
   '.sh', '.bash', '.zsh',

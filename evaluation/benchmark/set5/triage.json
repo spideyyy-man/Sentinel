@@ -1079,7 +1079,8 @@
    ],
    "cwes": [
     20,
-    940
+    940,
+    346
    ]
   },
   "vulnerable-typescript-app-003": {
@@ -1331,6 +1332,21 @@
    "cwes": [
     352
    ]
+  },
+  "DSVPWA-009": {
+   "locations": [
+    [
+     "dsvpwa/attacks.py",
+     113,
+     113
+    ],
+    [
+     "dsvpwa/attacks.py",
+     501,
+     501
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {
@@ -5765,6 +5781,14 @@
   "VulnWebApp|web/templates/index.html|67|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "VulnWebApp|run.py|270|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "callback written to a downloaded file: reflected file download rather than script in the page"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token.ejs|36|csrf,cors,postmessage": {
+   "verdict": "debatable",
+   "why": "message from any origin only fills a read-out field"
   }
  }
 }

@@ -113,6 +113,8 @@ export interface PyTaintState {
   sanitizers: Set<PySanitizerTag>;
   /** Set when the value is an instance of a project class built from or typed around request data. */
   objectClass?: PyClassSymbol;
+  /** Fields given a value from the code when the object was built. */
+  cleanFields?: ReadonlySet<string>;
   steps: TaintStep[];
   branchCondition?: string;
 }
@@ -143,7 +145,7 @@ const PROPAGATING_CALLS = new Set([
   'copy', 'unquote', 'unquote_plus', 'unquote_to_bytes', 'parse_qs', 'parse_qsl', 'urlparse', 'urlsplit', 'urljoin',
   'dict', 'list', 'tuple', 'set', 'sorted', 'reversed', 'next', 'iter', 'enumerate', 'zip', 'urlopen', 'str',
   'search', 'match', 'fullmatch', 'findall', 'finditer', 'group', 'groups', 'groupdict', 'sub',
-  'map', 'filter', 'nullcontext',
+  'map', 'filter', 'nullcontext', 'communicate',
 ]);
 
 // ── Sanitizer & Source Recognition Helpers ──────────────────────────────────
@@ -166,6 +168,7 @@ function cloneTaint(t: PyTaintState, extraStep?: TaintStep): PyTaintState {
     hasSqlKeyword: t.hasSqlKeyword,
     hasHtml: t.hasHtml,
     objectClass: t.objectClass,
+    cleanFields: t.cleanFields,
     sanitizers: new Set(t.sanitizers),
     steps,
     branchCondition: t.branchCondition,
@@ -189,6 +192,7 @@ function mergeTaint(a: PyTaintState | null, b: PyTaintState | null): PyTaintStat
     if (b.sanitizers.has(tag)) intersection.add(tag);
   }
   merged.sanitizers = intersection;
+  if (!a.cleanFields || !b.cleanFields) merged.cleanFields = undefined;
   if (a.isUploadFilename || b.isUploadFilename) merged.isUploadFilename = true;
   if (a.isStructuredDict || b.isStructuredDict) merged.isStructuredDict = true;
   if (a.hasSqlKeyword || b.hasSqlKeyword) merged.hasSqlKeyword = true;
@@ -1441,6 +1445,7 @@ class PythonTaintSession {
         const attrNode = node as { value: PyAstNode; attr: string };
         const baseTaint = this.evalExpr(attrNode.value, mod, fn, env, ctx);
         if (!baseTaint) return null;
+        if (baseTaint.cleanFields?.has(attrNode.attr)) return null;
         const tag = baseTaint.objectClass ? this.fieldSanitizer(baseTaint.objectClass, attrNode.attr) : null;
         if (tag) return { ...withSanitizer(baseTaint, tag), objectClass: undefined };
         // `Path(x).name` drops every directory component.
@@ -2012,6 +2017,12 @@ class PythonTaintSession {
       return argTaints[0] || null;
     }
 
+    // What a command or expression built from the input prints is the caller's to choose.
+    if (!projectFn && (rawDotted === 'eval' || /^subprocess\.(?:Popen|run|check_output|getoutput)$|^os\.popen$/.test(resolvedDotted)) && argTaints[0]
+      && !(['shell_quote', 'int_cast', 'strict_allowlist'] as PySanitizerTag[]).some((tag) => argTaints[0]!.sanitizers.has(tag))) {
+      return { ...cloneTaint(argTaints[0]), certainty: 'potential', isStructuredDict: false, hasHtml: undefined };
+    }
+
     // ── Inter-Procedural Cross-File Call Resolution ─────────────────────────
     const anyArgTainted =
       argTaints.some((t) => t !== null) || Array.from(kwTaints.values()).some((t) => t !== null);
@@ -2023,7 +2034,8 @@ class PythonTaintSession {
     if (!found && resolved.cls) {
       let built: PyTaintState | null = null;
       for (const t of [...argTaints, ...kwTaints.values()]) built = mergeTaint(built, t);
-      return built ? { ...cloneTaint(built), objectClass: resolved.cls } : null;
+      const cleanFields = new Set([...kwTaints].filter(([name, t]) => name !== '**' && !t).map(([name]) => name));
+      return built ? { ...cloneTaint(built), objectClass: resolved.cls, cleanFields: call.args.length || !cleanFields.size ? undefined : cleanFields } : null;
     }
 
     const wrapper = found && found.id !== fn.id ? this.sinkWrapper(found) : null;
@@ -2857,7 +2869,11 @@ class PythonTaintSession {
       resolvedDotted === 'fastapi.responses.HTMLResponse' ||
       resolvedDotted === 'starlette.responses.HTMLResponse' ||
       shortName === 'HTMLResponse' ||
-      shortName === 'HttpResponse';
+      shortName === 'HttpResponse' ||
+      /^(?:flask|quart|werkzeug\.wrappers)\.(?:make_response|Response)$/.test(resolvedDotted) ||
+      shortName === 'response_class' ||
+      // Starlette and aiohttp-style responses name their type.
+      (shortName === 'Response' && /text\/html/.test(extractConstString(getKeywordArg(call, 'media_type')) || ''));
 
     if (isUnsafeHtmlMark) {
       const htmlTaint = argTaints[0];
@@ -2893,9 +2909,9 @@ class PythonTaintSession {
     }
 
     if (isRawHtmlResponse) {
-      const contentTaint = argTaints[0] || kwTaints.get('content') || kwTaints.get('text') || kwTaints.get('body') || null;
+      const contentTaint = argTaints[0] || kwTaints.get('content') || kwTaints.get('text') || kwTaints.get('body') || kwTaints.get('response') || null;
       const contentNode = call.args[0] || getKeywordArg(call, 'content') || getKeywordArg(call, 'text') || getKeywordArg(call, 'body');
-      const contentTypeLit = extractConstString(getKeywordArg(call, 'content_type')) || '';
+      const contentTypeLit = ['content_type', 'mimetype', 'media_type'].map((k) => extractConstString(getKeywordArg(call, k)) || '').join('');
       const isPlainOrJson = contentTypeLit && !contentTypeLit.includes('html');
       if (contentTaint && !isPlainOrJson) {
         if (contentTaint.sanitizers.has('html_escape') || contentTaint.sanitizers.has('int_cast') || contentTaint.sanitizers.has('strict_allowlist')) {
@@ -3041,6 +3057,15 @@ class PythonTaintSession {
     }
   }
 
+  /** The name is only ever given values that pass the test. */
+  private assignedValue(fn: PyFunctionSymbol, name: string, test: (n: PyAstNode | undefined) => boolean): boolean {
+    const values: PyAstNode[] = [];
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign' && (n as PyAssign).targets.some((t) => t._type === 'Name' && (t as PyName).id === name)) values.push((n as PyAssign).value);
+    });
+    return values.length > 0 && values.every(test);
+  }
+
   private checkDirectHtmlReturnSink(
     ret: PyReturn,
     valTaint: PyTaintState,
@@ -3048,21 +3073,27 @@ class PythonTaintSession {
     fn: PyFunctionSymbol,
     fw: PythonFrameworkKind,
   ): void {
-    if (fw !== 'Flask') return;
+    // FastAPI answers with JSON unless the route names an HTML response class.
+    const htmlRoute = fn.decorators.some((d) => d.callNode && /HTMLResponse$/.test(getDottedName(getKeywordArg(d.callNode, 'response_class')) || ''));
+    if (fw !== 'Flask' && !htmlRoute) return;
     if (valTaint.sanitizers.has('html_escape') || valTaint.sanitizers.has('int_cast') || valTaint.sanitizers.has('strict_allowlist')) {
       this.findingsSuppressedBySanitizer++;
       return;
     }
     const valNode = ret.value;
     if (!valNode) return;
-    if (valTaint.hasHtml || this.nodeContainsHtmlLiteral(valNode) || valTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet))) {
+    // A string built in the view is served as HTML even without a tag in it.
+    const text = (n: PyAstNode | undefined) => n?._type === 'JoinedStr' || (n?._type === 'BinOp' && (n as PyBinOp).op === 'Add' && [(n as PyBinOp).left, (n as PyBinOp).right].some((s) => extractConstString(s) !== null));
+    const first = valNode._type === 'Tuple' && (valNode as PyListOrTuple).elts.length === 2 ? (valNode as PyListOrTuple).elts[0] : valNode;
+    const built = htmlRoute || text(first) || (valNode._type === 'Name' && this.assignedValue(fn, (valNode as PyName).id, text));
+    if (built || valTaint.hasHtml || this.nodeContainsHtmlLiteral(valNode) || valTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet))) {
       const line = ret.lineno || fn.line;
       this.emitFinding({
         ruleId: 'PY-XSS',
         vulnFamily: 'xss',
         sinkKey: `flask-html-return@${line}`,
-        title: 'Reflected Cross-Site Scripting (XSS) via raw HTML return in Flask route',
-        description: `Flask route \`${fn.qualifiedName}\` directly returns an HTML string containing unescaped input from ${valTaint.sourceLabel}.`,
+        title: `Reflected Cross-Site Scripting (XSS) via raw HTML return in ${fw} route`,
+        description: `${fw} route \`${fn.qualifiedName}\` directly returns an HTML string containing unescaped input from ${valTaint.sourceLabel}.`,
         vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
         cweId: 'CWE-79',
         owaspCategory: 'A03:2021 - Injection',

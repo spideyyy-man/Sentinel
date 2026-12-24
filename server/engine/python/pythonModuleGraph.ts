@@ -1399,6 +1399,9 @@ function discoverDjangoUrlPatterns(modules: Map<string, PyModuleInfo>, routes: P
     const urlAssign = mod.topLevelAssigns.get('urlpatterns');
     if (!urlAssign) return;
 
+    // `urlpatterns += [...]` adds routes to the first list.
+    const added = ((mod.parsed.ast as { body?: PyAstNode[] } | undefined)?.body ?? []).filter((n) => n._type === 'AugAssign' && getDottedName((n as unknown as { target: PyAstNode }).target) === 'urlpatterns');
+
     const extractCalls = (node: PyAstNode) => {
       if (node._type === 'List' || node._type === 'Tuple') {
         for (const el of (node as PyListOrTuple).elts || []) {
@@ -1539,6 +1542,7 @@ function discoverDjangoUrlPatterns(modules: Map<string, PyModuleInfo>, routes: P
     };
 
     extractCalls(urlAssign.value);
+    for (const more of added) extractCalls((more as unknown as { value: PyAstNode }).value);
   };
 
   for (const [file, mod] of modules.entries()) {
