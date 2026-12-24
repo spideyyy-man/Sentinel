@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
 import { findOpenAppFiles } from '../../server/engine/openApps';
-import type { IngestedFile } from '../../server/services/archiveService';
+import type { IngestedFile } from '../../shared/types';
 
 const files = (sources: Record<string, string>) =>
   Object.entries(sources).map(([path, content]) => ({ path, content, size: content.length, extension: path.slice(path.lastIndexOf('.')), isBinary: false })) as unknown as IngestedFile[];
