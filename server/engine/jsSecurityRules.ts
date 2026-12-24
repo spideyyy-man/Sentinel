@@ -156,11 +156,17 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
     const e = d.expression as AstNode;
     return { name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), node: d };
   });
+  const hasRoleGuard = files.some((p) => /class\s+\w*(?:Admin|Role)\w*Guard\b/.test(p.code));
   for (const p of files) {
     walkAst(p.ast, (n) => {
       if (n.type !== 'ClassDeclaration') return;
       const own = names(n);
-      if (!own.some((d) => d.name === 'Controller') || own.some((d) => d.name === 'UseGuards')) return;
+      if (!own.some((d) => d.name === 'Controller')) return;
+      const segment = (d: { node: AstNode } | undefined) => getStringValue(((d?.node.expression as AstNode | undefined)?.arguments as AstNode[] | undefined)?.[0] as AstNode) ?? '';
+      const base = segment(own.find((d) => d.name === 'Controller'));
+      const roleGuarded = (found: ReturnType<typeof names>) => found.some((d) => d.name === 'Roles' || /Admin|Role/.test(nodeText(p.code, d.node)));
+      const adminArea = hasRoleGuard && /(?:^|\/)admin(?:\/|$)/i.test(base) && !roleGuarded(own);
+      if (own.some((d) => d.name === 'UseGuards') && !adminArea) return;
       for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
         // Creating your own account is public by definition.
         if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m)) || /^(?:create|register)\w*(?:user|account)$/i.test(keyName(m))) continue;
@@ -168,11 +174,13 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
         const route = found.find((d) => /^(?:Post|Put|Patch|Delete)$/.test(d.name));
         const guardedHere = found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name));
         if (route && !guardedHere) report(p, 'BE-MISSING-AUTHZ', route.node, out);
+        // An admin area that asks only who you are, while the project has a guard that asks what you may do.
+        const anyRoute = found.find((d) => /^(?:Get|Post|Put|Patch|Delete)$/.test(d.name));
+        if (adminArea && anyRoute && found.some((d) => d.name === 'UseGuards') && !roleGuarded(found)) report(p, 'BE-MISSING-AUTHZ', anyRoute.node, out);
         // Reads of operational or bulk account data need a guard as much as writes do.
         const read = found.find((d) => d.name === 'Get');
         if (read && !guardedHere) {
-          const segment = (d: { node: AstNode } | undefined) => getStringValue(((d?.node.expression as AstNode | undefined)?.arguments as AstNode[] | undefined)?.[0] as AstNode) ?? '';
-          const path = `/${segment(own.find((d) => d.name === 'Controller'))}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
+          const path = `/${base}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
           if (/\/(?:admin|config|env|system|debug|internal|export|dump)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path)) report(p, 'BE-MISSING-AUTHZ', read.node, out);
         }
       }

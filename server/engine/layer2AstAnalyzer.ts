@@ -184,6 +184,16 @@ function isNumericOnlyString(code: string, node: AstNode): boolean {
     new RegExp(`\\b(?:const|let|var)\\s+${String(node.name).replace(/\$/g, '\\$')}\\s*=\\s*(?:parseInt|parseFloat|Number)\\s*\\(`).test(code);
 }
 
+/** `typeof req.body.price === 'number' ? req.body.price : product.price`: the client may replace a server value. */
+function clientOverride(name: string, value: string): string | null {
+  if (!/\?\??|\|\|/.test(value) || /^(?:await\b|\{|\[)/.test(value)) return null;
+  const field = /\b(?:req|request)\.body\.(\w+)\s*(?:\|\||\?\?|:)/.exec(value)?.[1];
+  if (field !== name) return null;
+  if (/^(?:paymentStatus|orderStatus|isPaid|shippingCost|shippingFee|discount\w*|totalPrice|totalAmount)$/.test(name)) return name;
+  // A price falling back to a stored one; a plain default is just an optional input.
+  return name === 'price' && /(?:\|\||\?\?|:)\s*\w+\.\w*[Pp]rice\b/.test(value) ? name : null;
+}
+
 export function runLayer2AstAnalysis(
   files: IngestedFile[],
   mode: ScanMode,
@@ -1293,12 +1303,13 @@ export function runLayer2AstAnalysis(
         }
 
         // 9. Client-controlled sensitive fields destructured from req.body
-        if (node.type === 'VariableDeclarator') {
-          const id = node.id as AstNode | undefined;
-          const init = node.init as AstNode | undefined;
-          if (id?.type === 'ObjectPattern' && init && /req\.body\b/.test(nodeText(file.content, init))) {
-            const props = (id.properties as AstNode[] | undefined) || [];
-            const sensitiveFields = props
+        if (node.type === 'VariableDeclarator' || node.type === 'ObjectProperty') {
+          const id = (node.type === 'ObjectProperty' ? node.key : node.id) as AstNode | undefined;
+          const init = (node.type === 'ObjectProperty' ? node.value : node.init) as AstNode | undefined;
+          const override = id?.type === 'Identifier' && init ? clientOverride(String(id.name), nodeText(file.content, init)) : null;
+          if (override || (node.type === 'VariableDeclarator' && id?.type === 'ObjectPattern' && init && /req\.body\b/.test(nodeText(file.content, init)))) {
+            const props = (id!.properties as AstNode[] | undefined) || [];
+            const sensitiveFields = override ? [override] : props
               .map((p) => (p.key as AstNode | undefined)?.name)
               .filter(
                 (name): name is string =>

@@ -99,6 +99,9 @@ const STATE_CHANGING_DB_METHODS = new Set([
   'remove',
 ]);
 
+// A lookup keyed by a reset token or invite code is authorised by knowing the secret.
+const SECRET_PARAM_RE = /(?:token|secret|signature|nonce|otp|hash|code)$/i;
+
 const ORM_METHODS = new Set([
   'findOne', 'findById', 'findByPk', 'findUnique', 'findFirst', 'findByIdAndUpdate', 'findByIdAndDelete',
   'findOneAndUpdate', 'findOneAndDelete', 'updateOne', 'deleteOne', 'destroy',
@@ -409,6 +412,7 @@ function extractRouteParamNames(routePath: string): string[] {
 }
 
 function isObjectIdentifierParam(paramName: string): boolean {
+  if (SECRET_PARAM_RE.test(paramName)) return false;
   return /(?:^id$|id$|Id$|_id$|uuid$|slug$|key$|account|user|order|doc|record|profile|allocation|invoice|project|file|report|statement|ticket|payment|contract|patient|member)/i.test(
     paramName,
   );
@@ -528,7 +532,7 @@ function inspectOwnershipComparisons(
     const txt = nodeText(code, unwrapped).trim();
     const chain = extractMemberChain(unwrapped);
 
-    if (RECORD_OWNER_OR_TENANT_FIELD_RE.test(txt)) {
+    if (RECORD_OWNER_OR_TENANT_FIELD_RE.test(txt) || (chain && chain[0] !== 'req' && /^(?:owner|author|user)$/.test(chain[chain.length - 1]))) {
       return { matched: true, isRecordField: true, rootObj: chain?.[0] };
     }
     if (/\b(?:req|request)\s*(?:as\s+[^)]+\)?\s*)?\??\.\s*(?:params|query|body)\b/.test(txt)) {
@@ -811,6 +815,7 @@ function extractObjectIdBindings(
   const routeParamSet = new Set(routeParams);
 
   const isAllowedSourceKey = (sourceKind: 'params' | 'query' | 'body', keyName: string): boolean => {
+    if (SECRET_PARAM_RE.test(keyName)) return false;
     if (sourceKind === 'params') {
       return routeParamSet.size === 0 || routeParamSet.has(keyName);
     }
@@ -913,6 +918,7 @@ interface DataAccessTraceResult {
     isStateChanging: boolean;
     snippet: string;
     steps: TaintStep[];
+    byModelName: boolean;
   };
 }
 
@@ -992,8 +998,6 @@ function looksLikeDbOrFileReceiver(
   ) {
     return true;
   }
-  // `Review.findById(id)`: an ORM verb on a capitalised name is a model, wherever the model is defined.
-  if (ORM_METHODS.has(methodName) && /^[A-Z]\w*$/.test(objText)) return true;
   return /\b(?:mongoose|mongodb|MongoClient|pg|mysql|sqlite|prisma|sequelize|typeorm|knex|\.collection\()\b/i.test(
     fileContent,
   );
@@ -1195,7 +1199,10 @@ function traceDataAccessInFunction(
     if (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') {
       const mName = getMemberName(callee);
       if (mName && (DB_ACCESS_METHODS.has(mName) || FILE_DOWNLOAD_METHODS.has(mName)) && args.length >= 1) {
-        if (!looksLikeDbOrFileReceiver(code, callee.object as AstNode | undefined, code, mName)) continue;
+        const known = looksLikeDbOrFileReceiver(code, callee.object as AstNode | undefined, code, mName);
+        // `Review.findById(id)`: an ORM verb on a capitalised name is a model, wherever the model is defined.
+        const byModelName = !known && ORM_METHODS.has(mName) && /^[A-Z]\w*$/.test(nodeText(code, callee.object as AstNode).trim());
+        if (!known && !byModelName) continue;
         // Skip Array.prototype.find(cb) where first arg is a callback
         if (
           mName === 'find' &&
@@ -1222,6 +1229,7 @@ function traceDataAccessInFunction(
             column: callCol,
             methodName: mName,
             isStateChanging: STATE_CHANGING_DB_METHODS.has(mName),
+            byModelName,
             snippet: callSnippet,
             steps: [
               ...stepsSoFar,
@@ -1270,6 +1278,8 @@ export function runCrossFileAuthorizationAnalysis(
   // Roles exist in this project: at least one route is restricted to some of its users.
   const assessments = graph.expressRoutes.map((route) => assessMiddlewares(route, graph.modulesByPath.get(route.registrationFile)));
   const projectHasRoles = assessments.some((a) => a.hasPrivilegedRoleGuard);
+  const functionLevel: { route: ExpressRouteRecord; why: string }[] = [];
+  const objectLevel = new Set<ExpressRouteRecord>();
   const flagRoute = (route: ExpressRouteRecord, line: number, ruleId: ExtendedRuleId, why: string) => {
     const mod = graph.modulesByPath.get(route.registrationFile);
     if (!mod) return;
@@ -1314,12 +1324,9 @@ export function runCrossFileAuthorizationAnalysis(
       const writes = WRITES_RE.test(text);
       const admin = /\/admin\b/i.test(route.routePath) || /(?:^|\/)admin[\w.-]*\.[cm]?[jt]s$|(?:^|\/)admin\/[^/]*rout/i.test(route.registrationFile);
       if (admin && (writes || READS_RE.test(text)) && !classifyRoleCheckText(text).hasPrivilegedRole && !/\.role\b|isAdmin|is_admin|\.admin\b/.test(text)) {
-        flagRoute(route, route.registrationLine, 'BE-MISSING-AUTHZ', 'Administrative Route Requires Only a Signed-In User [admin-path]');
-        continue;
-      }
-      if (projectHasRoles && route.method !== 'get' && writes && !CALLER_IDENTITY_RE.test(text) && !SELF_SERVICE_RE.test(route.routePath)) {
-        flagRoute(route, route.registrationLine, 'BE-MISSING-AUTHZ', 'Shared Records Changed Without the Role Check Other Routes Use [role-convention]');
-        continue;
+        functionLevel.push({ route, why: 'Administrative Route Requires Only a Signed-In User [admin-path]' });
+      } else if (projectHasRoles && route.method !== 'get' && writes && !CALLER_IDENTITY_RE.test(text) && !SELF_SERVICE_RE.test(route.routePath)) {
+        functionLevel.push({ route, why: 'Shared Records Changed Without the Role Check Other Routes Use [role-convention]' });
       }
       const spoofed = route.method === 'post' ? ownerFromBody(handlerCode, handlerFn.body) : null;
       if (spoofed !== null) {
@@ -1430,6 +1437,9 @@ export function runCrossFileAuthorizationAnalysis(
       continue;
     }
 
+    // A public demo that deletes by id has no caller to authorise.
+    if (trace.unverifiedDbSink?.byModelName && !hasSecurityBoundary) continue;
+
     if (!trace.unverifiedDbSink) {
       // No reachable DB/file sink -> CLEAN
       continue;
@@ -1513,6 +1523,7 @@ export function runCrossFileAuthorizationAnalysis(
       ? 'modifies/deletes'
       : 'retrieves';
 
+    objectLevel.add(route);
     detections.push({
       ruleId: 'BE-BOLA-IDOR',
       vulnFamily: 'bola-idor',
@@ -1556,6 +1567,10 @@ export function runCrossFileAuthorizationAnalysis(
       ],
       affectedComponents: ['Authorization Middleware', 'Route Handler', 'Database Access Layer'],
     });
+  }
+
+  for (const { route, why } of functionLevel) {
+    if (!objectLevel.has(route)) flagRoute(route, route.registrationLine, 'BE-MISSING-AUTHZ', why);
   }
 
   return {

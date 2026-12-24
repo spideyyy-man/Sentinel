@@ -72,3 +72,36 @@ test('request body minus a few ids is still mass assignment', () => {
   assert.equal(rules('const { role, isAdmin, ...safe } = req.body; await User.create(safe);'), 0);
   assert.equal(rules('const options = {}; const { _id, ...safe } = req.body; Object.assign(options, safe);'), 0);
 });
+
+test('a reset token is its own authorisation, and an owner compared by name is a check', () => {
+  const byToken = 'export const reset = async (req, res) => { await Thing.findOneAndUpdate({ resetToken: req.params.token }, {}); res.json({}); };';
+  assert.deepEqual(access(project("router.post('/reset/:token', authenticate, c.reset);", byToken)), []);
+  const checked = 'export const read = async (req, res) => { const t = await Thing.findById(req.params.id); if (String(t.owner) !== req.user.id) return res.sendStatus(404); res.json(t); };';
+  assert.deepEqual(access(project("router.get('/:id', authenticate, c.read);", checked)), []);
+});
+
+test('one route, one finding: the object-level one', () => {
+  const found = access(project(`${adminRoute}\nrouter.delete('/:id', authenticate, c.remove);`, `${list}\n${removeById}`));
+  assert.deepEqual(found, ['BE-BOLA-IDOR']);
+});
+
+const layer2 = (rule: string, code: string, path = 'src/c.ts') => runLayer2AstAnalysis([file(path, code)], 'fullstack').detections.filter((d) => d.ruleId === rule);
+
+test('a client value that replaces a server value is reported, an optional input is not', () => {
+  const found = (line: string) => layer2('FS-CLIENT-TRUSTED-SENSITIVE-FIELDS', `export const h = async (req, res) => { const product = await Product.findById(1); ${line} };`).length;
+  assert.ok(found("const price = typeof req.body.price === 'number' ? req.body.price : product.price;") > 0);
+  assert.ok(found("await Order.create({ paymentStatus: req.body.paymentStatus || 'pending' });") > 0);
+  assert.equal(found('const price = req.body.price || 0;'), 0);
+  assert.equal(found('const price = product.price;'), 0);
+});
+
+test('NestJS: admin area with sign-in only, and a user record read without a guard', () => {
+  const guards = 'export class AdminGuard {}\n';
+  const controller = (base: string, decorators: string) => `${guards}@Controller('${base}')\nexport class C {\n  ${decorators}\n  handle(@Param('id') id: string) { return this.s.run(id); }\n}\n@Controller('other')\nexport class D { @Post() @UseGuards(AuthGuard) save() {} }\n`;
+  const found = (base: string, decorators: string) => layer2('BE-MISSING-AUTHZ', controller(base, decorators)).length;
+  assert.ok(found('admin', "@Put(':id')\n  @UseGuards(AuthGuard)") > 0);
+  assert.equal(found('admin', "@Put(':id')\n  @UseGuards(AuthGuard, AdminGuard)"), 0);
+  assert.ok(found('users', "@Get(':id')") > 0);
+  assert.equal(found('users', "@Get(':id')\n  @UseGuards(AuthGuard)"), 0);
+  assert.equal(found('articles', "@Get(':id')"), 0);
+});
