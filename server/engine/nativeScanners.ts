@@ -25,9 +25,10 @@ export interface NativeScannerRunResult {
 
 export function findExecutableOnPath(binaryName: string, pathEnv = process.env.PATH || ''): string | null {
   if (!/^[a-zA-Z0-9._-]+$/.test(binaryName)) return null;
+  const fileName = process.platform === 'win32' && !path.extname(binaryName) ? `${binaryName}.exe` : binaryName;
   for (const dir of pathEnv.split(path.delimiter)) {
     if (!dir) continue;
-    const candidate = path.join(dir, binaryName);
+    const candidate = path.join(dir, fileName);
     try {
       fs.accessSync(candidate, fs.constants.X_OK);
       const stat = fs.statSync(candidate);
