@@ -1780,7 +1780,7 @@ class PythonTaintSession {
     if (resolvedDotted === 'json.loads' && argTaints[0]) {
       // A dumps/loads round trip gives back the original values, escaping and all.
       const inner = call.args[0]?._type === 'Call' ? (call.args[0] as PyCall) : undefined;
-      if (inner && resolveDottedSymbol(mod, getDottedName(inner.func) || '') === 'json.dumps') {
+      if (inner && this.resolveImportedModuleName(mod, getDottedName(inner.func) || '') === 'json.dumps') {
         const original = this.evalExpr(inner.args[0], mod, fn, env, ctx);
         if (original) return { ...cloneTaint(original), isStructuredDict: true };
       }
