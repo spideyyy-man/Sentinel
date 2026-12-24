@@ -150,6 +150,19 @@ export interface CreateAppOptions {
 
 export async function createApp(options?: CreateAppOptions): Promise<express.Express> {
   const app = express();
+  // Express 4 ignores rejected handler promises (one storage error would crash the process):
+  // forward them to the error boundary for every route registered below.
+  const router = app as unknown as Record<'get' | 'post' | 'delete', (...args: unknown[]) => unknown>;
+  for (const method of ['get', 'post', 'delete'] as const) {
+    const register = router[method].bind(app);
+    router[method] = (...args) => register(...args.map((handler) => {
+      if (typeof handler !== 'function' || handler.length === 4) return handler;
+      return (req: Request, res: Response, next: NextFunction) => {
+        const result: unknown = handler(req, res, next);
+        if (result instanceof Promise) result.catch(next);
+      };
+    }));
+  }
   const runtimeEnv = options?.env ?? process.env;
   const runtimeConfig: RuntimeConfigSummary = validateRuntimeConfig(runtimeEnv, {
     explicitRepositoryOverride: Boolean(options?.repository),
