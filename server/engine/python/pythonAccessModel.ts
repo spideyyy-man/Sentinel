@@ -1,0 +1,232 @@
+/**
+ * The Python counterpart of `jsAccessModel`: every route with the sign-in and role checks that apply to it
+ * (decorators, dependencies, `before_request`, mixins, an early return in the handler, helpers), compared
+ * with the other routes of the same project.
+ */
+import type { PyAstNode, PyCall } from './pythonAstParser';
+import { extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
+import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
+
+const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
+const AUTH_NAME = /auth|login|logged|token|jwt|permission|role|admin|owner|current_?user|get_user|principal|api_?key|require|credential|protected|secur|session_user/i;
+/** What tells who is calling. */
+const ASKS = /\bsession\s*\[|\bsession\.get\b|\bin\s+(?:flask\.)?session\b|current_?user|current_?identity|get_jwt|\brequest\.(?:user|headers|cookies|COOKIES|META|session|auth|authorization)\b|\bself\.request\.user\b|\bg\.(?:\w*user\w*|identity)\b|Authorization|api[_-]?key|jwt\.decode|\bauthenticate\b|\blogged_?in\b/i;
+const REFUSES = /\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]ed|forbidden|permission\s*denied/i;
+const ROLE_TEST = /(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*['"\])]*\s*(?:[=!]=|\)|\bin\b|:|\band\b|\bor\b)|\bnot\s+[\w.]*(?:is_?admin|\.admin|is_?staff|is_?super_?user)|has_perm|has_role|check_?(?:role|admin)|require_?(?:role|admin)|admin_required|admin_only/i;
+const OWNER_WORD = /(?:owner|user|author|creat(?:or|ed_by)|account|customer|tenant|org\w*|sender|recipient|sub)(?:_?id|_?name)?/i;
+const CHANGE = /\bDELETE\s+FROM\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+[\w"'`{}.]+\s+SET\b|\bdb\.session\.(?:add|delete|merge)\s*\(|\bsession\.(?:add|delete|merge)\s*\(|\bdb\.(?:add|delete)\s*\(|\.objects\.\w*create\w*\(|\.(?:save|delete|insert_one|insert_many|update_one|update_many|delete_one|delete_many|bulk_create|create)\s*\(|\.(?:query|objects)\b.{0,80}\.(?:delete|update)\(/i;
+const READ = /\bSELECT\s|\.query\b|\.objects\b|\.(?:find|find_one|execute|scalars|first_or_404|get_or_404|fetchall|fetchone)\s*\(|\bselect\(/i;
+const CLIENT_VALUE = /\brequest\.(?:GET|POST|args|form|json|data|values|query_params|get_json|view_args|DELETE|PUT|files)\b|\bparse_args\(\)|\bapi\.payload\b/;
+const WIPES = /\bos\.(?:remove|unlink)\(|rmtree\(|drop_all\(|drop_database\(|\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\s+\w+\s*;?\s*['"]|init_?db|reset_?db/i;
+const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
+const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
+const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
+const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.-]|$)/i;
+const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
+
+export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass'; mod: PyModuleInfo; line: number; from: number; to: number }
+
+interface Route {
+  mod: PyModuleInfo; fn: PyFunctionSymbol; path: string; methods: string[];
+  guards: string[]; own: string; text: string; login: boolean; role: boolean; inline: boolean;
+}
+
+export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] {
+  const mods = [...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_PATH.test(m.file.replace(/\\/g, '/')));
+  const modOf = (f: PyFunctionSymbol) => graph.modules.get(f.file);
+  const strip = (t: string) => t.replace(/("""|''')[\s\S]*?\1/g, '""').replace(/(^|\s)#[^\n]*/g, '$1');
+  const source = (f: PyFunctionSymbol) => strip((modOf(f)?.parsed.lines ?? []).slice(f.line - 1, f.endLine).join('\n'))
+    .split('\n').filter((l) => !/^\s*(?:print|log(?:ger|ging)?\.\w+)\s*\(.*\)\s*$/.test(l)).join('\n');
+  const cache = new Map<string, string>();
+  const reach = (fn: PyFunctionSymbol, depth = 2, seen = new Set<string>()): string => {
+    if (seen.has(fn.id) || seen.size > 30) return '';
+    if (depth === 2 && cache.has(fn.id)) return cache.get(fn.id)!;
+    seen.add(fn.id);
+    let text = source(fn);
+    if (depth > 0) {
+      walkPyAst(fn.node, (n) => {
+        if (n._type !== 'Call') return;
+        const name = getDottedName((n as PyCall).func);
+        const target = name ? resolvePythonCallable(graph, fn.file, name, fn.className).fn : undefined;
+        if (target) text += `\n${reach(target, depth - 1, seen)}`;
+        return;
+      });
+    }
+    if (depth === 2) cache.set(fn.id, text);
+    return text;
+  };
+
+  // `@bp.before_request` and `bp.before_request(check)`; keyed by the blueprint's variable name, `*` for the application.
+  const hooks = new Map<string, string>();
+  for (const mod of mods) {
+    const hook = (receiver: string, everywhere: boolean, fn: PyFunctionSymbol | undefined) => {
+      if (!fn) return;
+      const text = `${fn.decorators.map((d) => d.dottedName).join(' ')}\n${reach(fn)}`;
+      if (!/login_required|auth_required/.test(text) && !(ASKS.test(text) && REFUSES.test(text))) return;
+      hooks.set(everywhere || /^(?:app|application)$/.test(receiver) ? '*' : receiver, text);
+    };
+    for (const fn of mod.allFunctions) {
+      const d = fn.decorators.find((x) => /(?:\.before_(?:app_)?request|\.middleware)$/.test(x.dottedName));
+      if (d) hook(d.dottedName.split('.')[0], /before_app|middleware/.test(d.dottedName), fn);
+    }
+    walkPyAst(mod.parsed.ast!, (n) => {
+      if (n._type !== 'Call') return;
+      const name = getDottedName((n as PyCall).func) || '';
+      const arg = (n as PyCall).args[0];
+      if (/^\w+\.before_(?:app_)?request$/.test(name) && arg) hook(name.split('.')[0], /before_app/.test(name), resolvePythonCallable(graph, mod.file, getDottedName(arg) || '').fn);
+      return;
+    });
+    if (/LoginRequiredMiddleware/.test(mod.parsed.content) && /\bMIDDLEWARE\b/.test(mod.parsed.content)) hooks.set('*', 'login_required');
+    if (/DEFAULT_PERMISSION_CLASSES[\s\S]{0,120}IsAuthenticated/.test(mod.parsed.content)) hooks.set('*', 'IsAuthenticated');
+  }
+
+  const routes: Route[] = [];
+  const add = (fn: PyFunctionSymbol, path: string, methods: string[], markers: string[], receiver: string) => {
+    const mod = modOf(fn);
+    if (!mod || !mods.includes(mod)) return;
+    const own = source(fn);
+    const text = reach(fn);
+    const guards = [...markers];
+    let guardText = markers.join(' ');
+    for (const d of fn.decorators) {
+      const target = resolvePythonCallable(graph, fn.file, d.dottedName).fn;
+      const body = target ? reach(target) : '';
+      if (!target || !ASKS.test(body) || !REFUSES.test(body)) continue;
+      guards.push(d.rawName);
+      guardText += `\n${body}`;
+    }
+    for (const key of ['*', receiver]) if (hooks.has(key)) {
+      guards.push(`hook ${key}`);
+      guardText += `\n${hooks.get(key)}`;
+    }
+    // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
+    const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
+    routes.push({ mod, fn, path, methods, guards, own, text, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm_|has_perm/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
+  };
+  const known = new Set<string>();
+  for (const r of graph.routes) {
+    if (!r.handlerFunction) continue;
+    known.add(r.handlerFunction.id);
+    const markers = [...r.authMarkers.filter((m) => m !== 'AllowAny'), ...r.dependencyCallables.filter((d) => AUTH_NAME.test(d.name)).map((d) => d.name), ...r.unresolvedAuthHelperNames];
+    const on = r.decorators.find((d) => /\.(?:route|get|post|put|patch|delete|api_route)$/.test(d.dottedName))?.dottedName.split('.')[0] ?? '';
+    add(r.handlerFunction, r.path, r.methods, markers, on);
+  }
+  // Flask-RESTful, Flask-RESTX and MethodView: one class per path, one method per verb.
+  for (const mod of mods) {
+    for (const cls of mod.classes.values()) {
+      if (!cls.bases.some((b) => /(?:^|\.)(?:Resource|MethodView)$/.test(b))) continue;
+      const d = cls.decorators.find((x) => /\.route$/.test(x.dottedName));
+      const registered = new RegExp(`(?:add_resource|as_view)[^\\n]*`, 'g');
+      const line = mods.flatMap((m) => m.parsed.content.match(registered) ?? []).find((l) => new RegExp(`\\b${cls.name}\\b`).test(l)) ?? '';
+      const path = extractConstString(d?.callNode?.args[0]) ?? /['"](\/[^'"]*)['"]/.exec(line)?.[1] ?? `/${cls.name.replace(/(?:Resource|View|Api)$/i, '').toLowerCase()}`;
+      const classGuards = getClassDecorators(cls.classAttributes.get('decorators') ?? cls.classAttributes.get('method_decorators'));
+      for (const [name, fn] of cls.methods) {
+        if (!/^(?:get|post|put|patch|delete)$/.test(name) || known.has(fn.id)) continue;
+        const markers = fn.decorators.filter((x) => AUTH_NAME.test(x.rawName)).map((x) => x.rawName);
+        add(fn, path, [name.toUpperCase()], [...classGuards, ...markers], '');
+      }
+    }
+  }
+
+  const out: AccessFinding[] = [];
+  const report = (kind: AccessFinding['kind'], r: Route, line = r.fn.line) => out.push({ kind, mod: r.mod, line, from: r.fn.line, to: r.fn.endLine });
+  const guarded = routes.filter((r) => r.login && !PUBLIC.test(`${r.path} ${r.fn.name}`));
+  const code = mods.map((m) => m.parsed.content).join('\n');
+  const knowsRoles = /\bis_admin\b|\bis_staff\b|\bis_superuser\b|\brole\b\s*(?:=|['"]\s*[\]:)])|\.admin\b/i.test(code);
+  // A guard used on admin pages only is the staff sign-in.
+  const isStaff = (guard: string) => {
+    const at = routes.filter((r) => r.guards.includes(guard));
+    return at.length >= 4 && at.filter((r) => ADMIN_PATH.test(`${r.path} ${r.fn.name}`)).length >= 0.8 * at.length;
+  };
+
+  for (const r of routes) {
+    const about = `${r.path} ${r.fn.name}`;
+    const changes = CHANGE.test(r.text);
+    const isPublic = PUBLIC.test(about);
+
+    if (!r.role) massAssignment(graph, r, changes, (line) => report('mass', r, line));
+
+    if (!r.login) {
+      if (/reset|setup|init|seed|wipe|clear|purge|drop|del(?:ete)?_?(?:all|items)/i.test(about) && WIPES.test(r.text)) {
+        report('reset', r, lineOf(r, WIPES));
+        continue;
+      }
+      // Without a sign-in anywhere the application may be public by design.
+      if (isPublic || guarded.length < 2 || ASKS.test(r.text)) continue;
+      if (r.methods.includes('POST') && SIGN_UP.test(r.path)) continue;
+      const personal = PERSONAL.test(r.path.replace(/<[^>]*>|\{[^}]*\}/g, ''));
+      if (ADMIN_PATH.test(about) && (changes || READ.test(r.text))) report('open', r);
+      else if (changes && (r.methods.some((m) => m !== 'GET') || CLIENT_VALUE.test(r.own) || r.fn.params.length > 0 || /del|remove/i.test(about))) report('open', r);
+      else if (!changes && personal && READ.test(r.text)) report('open', r);
+      continue;
+    }
+    if (r.role) continue;
+    if (ADMIN_PATH.test(`${about} ${r.mod.file}`)) {
+      if (knowsRoles && !isPublic && !r.guards.some(isStaff) && (changes || READ.test(r.text))) report('admin', r);
+      continue;
+    }
+    if (isPublic) continue;
+    // Lines that only ask whether somebody is signed in say nothing about whose record this is.
+    const used = r.text.split('\n').filter((l) => !/^\s*(?:if|elif)\b[^\n]*:\s*$/.test(l) || (/[=!]=/.test(l) && OWNER_WORD.test(l) && !/[=!]=\s*(?:True|False|None|['"])/.test(l))).join('\n');
+    const byDependency = r.guards.length > 0 && r.fn.params.some((p) => /^(?:current_?user|user|me|identity|principal|token_data|claims|username_from_token)$/i.test(p) && new RegExp(`\\b${p}\\b`).test(r.own.split('\n').slice(1).join('\n').replace(/^[^\n]*Depends[^\n]*$/gm, '')));
+    const usesCaller = ASKS.test(used) || byDependency;
+    // `creator = User.objects.get(id=request.POST['creator_id'])`: the client says who is acting.
+    const actor = /request\.(?:POST|form|json|data|get_json\(\))(?:\.get\(|\[)\s*['"](?:user|owner|creator|author|sender|account|customer)_?id['"]/;
+    if (changes && actor.test(r.own) && !comparesOwner(r.text)) {
+      report('idor', r, lineOf(r, actor));
+      continue;
+    }
+    if (usesCaller) continue;
+    const keyed = CLIENT_VALUE.test(r.own) || r.fn.params.some((p) => !/^(?:self|request|db|session|current_?user|user|token)$/.test(p));
+    if (!keyed) continue;
+    if (/\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b|\.(?:delete|update|delete_one|update_one)\s*\(/i.test(r.text)) report('idor', r);
+    else if (!changes && /\b(?:api_key|secret|password|token|email|balance|private)\b/i.test(r.own) && /\bWHERE\b|filter|\.get\(/i.test(r.text) && READ.test(r.text)) report('idor', r);
+  }
+  return out;
+}
+
+const comparesOwner = (text: string) => new RegExp(`${OWNER_WORD.source}\\w*['"\\])]*\\s*[!=]=\\s*[\\w.]*(?:user|session|identity|g\\.)`, 'i').test(text) || new RegExp(`(?:user|session)[\\w.[\\]'"()]*\\s*[!=]=\\s*[\\w.]*${OWNER_WORD.source}`, 'i').test(text);
+
+function lineOf(r: Route, pattern: RegExp): number {
+  const at = r.mod.parsed.lines.slice(r.fn.line - 1, r.fn.endLine).findIndex((l) => pattern.test(l));
+  return r.fn.line + Math.max(at, 0);
+}
+
+function getClassDecorators(node: PyAstNode | undefined): string[] {
+  const names: string[] = [];
+  walkPyAst(node, (n) => {
+    const name = n._type === 'Name' || n._type === 'Attribute' ? getDottedName(n) : null;
+    if (name && AUTH_NAME.test(name)) names.push(name);
+    return !name;
+  });
+  return names;
+}
+
+/** A role or admin flag that comes with the request and is stored, or the whole request written over a record. */
+function massAssignment(graph: PythonProjectGraph, r: Route, changes: boolean, report: (line: number) => void): void {
+  if (!changes && !/__dict__\.update\(/.test(r.own)) return;
+  const lines = r.own.split('\n');
+  // The stripped text keeps its line count except for log lines and docstrings, so positions come from the file.
+  const at = (pattern: RegExp) => lineOf(r, pattern);
+  const picked = new RegExp(`\\b(${PRIVILEGE})\\s*=\\s*(?:data|payload|body|content|params|(?:flask\\.)?request\\.\\w+(?:\\([^)]*\\))?)\\s*(?:\\.get\\(\\s*|\\[\\s*)['"](?:${PRIVILEGE})['"]`);
+  const hit = picked.exec(r.own);
+  if (hit) {
+    const uses = lines.filter((l) => new RegExp(`\\b${hit[1]}\\b`).test(l) && !picked.test(l));
+    if (uses.length && !uses.some((l) => /\b(?:not\s+)?in\b|[!=]=/.test(l))) report(at(picked));
+  }
+  // `**request.POST.dict()`, `**data` where data is the whole request.
+  const whole = /\b(\w+)\s*=\s*(?:dict\()?(?:request\.(?:POST|form)\.(?:dict|to_dict)\(|request\.(?:json\b(?!\.|\[)|get_json\([^)]*\)\s*(?:or\b[^\n]*)?$))/m.exec(r.own);
+  if (whole) {
+    const spread = new RegExp(`\\.(?:update|create)\\(\\s*\\*\\*${whole[1]}\\b|\\b[A-Z]\\w*\\(\\s*\\*\\*${whole[1]}\\b`);
+    if (spread.test(r.own)) report(at(spread));
+  }
+  const overwrite = /\b\w*user\w*\.__dict__\.update\(/i;
+  if (overwrite.test(r.own)) report(at(overwrite));
+  // A request model that has the role among its fields: `body.role` written to the store.
+  for (const [param, type] of Object.entries(r.fn.paramAnnotations)) {
+    const cls = resolvePythonCallable(graph, r.fn.file, type).cls;
+    if (!cls || !cls.bases.some((b) => /(?:BaseModel|Schema|SQLModel|Base)$/.test(b))) continue;
+    const field = new RegExp(`\\b${param}\\.(?:role|roles|is_admin|is_superuser|is_staff)\\b(?!\\s*(?:[!=]=|\\bin\\b|not\\b))`);
+    if (field.test(r.own)) report(at(field));
+  }
+}

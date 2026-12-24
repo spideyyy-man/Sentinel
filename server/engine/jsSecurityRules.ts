@@ -185,7 +185,7 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
         const read = found.find((d) => d.name === 'Get');
         if (read && !guardedHere) {
           const path = `/${base}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
-          if (/\/(?:admin|config|env|system|debug|internal|export|dump)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path) ||
+          if (/\/(?:admin|config|env|system|debug|internal|exports?|dump|backups?)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path) ||
               // One person's record, picked by the caller.
               /^\/(?:api\/)?(?:v\d+\/)?(?:users|accounts|customers|orders|invoices|payments)\/(?:[\w-]+\/)?:\w+/i.test(path)) report(p, 'BE-MISSING-AUTHZ', read.node, out);
         }

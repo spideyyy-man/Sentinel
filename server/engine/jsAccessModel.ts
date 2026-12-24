@@ -1,0 +1,481 @@
+/**
+ * Every route of the project with the guards that apply to it, wherever they are mounted, and what its
+ * handler (helpers included) does and asks. Reported is what stands out inside the project itself: a change
+ * nobody guards while its siblings are guarded, a change that never looks at who is calling, an admin page
+ * that asks for a sign-in only while the project knows roles.
+ */
+import { getMemberName, getStringValue, nodeLine, nodeText, walkAst, type AstNode } from './astParser';
+import { classifyRoleCheckText } from './crossFileAuthAnalyzer';
+import { buildCodeEvidence } from './evidenceHelper';
+import { extendedFinding } from './extendedRules';
+import type { RawDetection } from './layer1ConfigSecrets';
+import { findOpenAppFiles } from './openApps';
+import { resolveStaticCallee, type ParsedModule, type ProjectTaintGraph } from './taintGraph';
+
+const ENGINE = 'Layer 3 — Project Route Access Model';
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|e2e)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+const VERBS = /^(?:get|post|put|patch|delete|all)$/;
+
+const AUTH_NAME = /auth|login|logged|signed|jwt|token|passport|protect|guard|permission|role|admin|owner|acl|credential|restrict|require(?:User|Session)|current_?user|has_?access/i;
+const NOT_A_GUARD = /^(?:express\.|bodyParser|cors|helmet|morgan|compression|cookieParser|rateLimit|\w*limiter|multer|upload|validat|sanitiz|json\b|urlencoded|csrf|csurf|logger|session\(|passport\.(?:initialize|session)|cookieSession)|csrf|optional|credentialsRequired\s*:\s*false/i;
+const REFUSES = /\b40[13]\b|unauthori[sz]ed|forbidden|not\s*(?:logged|signed|authenticated)|redirect\s*\(|\bthrow\b|\bnext\(\s*(?:new|\w*err|create)|\breject\(|denied|return\s+false/i;
+const ROLE_TEST = /(?:\brole|is_?admin|\badmin|is_?staff|is_?super_?user|is_?owner|permissions?|privileges?|scopes?)\w*['"\]]*\s*(?:[=!]==?|\)|\?(?!:)|&&|\|\|)|!\s*[\w.?]*(?:is_?admin|\badmin|is_?staff|is_?owner)\b|roles?\??\.(?:includes|some|indexOf|has)\b|has_?(?:role|permission)|(?:check|require|ensure|assert)\w*(?:Role|Admin|Permission|Owner|Access)|\bcan\(|\bability\b/i;
+const PRIVILEGED = /admin|staff|super|owner|moderator|manager|permission|allowed|roles|scope|access|abilit/i;
+const OWNER_GUARD = /self\b|owner|member|tenant|sameuser|creator|author(?!i|e)/i;
+const OWNER_COMPARE = /(?:owner|user|author|creat(?:or|ed_?by)|tenant|org(?:ani[sz]ation)?|account|customer)\w*(?:\??\.\w+\(?\)?)*\s*[!=]==?\s*[\w.?]*(?:user|caller|me|session|auth|owner|account|viewer|actor|uid)\w*\b|\.equals\(\s*(?:req|request|ctx)/i;
+const PUBLIC = /log-?(?:in|out|off)|sign-?(?:in|up|out|on|off)|regist(?:er|ration)|\bo?auth(?:enticate|orize)?\b|saml|\bsso|callback|hook|forg[eo]t|password|verif|confirm|activat|contact(?:-?us)?\/?\s|subscri|newsletter|public|health|\/status\/?\s|\bping|csrf|captcha|token|refresh|setup|install|search|guest|feedback/i;
+/** Creating an account is how one gets to sign in. */
+const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)$/i;
+const WIPES = /(?:^|[/_-])(?:reset|clear|wipe|purge|truncate|drop|flush|re-?seed|delete-?all|re-?init\w*)(?:[-_/]?(?:db|database|data|all))?\/?$/i;
+const PERSONAL = /(?:^|\/)(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?)(?:\/|$)/i;
+const ADMIN_PATH = /(?:^|[/_-])(?:admin|administration|backoffice|back-office|superadmin)(?:[/_-]|$)/i;
+const SQL_CHANGE = /\bDELETE\s+FROM\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+[\w"'`.$[\]{}]+\s+SET\b|\bDROP\s+TABLE\b|\bTRUNCATE\s+TABLE\b/i;
+const CHANGE_CALL = /([\w$.\])]*)\.(?:create(?:One|Many|Table)?|insert\w*|save|destroy|remove|delete(?:One|Many|Table|Item)?|update(?:One|Many|Item)?|upsert|replaceOne|bulkWrite|bulkCreate|putItem|findByIdAnd\w+|findOneAnd\w+|dropDatabase|truncate)\s*\(/g;
+const NOT_A_STORE = /session|cache|map\b|set\b|cookie|storage|crypto|headers|params|jwt|token|axios|http|Object$|classList|stripe|schema|\bjoi\b|\bz$|logger/i;
+const READ = /\.(?:find\w*|query|execute|select|aggregate|scan|get(?:One|Many|All|By\w+))\s*\(|\bSELECT\s/i;
+const CLIENT_KEY = /\b(?:req|request|ctx|ctx\.request|c\.req)\??\.(?:params|query|body|param\()/;
+
+interface Fn { mod: ParsedModule; node: AstNode; owner?: string }
+interface Guard { text: string; login: boolean; role: boolean; owner: boolean }
+interface Route {
+  mod: ParsedModule; node: AstNode; receiver: string; method: string; path: string;
+  guards: Guard[]; handler: Fn; name: string; middleware: string;
+  /** What the handler and the helpers it calls say, without comments and log lines. */
+  text: string; own: string; asks: boolean; mounted: boolean; nest?: AstNode;
+}
+interface Use { mod: ParsedModule; receiver: string; pos: number; prefix: string; guards: Guard[]; targets: string[] }
+
+const isFunction = (n: AstNode | undefined) => !!n && /^(?:FunctionExpression|FunctionDeclaration|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type);
+const args = (n: AstNode) => (n.arguments as AstNode[] | undefined) ?? [];
+const textOf = (mod: ParsedModule, n: AstNode | undefined | null) => nodeText(mod.file.content, n).trim();
+/** From the name on: a class method's node starts at its decorators, and `@UseGuards(...)` is not what the handler does. */
+const startOf = (n: AstNode) => (n.type === 'ClassMethod' ? (n.key as AstNode).start : n.start) ?? 0;
+const uncommented = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(?<![:'"\\])\/\/[^\n]*/g, '');
+const join = (a: string, b: string) => `/${a}/${b}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
+
+function changesData(text: string): boolean {
+  if (SQL_CHANGE.test(text)) return true;
+  for (const m of text.matchAll(CHANGE_CALL)) if (!NOT_A_STORE.test(m[1])) return true;
+  return false;
+}
+
+export interface AccessModelResult {
+  /** `covers` tells whether a finding of another analysis already names the same route. */
+  detections: { finding: RawDetection; covers: (file: string, line: number) => boolean }[];
+  /** `file:line` of routes and handlers behind a guard that settles who may act on the record. */
+  settled: Set<string>;
+  /** `file:line` of routes behind a guard that at least requires a sign-in. */
+  guarded: Set<string>;
+}
+
+export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult {
+  const result: AccessModelResult = { detections: [], settled: new Set(), guarded: new Set() };
+  const mods = graph.allModules.filter((m) => !TEST_PATH.test(m.file.path));
+  const code = mods.map((m) => m.file.content).join('\n');
+
+  // `controller.user.update`: a name that exists once in the project names that function.
+  const byName = new Map<string, Fn[]>();
+  for (const mod of mods) {
+    const fns = [...mod.functionsByName.values(), ...[...mod.methodsByOwner.values()].flatMap((m) => [...m.values()])];
+    for (const f of fns) {
+      const known = byName.get(f.name) ?? [];
+      known.push({ mod, node: f.node, owner: f.ownerObject });
+      byName.set(f.name, known);
+    }
+  }
+  const resolve = (mod: ParsedModule, callee: AstNode | undefined, owner?: string, loose = false): Fn | null => {
+    const hit = resolveStaticCallee(graph, mod, callee, owner);
+    if (hit) return { mod: hit.targetMod, node: hit.fn.node, owner: hit.fn.ownerObject };
+    const name = getMemberName(callee);
+    if (!name || !callee) return null;
+    if (!loose && !/service|repo|dao|controller|helper|manager|auth/i.test(textOf(mod, callee.object as AstNode))) return null;
+    const found = byName.get(name);
+    return found?.length === 1 ? found[0] : null;
+  };
+
+  // Properties the project itself puts on the request (`req.member = ...`) identify the caller as `req.user` does.
+  const populated = new Set(['user', 'session', 'auth', 'account', 'currentUser', 'userId', 'principal', 'identity', 'isAuthenticated', 'cookies', 'signedCookies', 'token', 'decoded']);
+  for (const m of code.matchAll(/\b(?:req|request|ctx\.state|ctx|res\.locals)(?:\s+as\s+\w+\))?\.(\w+)\s*=(?!=)/g)) {
+    if (!/^(?:body|query|params|file|files|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[1])) populated.add(m[1]);
+  }
+  const names = [...populated].join('|');
+  const ASKS = new RegExp(`\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
+
+  const cache = new Map<AstNode, { text: string; blind: boolean }>();
+  /** The function's own text plus that of the project functions it calls, two levels down. */
+  const reach = (fn: Fn, depth = 3, seen = new Set<AstNode>()): { text: string; blind: boolean } => {
+    if (seen.has(fn.node) || seen.size > 40) return { text: '', blind: false };
+    const known = depth === 3 ? cache.get(fn.node) : undefined;
+    if (known) return known;
+    seen.add(fn.node);
+    const src = fn.mod.file.content;
+    const logs: AstNode[] = [];
+    const inner: string[] = [];
+    let blind = false;
+    walkAst(fn.node, (n) => {
+      if (n.type !== 'CallExpression' && n.type !== 'OptionalCallExpression') return;
+      const callee = n.callee as AstNode;
+      if (/^(?:console|\w*[lL]og(?:ger)?|winston)\.\w+$/.test(textOf(fn.mod, callee))) {
+        logs.push(n);
+        return false;
+      }
+      const target = depth > 0 ? resolve(fn.mod, callee, fn.owner) : null;
+      if (target) {
+        const deeper = reach(target, depth - 1, seen);
+        inner.push(deeper.text);
+        blind ||= deeper.blind;
+      } else if (args(n).some((a) => a.type === 'Identifier' && /^(?:req|request|ctx|context)$/.test(String(a.name))) &&
+        !/upload|multer|next|validat|parse|limit/i.test(textOf(fn.mod, callee))) blind = true;
+      return;
+    });
+    let own = '';
+    let at = startOf(fn.node);
+    for (const l of logs.filter((x) => x.start! >= at)) {
+      own += src.slice(at, l.start!);
+      at = l.end!;
+    }
+    own += src.slice(at, fn.node.end ?? at);
+    const out = { text: [uncommented(own), ...inner].join('\n'), blind };
+    if (depth === 3) cache.set(fn.node, out);
+    return out;
+  };
+
+  const guardOf = (mod: ParsedModule, expr: AstNode): Guard | null => {
+    const text = uncommented(textOf(mod, expr)).slice(0, 200);
+    // `(err, req, res, next)` answers after something failed; it lets nobody in or out.
+    if (isFunction(expr) && ((expr.params as AstNode[]) ?? []).length === 4) return null;
+    const fn = isFunction(expr) ? { mod, node: expr } : resolve(mod, expr.type === 'CallExpression' ? (expr.callee as AstNode) : expr, undefined, true);
+    const body = fn ? reach(fn).text : '';
+    const named = !isFunction(expr) && AUTH_NAME.test(text) && !/rout(?:er|es)\b|controller/i.test(text) && !NOT_A_GUARD.test(text);
+    const optional = NOT_A_GUARD.test(text);
+    const login = !optional && (named || (REFUSES.test(body) && ASKS.test(body)));
+    if (!login) return null;
+    const literal = classifyRoleCheckText(text);
+    const inBody = ROLE_TEST.test(body) && !classifyRoleCheckText(body).hasNonPrivilegedRoleOnly && PRIVILEGED.test(body.match(/role[^\n;]{0,80}/i)?.[0] ?? body);
+    const role = !literal.hasNonPrivilegedRoleOnly && (literal.hasPrivilegedRole || inBody ||
+      /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?access/i.test(text));
+    const owner = OWNER_GUARD.test(text) || (/\b(?:req|request|ctx)\)?\??\.params\b/.test(body) && ASKS.test(body) && OWNER_COMPARE.test(body));
+    // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
+    return { text, login, role: role && !/\.unless\(/.test(text), owner };
+  };
+  const flat = (list: AstNode[]) => list.flatMap((a) => (a?.type === 'ArrayExpression' ? ((a.elements as AstNode[]) ?? []).filter(Boolean) : a ? [a] : []));
+
+  // --- Collect routes and mounts ---
+  const routes: Route[] = [];
+  const uses: Use[] = [];
+  const add = (r: Omit<Route, 'text' | 'own' | 'asks'>) => {
+    const { text, blind } = reach(r.handler);
+    const src = r.handler.mod.file.content;
+    const own = uncommented(src.slice(startOf(r.handler.node), r.handler.node.end ?? 0));
+    // NestJS hands the caller over as a decorated parameter: `@CurrentUser() user`.
+    const injected = !!r.nest && /@\w*(?:User|Auth|Account|Session|Tenant|Principal)\w*\(/.test(src.slice((r.handler.node.key as AstNode).end ?? 0, (r.handler.node.body as AstNode).start ?? 0));
+    routes.push({ ...r, text, own, asks: blind || injected || ASKS.test(text) });
+  };
+  const routeFiles = new Set(mods.filter((m) => /\.(?:get|post|put|patch|delete|all|use|register|route)\s*\(/.test(m.file.content)).map((m) => m.file.path));
+
+  /** Where `expr` leads when it names a router: `file#name`, `file#*` for whatever the file exports. */
+  const routerOf = (mod: ParsedModule, expr: AstNode): string | null => {
+    if (isFunction(expr)) return null;
+    const text = textOf(mod, expr);
+    const required = /\brequire\(\s*['"]([^'"]+)['"]\s*\)/.exec(text);
+    if (required) {
+      const base = required[1].replace(/^\.\//, '').replace(/^(?:\.\.\/)+/, '').replace(/\.[cm]?[jt]s$/, '');
+      const target = mods.find((m) => routeFiles.has(m.file.path) && m !== mod && (m.file.path.replace(/\.[cm]?[jt]sx?$/, '').endsWith(base) || m.file.path.replace(/\/index\.[cm]?[jt]sx?$/, '').endsWith(base)));
+      return target ? `${target.file.path}#*` : null;
+    }
+    const root = /^(?:new\s+)?(\w+)/.exec(text)?.[1];
+    if (!root) return null;
+    const imp = mod.imports.get(root);
+    if (imp) {
+      if (!routeFiles.has(imp.targetFilePath)) return null;
+      return `${imp.targetFilePath}#${/^(?:default|\*)$/.test(imp.importedName) || /^new\b/.test(text) ? '*' : imp.importedName}`;
+    }
+    return new RegExp(`\\b${root}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|express|Hono|Koa|fastify)\\b`, 'i').test(mod.file.content) ? `${mod.file.path}#${root}` : null;
+  };
+
+  for (const mod of mods) {
+    if (!routeFiles.has(mod.file.path)) continue;
+    walkAst(mod.ast, (n) => {
+      if (n.type !== 'CallExpression') return;
+      const callee = n.callee as AstNode;
+      const method = getMemberName(callee);
+      const list = args(n);
+      if (!method || !list.length) {
+        // `require('./routes')(app)`, `setupRoutes(app)`: the routes are registered on the application handed over.
+        const passed = list.findIndex((a) => a.type === 'Identifier' && /^(?:app|server|router|fastify|api)$/i.test(String(a.name)));
+        const key = passed >= 0 ? routerOf(mod, callee) : null;
+        const fn = passed >= 0 && !key ? resolve(mod, callee) : null;
+        const param = fn ? textOf(fn.mod, ((fn.node.params as AstNode[]) ?? [])[passed]).split(':')[0] : '';
+        if (key || param) uses.push({ mod, receiver: String(list[passed].name), pos: n.start ?? 0, prefix: '', guards: [], targets: [key ?? `${fn!.mod.file.path}#${param}`] });
+        return;
+      }
+      const object = callee.object as AstNode;
+      // A chain (`app.use(a).use(b)`) belongs to the receiver it starts from.
+      let base = object;
+      while (base.type === 'CallExpression' && /^(?:use|get|post|put|patch|delete|all)$/.test(getMemberName(base.callee as AstNode) ?? '')) base = (base.callee as AstNode).object as AstNode;
+      const receiver = textOf(mod, base);
+      if (/^(?:use|register|addHook)$/.test(method) && /^[\w$.]+$/.test(receiver)) {
+        const path = getStringValue(list[0]);
+        const options = list[1]?.type === 'ObjectExpression' ? /prefix\s*:\s*['"`]([^'"`]+)/.exec(textOf(mod, list[1]))?.[1] : undefined;
+        const use: Use = { mod, receiver, pos: n.end ?? 0, prefix: method === 'addHook' ? '' : path ?? options ?? '', guards: [], targets: [] };
+        for (const a of flat(list)) {
+          if (a.type === 'StringLiteral' || a.type === 'ObjectExpression') continue;
+          const plugin = method === 'register' ? resolve(mod, a) : null;
+          const param = plugin ? textOf(plugin.mod, ((plugin.node.params as AstNode[]) ?? [])[0]).split(':')[0] : '';
+          const target = param ? `${plugin!.mod.file.path}#${param}` : routerOf(mod, a);
+          const guard = target && !resolve(mod, a) ? null : target && param ? null : guardOf(mod, a);
+          if (guard) use.guards.push(guard);
+          else if (target) use.targets.push(target);
+        }
+        if (use.guards.length || use.targets.length) uses.push(use);
+        return;
+      }
+      if (!VERBS.test(method)) return;
+      let path = getStringValue(list[0]);
+      let rest = list.slice(1);
+      if (base.type === 'CallExpression' && getMemberName(base.callee as AstNode) === 'route') {
+        path = getStringValue(args(base)[0]);
+        rest = list;
+      }
+      if (path === null || !/^(?:\/|\*|$)/.test(path) || !rest.length) return;
+      const owner = base.type === 'CallExpression' ? textOf(mod, (base.callee as AstNode).object as AstNode) : receiver;
+      if (/\b(?:axios|http|request|fetch|client|supertest|agent|cache|redis|nock|\$)\b/i.test(owner)) return;
+      const expanded = flat(rest);
+      let last = expanded[expanded.length - 1];
+      const guards: Guard[] = [];
+      for (const o of expanded.filter((a) => a.type === 'ObjectExpression')) {
+        for (const prop of (o.properties as AstNode[]) ?? []) {
+          const key = String((prop.key as AstNode | undefined)?.name ?? '');
+          const value = (prop.type === 'ObjectMethod' ? prop : prop.value) as AstNode | undefined;
+          if (/^(?:preHandler|onRequest|preValidation|beforeHandler|middleware)$/.test(key) && value) {
+            for (const g of flat([value])) guards.push(guardOf(mod, g) ?? { text: textOf(mod, g), login: true, role: /admin|role|moderator|owner|can[A-Z]/i.test(textOf(mod, g)), owner: false });
+          }
+          if (key === 'handler' && value && last === o) last = value;
+        }
+      }
+      // `asyncHandler(controller.remove)`, `handler.bind(this)`
+      let wrapped = '';
+      while (last?.type === 'CallExpression') {
+        const inner = getMemberName(last.callee as AstNode) === 'bind' ? ((last.callee as AstNode).object as AstNode) : args(last).find((a) => isFunction(a) || /^(?:Identifier|MemberExpression|CallExpression)$/.test(a.type));
+        if (!inner) break;
+        wrapped += textOf(mod, last.callee as AstNode);
+        last = inner;
+      }
+      if (!last) return;
+      const classOf = [...mod.methodsByOwner.keys()].find((o) => receiver.startsWith('this.') && [...mod.methodsByOwner.get(o)!.values()].length > 0);
+      const handler: Fn | null = isFunction(last) ? { mod, node: last, owner: classOf } : resolve(mod, last, classOf, true);
+      if (!handler) return;
+      if (wrapped && AUTH_NAME.test(wrapped)) guards.push({ text: wrapped, login: true, role: ROLE_TEST.test(wrapped), owner: false });
+      const between = expanded.slice(0, -1).filter((a) => a.type !== 'ObjectExpression');
+      for (const g of between) {
+        const guard = guardOf(mod, g);
+        if (guard) guards.push(guard);
+      }
+      add({ mod, node: n, receiver: owner, method, path, guards, handler, name: textOf(mod, last).slice(0, 80), middleware: between.map((g) => textOf(mod, g)).join(' '), mounted: false });
+    });
+  }
+
+  // --- Guards from where the router is mounted ---
+  const exported = (mod: ParsedModule, receiver: string) => [`${mod.file.path}#${receiver}`, `${mod.file.path}#*`];
+  const inherited = (mod: ParsedModule, receiver: string, seen = new Set<string>()): { guards: Guard[]; prefix: string; mounted: boolean } => {
+    const id = `${mod.file.path}#${receiver}`;
+    if (seen.has(id) || seen.size > 12) return { guards: [], prefix: '', mounted: false };
+    const next = new Set(seen).add(id);
+    const mounts = uses.filter((u) => u.targets.some((t) => exported(mod, receiver).includes(t)) && !(u.mod === mod && u.receiver === receiver));
+    const found = mounts.map((u) => {
+      const outer = inherited(u.mod, u.receiver, next);
+      return { guards: [...outer.guards, ...before(u.mod, u.receiver, u.pos, u.prefix), ...u.guards], prefix: join(outer.prefix, u.prefix), mounted: true };
+    });
+    // A router mounted twice is as open as its most open mount.
+    return found.sort((a, b) => a.guards.length - b.guards.length)[0] ?? { guards: [], prefix: '', mounted: /\blisten\s*\(/.test(mod.file.content) };
+  };
+  const before = (mod: ParsedModule, receiver: string, pos: number, path: string) =>
+    uses.filter((u) => u.mod === mod && u.receiver === receiver && u.pos < pos && !u.targets.length && (!u.prefix || u.prefix === '*' || join(path, '').startsWith(join(u.prefix.replace(/\*$/, ''), ''))))
+      .flatMap((u) => u.guards);
+  // Fastify autoload: hooks in `autohooks` cover the folder below them.
+  const autohooks = uses.filter((u) => /(?:^|\/)\.?autohooks\.[cm]?[jt]s$/.test(u.mod.file.path));
+  for (const r of routes) {
+    const outer = inherited(r.mod, r.receiver);
+    const folder = autohooks.filter((u) => r.mod.file.path.startsWith(u.mod.file.path.replace(/[^/]+$/, ''))).flatMap((u) => u.guards);
+    r.guards = [...outer.guards, ...folder, ...before(r.mod, r.receiver, r.node.start ?? 0, r.path), ...r.guards];
+    r.mounted = outer.mounted;
+    r.path = join(outer.prefix, r.path);
+  }
+
+  collectNest(mods, code, add);
+
+  // Server actions run through a wrapper that signs the caller in: `export const x = withUser(schema, async (data, user) => ...)`.
+  for (const mod of mods) {
+    if (!/^\s*(?:\/\/[^\n]*\n|\s)*['"]use server['"]/.test(mod.file.content)) continue;
+    walkAst(mod.ast, (n) => {
+      if (n.type !== 'VariableDeclarator' || (n.init as AstNode | undefined)?.type !== 'CallExpression') return;
+      const call = n.init as AstNode;
+      const body = args(call).find((a) => isFunction(a));
+      const wrapper = textOf(mod, call.callee as AstNode);
+      if (!body || !/user|auth|session|protected|team|member|secure/i.test(wrapper)) return;
+      add({ mod, node: n, receiver: 'action', method: 'post', path: '', guards: [{ text: wrapper, login: true, role: /admin|role|owner/i.test(wrapper), owner: false }], handler: { mod, node: body }, name: textOf(mod, n.id as AstNode), middleware: '', mounted: true });
+    });
+  }
+
+  // --- What stands out ---
+  const open = findOpenAppFiles(mods.map((m) => m.file));
+  const knowsRoles = routes.some((r) => r.guards.some((g) => g.role)) || /\bis_?admin\b|\brole['"]?\s*[:=!]|\.role\b/i.test(code);
+  // A guard that is used on the admin pages only is the staff sign-in: passing it already means being staff.
+  const usage = new Map<string, { admin: number; all: number }>();
+  for (const r of routes) {
+    for (const text of new Set(r.guards.map((g) => g.text))) {
+      const u = usage.get(text) ?? { admin: 0, all: 0 };
+      u.all++;
+      if (ADMIN_PATH.test(r.path)) u.admin++;
+      usage.set(text, u);
+    }
+  }
+  const staff = (g: Guard) => (usage.get(g.text)?.admin ?? 0) >= 4 && usage.get(g.text)!.admin >= 0.8 * usage.get(g.text)!.all;
+
+  const seen = new Set<string>();
+  const report = (rule: 'BE-MISSING-AUTHZ' | 'BE-BOLA-IDOR', r: Route, title: string) => {
+    const line = nodeLine(r.nest ?? (r.handler.mod === r.mod && isFunction(args(r.node).at(-1)) ? r.node : r.handler.node));
+    const file = r.handler.mod.file;
+    if (seen.has(`${file.path}:${line}`)) return;
+    seen.add(`${file.path}:${line}`);
+    const base = extendedFinding('BE-MISSING-AUTHZ', line);
+    const span = r.handler.node;
+    const covers = (at: string, l: number) => (at === file.path && l >= nodeLine(span) && l <= (span.loc?.end.line ?? line)) || (at === r.mod.file.path && l === nodeLine(r.node));
+    result.detections.push({ covers, finding: {
+      ...base,
+      ...(rule === 'BE-BOLA-IDOR' ? { ruleId: rule, cweId: 'CWE-639', sinkKey: `bola:access:line:${line}`, vulnFamily: 'bola-idor' } : {}),
+      title,
+      engine: ENGINE,
+      file: file.path,
+      line,
+      evidence: buildCodeEvidence(file, line, ENGINE, { note: `${r.method.toUpperCase()} ${r.path || r.name}` }),
+    } });
+  };
+
+  for (const r of routes) {
+    const login = r.guards.some((g) => g.login);
+    const settles = r.guards.some((g) => g.role || g.owner || staff(g));
+    const places = [`${r.mod.file.path}:${nodeLine(r.node)}`, `${r.handler.mod.file.path}:${nodeLine(r.handler.node)}`];
+    // A comparison with the owner made in a helper; one in the handler itself is judged by the data-flow analysis.
+    const helperChecks = OWNER_COMPARE.test(r.text) && !OWNER_COMPARE.test(r.own) && REFUSES.test(r.text + r.own);
+    if (settles || helperChecks) for (const p of places) result.settled.add(p);
+    if (login) for (const p of places) result.guarded.add(p);
+    if (settles || open.has(r.mod.file.path)) continue;
+
+    const about = `${r.path} ${r.name} `;
+    const changes = changesData(r.text) || /upload|multer/i.test(r.middleware);
+    const siblings = routes.filter((s) => s !== r && s.mod === r.mod && s.receiver === r.receiver);
+    const guardedSibling = siblings.some((s) => s.guards.some((g) => g.login) || (s.asks && REFUSES.test(s.text)));
+    const roleAsked = ROLE_TEST.test(r.text);
+
+    if (!login) {
+      // Setup that runs only while there is no account yet closes itself.
+      if (r.asks || /count\w*(?:\([^)]*\))?\s*(?:===?|<|>)\s*[01]\b/i.test(r.text)) continue;
+      if (WIPES.test(r.path) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
+        report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
+        continue;
+      }
+      if (PUBLIC.test(about) || (r.method === 'post' && SIGN_UP.test(r.path))) continue;
+      // Controllers of a project that uses `@UseGuards` are judged by `unguardedControllers`.
+      if (r.nest && /@UseGuards/.test(code)) continue;
+      if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text)) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
+      else if (changes && guardedSibling && (r.method !== 'get' || CLIENT_KEY.test(r.own))) report('BE-MISSING-AUTHZ', r, 'Unguarded Change Next to Guarded Routes');
+      else if (r.method === 'get' && guardedSibling && PERSONAL.test(r.path) && READ.test(r.text) && !changes) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Personal Records Next to Guarded Routes');
+      continue;
+    }
+
+    if (ADMIN_PATH.test(r.path) && knowsRoles && !roleAsked && !r.guards.some((g) => ROLE_TEST.test(g.text)) && (changes || READ.test(r.text))) {
+      report('BE-MISSING-AUTHZ', r, 'Administrative Route Requires Only a Signed-In User');
+      continue;
+    }
+    if (roleAsked) continue;
+    // Membership and roles decide what others may do; the project knows roles and this change asks for none.
+    if (knowsRoles && changes && /^(?:invite|remove|delete|add|update|change|set)\w*(?:Member|Role|Invitation)/i.test(r.name.split('.').pop() ?? '')) {
+      report('BE-MISSING-AUTHZ', r, 'Membership or Role Change Without a Role Check');
+      continue;
+    }
+    if (r.asks || PUBLIC.test(about)) continue;
+    const byClientKey = r.nest ? /@(?:Param|Query|Body)\(/.test(r.own) : CLIENT_KEY.test(r.own);
+    if (changes && byClientKey) {
+      if (r.method !== 'post' || /\/[:{]/.test(r.path) || /\bid\b|_id\b|\w+Id\b/.test(r.own)) report('BE-BOLA-IDOR', r, 'Record Changed by a Client-Supplied Key Without Looking at the Caller');
+      // Creating shared records (products, coupons) is staff work where the project has staff.
+      else if (routes.some((s) => s.guards.some((g) => g.role))) report('BE-MISSING-AUTHZ', r, 'Any Signed-In User Can Create Shared Records');
+    } else if (!changes && byClientKey && READ.test(r.text) && /\/:/.test(r.path) && siblings.some((s) => s.method === 'get' && s.asks && CLIENT_KEY.test(`${s.own}${s.nest ? 'req.params' : ''}`))) {
+      report('BE-BOLA-IDOR', r, 'Record Read by a Client-Supplied Key Without Looking at the Caller');
+    }
+  }
+  tenantFromClient(mods, result.detections);
+  return result;
+}
+
+/** NestJS controllers: guards on class and method, a global guard, and `consumer.apply(X).forRoutes(...)`. */
+function collectNest(mods: ParsedModule[], code: string, add: (r: Omit<Route, 'text' | 'own' | 'asks'>) => void) {
+  const global = /\bAPP_GUARD\b|\.useGlobalGuards\(/.test(code);
+  const covered: { path: string; method: string }[] = [];
+  for (const m of code.matchAll(/\.apply\(([^)]*)\)([\s\S]{0,400}?)\.forRoutes\(([\s\S]*?)\)\s*[;}]/g)) {
+    if (!AUTH_NAME.test(m[1])) continue;
+    for (const e of m[3].matchAll(/path\s*:\s*['"`]([^'"`]+)['"`](?:\s*,\s*method\s*:\s*RequestMethod\.(\w+))?|['"`]([^'"`]+)['"`]|\b([A-Z]\w*Controller)\b/g)) {
+      covered.push({ path: e[4] ?? join(e[1] ?? e[3], ''), method: (e[2] ?? 'ALL').toUpperCase() });
+    }
+  }
+  const matches = (path: string, method: string, controller: string) => covered.some((c) =>
+    (c.method === 'ALL' || c.method === method.toUpperCase()) &&
+    (c.path === controller || c.path === path || c.path === '/*' || (/\*/.test(c.path) && path.startsWith(c.path.replace(/\/?[({*].*$/, '')))));
+  for (const mod of mods) {
+    if (!/@Controller\b/.test(mod.file.content)) continue;
+    walkAst(mod.ast, (cls) => {
+      if (cls.type !== 'ClassDeclaration') return;
+      const own = decorators(mod, cls);
+      const controller = own.find((d) => d.name === 'Controller');
+      if (!controller) return;
+      const className = String((cls.id as AstNode | undefined)?.name ?? '');
+      for (const m of ((cls.body as AstNode).body as AstNode[]) ?? []) {
+        if (m.type !== 'ClassMethod') continue;
+        const found = decorators(mod, m);
+        const verb = found.find((d) => /^(?:Get|Post|Put|Patch|Delete|All)$/.test(d.name));
+        if (!verb) continue;
+        const path = join(join(controller.arg, verb.arg), '');
+        const guards: Guard[] = [...own, ...found].filter((d) => /^(?:UseGuards|Roles|Auth\w*|\w*Permissions?|Acl)$/.test(d.name))
+          .map((d) => ({ text: d.text, login: true, role: /role|admin|permission|owner|polic|acl|abilit/i.test(d.text), owner: false }));
+        const isPublic = found.some((d) => /^(?:Public|SkipAuth|AllowAnonymous|IsPublic)$/.test(d.name));
+        if (!isPublic && (global || matches(path, verb.name, className))) guards.push({ text: 'module guard', login: true, role: false, owner: false });
+        add({ mod, node: m, nest: verb.node, receiver: className, method: verb.name.toLowerCase(), path, guards, handler: { mod, node: m, owner: className }, name: String((m.key as AstNode).name ?? ''), middleware: '', mounted: !isPublic });
+      }
+    });
+  }
+}
+
+function decorators(mod: ParsedModule, n: AstNode) {
+  return ((n.decorators as AstNode[] | undefined) ?? []).map((d) => {
+    const e = d.expression as AstNode;
+    const list = (e.arguments as AstNode[] | undefined) ?? [];
+    return { name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), node: d, text: textOf(mod, d), arg: getStringValue(list[0]) ?? '' };
+  });
+}
+
+/** `dto.organizationId ?? user.organizationId`: the caller's own tenant is only the fallback, the client's choice wins. */
+function tenantFromClient(mods: ParsedModule[], out: AccessModelResult['detections']) {
+  const KEY = /^(?:tenant|org|organi[sz]ation|workspace|company|account|owner|user)_?id$/i;
+  for (const mod of mods) {
+    if (!/\?\?|\|\|/.test(mod.file.content)) continue;
+    walkAst(mod.ast, (n) => {
+      if (n.type !== 'LogicalExpression' || !/^(?:\?\?|\|\|)$/.test(String(n.operator))) return;
+      const left = n.left as AstNode;
+      const right = n.right as AstNode;
+      const key = getMemberName(left);
+      if (!key || !KEY.test(key)) return;
+      const from = textOf(mod, left.object as AstNode);
+      const own = textOf(mod, right);
+      if (!/(?:^|\.)(?:body|query|params|dto|input|data|payload|\w+Dto)$/.test(from)) return;
+      if (!/^(?:(?:req|request|ctx(?:\.state)?|this\.req(?:uest)?)\??\.(?:user|session|auth)|(?:current|auth)?_?user|session(?:\??\.user)?|principal|caller)\??\.\w*id$/i.test(own)) return;
+      const line = nodeLine(n);
+      out.push({ covers: (at, l) => at === mod.file.path && l === line, finding: {
+        ...extendedFinding('BE-MISSING-AUTHZ', line),
+        ruleId: 'BE-BOLA-IDOR', cweId: 'CWE-639', vulnFamily: 'bola-idor', sinkKey: `bola:tenant:line:${line}`,
+        title: 'Owner or Tenant Taken From the Client Before the Session',
+        engine: ENGINE, file: mod.file.path, line,
+        evidence: buildCodeEvidence(mod.file, line, ENGINE, { note: 'The client value wins over the signed-in identity' }),
+      } });
+    });
+  }
+}

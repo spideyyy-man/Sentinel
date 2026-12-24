@@ -26,6 +26,7 @@ import {
 } from './commandInjectionAnalyzer';
 import { findFrameworkEntries, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
+import { analyzeRouteAccess } from './jsAccessModel';
 import {
   buildProjectTaintGraph,
   type CrossFileAnalysisBudget,
@@ -151,6 +152,8 @@ export interface Layer3Result {
   provenSafeSinks: string[];
   /** `file:line` keys for Express routes proven authorized (owner/tenant/admin) by Layer 3 */
   provenAuthorizedRoutes: string[];
+  /** `file:line` keys for routes behind a guard, wherever the router is mounted */
+  guardedRoutes?: string[];
 }
 
 const FS_SINKS = new Set([
@@ -3736,15 +3739,20 @@ export function runLayer3SourceToSink(
   let protectedResourceRelationships = 0;
   let unresolvedAuthHelpers = 0;
   let provenAuthorizedRoutes: string[] = [];
+  let guardedRoutes: string[] = [];
   if (mode !== 'frontend' && !budget.cancelled && !isBudgetExhausted(budget)) {
-    const authRes = runCrossFileAuthorizationAnalysis(graph);
-    authDetectionsProduced = authRes.detections.length;
+    const access = analyzeRouteAccess(graph);
+    const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
+    guardedRoutes = [...access.guarded];
     routesAnalyzed = authRes.metrics.routesAnalyzed;
     protectedResourceRelationships = authRes.metrics.protectedResourceRelationships;
     unresolvedAuthHelpers = authRes.metrics.unresolvedAuthHelpers;
     budget.findingsSuppressedBySanitizer += authRes.metrics.routesProvenAuthorized;
-    provenAuthorizedRoutes = authRes.provenAuthorizedRoutes;
-    for (const det of authRes.detections) {
+    provenAuthorizedRoutes = [...authRes.provenAuthorizedRoutes, ...access.settled];
+    // The object-level trace says more about a route than the comparison with its siblings.
+    const fromModel = access.detections.filter(({ covers }) => ![...authRes.detections, ...detections].some((d) => /IDOR|AUTHZ/.test(d.ruleId) && covers(d.file, d.line)));
+    authDetectionsProduced = authRes.detections.length + fromModel.length;
+    for (const det of [...authRes.detections, ...fromModel.map((d) => d.finding)]) {
       emitOnce(det);
     }
   }
@@ -3799,5 +3807,6 @@ export function runLayer3SourceToSink(
     provenSanitizedDomSinks: Array.from(provenSanitizedDomSinks),
     provenSafeSinks: Array.from(provenSafeSinks),
     provenAuthorizedRoutes,
+    guardedRoutes,
   };
 }

@@ -1228,6 +1228,8 @@ function traceDataAccessInFunction(
  */
 export function runCrossFileAuthorizationAnalysis(
   graph: ProjectTaintGraph,
+  /** `file:line` of routes whose guard already decides who may act on the record */
+  settled: ReadonlySet<string> = new Set(),
 ): CrossFileAuthAnalysisResult {
   const detections: RawDetection[] = [];
   const emittedKeys = new Set<string>();
@@ -1247,6 +1249,10 @@ export function runCrossFileAuthorizationAnalysis(
     const handlerRef = route.handler?.resolved;
     if (!handlerRef) continue;
     routesAnalyzed++;
+    if (settled.has(`${route.registrationFile}:${route.registrationLine}`)) {
+      routesProvenAuthorized++;
+      continue;
+    }
 
     const regMod = graph.modulesByPath.get(route.registrationFile);
     const mwAssessment = assessMiddlewares(route, regMod);
