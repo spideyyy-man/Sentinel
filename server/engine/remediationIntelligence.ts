@@ -443,6 +443,14 @@ function attemptDeterministicPatch(
     );
   }
 
+  // 22. Python verify=False -> verify=True
+  if (rule === 'PY-TLS-DISABLED' && /\bverify\s*=\s*False\b/.test(targetLine)) {
+    return replaceLine(
+      targetLine.replace(/\bverify\s*=\s*False\b/, 'verify=True'),
+      ['Re-enabled TLS certificate verification (verify=True).'],
+    );
+  }
+
   return null;
 }
 

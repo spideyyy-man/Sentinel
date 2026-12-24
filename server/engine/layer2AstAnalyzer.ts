@@ -12,6 +12,7 @@ import {
 import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
+import { extendedFinding, findExtendedAstHits } from './extendedRules';
 
 const JS_TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -1779,6 +1780,12 @@ export function runLayer2AstAnalysis(
         }
       }
     });
+
+    if (runBackendChecks) {
+      for (const hit of findExtendedAstHits(ast, file.content)) {
+        addDetection({ node: hit.node, ...extendedFinding(hit.ruleId, nodeLine(hit.node)), line: nodeLine(hit.node) });
+      }
+    }
   }
 
   return {
