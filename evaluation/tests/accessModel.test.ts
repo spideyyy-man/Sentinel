@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
+import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
 
 const file = (path: string, content: string) => ({ path, content, size: Buffer.byteLength(content) });
@@ -126,4 +127,52 @@ test('Python: a role picked from the request and stored', async () => {
 test('Python: a page that greets the signed-in visitor is not a private record', async () => {
   const page = '@app.route("/boat/<int:boat_id>")\ndef boat(boat_id):\n    row = db.execute("SELECT * FROM boats WHERE id = ?", (boat_id,)).fetchone()\n    return jsonify({"boat": row, "me": session.get("uid")})\n';
   assert.deepEqual(await py({ 'app.py': FLASK(page) }), []);
+});
+
+test('handlers wrapped in asyncHandler are followed', () => {
+  const app = (check: string) => js({
+    'src/app.js': APP("app.use('/boats', require('./boats'));"), 'src/guards.js': GUARDS,
+    'src/boats.js': "const router = require('express').Router();\nconst { signedIn } = require('./guards');\nconst { scrap } = require('./yard');\nrouter.route('/:id').delete(signedIn, scrap);\nmodule.exports = router;\n",
+    'src/yard.js': `const wrap = require('express-async-handler');\nconst Boat = require('./boat');\nconst scrap = wrap(async (req, res) => { ${check} await Boat.findByIdAndDelete(req.params.id); res.json({}); });\nmodule.exports = { scrap };\n`,
+    'src/boat.js': 'module.exports = {};',
+  });
+  assert.ok(app('').some((d) => /IDOR/.test(d)));
+  assert.deepEqual(app("const b = await Boat.findById(req.params.id); if (b.owner !== req.member.id) return res.sendStatus(403);"), []);
+});
+
+const decided = (handler: string, path = '/join') => runLayer3SourceToSink([file('src/app.js', APP(`app.post('${path}', async (req, res) => { ${handler} res.json({}); });`)), file('src/guards.js', GUARDS)], 'fullstack').detections
+  .filter((d) => /MASS|PRICE/.test(d.ruleId)).map((d) => d.ruleId);
+
+test('a role from the body stored at sign-up, unless it is checked', () => {
+  assert.deepEqual(decided('const { name, role } = req.body; await db.query("INSERT INTO sailors (name, role) VALUES ($1, $2)", [name, role]);'), ['BE-MASS-ASSIGNMENT']);
+  assert.deepEqual(decided('const rank = req.body.role; await Sailor.create({ name: req.body.name, role: rank });'), ['BE-MASS-ASSIGNMENT']);
+  assert.deepEqual(decided('const { name, role } = req.body; if (!["crew", "cook"].includes(role)) return res.sendStatus(400); await db.query("INSERT INTO sailors (name, role) VALUES ($1, $2)", [name, role]);'), []);
+});
+
+test('the order total the client states, and one computed from stored prices', () => {
+  assert.deepEqual(decided('const { lines, total } = req.body; await Order.create({ lines, total });', '/checkout'), ['BE-CLIENT-PRICE']);
+  assert.deepEqual(decided('const { boatId, total } = req.body; const boat = await Boat.findById(boatId); if (boat.price !== total) return res.sendStatus(400); await Order.create({ boatId, total });', '/checkout'), []);
+});
+
+test('a DTO merged into the stored record, unless the pipe strips unknown fields', () => {
+  const nest = (pipe: string) => runLayer3SourceToSink([
+    file('src/main.ts', `app.useGlobalPipes(new ValidationPipe(${pipe}));`),
+    file('src/sailor.service.ts', '@Injectable()\nexport class SailorService {\n  constructor(private readonly repo: Repository<Sailor>) {}\n  async update(id: number, dto: SailorDto) {\n    const found = await this.repo.findOne(id);\n    return this.repo.save(Object.assign(found, dto));\n  }\n}'),
+  ], 'fullstack').detections.filter((d) => /MASS/.test(d.ruleId)).length;
+  assert.equal(nest(''), 1);
+  assert.equal(nest('{ whitelist: true }'), 0);
+});
+
+test('body spread into a record: the owner set after it, and a body schema of the route', () => {
+  const found = (code: string) => runLayer2AstAnalysis([file('src/r.js', code)], 'fullstack').detections.filter((d) => /MASS/.test(d.ruleId)).length;
+  assert.equal(found("app.post('/sailors', (req, res) => { const next = { id: 1, ...req.body }; sailorAccounts.push(next); res.json({}); });"), 1);
+  assert.equal(found("app.post('/boats', auth, async (req, res) => { const b = new Boat({ ...req.body, owner: req.user.id }); await b.save(); res.json({}); });"), 0);
+  assert.equal(found("app.post('/boats', { schema: { body: BoatSchema } }, async (request, reply) => { await boatRepo.create(request.body); return {}; });"), 0);
+});
+
+test('Python: order total from the form', async () => {
+  const route = (total: string) => `@app.route("/checkout", methods=["POST"])\ndef checkout():\n    if "uid" not in session:\n        return redirect("/login")\n    total = ${total}\n    db.execute("INSERT INTO orders (sailor, total) VALUES (?, ?)", (session["uid"], total))\n    return "ok"\n`;
+  const found = async (total: string) => (await new PythonLanguageAdapter().analyze({ files: [file('app.py', FLASK(route(total)))], mode: 'fullstack' })).detections.filter((d) => /PRICE/.test(d.ruleId)).length;
+  assert.equal(await found('request.form.get("total")'), 1);
+  assert.equal(await found('basket_total(session["uid"])'), 0);
 });

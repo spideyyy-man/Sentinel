@@ -84,6 +84,7 @@ const MKTEMP = rule('PY-INSECURE-TEMP', 'insecure-temp', 'Race-prone temporary f
 const MASS_ASSIGN = rule('PY-MASS-ASSIGNMENT', 'mass-assignment', 'Every model field is writable from request data', 'Mass Assignment', 'CWE-915', 'Medium', 'List the writable fields explicitly.', 'Needs Review');
 const OPEN_ACCESS = rule('PY-BROKEN-ACCESS', 'broken-access', 'Records can be changed without authentication', 'Broken Access Control', 'CWE-862', 'High', 'Require an authenticated, authorised user.', 'Needs Review');
 const ADMIN_LOGIN = rule('PY-BROKEN-ACCESS', 'broken-access', 'Administrative route requires only a signed-in user', 'Broken Access Control', 'CWE-862', 'High', 'Check the role of the caller as well.', 'Needs Review');
+const CLIENT_PRICE = rule('PY-CLIENT-PRICE', 'client-price', 'Order amount taken from the request', 'Business Logic', 'CWE-602', 'Medium', 'Look the price up on the server and compute the total from it.', 'Needs Review');
 const UNSCOPED = rule('PY-IDOR-BOLA', 'idor-bola', 'Record fetched by client-supplied id without an owner check', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Filter the lookup by the current user, or check permission on the result.', 'Needs Review');
 
 const SECRET_RESPONSE = rule('PY-INFO-EXPOSURE', 'secret-response', 'Password or password hash returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Serialise an explicit list of public fields.', 'Needs Review');
@@ -839,10 +840,10 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     checkClassesAndCalls(graph, mod, emit);
     checkAnonymousRoutes(graph, mod, emit, (from, to) => alreadyFound.some((d) => d.file === mod.file && d.cweId !== 'CWE-532' && d.vulnFamily === 'idor-bola' && d.line >= from && d.line <= to));
   }
-  const kinds = { open: OPEN_ACCESS, reset: OPEN_ACCESS, admin: ADMIN_LOGIN, idor: UNSCOPED, mass: MASS_ASSIGN };
+  const kinds = { open: OPEN_ACCESS, reset: OPEN_ACCESS, admin: ADMIN_LOGIN, idor: UNSCOPED, mass: MASS_ASSIGN, price: CLIENT_PRICE };
   const byRules = [...alreadyFound, ...detections];
   for (const gap of findRouteAccessGaps(graph)) {
-    const families = gap.kind === 'mass' ? /^mass-assignment$/ : /^(?:idor-bola|broken-access)$/;
+    const families = gap.kind === 'price' ? /^client-price$/ : gap.kind === 'mass' ? /^mass-assignment$/ : /^(?:idor-bola|broken-access)$/;
     // One route, one finding: a traced or more specific one stays.
     if (byRules.some((d) => d.file === gap.mod.file && families.test(d.vulnFamily) && d.line >= gap.from && d.line <= gap.to)) continue;
     emitIn(gap.mod)(kinds[gap.kind], gap.line);

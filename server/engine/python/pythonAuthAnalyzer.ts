@@ -83,10 +83,11 @@ interface AuthInspection {
   accessHits: ResourceAccessHit[];
 }
 
+const ownText = (graph: PythonProjectGraph, fn: PyFunctionSymbol) => (graph.modules.get(fn.file)?.parsed.lines ?? []).slice(fn.line - 1, fn.endLine).join('\n');
+
 /** The handler, or a helper it calls, turns somebody away; without that `session.get("user")` only personalises the page. */
 function refuses(graph: PythonProjectGraph, fn: PyFunctionSymbol): boolean {
-  const mod = graph.modules.get(fn.file);
-  const own = (mod?.parsed.lines ?? []).slice(fn.line - 1, fn.endLine).join('\n');
+  const own = ownText(graph, fn);
   if (/\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]ed|forbidden|return[^\n]*(?:error|denied|log ?in)/i.test(own)) return true;
   let found = false;
   walkPyAst(fn.node, (n) => {
@@ -132,8 +133,8 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     if (isPublicPath && !inspection.hasAuth) {
       continue;
     }
-    // Reading a post or a product by id is what the page is for, signed in or not.
-    if (isPublicPath && !inspection.accessHits.some((h) => h.isWriteOrDelete) && !route.methods.some((m) => /^(?:PUT|PATCH|DELETE)$/.test(m))) {
+    // Reading a post or a product by id is what the page is for, signed in or not, unless it changes it or shows something private.
+    if (isPublicPath && !inspection.accessHits.some((h) => h.isWriteOrDelete) && !/\.delete\(|\.save\(|\bDELETE\s+FROM|\bUPDATE\s|secret|private|passw/i.test(ownText(graph, route.handlerFunction))) {
       continue;
     }
 

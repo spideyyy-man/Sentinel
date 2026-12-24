@@ -8,11 +8,11 @@ import { extractConstString, getDottedName, walkPyAst } from './pythonAstParser'
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
-const AUTH_NAME = /auth|login|logged|token|jwt|permission|role|admin|owner|current_?user|get_user|principal|api_?key|require|credential|protected|secur|session_user/i;
+const AUTH_NAME = /auth|login|logged|token|jwt|permission|role|admin|owner|current_?user|get_user|principal|api_?key|require|credential|protected|secur|session_user|super_?user|staff|current_/i;
 /** What tells who is calling. */
 const ASKS = /\bsession\s*\[|\bsession\.get\b|\bin\s+(?:flask\.)?session\b|current_?user|current_?identity|get_jwt|\brequest\.(?:user|headers|cookies|COOKIES|META|session|auth|authorization)\b|\bself\.request\.user\b|\bg\.(?:\w*user\w*|identity)\b|Authorization|api[_-]?key|jwt\.decode|\bauthenticate\b|\blogged_?in\b/i;
 const REFUSES = /\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]ed|forbidden|permission\s*denied/i;
-const ROLE_TEST = /(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*['"\])]*\s*(?:[=!]=|\)|\bin\b|:|\band\b|\bor\b)|\bnot\s+[\w.]*(?:is_?admin|\.admin|is_?staff|is_?super_?user)|has_perm|has_role|check_?(?:role|admin)|require_?(?:role|admin)|admin_required|admin_only/i;
+const ROLE_TEST = /\b(?:if|elif|while|assert|return)\b[^\n]*(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*(?:['"]\])?[\])]*\s*:|(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*['"\])]*\s*(?:[=!]=|\b(?:not\s+)?in\b|\band\b|\bor\b)|\bnot\s+[\w.]*(?:is_?admin|\.admin|is_?staff|is_?super_?user)|has_perm|has_role|check_?(?:role|admin)|require_?(?:role|admin)|admin_required|admin_only/i;
 const OWNER_WORD = /(?:owner|user|author|creat(?:or|ed_by)|account|customer|tenant|org\w*|sender|recipient|sub)(?:_?id|_?name)?/i;
 const CHANGE = /\bDELETE\s+FROM\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+[\w"'`{}.]+\s+SET\b|\bdb\.session\.(?:add|delete|merge)\s*\(|\bsession\.(?:add|delete|merge)\s*\(|\bdb\.(?:add|delete)\s*\(|\.objects\.\w*create\w*\(|\.(?:save|delete|insert_one|insert_many|update_one|update_many|delete_one|delete_many|bulk_create|create)\s*\(|\.(?:query|objects)\b.{0,80}\.(?:delete|update)\(/i;
 const READ = /\bSELECT\s|\.query\b|\.objects\b|\.(?:find|find_one|execute|scalars|first_or_404|get_or_404|fetchall|fetchone)\s*\(|\bselect\(/i;
@@ -21,10 +21,11 @@ const WIPES = /\bos\.(?:remove|unlink)\(|rmtree\(|drop_all\(|drop_database\(|\bD
 const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
 const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
+const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|categor(?:y|ies)|tags?|menus?|books?)(?:\/[<{][^/]*)?\/?$/i;
 const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
-export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass'; mod: PyModuleInfo; line: number; from: number; to: number }
+export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price'; mod: PyModuleInfo; line: number; from: number; to: number }
 
 interface Route {
   mod: PyModuleInfo; fn: PyFunctionSymbol; path: string; methods: string[];
@@ -101,7 +102,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     }
     // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
     const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
-    routes.push({ mod, fn, path, methods, guards, own, text, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm_|has_perm/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
+    routes.push({ mod, fn, path, methods, guards, own, text, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
   };
   const known = new Set<string>();
   for (const r of graph.routes) {
@@ -144,6 +145,8 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     const changes = CHANGE.test(r.text);
     const isPublic = PUBLIC.test(about);
 
+    const cost = /\b(\w*(?:total|amount|price)\w*)\s*=\s*(?:(?:float|int|Decimal)\()?(?:data|payload|body|request\.\w+)(?:\.get\(|\[)\s*['"]\w*(?:total|amount|price)/i.exec(r.own);
+    if (cost && !r.role && changes && /order|checkout|purchase|\bbuy/i.test(about) && r.own.split(new RegExp(`\\b${cost[1]}\\b`)).length > 2 && !/SELECT[^;]{0,80}price|\.price\b/i.test(r.text)) report('price', r, lineOf(r, /(?:total|amount|price)\w*\s*=/i));
     if (!r.role) massAssignment(graph, r, changes, (line) => report('mass', r, line));
 
     if (!r.login) {
@@ -153,8 +156,8 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       }
       // Without a sign-in anywhere the application may be public by design.
       if (isPublic || guarded.length < 2 || ASKS.test(r.text)) continue;
-      if (r.methods.includes('POST') && SIGN_UP.test(r.path)) continue;
-      const personal = PERSONAL.test(r.path.replace(/<[^>]*>|\{[^}]*\}/g, ''));
+      if (r.methods.includes('POST') && (SIGN_UP.test(r.path) || (/passw/i.test(r.own) && /create|add|new|join/i.test(about)))) continue;
+      const personal = !CATALOGUE.test(r.path) && PERSONAL.test(r.path.replace(/<[^>]*>|\{[^}]*\}/g, ''));
       if (ADMIN_PATH.test(about) && (changes || READ.test(r.text))) report('open', r);
       else if (changes && (r.methods.some((m) => m !== 'GET') || CLIENT_VALUE.test(r.own) || r.fn.params.length > 0 || /del|remove/i.test(about))) report('open', r);
       else if (!changes && personal && READ.test(r.text)) report('open', r);
@@ -196,7 +199,7 @@ function getClassDecorators(node: PyAstNode | undefined): string[] {
   const names: string[] = [];
   walkPyAst(node, (n) => {
     const name = n._type === 'Name' || n._type === 'Attribute' ? getDottedName(n) : null;
-    if (name && AUTH_NAME.test(name)) names.push(name);
+    if (name && (AUTH_NAME.test(name) || /^can_/.test(name))) names.push(name);
     return !name;
   });
   return names;
