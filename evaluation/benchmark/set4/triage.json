@@ -3,7 +3,7 @@
     {"id": "add-01", "project": "chat.js", "class": "nosqli", "note": "login query takes a request object as the username", "locations": [["app.js", 165, 165], ["app.js", 165, 165]], "cwes": [90, 564]},
     {"id": "add-02", "project": "demo", "class": "session", "note": "no session regeneration at login", "locations": [["src/routes/api/auth/index.ts", 40, 40]], "cwes": [287, 290, 306, 345, 347, 565, 807]},
     {"id": "add-03", "project": "examples", "class": "path", "note": "client file name joined into the save path", "locations": [["multipart/app.js", 29, 29]], "cwes": [94, 95, 134, 434, 1336]},
-    {"id": "add-04", "project": "examples", "class": "path", "note": "request path joined into the served file path", "locations": [["stream-file/app.js", 10, 10]], "cwes": [94, 95, 134, 434, 1336]},
+    {"id": "add-04", "project": "examples", "class": "path", "note": "request path joined into the served file path", "locations": [["stream-file/app.js", 10, 15]], "cwes": [94, 95, 134, 434, 1336]},
     {"id": "add-05", "project": "node-express-realworld-example-app", "class": "secret", "note": "hard-coded fallback JWT signing key", "locations": [["src/app/routes/auth/auth.ts", 16, 16], ["src/app/routes/auth/auth.ts", 21, 21], ["src/app/routes/auth/token.utils.ts", 4, 4]]},
     {"id": "add-06", "project": "django-locallibrary-tutorial", "class": "secret", "note": "hard-coded fallback secret key", "locations": [["locallibrary/settings.py", 30, 30]]},
     {"id": "add-07", "project": "REST-auth", "class": "secret", "note": "hard-coded signing key", "locations": [["api.py", 12, 12]]},
@@ -43,6 +43,8 @@
     "Damn-Vulnerable-Blog-013": {"locations": [["database.py", 7, 7]]}
   },
   "verdicts": {
+    "Damn-Vulnerable-Ecommerce-API|src/controllers/productController.js|113|nosqli": {"verdict": "fp", "why": "ObjectId.isValid refuses objects before the query"},
+    "Damn-Vulnerable-Ecommerce-API|src/controllers/userController.js|138|nosqli": {"verdict": "debatable", "why": "body value goes unchecked into findById, but the check above reads an undefined name, so the line is never reached"},
     "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|12|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
     "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|24|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
     "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|36|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},

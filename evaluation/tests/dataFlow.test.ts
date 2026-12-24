@@ -178,6 +178,7 @@ test('a query value that can only be text or was validated is not an operator ob
   assert.equal(count('const doc = { nick: req.body.nick };\n  const outcome = checkSchema.validate(doc);\n  if (outcome.error) return res.end();\n  res.json(await User.findOne({ nick: req.body.other }));'), 1);
   assert.equal(count('res.json(await User.findById(req.body.id));'), 1);
   assert.equal(count('res.json(await User.findById(String(req.body.id)));'), 0);
+  assert.equal(count('const { id } = req.body;\n  if (ObjectId.isValid(id)) res.json(await User.findById(id));'), 0);
 });
 
 test('an exact pattern match or a fixed table of names clears a file path', () => {
@@ -216,8 +217,8 @@ test('Python: an http.server handler passed to another class', async () => {
 
 test('Python: flask.request through the module, older base64 names, and curl in a command', async () => {
   const app = (body: string) => `import base64, flask, os, requests, re\napp = flask.Flask(__name__)\n@app.route('/x', methods=['POST'])\ndef x():\n    ${body}\n    return 'ok'\n`;
-  assert.ok(await python(app("exec(base64.decodebytes(flask.request.form['c']))"), 'CWE-95'));
-  assert.ok(!(await python(app("exec(base64.decodebytes(b'cHJpbnQoMSk='))"), 'CWE-95')));
+  assert.ok(await python(app("exec(base64.decodebytes(flask.request.form['c']))"), 'CWE-94'));
+  assert.ok(!(await python(app("exec(base64.decodebytes(b'cHJpbnQoMSk='))"), 'CWE-94')));
   assert.ok(await python(app("os.system(f\"curl -s {flask.request.form['u']}\")"), 'CWE-918'));
   assert.ok(!(await python(app("os.system(f\"curl -s https://example.com/{flask.request.form['u']}\")"), 'CWE-918')));
   assert.ok(await python(app("requests.get(flask.request.form['base'] + '/items')"), 'CWE-918'));

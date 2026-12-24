@@ -1348,6 +1348,18 @@
   }
  },
  "verdicts": {
+  "node.nV|app/services/employerService.js|84|nosqli": {
+   "verdict": "debatable",
+   "why": "an operator object can reach findById, but the caller may name any employee by id anyway"
+  },
+  "node.nV|app/services/employerService.js|118|nosqli": {
+   "verdict": "debatable",
+   "why": "an operator object can reach findById, but the caller may name any employee by id anyway"
+  },
+  "node.nV|app/services/employerService.js|149|nosqli": {
+   "verdict": "debatable",
+   "why": "an operator object can reach findById, but the caller may name any employee by id anyway"
+  },
   "bakerydemo|bakerydemo/base/management/commands/create_random_data.py|159|random": {
    "verdict": "fp",
    "why": "random demo content"

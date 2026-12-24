@@ -862,6 +862,12 @@ function extractGuardFromCondition(
       }
     }
 
+    // `ObjectId.isValid(id)` and validator.js checks refuse objects.
+    if (node.type === 'CallExpression' && /(?:ObjectI[dD]\.isValid|isValidObjectId|\bvalidator\.is[A-Z]\w*|\bisMongoId)$/.test(nodeText(code, node.callee as AstNode))) {
+      const name = checkedName(code, (node.arguments as AstNode[])[0]);
+      if (name) results.push({ kind: 'nosql-scalar', varName: name, negated });
+    }
+
     // `x.length > 0`: an operator object such as `{ $ne: null }` has no length.
     if (node.type === 'BinaryExpression' && /^(?:[<>]=?|[=!]==?)$/.test(String(node.operator))) {
       for (const side of [node.left, node.right] as AstNode[]) {
@@ -1917,7 +1923,7 @@ export function runLayer3SourceToSink(
           }
 
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone)$/.test(calleeText) && args.length >= 1) {
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone)$/.test(calleeText) && args.length >= 1) {
             const value = wholeOf(evaluateExpr(args[0], curEnv));
             if (!value) return { value: null };
             const next = cloneTaint(value);
@@ -2054,6 +2060,8 @@ export function runLayer3SourceToSink(
                   anyArgTainted ||
                   passesRequestObj ||
                   args.length === 0 ||
+                  // An inline callback brings the input of the scope around it.
+                  ((curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0) && args.some((a) => /^(?:Arrow)?FunctionExpression$/.test(a.type))) ||
                   resolved.fn.file.path === curFile.path
                 ) {
                   if (isBackendCtx && isUncheckedDeepMerge(resolved.fn.file.content, resolved.fn)) {
@@ -2184,7 +2192,7 @@ export function runLayer3SourceToSink(
                     return { value: null, provenHtmlSanitized: true };
                   }
                 }
-              } else if ((curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0 || mName === 'forEach' || mName === 'map' || mName === 'on') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
+              } else if ((anyArgTainted || curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0 || mName === 'forEach' || mName === 'map' || mName === 'on') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
                 // Propagate enclosing tainted closure into inline callbacks (setTimeout, nextTick, forEach/map, custom wrappers)
                 const isCollectionCallback =
                   isMember && mName !== null && ['forEach', 'map', 'flatMap', 'filter'].includes(mName);
