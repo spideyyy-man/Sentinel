@@ -8,7 +8,7 @@ const file = (path: string, content: string) => ({ path, content, size: Buffer.b
 const js = (source: string, rule: string, path = 'src/app.ts') =>
   runJsSecurityRules([file(path, source)], { backend: true, frontend: true }).filter((d) => d.ruleId === rule).length;
 const py = async (source: string, cwe: RegExp) =>
-  (await new PythonLanguageAdapter().analyze({ files: [file('app.py', source)], mode: 'fullstack' })).detections.filter((d) => cwe.test(d.cweId)).length;
+  (await new PythonLanguageAdapter().analyze({ files: [file('app.py', source)], mode: 'fullstack' })).detections.filter((d) => cwe.test(d.cweId ?? "")).length;
 
 const route = (body: string, head = '') => `const express = require('express');\nconst app = express();\n${head}\napp.post('/x', async (req, res) => {\n  ${body}\n});`;
 const guarded = (inner: string) => route(`try { await run(); } catch (err) { ${inner} }`);
