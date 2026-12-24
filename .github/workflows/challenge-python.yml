@@ -1,0 +1,29 @@
+name: Python challenge
+
+on:
+  push:
+    branches: [agent/challenge-py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: challenge-py-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  challenge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - run: bun install --frozen-lockfile
+      - run: npx --no-install tsx evaluation/challenge/pythonChallenge.ts
