@@ -29,6 +29,8 @@ const NEUTRAL_CWES = [353, 693, 1021, 250];
 const DEPENDENCY_CWES = [937, 1035, 1104, 1395];
 const EXCLUDED = /(^|\/)(test|tests|__tests__|docs|\.github|node_modules|exploits|payloads|postman|openapi_specs|mocks)\/|(^|\/)(package-lock\.json|sarif\.json|example111\.json)$/;
 const SLACK = 2;
+// BENCH_STRICT=1 keeps only Sentinel's high-confidence findings, as its strict mode does.
+const STRICT = process.env.BENCH_STRICT === '1';
 
 const cweNumbers = (value) => [...[value].flat().join(' ').matchAll(/CWE[-_/ ]?0*(\d+)/gi)].map((m) => Number(m[1]));
 const near = (finding, location) => finding.file === location[0] && finding.line >= location[1] - SLACK && finding.line <= location[2] + SLACK;
@@ -46,7 +48,7 @@ const CWE_OVERRIDES = {
 };
 
 const PARSERS = {
-  sentinel: (d) => d.map((f) => ({ file: f.file, line: f.line, cwes: cweNumbers(f.cwe), rule: f.rule || f.title })),
+  sentinel: (d) => d.filter((f) => !STRICT || f.confidence === 'High').map((f) => ({ file: f.file, line: f.line, cwes: cweNumbers(f.cwe), rule: f.rule || f.title })),
   semgrep: (d) => d.results.map((r) => ({ file: r.path, line: r.start.line, cwes: cweNumbers(r.extra.metadata?.cwe ?? ''), rule: r.check_id })),
   codeql: (d) => d.runs.flatMap((run) => {
     const rules = [run.tool.driver, ...(run.tool.extensions ?? [])].flatMap((c) => c.rules ?? []);
