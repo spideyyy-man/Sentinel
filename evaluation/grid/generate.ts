@@ -489,6 +489,8 @@ export function buildGrid(seed = 1): GridCase[] {
           if (vuln.httpOnly && !source.http) continue;
           // `process.env.X` and settings objects have no request to spread or destructure differently: keep one in three.
           if (!source.untrusted && (protection !== 'none' || index++ % 3 !== 0)) continue;
+          // Compiling or deserializing anything that is not a literal is worth a review, whoever wrote the value.
+          if (!source.untrusted && /^(?:codei|deser|xxe)$/.test(vulnId)) continue;
           const flow = FLOWS[flowId];
           // Returning a response from inside a callback or loop body does not answer the request.
           if (flow.around && vuln.httpOnly && (source.id === 'nextjs' || flowId === 'for-each')) continue;

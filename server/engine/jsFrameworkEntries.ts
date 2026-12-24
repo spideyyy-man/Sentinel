@@ -64,6 +64,34 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
     }
   }
 
+  // Messages: a socket, broker or job handler receives what a client or another service sent.
+  const sockets = /['"](?:ws|socket\.io|uWebSockets\.js)['"]/.test(code);
+  const brokers = /['"](?:amqplib|amqp-connection-manager|kafkajs|bullmq|bull|bee-queue|mqtt|nats|sqs-consumer|redis|ioredis)['"]/.test(code);
+  const message = (fn: AstNode | undefined, index: number) => {
+    if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], 'req.body (message)', false);
+  };
+  if (sockets || brokers) {
+    walkAst(ast, (n) => {
+      if (n.type === 'CallExpression') {
+        const callee = n.callee as AstNode;
+        const method = callee.type === 'MemberExpression' ? String((callee.property as AstNode).name ?? '') : '';
+        const list = (n.arguments as AstNode[]) ?? [];
+        const event = getStringValue(list[0]) ?? '';
+        if (method === 'consume') message(list[1], 0);
+        // `socket.on('message', (data) => ...)`, socket.io events, `mqtt.on('message', (topic, payload) => ...)`.
+        if (method === 'on' && !/^(?:error|close|open|connect|connection|disconnect|end|exit|ready|drain|listening|finish)$/.test(event)) {
+          const receiver = nodeText(code, callee.object as AstNode);
+          if (sockets && /socket|ws|conn|client|peer/i.test(receiver) && !/server|wss|^io$/i.test(receiver)) message(list[1], 0);
+          if (brokers && event === 'message') message(list[1], /mqtt/.test(code) ? 1 : 0);
+        }
+        if (method === 'process' && brokers) message(list[list.length - 1], 0);
+      }
+      if (n.type === 'ObjectProperty' && (n.key as AstNode).name === 'eachMessage') message(n.value as AstNode, 0);
+      if (n.type === 'ObjectMethod' && (n.key as AstNode).name === 'eachMessage') add(n, [params(n)[0]], 'req.body (message)', false);
+      if (n.type === 'NewExpression' && brokers && /^Worker$/.test(nodeText(code, n.callee as AstNode))) message((n.arguments as AstNode[])[1], 0);
+    });
+  }
+
   walkAst(ast, (n) => {
     if (n.type === 'ClassDeclaration') {
       const guarded = decorators(n).some((d) => decoratorName(d) === 'UseGuards');

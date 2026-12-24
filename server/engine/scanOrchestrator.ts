@@ -298,6 +298,7 @@ export async function runScanPipeline(
       detections: [],
       filesAnalyzed: 0,
       provenSanitizedDomSinks: [],
+      provenSafeSinks: [],
       provenAuthorizedRoutes: [],
       metrics: {
         indexingDurationMs: 0,
@@ -493,6 +494,7 @@ export async function runScanPipeline(
   }
 
   const provenSanitizedDomSinkSet = new Set(taintResult.provenSanitizedDomSinks);
+  const provenSafeSinkSet = new Set(taintResult.provenSafeSinks);
   const provenAuthorizedRouteSet = new Set(taintResult.provenAuthorizedRoutes);
   const layer3IdorLocations = new Set<string>();
   const layer3IdorByFile = new Map<string, number[]>();
@@ -514,6 +516,9 @@ export async function runScanPipeline(
       (det.ruleId === 'FE-XSS-DANGEROUS-HTML' || det.ruleId === 'FE-DOM-XSS') &&
       provenSanitizedDomSinkSet.has(`${det.file}:${det.line}`)
     ) {
+      return false;
+    }
+    if (/^BE-(?:DYNAMIC-CODE-EXEC|UNSAFE-DESERIALIZATION|XXE)$/.test(det.ruleId) && provenSafeSinkSet.has(`${det.file}:${det.line}`)) {
       return false;
     }
     if (det.ruleId === 'BE-BOLA-IDOR') {

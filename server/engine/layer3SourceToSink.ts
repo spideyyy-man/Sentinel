@@ -38,6 +38,14 @@ import {
 import { getRulePerspectives } from './threatMappingRegistry';
 
 export type SanitizerContext = 'sql' | 'nosql' | 'cmd' | 'path' | 'html' | 'ssrf' | 'redirect' | 'code' | 'log';
+/** A value from a closed set (a number, or a member of a literal list) is harmless wherever it lands. */
+const ALL_CONTEXTS: SanitizerContext[] = ['sql', 'nosql', 'cmd', 'path', 'html', 'ssrf', 'redirect', 'code', 'log'];
+
+function seal(tv: TaintValue, contexts: SanitizerContext[] = ALL_CONTEXTS): TaintValue {
+  for (const context of contexts) tv.sanitizedFor.add(context);
+  if (contexts.includes('path')) tv.pathState.hasSeparatorBoundaryCheck = true;
+  return tv;
+}
 
 interface PathTaintState {
   isResolvedOrNormalized: boolean;
@@ -91,6 +99,8 @@ interface TaintEnv {
   unowned?: boolean;
   /** Parameter names of the function being analyzed */
   params?: Set<string>;
+  /** Contexts proven safe for an expression checked in place: `if (!ok(req.query.x)) return` */
+  checked?: Map<string, SanitizerContext[]>;
 }
 
 interface AnalysisBudget {
@@ -135,6 +145,8 @@ export interface Layer3Result {
   limitations: string[];
   /** `file:line` keys for DOM HTML sinks proven HTML-sanitized by cross-file data-flow analysis */
   provenSanitizedDomSinks: string[];
+  /** `file:line` keys for code-execution sinks reached only by values proven harmless */
+  provenSafeSinks: string[];
   /** `file:line` keys for Express routes proven authorized (owner/tenant/admin) by Layer 3 */
   provenAuthorizedRoutes: string[];
 }
@@ -231,6 +243,7 @@ function cloneEnv(env: TaintEnv): TaintEnv {
     promiseResolveCapture: env.promiseResolveCapture,
     unowned: env.unowned,
     params: env.params,
+    checked: new Map(env.checked),
   };
 }
 
@@ -347,6 +360,8 @@ function mergeBranchEnvs(target: TaintEnv, branches: TaintEnv[]): void {
     }
   }
   target.provenHtmlSanitizedVars = mergedSanitized;
+
+  target.checked = new Map([...(branches[0].checked ?? [])].filter(([k]) => branches.every((b) => b.checked?.has(k))));
 
   for (const b of branches) {
     for (const [k, v] of b.relativePathOf.entries()) target.relativePathOf.set(k, v);
@@ -512,7 +527,7 @@ function isSeparatorBoundPrefixExpr(code: string, argNode: AstNode | undefined):
   if (!argNode) return false;
   const txt = nodeText(code, argNode);
   // Valid separator-terminated boundary: `baseDir + path.sep`, `baseDir + '/'`, `${baseDir}/`, `${baseDir}${path.sep}`
-  if (/\+\s*(?:path\.sep|['"]\/['"]|['"]\\\\['"])/.test(txt)) return true;
+  if (/\+\s*(?:(?:[\w$]+|require\([^)]*\))\.sep\b|['"]\/['"]|['"]\\\\['"])/.test(txt)) return true;
   if (/\$\{[^}]+\}\s*(?:\/|\\\\|\$\{path\.sep\})/.test(txt)) return true;
   if (/\.endsWith\s*\(\s*(?:path\.sep|['"]\/['"])\s*\)/.test(txt)) return true;
   return false;
@@ -527,7 +542,10 @@ interface GuardInfo {
     | 'ssrf-allowlist'
     | 'redirect-relative'
     | 'cmd-validated'
-    | 'confined';
+    | 'confined'
+    | 'closed'
+    | 'safe-charset'
+    | 'fixed-host';
   varName: string;
   negated: boolean;
 }
@@ -554,11 +572,53 @@ function extractModuleRegexLiterals(ast: AstNode): Map<string, string> {
   return map;
 }
 
+/** Names bound to a list of literals: `const OK = ['a', 'b']`, `new Set([1, 2])`, `Object.freeze([...])`. */
+function extractLiteralLists(ast: AstNode): Set<string> {
+  const names = new Set<string>();
+  walkAst(ast, (node) => {
+    if (node.type !== 'VariableDeclarator') return;
+    const id = node.id as AstNode | undefined;
+    if (id?.type === 'Identifier' && isLiteralList(unwrapTsExpr(node.init as AstNode | undefined))) names.add(String(id.name));
+  });
+  return names;
+}
+
+function isLiteralList(node: AstNode | undefined): boolean {
+  if (!node) return false;
+  if (node.type === 'ArrayExpression') {
+    const elements = (node.elements as (AstNode | null)[]) ?? [];
+    return elements.length > 0 && elements.every((e) => e !== null && isConstantLiteralNode(e));
+  }
+  const inner = (node.type === 'NewExpression' || node.type === 'CallExpression') ? (node.arguments as AstNode[] | undefined)?.[0] : undefined;
+  return inner?.type === 'ArrayExpression' && isLiteralList(inner);
+}
+
+/** `x`, `req.query.x`, `String(x)` and `x.toString()` all check the same value. */
+function checkedName(code: string, node: AstNode | undefined): string | null {
+  let n = unwrapTsExpr(node);
+  if (n?.type === 'CallExpression') {
+    const callee = n.callee as AstNode;
+    if (callee.type === 'Identifier' && callee.name === 'String') n = unwrapTsExpr((n.arguments as AstNode[])[0]);
+    else if (callee.type === 'MemberExpression' && getMemberName(callee) === 'toString') n = unwrapTsExpr(callee.object as AstNode);
+  }
+  return n?.type === 'Identifier' || n?.type === 'MemberExpression' ? nodeText(code, n) : null;
+}
+
+/** The value whose host a `.hostname` / `.origin` expression names: `new URL(x).hostname`, `u.hostname`. */
+function hostSource(code: string, node: AstNode | undefined, urls?: Map<string, string>): string | null {
+  const n = unwrapTsExpr(node);
+  if (n?.type !== 'MemberExpression' || !/^(?:hostname|host|origin)$/.test(getMemberName(n) ?? '')) return null;
+  const object = unwrapTsExpr(n.object as AstNode)!;
+  if (object.type === 'NewExpression' && nodeText(code, object.callee as AstNode) === 'URL') return checkedName(code, (object.arguments as AstNode[])[0]);
+  return object.type === 'Identifier' ? urls?.get(String(object.name)) ?? null : null;
+}
+
 function extractGuardFromCondition(
   code: string,
   test: AstNode | undefined,
   env: TaintEnv,
   moduleRegexes?: Map<string, string>,
+  literalLists?: Set<string>,
 ): GuardInfo[] {
   if (!test) return [];
   const results: GuardInfo[] = [];
@@ -581,10 +641,23 @@ function extractGuardFromCondition(
     if (node.type === 'CallExpression') {
       const callee = node.callee as AstNode | undefined;
       const args = (node.arguments as AstNode[] | undefined) || [];
+      // Membership in a literal list, whatever the list is called.
+      if (callee?.type === 'MemberExpression' && /^(?:includes|has)$/.test(getMemberName(callee) ?? '') && args.length >= 1) {
+        const list = unwrapTsExpr(callee.object as AstNode)!;
+        if ((list.type === 'Identifier' && literalLists?.has(String(list.name))) || isLiteralList(list)) {
+          const host = hostSource(code, args[0], env.relativePathOf);
+          const name = host ?? checkedName(code, args[0]);
+          if (name) {
+            results.push({ kind: host ? 'fixed-host' : 'closed', varName: name, negated });
+            return;
+          }
+        }
+      }
+
       if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'startsWith' && args.length >= 1) {
-        const objNode = callee.object as AstNode | undefined;
-        if (objNode?.type === 'Identifier' && typeof objNode.name === 'string') {
-          const varName = objNode.name;
+        const objName = checkedName(code, callee.object as AstNode);
+        if (objName && !objName.includes('.')) {
+          const varName = objName;
           const argStr = getStringValue(args[0]);
 
           // Case A: `rel.startsWith('..')` where `rel = path.relative(base, targetVar)`
@@ -649,6 +722,8 @@ function extractGuardFromCondition(
         if (pattern && isStrictCmdSafeRegex(pattern) && argNode?.type === 'Identifier' && typeof argNode.name === 'string') {
           results.push({ kind: 'cmd-validated', varName: argNode.name, negated });
         }
+        const tested = checkedName(code, args[0]);
+        if (pattern && isStrictCmdSafeRegex(pattern) && tested) results.push({ kind: 'safe-charset', varName: tested, negated });
       }
 
       // 2c. `/^[a-f0-9]{24}$/.test(id)`: one repeated character class with no dot or slash
@@ -698,7 +773,15 @@ function extractGuardFromCondition(
 }
 
 function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
+  const contexts: SanitizerContext[] | null = guard.kind === 'closed' ? ALL_CONTEXTS
+    : guard.kind === 'safe-charset' ? ['sql', 'nosql', 'cmd', 'redirect', 'html', 'code', 'log']
+      : guard.kind === 'fixed-host' ? ['ssrf', 'redirect'] : null;
   const tv = env.vars.get(guard.varName);
+  if (contexts) {
+    if (tv) env.vars.set(guard.varName, seal(cloneTaint(tv), contexts));
+    else if (guard.varName.includes('.')) (env.checked ??= new Map()).set(guard.varName, contexts);
+    return;
+  }
   if (!tv) return;
   const updated = cloneTaint(tv);
   if (guard.kind === 'path-strong') {
@@ -788,8 +871,16 @@ export function runLayer3SourceToSink(
   const detections: RawDetection[] = [];
   const emittedKeys = new Set<string>();
   const provenSanitizedDomSinks = new Set<string>();
+  /** Code and deserialization sinks reached only by values proven harmless. */
+  const provenSafeSinks = new Set<string>();
   const moduleCpBindingsCache = new Map<string, ModuleChildProcessBindings>();
   const moduleRegexCache = new Map<string, Map<string, string>>();
+  const moduleListCache = new Map<string, Set<string>>();
+  const getModLists = (m: ParsedModule): Set<string> => {
+    let cached = moduleListCache.get(m.file.path);
+    if (!cached) moduleListCache.set(m.file.path, (cached = extractLiteralLists(m.ast)));
+    return cached;
+  };
   const graph: ProjectTaintGraph = buildProjectTaintGraph(files, effectiveBudget);
   let filesAnalyzed = 0;
 
@@ -976,9 +1067,9 @@ export function runLayer3SourceToSink(
           curEnv.requestAliases,
         );
         if (directSource) {
-          return {
-            value: makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr)),
-          };
+          const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
+          const contexts = curEnv.checked?.get(nodeText(curCode, expr));
+          return { value: contexts ? seal(value, contexts) : value };
         }
 
         // 3. Unwrap TypeScript type assertions / await / parens
@@ -1098,12 +1189,19 @@ export function runLayer3SourceToSink(
         }
 
         // 8. TemplateLiteral & BinaryExpression (`+`)
+        // Built text is a string (no operator object), and a literal `/path` or `https://host/` head pins where it points.
+        const asText = (tv: TaintValue): TaintValue => {
+          const head = literalHead(expr);
+          const pinned: SanitizerContext[] = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
+          return seal(cloneTaint(tv), pinned);
+        };
         if (expr.type === 'TemplateLiteral') {
           for (const sub of (expr.expressions as AstNode[] | undefined) || []) {
             const r = evaluateExpr(sub, curEnv);
             if (r.value) {
-              if (/<[a-zA-Z]/.test(nodeText(curCode, expr))) r.value.inHtml = true;
-              return { value: r.value };
+              const value = asText(r.value);
+              if (/<[a-zA-Z]/.test(nodeText(curCode, expr))) value.inHtml = true;
+              return { value };
             }
           }
           return { value: null };
@@ -1117,9 +1215,9 @@ export function runLayer3SourceToSink(
             for (const s of Array.from(merged.sanitizedFor)) {
               if (!right.value.sanitizedFor.has(s)) merged.sanitizedFor.delete(s);
             }
-            return { value: merged };
+            return { value: asText(merged) };
           }
-          const joined = left.value ?? right.value;
+          const joined = left.value || right.value ? asText((left.value ?? right.value)!) : null;
           if (joined && /<[a-zA-Z]/.test(nodeText(curCode, expr))) joined.inHtml = true;
           return { value: joined };
         }
@@ -1247,6 +1345,14 @@ export function runLayer3SourceToSink(
           if (calleeName === 'URL' && args.length >= 1 && /^(?:req|request)\.url$/.test(nodeText(curCode, args[0]))) {
             return evaluateExpr(args[0], curEnv);
           }
+          if (calleeName === 'URL' && args.length >= 1) {
+            const inner = evaluateExpr(args[0], curEnv);
+            if (inner.value) return inner;
+          }
+          if ((calleeName === 'Response' || calleeName === 'NextResponse') && args.length >= 2 && /text\/html/i.test(nodeText(curCode, args[1]))) {
+            const tv = evaluateExpr(args[0], curEnv).value;
+            if (isBackendCtx && isUnsanitizedFor(tv, 'html')) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'Server-Side Reflected XSS in an HTML Response', 'Escape the value for HTML, or answer with JSON.', tv, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr));
+          }
           if (calleeName === 'URLSearchParams' && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
             if (inner.value) return inner;
@@ -1322,11 +1428,7 @@ export function runLayer3SourceToSink(
                 line: nodeLine(expr),
                 snippet: nodeText(curCode, expr).slice(0, 120),
               });
-              next.sanitizedFor.add('nosql');
-              next.sanitizedFor.add('sql');
-              next.sanitizedFor.add('redirect');
-              next.sanitizedFor.add('cmd');
-              return { value: next };
+              return { value: seal(next) };
             }
             return { value: null };
           }
@@ -1346,6 +1448,11 @@ export function runLayer3SourceToSink(
               return { value: next };
             }
             return { value: null };
+          }
+
+          if (/(?:ldap\w*\.|\b)escape\w*(?:Ldap|LDAP|Filter|XPath)\w*$|ldap\.escape$/.test(calleeText) && args.length >= 1) {
+            const inner = evaluateExpr(args[0], curEnv);
+            return { value: inner.value ? seal(inner.value, ['sql']) : null };
           }
 
           if (/mongoSanitize|sanitizeFilter/.test(calleeText) && args.length >= 1) {
@@ -1371,15 +1478,16 @@ export function runLayer3SourceToSink(
           if (/^(?:encodeURIComponent|decodeURIComponent|decodeURI|encodeURI)$/.test(calleeText) && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
             if (inner.value) {
-              return {
-                value: appendStep(inner.value, {
-                  role: 'propagator',
-                  label: `Passed through ${calleeText}() (URL encoding/decoding; NOT safe for HTML/SQL/Path)`,
-                  file: curFile.path,
-                  line: nodeLine(expr),
-                  snippet: nodeText(curCode, expr).slice(0, 120),
-                }),
-              };
+              const next = appendStep(inner.value, {
+                role: 'propagator',
+                label: `Passed through ${calleeText}() (URL encoding/decoding; NOT safe for SQL/Path)`,
+                file: curFile.path,
+                line: nodeLine(expr),
+                snippet: nodeText(curCode, expr).slice(0, 120),
+              });
+              // A component-encoded value has no `<`, `:` or `/` left.
+              if (calleeText === 'encodeURIComponent') seal(next, ['html', 'redirect']);
+              return { value: next };
             }
             return { value: null };
           }
@@ -1565,6 +1673,7 @@ export function runLayer3SourceToSink(
                 next.sanitizedFor.add('nosql');
                 return { value: next };
               }
+              if (mName === 'join') return { value: seal(cloneTaint(objEval.value), ['nosql']) };
               return { value: objEval.value };
             }
           }
@@ -1588,6 +1697,18 @@ export function runLayer3SourceToSink(
           if (pushed?.type === 'Identifier') {
             const value = args.map((a) => evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv).value).find(Boolean);
             if (value) curEnv.vars.set(String(pushed.name), cloneTaint(value));
+            return { value: null };
+          }
+
+          // A local Map carries what was put into it.
+          const holder = isMember && (mName === 'set' || mName === 'get') ? unwrapTsExpr(callee.object as AstNode) : undefined;
+          if (holder?.type === 'Identifier' && new RegExp(`\\b${holder.name}\\s*=\\s*new (?:Weak)?Map\\b`).test(curCode)) {
+            if (mName === 'get') {
+              const held = curEnv.vars.get(String(holder.name));
+              return { value: held ? cloneTaint(held) : null };
+            }
+            const value = args[1] ? evaluateExpr(args[1], curEnv).value : null;
+            if (value) curEnv.vars.set(String(holder.name), cloneTaint(value));
             return { value: null };
           }
 
@@ -1759,6 +1880,15 @@ export function runLayer3SourceToSink(
                     }
                   }
 
+                  // `each(value, (x) => sink(x))`: the callee runs the function it was given, which still sees this scope.
+                  args.forEach((a, i) => {
+                    const fnArg = unwrapTsExpr(a);
+                    const param = fnParams[i];
+                    if (resolved.targetMod !== currentMod || param?.type !== 'Identifier' || !fnArg || !/^(?:Arrow)?FunctionExpression$/.test(fnArg.type)) return;
+                    calleeEnv.localFns.set(String(param.name), fnArg);
+                    for (const [k, tv] of curEnv.vars) if (!calleeEnv.vars.has(k) && !calleeEnv.params!.has(k)) calleeEnv.vars.set(k, cloneTaint(tv));
+                  });
+
                   const nextStack = new Set(callStack);
                   nextStack.add(resolved.fn.id);
                   const ret = analyzeBody(
@@ -1873,11 +2003,11 @@ export function runLayer3SourceToSink(
         const fullSnippet = nodeText(sCode, node).slice(0, 160);
         // `res.status(200).send()` has the same receiver as `res.send()`.
         let receiver = isMember ? (callee.object as AstNode) : undefined;
-        while (receiver?.type === 'CallExpression' && getMemberName(receiver.callee as AstNode) === 'status') {
+        while (receiver?.type === 'CallExpression' && /^(?:status|type|code|header|set|contentType)$/.test(getMemberName(receiver.callee as AstNode) ?? '')) {
           receiver = (receiver.callee as AstNode).object as AstNode;
         }
         const receiverName = receiver ? nodeText(sCode, receiver) : '';
-        const isResponseReceiver = /^(?:res|response)$/i.test(receiverName);
+        const isResponseReceiver = /^(?:res|response|reply)$/i.test(receiverName);
 
         // ── SINK 1: SQL Injection ──────────────────────────────────────────────
         if (
@@ -1948,6 +2078,16 @@ export function runLayer3SourceToSink(
               });
             }
           }
+        }
+
+        if (beCtx && isMember && mName && /^(?:select1?|evaluate|useNamespaces)$/.test(mName) && args.length >= 1 && /xpath/i.test(objName)) {
+          const tv = evaluateExpr(args[0], curEnv).value;
+          if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-XPATH-INJECTION', 'xpath-injection', 'CWE-643', 'High', 'XPath Injection: Untrusted Input Built Into an XPath Expression', 'Check the value against an allow-list, or bind it as an XPath variable.', tv, sFile, line, col, fullSnippet);
+        }
+        if (beCtx && mName === 'search' && args.length >= 2 && args[1].type === 'ObjectExpression' && /['"](?:ldapjs|ldapts)['"]/.test(sCode)) {
+          const filter = (args[1].properties as AstNode[]).find((p) => (p.key as AstNode | undefined)?.name === 'filter');
+          const tv = filter ? evaluateExpr(filter.value as AstNode, curEnv).value : null;
+          if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', tv, sFile, line, col, fullSnippet);
         }
 
         if (beCtx && calleeName === 'RegExp' && args.length >= 1 && !/escape/i.test(nodeText(sCode, args[0]))) {
@@ -2040,7 +2180,8 @@ export function runLayer3SourceToSink(
               evalRes.props?.has('where') &&
               evalRes.props.size === 1 &&
               !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(sCode);
-            const hit = isEvaluatedSqlWhereObj ? null : getPropertyTaintOrWhole(evalRes, 'nosql');
+            // `$where` runs its text, so being a string is no protection there.
+            const hit = isEvaluatedSqlWhereObj ? null : getPropertyTaintOrWhole(evalRes, /\$where\b/.test(nodeText(sCode, filterArg)) ? 'code' : 'nosql');
             // A route parameter is always a string; only `$where` can still be injected through it.
             if (hit && !(/\breq\.params\b/.test(hit.taint.sourceLabel) && !/\$where\b/.test(nodeText(sCode, filterArg)))) {
               const tv = hit.taint;
@@ -2239,6 +2380,7 @@ export function runLayer3SourceToSink(
             for (const arg of isTemplateCompile ? args.slice(0, 1) : args) {
               const evalRes = evaluateExpr(arg, curEnv);
               const tainted = isUnsanitizedFor(evalRes.value, 'code') ? evalRes.value : null;
+              if (evalRes.value && !tainted) provenSafeSinks.add(`${sFile.path}:${line}`);
               if (tainted) {
                 const api = isEval
                   ? 'eval'
@@ -2305,6 +2447,7 @@ export function runLayer3SourceToSink(
           if (isNodeSerialize || isYamlUnsafe || (isYamlLoad && !isSafeYamlSchema)) {
             const evalRes = evaluateExpr(args[0], curEnv);
             const tainted = isUnsanitizedFor(evalRes.value, 'code') ? evalRes.value : null;
+            if (evalRes.value && !tainted) provenSafeSinks.add(`${sFile.path}:${line}`);
             if (tainted) {
               const api = mName || calleeName;
               emitOnce({
@@ -2499,7 +2642,7 @@ export function runLayer3SourceToSink(
         if (
           beCtx &&
           isCall &&
-          ((isMember && /^(?:redirect|location)$/.test(mName ?? '') && /^(?:res|response|reply|ctx)$/i.test(objName)) ||
+          ((isMember && /^(?:redirect|location)$/.test(mName ?? '') && /^(?:res|response|reply|ctx|NextResponse)$/i.test(objName)) ||
             (/^(?:redirect|permanentRedirect)$/.test(calleeName) && /['"]next\/navigation['"]/.test(sCode))) &&
           args.length >= 1
         ) {
@@ -2868,6 +3011,13 @@ export function runLayer3SourceToSink(
           }
         }
 
+        // Koa serves a string that starts with `<` as HTML.
+        if (isBackendCtx && left.type === 'MemberExpression' && /^ctx\.(?:response\.)?body$/.test(nodeText(curCode, left)) && isUnsanitizedFor(rightEval.value, 'html')
+          && right.type !== 'ObjectExpression' && right.type !== 'ArrayExpression' && !/^req\.body$/.test(rightEval.value.sourceLabel)
+          && !/ctx\.(?:response\.)?type\s*=\s*['"](?!html|text\/html)/.test(curCode)) {
+          emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'Server-Side Reflected XSS via `ctx.body`', 'Escape the value for HTML, set a non-HTML content type, or answer with an object.', rightEval.value, curFile, line, col, snippet);
+        }
+
         // 2. Propagate or clear variable taint on AssignmentExpression (`x = expr`, `x += expr`, `obj.prop = expr`)
         if (left.type === 'Identifier' && typeof left.name === 'string') {
           const varName = left.name;
@@ -3058,6 +3208,12 @@ export function runLayer3SourceToSink(
                 curEnv.relativePathOf.set(id.name, String((init.arguments[1] as AstNode).name));
               }
 
+              // `const u = new URL(x)`: a later check of `u.hostname` is a check of `x`.
+              if (id?.type === 'Identifier' && init.type === 'NewExpression' && nodeText(curCode, init.callee as AstNode) === 'URL') {
+                const from = checkedName(curCode, (init.arguments as AstNode[])[0]);
+                if (from) curEnv.relativePathOf.set(String(id.name), from);
+              }
+
               // Track local child_process aliases/promisify wrappers and regex literals
               recordLocalChildProcessAlias(id, init, curCode, getModCpBindings(currentMod), curEnv.localCpAliases);
               if (id?.type === 'Identifier' && typeof id.name === 'string') {
@@ -3119,7 +3275,7 @@ export function runLayer3SourceToSink(
             }
 
             const condText = test ? nodeText(curCode, test).slice(0, 70) : 'cond';
-            const guards = extractGuardFromCondition(curCode, test, curEnv, getModRegexes(currentMod));
+            const guards = extractGuardFromCondition(curCode, test, curEnv, getModRegexes(currentMod), getModLists(currentMod));
             const preKeys = new Set(curEnv.vars.keys());
 
             const consEnv = cloneEnv(curEnv);
@@ -3483,6 +3639,7 @@ export function runLayer3SourceToSink(
     metrics,
     limitations,
     provenSanitizedDomSinks: Array.from(provenSanitizedDomSinks),
+    provenSafeSinks: Array.from(provenSafeSinks),
     provenAuthorizedRoutes,
   };
 }
