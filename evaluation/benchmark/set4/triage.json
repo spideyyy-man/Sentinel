@@ -19,11 +19,11 @@
     "Damn-Vulnerable-Blog-006": {"locations": [["interpreter.py", 14, 14], ["interpreter.py", 14, 14]], "cwes": [276, 284, 285, 306, 425, 566, 639, 732, 862, 863]},
     "Damn-Vulnerable-Blog-012": {"locations": [["routes/auth.py", 25, 25], ["routes/auth.py", 28, 28], ["routes/auth.py", 28, 28], ["routes/auth.py", 41, 41], ["routes/auth.py", 41, 41]], "cwes": [269, 284, 639, 704, 862, 863, 915, 943, 1321]},
     "Damn-Vulnerable-Blog-009": {"locations": [["routes/misc.py", 36, 36], ["routes/misc.py", 43, 43], ["routes/misc.py", 43, 43], ["routes/misc.py", 43, 43]], "cwes": [74, 79, 80, 83, 87, 91, 96, 116, 917]},
-    "Damn-Vulnerable-Blog-019": {"locations": [["templates/create_post.html", 6, 6], ["templates/profile.html", 39, 39], ["templates/profile.html", 50, 50], ["templates/view_post.html", 43, 43]], "cwes": []},
+    "Damn-Vulnerable-Blog-019": {"locations": [["templates/create_post.html", 6, 6], ["templates/profile.html", 39, 39], ["templates/profile.html", 50, 50], ["templates/view_post.html", 43, 43], ["routes/dashboard.py", 39, 39], ["routes/posts.py", 38, 38]], "cwes": []},
     "Damn-Vulnerable-Flask-Application-005": {"locations": [["app.py", 191, 191], ["app.py", 205, 205], ["app.py", 205, 205], ["app.py", 205, 205]], "cwes": [74, 79, 80, 83, 87, 91, 96, 116, 917]},
     "chat.js-008": {"locations": [["app.js", 26, 26]], "cwes": [200, 201, 203, 204, 209, 213, 256, 257, 312, 313, 316, 319, 359, 497, 522, 524, 525, 532, 538, 540, 598, 922]},
     "extremely-vulnerable-flask-app-002": {"locations": [["app.py", 31, 31], ["app.py", 32, 32]], "cwes": [74, 96, 917]},
-    "extremely-vulnerable-flask-app-016": {"locations": [["templates/account.html", 62, 62], ["templates/home.html", 42, 42], ["templates/partials/change_image_modal.html", 10, 10], ["templates/registration_codes.html", 8, 8]], "cwes": []},
+    "extremely-vulnerable-flask-app-016": {"locations": [["templates/account.html", 62, 62], ["templates/home.html", 42, 42], ["templates/partials/change_image_modal.html", 10, 10], ["templates/registration_codes.html", 8, 8], ["routes/account.py", 53, 53]], "cwes": []},
     "extremely-vulnerable-flask-app-009": {"locations": [["utils/profile_image.py", 7, 7], ["utils/profile_image.py", 12, 12]], "cwes": [939]},
     "flask-webgoat-008": {"locations": [["flask_webgoat/__init__.py", 14, 14], ["flask_webgoat/auth.py", 18, 18], ["flask_webgoat/auth.py", 18, 18]], "cwes": [269, 284, 639, 704, 862, 863, 915, 943, 1321]},
     "flask-webgoat-010": {"locations": [["flask_webgoat/users.py", 38, 38], ["flask_webgoat/users.py", 38, 38]], "cwes": [269, 284, 639, 704, 862, 863, 915, 1321]},
@@ -36,7 +36,11 @@
     "vuln_django_play-009": {"locations": [["polls/templates/polls/detail.html", 12, 12], ["polls/templates/polls/index.html", 36, 36], ["polls/templates/public/nav.html", 24, 24]], "cwes": []},
     "vulnerable-fastapi-owasp-lab-008": {"locations": [["Vulnerable_FastAPI_Server/app/main.py", 130, 130]], "cwes": [11, 201, 203, 204, 209, 213, 215, 359, 489, 497, 522, 524, 525, 532, 538, 540, 598]},
     "vulnerable-nodejs-express-mysql-006": {"locations": [["service/login.js", 22, 22]], "cwes": [200, 201, 203, 204, 209, 213, 256, 257, 312, 313, 316, 319, 359, 497, 522, 524, 525, 532, 538, 540, 598, 922]},
-    "ivna-009": {"locations": [["src/routers/user.js", 250, 250]], "cwes": [200, 201, 203, 204, 209, 213, 359, 497, 522, 524, 525, 532, 538, 540, 598]}
+    "ivna-009": {"locations": [["src/routers/user.js", 250, 250]], "cwes": [200, 201, 203, 204, 209, 213, 359, 497, 522, 524, 525, 532, 538, 540, 598]},
+    "crazy-vulnerable-nodejs-application-019": {"locations": [["Install/mysql_seed.js", 17, 17], ["Install/mysql_seed.js", 25, 25]]},
+    "Damn-Vulnerable-Flask-Application-002": {"locations": [["app.py", 26, 26]]},
+    "vulnerable-fastapi-owasp-lab-015": {"locations": [["Vulnerable_FastAPI_Server/app/database.py", 44, 44]]},
+    "Damn-Vulnerable-Blog-013": {"locations": [["database.py", 7, 7]]}
   },
   "verdicts": {
     "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|12|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
@@ -590,6 +594,18 @@
     "vulnerable-nodejs-express-mysql|service/login.js|22|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
     "vulnerable-nodejs-express-mysql|service/login.js|31|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
     "vulnerable-nodejs-express-mysql|service/login.js|35|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
-    "vulnerable-nodejs-express-mysql|service/login.js|35|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"}
+    "vulnerable-nodejs-express-mysql|service/login.js|35|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/routes/admin.js|29|logging": {"verdict": "debatable", "why": "logs only the parsed hostname of an image URL; the URL parser strips line breaks and it is not sensitive (same convention as other request-value logging)"},
+    "aiohttp-demos|demos/motortwit/motortwit/generate_data.py|30|secret": {"verdict": "debatable", "why": "example password for fake users in a demo data generator"},
+    "aiohttp-demos|demos/motortwit/motortwit/views.py|95|exposure": {"verdict": "debatable", "why": "account enumeration through different login errors; same judgement as the neutral entries"},
+    "Vulnerable-FastAPI|sql_app/main.py|257|csrf": {"verdict": "fp", "why": "the route has no authentication to forge; the missing access check is already labelled as Vulnerable-FastAPI-012"},
+    "examples|base-auth/app.js|24|secret": {"verdict": "debatable", "why": "example code with deliberately example basic-auth credentials"},
+    "aiohttp-demos|demos/blog/db_helpers.py|83|secret": {"verdict": "debatable", "why": "example password for a sample user in a demo setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|88|secret": {"verdict": "debatable", "why": "example password for a sample user in a demo setup script"},
+    "Flask-SocketIO|example/templates/index.html|26|xss,xmlinj": {"verdict": "fp", "why": "message is escaped with text() before it is appended as HTML"},
+    "aiohttp-demos|demos/blog/aiohttpdemo_blog/forms.py|18|exposure": {"verdict": "debatable", "why": "account enumeration through different login errors; same judgement as the neutral entries"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|21|csrf": {"verdict": "fp", "why": "the app has no authentication to forge; the route inserts a constant test row"},
+    "Damn-Vulnerable-Flask-Application|app.py|33|csrf": {"verdict": "fp", "why": "the POST branch only renders the same page; no state change to forge"},
+    "aiohttp-demos|demos/graphql-demo/graph/routes.py|14|debug": {"verdict": "debatable", "why": "GraphiQL console exposed on purpose in a demo; hardening advice"}
   }
 }

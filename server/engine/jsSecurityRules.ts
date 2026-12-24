@@ -885,7 +885,8 @@ function isDynamicMarkup(code: string, n: AstNode): boolean {
   markupParts(n, values, text);
   return /<\/?[a-z][\w-]*[\s>\/]/i.test(text.join(' ')) && values.some((v) => {
     const source = nodeText(code, v);
-    return !SANITIZED.test(source) && !/\.length\b|^(?:Number|parseInt|parseFloat|Math\.\w+)\b/.test(source);
+    // `$('<div/>').text(value).html()` is jQuery's own way of encoding.
+    return !/\.text\([\s\S]+\)\.html\(\)$/.test(source) && !SANITIZED.test(source) && !/\.length\b|^(?:Number|parseInt|parseFloat|Math\.\w+)\b/.test(source);
   });
 }
 

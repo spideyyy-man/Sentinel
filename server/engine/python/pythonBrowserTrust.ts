@@ -35,7 +35,7 @@ function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string; 
   return null;
 }
 
-function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): void {
+function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean): void {
   for (const fn of mod.allFunctions) {
     const route = routeMethods(fn);
     if (!route) continue;
@@ -44,6 +44,7 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): vo
     if (TOKEN_IDENTITY.test(`${decorators} ${body}`) || SIGNED_REQUEST.test(body)) continue;
     const writes = route.methods.some((m) => m !== 'GET');
     if (!writes) {
+      if (!signsIn) continue;
       // Routes that carry a secret in the link are not forgeable by another site.
       const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && /\bcurrent_?user\b|get_current/i.test(body);
       // The handler's own name (`def reset_page(`) is not a call that writes.
@@ -166,10 +167,10 @@ function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): vo
 export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   const protectedProject = mods.some((m) => /\b(?:CSRFProtect|CsrfProtect|CSRFMiddleware|SeaSurf|CsrfProtector)\b|SESSION_COOKIE_SAMESITE['"\]]*\s*=\s*['"](?:Lax|Strict)|before_request[\s\S]{0,400}csrf/i.test(m.parsed.content));
   // Without any sign-in there is no identity for a forged request to borrow.
-  const signsIn = mods.some((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|authenticate)\(/.test(m.parsed.content));
+  const signsIn = mods.some((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|login_user|authenticate)\(/.test(m.parsed.content) || COOKIE_IDENTITY.test(m.parsed.content));
   for (const mod of mods) {
     const emit = emitIn(mod);
-    flaskCsrf(mod, emit, protectedProject);
+    flaskCsrf(mod, emit, protectedProject, signsIn);
     djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);
