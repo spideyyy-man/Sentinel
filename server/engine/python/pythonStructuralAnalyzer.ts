@@ -17,6 +17,7 @@ import {
   getDottedName,
   getKeywordArg,
   walkPyAst,
+  type PyArg,
   type PyAssign,
   type PyAstNode,
   type PyBinOp,
@@ -117,11 +118,12 @@ function resolve(mod: PyModuleInfo, dotted: string): string {
 }
 
 /** True when a formatted value sits where SQL expects data (inside quotes or after a comparison). */
-function formatsSqlData(node: PyAstNode): boolean {
+function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): boolean {
   const literals: string[] = [];
   let dynamic = 0;
   const isSafeValue = (v: PyAstNode): boolean => {
     if (v._type === 'Constant') return true;
+    if (v._type === 'Name' && numeric.has(getDottedName(v)!)) return true;
     const d = getDottedName(v);
     if (d && /^[A-Z0-9_]+$/.test(d.split('.').pop() || '')) return true;
     if (v._type === 'Call') {
@@ -178,6 +180,12 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
 
   const visitScope = (scope: PyAstNode, scopeName: string) => {
     const builtSql = new Set<string>();
+    const params = (scope as unknown as { args?: { args?: PyArg[]; kwonlyargs?: PyArg[] } }).args;
+    const numeric = new Set(
+      [...(params?.args || []), ...(params?.kwonlyargs || [])]
+        .filter((a) => /^(?:int|float|bool)$/.test(getDottedName(a.annotation) || ''))
+        .map((a) => a.arg),
+    );
     walkPyAst(scope, (node) => {
       if (node !== scope && (node._type === 'FunctionDef' || node._type === 'AsyncFunctionDef')) {
         visitScope(node, (node as unknown as { name: string }).name);
@@ -192,7 +200,7 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         for (const t of targets) {
           const name = targetName(t);
           if (isLiteralName(name) && literalSecret(assign.value, name)) emit(SECRET, line);
-          if (formatsSqlData(assign.value)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
+          if (formatsSqlData(assign.value, numeric)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
           if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(RANDOM, line);
         }
       } else if (node._type === 'Return') {
@@ -210,7 +218,7 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         if (/(?:^|\.)MODE_ECB$/.test(getDottedName(node) || '')) emit(CIPHER, line);
         if (resolve(mod, getDottedName(node) || '') === 'ssl.CERT_NONE') emit(TLS, line);
       } else if (node._type === 'Call') {
-        checkCall(mod, node as PyCall, scopeName, builtSql, emit);
+        checkCall(mod, node as PyCall, scopeName, builtSql, numeric, emit);
       }
       return;
     });
@@ -226,7 +234,7 @@ function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
   });
 }
 
-function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, emit: Emit): void {
+function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit): void {
   const line = call.lineno || 1;
   const raw = getDottedName(call.func) || '';
   const d = resolve(mod, raw);
@@ -264,7 +272,7 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {
     const query = call.args[0];
     const text = query._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((query as PyCall).func) || '') ? (query as PyCall).args[0] : query;
-    if (text && (formatsSqlData(text) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
+    if (text && (formatsSqlData(text, numeric) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
   }
 }
 
@@ -407,6 +415,8 @@ function leaksSecret(node: PyAstNode | null | undefined, scope: LogScope, depth 
     case 'Attribute':
       return WHOLE_REQUEST.test(getDottedName(node) || '') || secretName((node as unknown as { attr: string }).attr);
     case 'Subscript': {
+      // `value[:2]` is a truncation, the usual way to mask.
+      if (part.slice._type === 'Slice') return false;
       const key = extractConstString(part.slice);
       return key !== null ? secretName(key.replace(/-/g, '_')) : next(part.value);
     }
@@ -538,7 +548,7 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         }
         if (unscoped && isArgument(call)) {
           const get = /^(\w+)\.(?:objects|query)\.(?:get|get_or_404)$/.exec(raw);
-          const model = short === 'get_object_or_404' && call.args.length === 1 + call.keywords.length ? getDottedName(call.args[0]) : get?.[1];
+          const model = short === 'get_object_or_404' && call.args.length === 1 && call.keywords.length === 1 ? getDottedName(call.args[0]) : get?.[1];
           if (model && !isSharedModel(graph, mod, model) && !ownershipReported(fn.line, fn.endLine)) emit(UNSCOPED, line);
         }
         if (openView && /^(?:delete|update|save|create)$/.test(short) && /\.objects\b/.test(raw)) emit(OPEN_ACCESS, line);

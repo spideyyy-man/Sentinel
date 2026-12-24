@@ -518,8 +518,15 @@ function inspectFunctionForResourceAndAuth(
 }
 
 function compareEnforcesOwnership(cmp: PyCompare): boolean {
-  const leftStr = getDottedName(cmp.left) || '';
-  const rightStrs = (cmp.comparators || []).map((c) => getDottedName(c) || '');
+  // `user["sub"]` names the same thing as `user.sub`.
+  const name = (n: PyAstNode): string => {
+    if (n._type !== 'Subscript') return getDottedName(n) || '';
+    const { value, slice } = n as unknown as { value: PyAstNode; slice: PyAstNode };
+    const key = extractConstString(slice);
+    return key ? `${getDottedName(value)}.${key}` : '';
+  };
+  const leftStr = name(cmp.left);
+  const rightStrs = (cmp.comparators || []).map(name);
   const all = [leftStr, ...rightStrs];
 
   const hasOwnerAttr = all.some((s) => OWNERSHIP_FIELD_RE.test(s));

@@ -565,7 +565,7 @@ class PythonTaintSession {
     return 'General Python';
   }
 
-  private functionDirectlyReadsWebOrCliInput(fn: PyFunctionSymbol, mod: PyModuleInfo): boolean {
+  private functionDirectlyReadsWebOrCliInput(fn: PyFunctionSymbol, mod: PyModuleInfo, viaHelper = false): boolean {
     const handler = isRequestHandlerClass(mod, fn.className);
     let found = false;
     walkPyAst(fn.node, (n) => {
@@ -588,7 +588,8 @@ class PythonTaintSession {
         }
       } else if (n._type === 'Call') {
         const d = getDottedName((n as PyCall).func) || '';
-        if (d === 'input' || d === 'cgi.FieldStorage') {
+        const own = d.startsWith('self.') && fn.className ? mod.classes.get(fn.className)?.methods.get(d.slice(5)) : undefined;
+        if (d === 'input' || d === 'cgi.FieldStorage' || (own && own !== fn && !viaHelper && this.functionDirectlyReadsWebOrCliInput(own, mod, true))) {
           found = true;
           return false;
         }
@@ -1631,8 +1632,12 @@ class PythonTaintSession {
           })
         : null;
     }
+    const projectFn =
+      (rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).fn : undefined) ??
+      this.resolveTypedMethod(call, mod, fn);
+
     // String & stream methods: `.format(...)`, `.format_map(...)`, `.join(...)`, `.strip()`, `.read()`, `.getvalue()`, etc.
-    if (
+    if (!projectFn && (
       shortName === 'format' ||
       shortName === 'format_map' ||
       shortName === 'join' ||
@@ -1651,7 +1656,7 @@ class PythonTaintSession {
       shortName === 'readlines' ||
       shortName === 'getvalue' ||
       shortName === 'mogrify'
-    ) {
+    )) {
       let acc = receiverTaint;
       for (const a of argTaints) acc = mergeTaint(acc, a);
       for (const k of kwTaints.values()) acc = mergeTaint(acc, k);
@@ -1672,14 +1677,14 @@ class PythonTaintSession {
     }
     // Parsing, splitting and container helpers keep attacker control
     // (e.g. `parse_qs(urlparse(self.path).query)`, `re.finditer(...)`, `match.group(1)`).
-    if (PROPAGATING_CALLS.has(shortName)) {
+    if (!projectFn && PROPAGATING_CALLS.has(shortName)) {
       let acc = receiverTaint;
       for (const a of argTaints) acc = mergeTaint(acc, a);
       return acc;
     }
 
     // `sqlalchemy.text(query)` -> returns tainted SQL expression (sink checked inside checkAllSinks too)
-    if (resolvedDotted === 'sqlalchemy.text' || shortName === 'text' && mod.imports.has('text')) {
+    if (!projectFn && (resolvedDotted === 'sqlalchemy.text' || shortName === 'text' && mod.imports.has('text'))) {
       return argTaints[0] || null;
     }
 
@@ -1688,7 +1693,7 @@ class PythonTaintSession {
       argTaints.some((t) => t !== null) || Array.from(kwTaints.values()).some((t) => t !== null);
 
     const resolved = rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className) : {};
-    const found = resolved.fn ?? this.resolveTypedMethod(call, mod, fn);
+    const found = projectFn;
     // `self.params()` passes nothing in, yet hands request data back.
     const readsRequest = !!found && rawDotted.startsWith('self.') && this.functionDirectlyReadsWebOrCliInput(found, mod);
     if (!found && resolved.cls) {
