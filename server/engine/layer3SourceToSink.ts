@@ -1456,7 +1456,8 @@ export function runLayer3SourceToSink(
           // Evaluate sinks first (so `db.query(...)`, `User.find(...)`, etc. are checked even inside expressions)
           checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
           const built = unwrapTsExpr(expr.callee as AstNode);
-          if (built?.type === 'NewExpression') evaluateExpr(built, curEnv);
+          // `dot.compile(source)()` runs the compiler inside the callee.
+          if (built?.type === 'NewExpression' || built?.type === 'CallExpression') evaluateExpr(built, curEnv);
 
           // Context-sensitive sanitizers
           if (
@@ -1690,6 +1691,15 @@ export function runLayer3SourceToSink(
             return { value: null };
           }
 
+          if (/^(?:replace|replaceAll)$/.test(mName ?? '') && callee?.type === 'MemberExpression' && args[0]?.type === 'RegExpLiteral' && /\\[rn]|\\s|\[\^/.test(String(args[0].pattern))) {
+            const inner = evaluateExpr(callee.object as AstNode, curEnv);
+            if (inner.value) {
+              const next = cloneTaint(inner.value);
+              next.sanitizedFor.add('log');
+              return { value: next };
+            }
+          }
+
           // `.replace(/[&<>"']/g, fn)` or `.replace(/</g, '&lt;')` encodes markup.
           if (mName === 'replace' && callee?.type === 'MemberExpression' && args.length >= 2 && args[0].type === 'RegExpLiteral') {
             const pattern = String(args[0].pattern);
@@ -1738,7 +1748,7 @@ export function runLayer3SourceToSink(
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
             if (
               mName &&
-              ['trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
+              ['match', 'trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
               objEval.value
             ) {
               // These throw unless the value is a string, so it cannot be a query-operator object afterwards.
@@ -2206,8 +2216,29 @@ export function runLayer3SourceToSink(
           if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-SQL-INJECTION', 'sql-injection', 'CWE-89', 'Critical', `SQL Injection: Untrusted Input Built Into .${mName}()`, 'Bind values with parameters and allowlist column names.', tv, sFile, line, col, fullSnippet);
         }
 
+        // `res.render(view, req.body)` lets the caller set template locals and engine options.
+        if (beCtx && mName === 'render' && isResponseReceiver && args.length >= 2 && /^(?:Identifier|MemberExpression)$/.test(args[1].type)) {
+          const tv = evaluateExpr(args[1], curEnv).value;
+          const picked = tv?.steps.some((s) => /^Destructured property/.test(s.label));
+          if (tv && !picked && /^req\.(?:body|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
+        }
+
         // Sensitive values that reach a logger through a variable or a helper.
-        if (beCtx && mName && /^(?:log|info|warn|warning|error|debug|trace|fatal)$/.test(mName) && /^(?:console|logger|log|winston|pino|fastify\.log|(?:req|request)\.log)$/.test(objName)) {
+        if (beCtx && mName && /^(?:log|info|warn|warning|error|debug|trace|fatal)$/.test(mName) && /^(?:(?:this\.)?(?:console|logger|log|winston|pino|_logger)|fastify\.log|(?:req|request)\.log)$/.test(objName)) {
+          // Request text in a plain-text position can forge log lines. Objects are inspected or serialised with line breaks escaped.
+          const texts: AstNode[] = [];
+          const spread = (a: AstNode) => {
+            if (a.type === 'Identifier' || a.type === 'MemberExpression' || a.type === 'OptionalMemberExpression') texts.push(a);
+            else if (a.type === 'TemplateLiteral') (a.expressions as AstNode[]).forEach(spread);
+            else if ((a.type === 'BinaryExpression' && a.operator === '+') || a.type === 'LogicalExpression') { spread(a.left as AstNode); spread(a.right as AstNode); }
+          };
+          args.forEach(spread);
+          // A parameter declared `: string` is one field, however the framework handed it over.
+          const oneString = (t: AstNode) => t.type === 'Identifier' && new RegExp(`\\b${String(t.name)}\\??\\s*:\\s*string\\b`).test(sCode);
+          const forged = texts.map((t) => ({ t, tv: evaluateExpr(t, curEnv).value })).find(({ t, tv }) => isUnsanitizedFor(tv, 'log') && getMemberName(t) !== 'length'
+            && /^req\./.test(tv.sourceLabel) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
+          if (forged?.tv) emitFinding('TAINT-LOG-INJECTION', 'log-injection', 'CWE-117', 'Medium', 'Request Text Written to a Log Line', 'Strip line breaks, or log the value as a structured field.', forged.tv, sFile, line, col, fullSnippet);
+
           const logged: AstNode[] = [];
           const collect = (a: AstNode) => {
             if (a.type === 'Identifier') logged.push(a);
@@ -2221,7 +2252,7 @@ export function runLayer3SourceToSink(
             const tv = evaluateExpr(id, curEnv).value;
             if (!isUnsanitizedFor(tv, 'log')) continue;
             const picked = tv.steps.map((s) => /^Destructured property "(.+)"$/.exec(s.label)?.[1]).filter(Boolean).pop();
-            const whole = /^req\.(?:body|headers)$/.test(tv.sourceLabel);
+            const whole = /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !oneString(id);
             if (picked ? SENSITIVE_KEY.test(picked) : whole) {
               emitFinding('TAINT-SENSITIVE-LOG', 'sensitive-data-logging', 'CWE-532', 'Medium', 'Credential or Secret Written to Logs', 'Log identifiers only; drop passwords, tokens and authorization headers before logging.', tv, sFile, line, col, fullSnippet);
               break;
@@ -2482,7 +2513,7 @@ export function runLayer3SourceToSink(
               (mName === 'renderString' && objName === 'nunjucks') ||
               (mName === 'template' && /^(?:_|lodash)$/.test(objName)) ||
               // `import * as dotT from 'dot'`: the local name is the project's choice.
-              (mName === 'compile' && /^\w+$/.test(objName) && new RegExp(`(?:\\bimport\\s+(?:\\*\\s+as\\s+)?${objName}\\s+from\\s*|\\b${objName}\\s*=\\s*require\\(\\s*)['"](?:dot|ejs|pug|handlebars)['"]`).test(sCode)));
+              ((mName === 'compile' || mName === 'template') && /^\w+$/.test(objName) && new RegExp(`(?:\\bimport\\s+(?:\\*\\s+as\\s+)?${objName}\\s+from\\s*|\\b${objName}\\s*=\\s*require\\(\\s*)['"](?:dot|ejs|pug|handlebars)['"]`).test(sCode)));
 
           if (isEval || isFuncCtor || isVmExec || isDynImport || isTemplateCompile) {
             for (const arg of isTemplateCompile ? args.slice(0, 1) : args) {
@@ -2835,7 +2866,10 @@ export function runLayer3SourceToSink(
             (mName === 'send' && (bodyArg.type === 'TemplateLiteral' || bodyArg.type === 'BinaryExpression') && /['"`]/.test(bodyArgText) &&
               !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode));
           const evalRes = evaluateExpr(bodyArg, curEnv);
-          if (looksLikeHtmlResponse || evalRes.value?.inHtml) {
+          // A query or path value sent as the whole body is served as HTML.
+          const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
+            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode);
+          if (looksLikeHtmlResponse || echoed || evalRes.value?.inHtml) {
             const tainted = isUnsanitizedFor(evalRes.value, 'html') ? evalRes.value : null;
             if (tainted) {
               emitOnce({

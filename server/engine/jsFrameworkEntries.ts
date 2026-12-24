@@ -67,7 +67,7 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   }
 
   // Messages: a socket, broker or job handler receives what a client or another service sent.
-  const sockets = /['"](?:ws|socket\.io|uWebSockets\.js)['"]|\.ws\(\s*['"]\//.test(code);
+  const sockets = /['"](?:ws|express-ws|socket\.io|uWebSockets\.js)['"]|\.ws\(\s*['"]\//.test(code);
   const brokers = /['"](?:amqplib|amqp-connection-manager|kafkajs|bullmq|bull|bee-queue|mqtt|nats|sqs-consumer|redis|ioredis)['"]/.test(code);
   const message = (fn: AstNode | undefined, index: number) => {
     if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], 'req.body (message)', false);

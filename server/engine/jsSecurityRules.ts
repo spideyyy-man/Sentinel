@@ -24,7 +24,10 @@ const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggre
 
 const PRIVILEGED_FIELD = /^(?:role|roles|isAdmin|is_admin|admin|permissions|isStaff|isSuperuser|isVerified|balance|credits)$/;
 const SENSITIVE_NAME = /^(?:pass|(?:new|old|current|confirm)_?[Pp]assword|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
-const LOG_CALL = /^(?:console|logger|log|winston|pino|bunyan|fastify\.log|req\.log)\.(?:log|info|warn|warning|error|debug|trace|fatal|verbose)$/;
+const LOG_CALL = /^(?:(?:this\.)?(?:console|logger|log|winston|pino|bunyan|_logger)|fastify\.log|req\.log)\.(?:log|info|warn|warning|error|debug|trace|fatal|verbose)$/;
+/** `jwtToken`, `userAuthToken`, `private_key`: the secret is named by the end of the word. Paging and CSRF tokens are not secrets. */
+const SECRET_SUFFIX = /(?<!(?:next|page|csrf|xsrf|cancel|cancellation|sync|continuation|device|push)[_-]?)(?:password|passwd|secret|token|api[_-]?key|private[_-]?key)$/i;
+const isSensitiveName = (name: string) => SENSITIVE_NAME.test(name) || (!/^(?:is|has|num|max)[A-Z_]/.test(name) && SECRET_SUFFIX.test(name));
 const REQUEST_TEXT = /\b(?:req|request|ctx\.request|ctx)\??\.(?:body|query|params)\b/;
 const BUILTIN_CONSTRUCTORS = /^(?:Array|ArrayBuffer|Blob|Boolean|Buffer|Date|Error|TypeError|FormData|Headers|Map|Set|WeakMap|Number|Object|Promise|Proxy|RegExp|Request|Response|String|URL|URLSearchParams|Uint8Array|TextEncoder|TextDecoder|File)$/;
 
@@ -244,6 +247,11 @@ function secretHolders(p: Parsed) {
     x.type === 'ObjectProperty' && SENSITIVE_NAME.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator' && carries(n.init as AstNode)) names.add(paramName(n.id as AstNode));
+    // `update.password = req.body.password` fills the object one field at a time.
+    if (n.type === 'AssignmentExpression' && /MemberExpression|Identifier/.test((n.right as AstNode).type) && SENSITIVE_NAME.test(getMemberName(n.left as AstNode) ?? '')) {
+      const target = paramName((n.left as AstNode).object as AstNode);
+      if (target && !/^(?:req|request|process|config|module|exports)$/.test(target) && nodeText(p.code, n.right as AstNode) !== 'undefined') names.add(target);
+    }
     if (n.type === 'FunctionDeclaration' && ((n.body as AstNode).body as AstNode[]).some((s) => s.type === 'ReturnStatement' && carries(s.argument as AstNode))) {
       names.add(`${paramName(n.id as AstNode)}()`);
     }
@@ -253,11 +261,12 @@ function secretHolders(p: Parsed) {
 
 /** Sensitive values named inside an expression that is actually evaluated into the output. */
 function namesSensitiveValue(p: Parsed, n: AstNode, held: Set<string>): boolean {
-  if (n.type === 'Identifier') return SENSITIVE_NAME.test(String(n.name)) || held.has(String(n.name));
+  if (n.type === 'Identifier') return isSensitiveName(String(n.name)) || held.has(String(n.name));
   if (n.type === 'CallExpression' && held.has(`${nodeText(p.code, n.callee as AstNode)}()`)) return true;
   if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
-    if (/^process\.env\.\w*(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY|API_KEY)$/.test(nodeText(p.code, n))) return true;
-    return SENSITIVE_NAME.test(getMemberName(n) ?? '') || /^(?:req|request)\.(?:body|headers)$/.test(nodeText(p.code, n));
+    const member = getMemberName(n) ?? getStringValue(n.property as AstNode) ?? '';
+    // A whole session holds the identity and whatever tokens were put in it.
+    return isSensitiveName(member) || /^(?:req|request|ctx)\.(?:body|headers|session)$/.test(nodeText(p.code, n));
   }
   if (n.type === 'TemplateLiteral') return ((n.expressions as AstNode[]) ?? []).some((e) => namesSensitiveValue(p, e, held));
   if (n.type === 'BinaryExpression') return n.operator === '+' && (namesSensitiveValue(p, n.left as AstNode, held) || namesSensitiveValue(p, n.right as AstNode, held));
@@ -271,10 +280,12 @@ function namesSensitiveValue(p: Parsed, n: AstNode, held: Set<string>): boolean 
 
 function logging(p: Parsed, out: RawDetection[]) {
   const held = secretHolders(p);
+  const records = fullUserRecords(p);
+  const isRecord = (a: AstNode) => a.type === 'Identifier' && records.some((r) => r.name === a.name && r.scope.start! <= a.start! && r.scope.end! >= a.end!);
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !LOG_CALL.test(nodeText(p.code, n.callee as AstNode))) return;
     const list = args(n);
-    if (list.some((a) => namesSensitiveValue(p, a, held))) report(p, 'BE-SENSITIVE-LOG', n, out);
+    if (list.some((a) => namesSensitiveValue(p, a, held) || isRecord(a))) report(p, 'BE-SENSITIVE-LOG', n, out);
     else if (list.some((a) => (a.type === 'TemplateLiteral' || (a.type === 'BinaryExpression' && a.operator === '+')) && REQUEST_TEXT.test(nodeText(p.code, a)))) {
       report(p, 'BE-LOG-INJECTION', n, out);
     }
@@ -320,7 +331,8 @@ function fullUserRecords(p: Parsed, hidesPassword: boolean) {
     if (n.type === 'VariableDeclarator') {
       const text = uncommented(nodeText(p.code, n.init as AstNode));
       const hidden = hidesPassword && /prisma\.user\.(?:create|update|upsert|delete|findMany)/.test(text);
-      if (paramName(n.id as AstNode) && loads.test(text) && !projected.test(text) && !hidden) names.push({ name: paramName(n.id as AstNode), scope: enclosing(n) });
+      // Only the query itself: a load inside the `.then` chain belongs to another name.
+      if (paramName(n.id as AstNode) && loads.test(text.split(/=>|\bfunction\b/)[0]) && !projected.test(text) && !hidden) names.push({ name: paramName(n.id as AstNode), scope: enclosing(n) });
       // `const user = result;` renames the record.
       const source = (n.init as AstNode | undefined)?.type === 'Identifier' ? names.find((r) => r.name === (n.init as AstNode).name && r.scope.start! <= n.start! && r.scope.end! >= n.end!) : undefined;
       if (source) names.push({ name: paramName(n.id as AstNode), scope: source.scope });
@@ -797,7 +809,37 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
 // --- Templates ---
 
 const DOM_SOURCE = /\blocation\.(?:hash|search|href|pathname)\b|\bdocument\.(?:URL|documentURI|referrer)\b|\bURLSearchParams\b|\bevent\.data\b/;
-const SANITIZED = /sanitiz|purify|escape|encodeURI/i;
+const SANITIZED = /sanitiz|purify|escape|encode(?:URI|HTML)|htmlentities/i;
+const LITERAL = /^(?:StringLiteral|NumericLiteral|BooleanLiteral|NullLiteral)$/;
+
+/** The non-literal operands of a concatenation, template or conditional, and the literal text around them. */
+function markupParts(n: AstNode, values: AstNode[], text: string[]) {
+  if (n.type === 'StringLiteral') text.push(String(n.value));
+  else if (n.type === 'TemplateLiteral') {
+    for (const q of (n.quasis as AstNode[]) ?? []) text.push(String((q.value as unknown as { raw: string }).raw));
+    for (const e of (n.expressions as AstNode[]) ?? []) markupParts(e, values, text);
+  } else if (n.type === 'BinaryExpression' && n.operator === '+') {
+    markupParts(n.left as AstNode, values, text);
+    markupParts(n.right as AstNode, values, text);
+  } else if (n.type === 'ConditionalExpression') {
+    markupParts(n.consequent as AstNode, values, text);
+    markupParts(n.alternate as AstNode, values, text);
+  } else if (n.type === 'LogicalExpression') {
+    markupParts(n.left as AstNode, values, text);
+    markupParts(n.right as AstNode, values, text);
+  } else if (!LITERAL.test(n.type)) values.push(n);
+}
+
+/** HTML assembled around a value that is neither encoded nor a number. */
+function isDynamicMarkup(code: string, n: AstNode): boolean {
+  const values: AstNode[] = [];
+  const text: string[] = [];
+  markupParts(n, values, text);
+  return /<\/?[a-z][\w-]*[\s>\/]/i.test(text.join(' ')) && values.some((v) => {
+    const source = nodeText(code, v);
+    return !SANITIZED.test(source) && !/\.length\b|^(?:Number|parseInt|parseFloat|Math\.\w+)\b/.test(source);
+  });
+}
 
 function templateDetections(file: IngestedFile, path: string, nunjucks: boolean): RawDetection[] {
   const out: RawDetection[] = [];
@@ -813,6 +855,26 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
     return out;
   }
   // .html views rendered by EJS use the same raw-output tag.
+  const flag = (index: number) => report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(index));
+  if (/\.(?:pug|jade)$/.test(path)) {
+    // `p!= value` and `!{value}` are Pug's unescaped forms.
+    for (const m of file.content.matchAll(/^[ \t]*(?:[\w#.-]+(?:\([^)\n]*\))?)?!=[ \t]*(.+)$|!\{([^}\n]+)\}/gm)) {
+      const expr = (m[1] ?? m[2]).replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '');
+      // As in the EJS rule, serialisation is not judged.
+      // Inside a script, `var x = !{json}` and `script !{json}` embed data serialised elsewhere.
+      const before = file.content.slice(file.content.lastIndexOf('\n', m.index) + 1, m.index);
+      if (m[2] && /=\s*$|^\s*script\b/.test(before)) continue;
+      if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr) && !/^\s*JSON\.stringify\(/.test(expr)) flag(m.index);
+    }
+    return out;
+  }
+  // Tornado's `{% raw value %}` writes unescaped; a call such as `xsrf_form_html()` is the framework's own markup.
+  for (const m of file.content.matchAll(/\{%\s*raw\s+[A-Za-z_][\w.]*\s*%\}/g)) flag(m.index);
+  if (!/mail/i.test(path)) {
+    for (const m of file.content.matchAll(/\{%\s*autoescape\s+(?:off|false|False)\s*%\}([\s\S]*?)\{%\s*endautoescape\s*%\}/g)) {
+      if (/\{\{|\{%\s*block\b/.test(m[1])) flag(m.index);
+    }
+  }
   if (!path.endsWith('.ejs') && file.content.includes('<%-')) out.push(...findEjsUnescapedOutput(file));
   if (nunjucks) {
     for (const m of file.content.matchAll(/\{\{[^{}]*\|\s*safe\b[^{}]*\}\}/g)) {
@@ -820,23 +882,65 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
     }
   }
   for (const m of file.content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
-    if (!DOM_SOURCE.test(m[1])) continue;
-    const ast = parseSourceAst(m[1], `${path}.js`);
+    if (!DOM_SOURCE.test(m[1]) && !/innerHTML|outerHTML|\.(?:append|prepend|html|after|before)\s*\(|document\.write/.test(m[1])) continue;
+    // Server template tags inside the script are not JavaScript; keep the line numbers.
+    const script = m[1].replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|<%[\s\S]*?%>/g, (tag) => `0${'\n'.repeat(tag.split('\n').length - 1)}`);
+    const ast = parseSourceAst(script, `${path}.js`);
     if (!ast) continue;
     const offset = lineAt(m.index + m[0].indexOf(m[1])) - 1;
     const tainted = new Set<string>();
     const isTainted = (text: string) => !SANITIZED.test(text) && (DOM_SOURCE.test(text) || [...tainted].some((v) => new RegExp(`(?<![\\w.$])${v}(?![\\w$])`).test(text)));
     walkAst(ast, (n) => {
-      if (n.type === 'VariableDeclarator' && /^\w+$/.test(paramName(n.id as AstNode)) && isTainted(nodeText(m[1], n.init as AstNode))) {
+      if (n.type === 'VariableDeclarator' && /^\w+$/.test(paramName(n.id as AstNode)) && isTainted(nodeText(script, n.init as AstNode))) {
         tainted.add(paramName(n.id as AstNode));
       }
-      const sink = n.type === 'AssignmentExpression' && /^(?:innerHTML|outerHTML)$/.test(getMemberName(n.left as AstNode) ?? '') ? nodeText(m[1], n.right as AstNode)
-        : n.type === 'CallExpression' && /^document\.write(?:ln)?$/.test(nodeText(m[1], n.callee as AstNode)) ? args(n).map((a) => nodeText(m[1], a)).join(' ')
+      const inner = n.type === 'AssignmentExpression' && /^(?:innerHTML|outerHTML)$/.test(getMemberName(n.left as AstNode) ?? '') ? [n.right as AstNode]
+        : n.type === 'CallExpression' && /^document\.write(?:ln)?$/.test(nodeText(script, n.callee as AstNode)) ? args(n)
           : null;
-      if (sink !== null && isTainted(sink)) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
+      // jQuery parses a string given to these as HTML.
+      const inserted = n.type === 'CallExpression' && /^(?:append|prepend|html|after|before)$/.test(getMemberName(n.callee as AstNode) ?? '') ? args(n) : [];
+      // Navigating to a URL taken whole from the page address runs a `javascript:` URL.
+      const navigates = n.type === 'AssignmentExpression' && /^(?:(?:window|document|self|top)\.)?location(?:\.href)?$/.test(nodeText(script, n.left as AstNode))
+        && !/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test((n.right as AstNode).type) && isTainted(nodeText(script, n.right as AstNode))
+        && !/\blocation\.(?:href|pathname)\b/.test(nodeText(script, n.right as AstNode));
+      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' '))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
     });
   }
   return out;
+}
+
+/** `$sce.trustAsHtml(value)` turns Angular's sanitizer off, and a project component that assigns a prop to `innerHTML` is raw HTML wherever it is used. */
+function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
+  const components = new Map<string, string>();
+  for (const p of files) {
+    if (!/innerHTML|createContextualFragment|dangerouslySetInnerHTML/.test(p.code)) continue;
+    walkAst(p.ast, (n) => {
+      const fn = n.type === 'VariableDeclarator' ? (n.init as AstNode | undefined) : n.type === 'FunctionDeclaration' ? n : undefined;
+      const name = paramName(n.id as AstNode);
+      if (!/^[A-Z]/.test(name) || !fn || !isFunction(fn)) return;
+      const first = (fn.params as AstNode[])[0];
+      if (first?.type !== 'ObjectPattern') return;
+      const body = nodeText(p.code, fn.body as AstNode);
+      for (const prop of (first.properties as AstNode[]) ?? []) {
+        const key = prop.type === 'ObjectProperty' ? keyName(prop) : '';
+        if (key && new RegExp(`(?:\\.innerHTML\\s*=\\s*|createContextualFragment\\(\\s*|__html\\s*:\\s*)${key}\\b`).test(body)) components.set(name, key);
+      }
+    });
+  }
+  const raw = (p: Parsed, value: AstNode | undefined) => !!value && !LITERAL.test(value.type) && !SANITIZED.test(nodeText(p.code, value))
+    && !(value.type === 'TemplateLiteral' && !(value.expressions as AstNode[]).length);
+  for (const p of files) {
+    walkAst(p.ast, (n) => {
+      if (n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'trustAsHtml' && raw(p, args(n)[0])) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
+      if (n.type !== 'JSXOpeningElement') return;
+      const prop = components.get(String((n.name as AstNode).name ?? ''));
+      if (!prop) return;
+      for (const a of (n.attributes as AstNode[]) ?? []) {
+        if (a.type === 'JSXAttribute' && (a.name as AstNode).name === prop && (a.value as AstNode | undefined)?.type === 'JSXExpressionContainer'
+          && raw(p, (a.value as AstNode).expression as AstNode)) report(p, 'FE-RAW-HTML-TEMPLATE', a, out);
+      }
+    });
+  }
 }
 
 export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boolean; frontend: boolean }): RawDetection[] {
@@ -847,12 +951,13 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
     if (TEST_PATH.test(path)) continue;
-    if (checks.frontend && /\.(?:svelte|vue|html?|ejs)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks));
-    if (!checks.backend || !JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
+    if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks));
+    if (!JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (ast) parsed.push({ file, path, ast, code: file.content });
   }
-  if (parsed.length === 0) return out;
+  if (checks.frontend) rawHtmlEscapes(parsed, out);
+  if (parsed.length === 0 || !checks.backend) return out;
   missingAuthorization(parsed, collectDeclarations(parsed), out);
   unguardedControllers(parsed, out);
   const project = {

@@ -39,6 +39,7 @@ import {
   formatLanguageModeLabel,
 } from './languageDetector';
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
+import { runJsSecurityRules } from './jsSecurityRules';
 import { runLayer2AstAnalysis } from './layer2AstAnalyzer';
 import { runLayer3SourceToSink } from './layer3SourceToSink';
 import { runLayer4Dependencies, type OsvQueryOptions } from './layer4Dependencies';
@@ -284,7 +285,8 @@ export async function runScanPipeline(
     );
   } else {
     astResult = {
-      detections: [],
+      // A Python project's HTML pages still run script and use template tags.
+      detections: runJsSecurityRules(ingestion.files.filter((f) => !/\.[cm]?[jt]sx?$/i.test(f.path)), { backend: false, frontend: mode !== 'backend' }),
       codeQualitySignals: [],
       frontendFilesAnalyzed: 0,
       backendFilesAnalyzed: 0,
