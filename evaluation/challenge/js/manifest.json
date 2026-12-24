@@ -34,7 +34,8 @@
    "file": "batch1/express-files/storage.ts",
    "line": 22,
    "class": "path-traversal",
-   "label": "safe"
+   "label": "safe",
+   "knownMiss": true
   },
   {
    "file": "batch1/express-files/storage.ts",

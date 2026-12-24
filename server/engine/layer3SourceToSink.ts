@@ -2865,7 +2865,7 @@ export function runLayer3SourceToSink(
           const obj = left.object as AstNode | undefined;
           const propName = getMemberName(left);
           // `store[a][b] = c` with `a` and `b` from the request writes into Object.prototype when `a` is "__proto__".
-          if (left.computed && obj?.type === 'MemberExpression' && obj.computed && !/__proto__|hasOwn|Object\.create\(null\)|new Map\b/.test(curCode)) {
+          if (left.computed && obj?.type === 'MemberExpression' && obj.computed && !/__proto__|hasOwn|Object\.create\(null\)|new Map\b/.test(nodeText(curCode, bodyNode))) {
             const outer = evaluateExpr(obj.property as AstNode, curEnv).value;
             const inner = evaluateExpr(left.property as AstNode, curEnv).value;
             if (outer && inner) emitPollution(outer, curFile, line, col, snippet, `${nodeText(curCode, left)} =`);
