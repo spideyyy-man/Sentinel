@@ -9,7 +9,7 @@ export type VerificationState =
   | 'not-scanned' | 'queued' | 'running' | 'completed' | 'findings-need-review'
   | 'current' | 'stale' | 'reassessment-required' | 'partial' | 'failed' | 'unsupported';
 
-/** Native binaries are an optional extra layer; the scan status still records when they are unavailable. */
+/** Not listed as a required check. Its absence still makes the scan status partial, so it never reads as current. */
 const OPTIONAL_CHECKS = new Set(['external-semgrep-gitleaks']);
 
 export interface VerificationRecord {

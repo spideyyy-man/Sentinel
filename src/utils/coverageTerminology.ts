@@ -161,7 +161,8 @@ export function isScanCoverageIncomplete(scan: ScanResult): boolean {
     engines.unavailableEngines > 0 ||
     engines.partialEngines > 0 ||
     engines.failedEngines > 0 ||
-    securityChecks.notTestedChecks > 0
+    securityChecks.notTestedChecks > 0 ||
+    (scan.coverage.analysisCompleteness?.flowsSkippedDueToBudgets ?? 0) > 0
   );
 }
 

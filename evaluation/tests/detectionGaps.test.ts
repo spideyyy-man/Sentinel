@@ -39,8 +39,9 @@ test('sendFile root option confines only when the root itself is fixed', () => {
 
 test('a local load() beside a yaml filename is not YAML deserialization', () => {
   const unsafe = handler('load(req.query.doc);', "import { load } from 'js-yaml';");
+  const mixed = handler('load(req.query.doc);', "import yaml, { load } from 'js-yaml';");
   const safe = handler('load(req.query.doc);', "import { load } from './store';\nconst CONFIG = 'config.yaml';");
-  for (const [f, expected] of [[unsafe, true], [safe, false]] as const) {
+  for (const [f, expected] of [[unsafe, true], [mixed, true], [safe, false]] as const) {
     assert.equal(runLayer2AstAnalysis([f], 'fullstack').detections.some((d) => d.ruleId === 'BE-UNSAFE-DESERIALIZATION'), expected);
     assert.equal(runLayer3SourceToSink([f], 'fullstack').detections.some((d) => d.ruleId === 'TAINT-UNSAFE-DESERIALIZATION'), expected);
   }

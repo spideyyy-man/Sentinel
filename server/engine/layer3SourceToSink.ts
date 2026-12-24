@@ -152,7 +152,7 @@ const FS_SINKS = new Set([
 ]);
 
 const NAMED_YAML_LOAD =
-  /(?:import\s*\{[^}]*\bload\b[^}]*\}\s*from\s*|\{[^}]*\bload\b[^}]*\}\s*=\s*require\(\s*)['"](?:js-yaml|yaml)['"]/;
+  /(?:import\s*(?:[\w$]+\s*,\s*)?\{[^}]*\bload\b[^}]*\}\s*from\s*|\{[^}]*\bload\b[^}]*\}\s*=\s*require\(\s*)['"](?:js-yaml|yaml)['"]/;
 
 const NOSQL_SINKS = new Set([
   'find',

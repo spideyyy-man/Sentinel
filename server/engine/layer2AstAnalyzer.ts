@@ -1459,7 +1459,7 @@ export function runLayer2AstAnalysis(
               /\b(?:js-yaml|yaml)\b/i.test(objName + ' ' + file.content) &&
               (/(?:^|\.)(?:yaml|jsyaml|jsYaml)\.load$/.test(fullCallee) ||
                 (fullCallee === 'load' &&
-                  /(?:import\s*\{[^}]*\bload\b[^}]*\}\s*from\s*|\{[^}]*\bload\b[^}]*\}\s*=\s*require\(\s*)['"](?:js-yaml|yaml)['"]/.test(file.content)));
+                  /(?:import\s*(?:[\w$]+\s*,\s*)?\{[^}]*\bload\b[^}]*\}\s*from\s*|\{[^}]*\bload\b[^}]*\}\s*=\s*require\(\s*)['"](?:js-yaml|yaml)['"]/.test(file.content)));
             const isSafeYamlSchema =
               args.length >= 2 &&
               /\b(?:JSON_SCHEMA|FAILSAFE_SCHEMA|CORE_SCHEMA)\b/.test(nodeText(file.content, args[1]));
