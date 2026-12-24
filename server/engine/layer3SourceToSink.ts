@@ -402,6 +402,8 @@ function literalHead(node: AstNode, code?: string): string {
 
 function classifyFileLayer(file: IngestedFile): 'frontend' | 'backend' | 'shared' {
   const lower = file.path.toLowerCase();
+  if (/(?:^|\/)(?:pages|app)\/api\//.test(lower)) return 'backend';
+  if (/(?:^|\/)(?:public|static)\/.*\.[cm]?js$/.test(lower)) return 'frontend';
   if (
     lower.endsWith('.tsx') ||
     lower.endsWith('.jsx') ||
@@ -1257,7 +1259,7 @@ export function runLayer3SourceToSink(
               }
             }
           }
-          if (calleeName === 'Function') {
+          if (calleeName === 'Function' || calleeName === 'RegExp') {
             checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
           }
           return { value: null };
@@ -1473,11 +1475,10 @@ export function runLayer3SourceToSink(
           }
 
           // path.resolve(base, userPath) / path.join(base, userPath) / path.normalize(userPath)
-          if (
-            callee?.type === 'MemberExpression' &&
-            (mName === 'resolve' || mName === 'join' || mName === 'normalize') &&
-            /\bpath\b/.test(nodeText(curCode, callee.object as AstNode))
-          ) {
+          const pathHelper = callee?.type === 'MemberExpression'
+            ? (/\bpath\b/.test(nodeText(curCode, callee.object as AstNode)) ? mName : null)
+            : callee?.type === 'Identifier' && new RegExp(`(?:import\\s*\\{[^}]*\\b${calleeText}\\b[^}]*\\}\\s*from|\\{[^}]*\\b${calleeText}\\b[^}]*\\}\\s*=\\s*require\\()\\s*['"](?:node:)?path['"]`).test(curCode) ? calleeText : null;
+          if (pathHelper === 'resolve' || pathHelper === 'join' || pathHelper === 'normalize') {
             let found: TaintValue | null = null;
             for (const a of args) {
               const ev = evaluateExpr(a, curEnv);
@@ -1489,12 +1490,12 @@ export function runLayer3SourceToSink(
             if (found) {
               const next = appendStep(found, {
                 role: 'propagator',
-                label: `Constructed filesystem path via path.${mName}()`,
+                label: `Constructed filesystem path via path.${pathHelper}()`,
                 file: curFile.path,
                 line: nodeLine(expr),
                 snippet: nodeText(curCode, expr).slice(0, 120),
               });
-              if (mName === 'resolve' || mName === 'normalize') {
+              if (pathHelper === 'resolve' || pathHelper === 'normalize') {
                 next.pathState.isResolvedOrNormalized = true;
                 if (args.length >= 2) {
                   next.pathState.baseDirExpr = nodeText(curCode, args[0]);
@@ -1553,11 +1554,38 @@ export function runLayer3SourceToSink(
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
             if (
               mName &&
-              ['trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join'].includes(mName) &&
+              ['trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
               objEval.value
             ) {
+              // These throw unless the value is a string, so it cannot be a query-operator object afterwards.
+              if (/^(?:trim|toLowerCase|toUpperCase)$/.test(mName)) {
+                const next = cloneTaint(objEval.value);
+                next.sanitizedFor.add('nosql');
+                return { value: next };
+              }
               return { value: objEval.value };
             }
+          }
+
+          // Parsers and copies hand the same untrusted data on.
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|qs\.parse|querystring\.parse)$/.test(calleeText) && args.length >= 1) {
+            const inner = evaluateExpr(args[0], curEnv);
+            const value = inner.value ?? inner.props?.values().next().value ?? null;
+            if (!value) return { value: null };
+            const next = cloneTaint(value);
+            // Parsing rebuilds objects from text, so an earlier string-only proof no longer holds.
+            if (calleeText !== 'JSON.stringify') next.sanitizedFor.delete('nosql');
+            return { value: next };
+          }
+          if (calleeText === 'Object.assign') {
+            const value = args.map((a) => evaluateExpr(a, curEnv).value).find(Boolean);
+            return { value: value ? cloneTaint(value) : null };
+          }
+          // `list.push(input)` makes the list carry the input.
+          if (isMember && (mName === 'push' || mName === 'unshift') && (callee.object as AstNode).type === 'Identifier') {
+            const value = args.map((a) => evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv).value).find(Boolean);
+            if (value) curEnv.vars.set(String((callee.object as AstNode).name), cloneTaint(value));
+            return { value: null };
           }
 
           if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && /(?:^|\.)(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))) {
@@ -1797,6 +1825,14 @@ export function runLayer3SourceToSink(
                     isBackendCtx,
                     enclosingOwnerName,
                   );
+                  if (isCollectionCallback) {
+                    walkAst(fnArg.body as AstNode, (n) => {
+                      if (n.type !== 'CallExpression' || !/^(?:push|unshift)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
+                      const list = (n.callee as AstNode).object as AstNode;
+                      const held = list.type === 'Identifier' ? cbEnv.vars.get(String(list.name)) : undefined;
+                      if (held) curEnv.vars.set(String(list.name), held);
+                    });
+                  }
                   if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && ret.value) {
                     cbResult = ret;
                   }
@@ -1846,7 +1882,8 @@ export function runLayer3SourceToSink(
           node.type === 'CallExpression' &&
           mName &&
           (['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe', 'whereRaw', 'orWhereRaw', 'havingRaw', 'orderByRaw', 'joinRaw'].includes(mName) ||
-            (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName))) &&
+            (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
+            (/^(?:all|get|run|each|exec|prepare)$/.test(mName) && /(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode))) &&
           args.length >= 1
         ) {
           const sqlArg = args[0];
@@ -1908,6 +1945,11 @@ export function runLayer3SourceToSink(
               });
             }
           }
+        }
+
+        if (beCtx && calleeName === 'RegExp' && args.length >= 1 && !/escape/i.test(nodeText(sCode, args[0]))) {
+          const tv = evaluateExpr(args[0], curEnv).value;
+          if (tv) emitFinding('BE-REGEXP-INJECTION', 'regexp-injection', 'CWE-1333', 'Medium', 'Regular Expression Built From Request Input', 'Escape the input before building the expression, or match it as plain text.', tv, sFile, line, col, fullSnippet);
         }
 
         // TypeORM query-builder clauses are raw SQL.
@@ -2386,6 +2428,8 @@ export function runLayer3SourceToSink(
 
         // ── SINK 7: SSRF ──────────────────────────────────────────────────────
         if (beCtx && node.type === 'CallExpression' && args.length >= 1) {
+          const clientAlias = isMember && /^\w+$/.test(objName) && new RegExp(
+            `\\b${objName}\\s*=\\s*(?:require\\(\\s*['"](?:axios|got|needle|superagent|request|request-promise|https?)['"]|[^;\\n?]+\\?\\s*https?\\s*:\\s*https?\\b)|import\\s+${objName}\\s+from\\s+['"](?:axios|got|needle|superagent|request|node-fetch)['"]`).test(sCode);
           const isHttpClient =
             calleeName === 'fetch' ||
             calleeName === 'axios' ||
@@ -2394,7 +2438,7 @@ export function runLayer3SourceToSink(
             calleeName === 'ky' ||
             (callee?.type === 'MemberExpression' &&
               ['get', 'post', 'put', 'patch', 'delete', 'head', 'request'].includes(mName || '') &&
-              /^(?:axios|http|https|got|undici|needle|superagent|request|ky)$/.test(objName));
+              (clientAlias || /^(?:axios(?:\.default)?|http|https|got|undici|needle|superagent|request|ky)$/.test(objName)));
 
           if (isHttpClient) {
             let target = args[0];
@@ -2452,7 +2496,7 @@ export function runLayer3SourceToSink(
         if (
           beCtx &&
           isCall &&
-          ((isMember && mName === 'redirect' && /^(?:res|response|reply|ctx)$/i.test(objName)) ||
+          ((isMember && /^(?:redirect|location)$/.test(mName ?? '') && /^(?:res|response|reply|ctx)$/i.test(objName)) ||
             (/^(?:redirect|permanentRedirect)$/.test(calleeName) && /['"]next\/navigation['"]/.test(sCode))) &&
           args.length >= 1
         ) {
@@ -2513,7 +2557,10 @@ export function runLayer3SourceToSink(
           const bodyArgText = nodeText(sCode, bodyArg);
           const looksLikeHtmlResponse =
             /<[a-zA-Z][a-zA-Z0-9]*[\s>\/]/.test(bodyArgText) ||
-            /text\/html/i.test(sCode);
+            /text\/html/i.test(sCode) ||
+            // Express serves a string as HTML unless a content type was set.
+            (mName === 'send' && (bodyArg.type === 'TemplateLiteral' || bodyArg.type === 'BinaryExpression') && /['"`]/.test(bodyArgText) &&
+              !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode));
           const evalRes = evaluateExpr(bodyArg, curEnv);
           if (looksLikeHtmlResponse || evalRes.value?.inHtml) {
             const tainted = isUnsanitizedFor(evalRes.value, 'html') ? evalRes.value : null;

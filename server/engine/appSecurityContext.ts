@@ -180,10 +180,11 @@ export function runAppSecurityContextAnalysis(
     if (lower.includes('permissions-policy')) proxyConfiguredHeaders.add('permissions-policy');
   }
 
-  // Names of middleware that authenticate from the Authorization header and never from a cookie.
+  // Names of middleware that authenticate from a token header and never from a cookie.
+  const TOKEN_HEADER = /headers(?:\.authorization|\[\s*['"](?:authorization|x-[\w-]*(?:token|key|auth)[\w-]*))/i;
   const bearerGuards = new Set<string>();
   for (const file of files) {
-    if (!isJsTsFile(file.path) || !/authorization/i.test(file.content)) continue;
+    if (!isJsTsFile(file.path) || !/authorization|x-[\w-]*(?:token|key|auth)/i.test(file.content)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (!ast) continue;
     walkAst(ast, (n) => {
@@ -191,7 +192,7 @@ export function runAppSecurityContextAnalysis(
       if (!id) return;
       const body = (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined;
       const text = nodeText(file.content, body);
-      if (/Function/.test(body?.type ?? '') && /headers(?:\.authorization|\[\s*['"]authorization)/i.test(text) && !/req\.(?:cookies|session)/.test(text)) {
+      if (/Function/.test(body?.type ?? '') && TOKEN_HEADER.test(text) && !/req\.(?:cookies|session)/.test(text)) {
         bearerGuards.add(String(id.type === 'Identifier' ? id.name : getMemberName(id)));
       }
     });
@@ -543,7 +544,10 @@ export function runAppSecurityContextAnalysis(
           const guards = [...(routerGuards.get(routerVar) ?? []), ...middlewareArgs.map((m) => nodeText(src, m))];
           const bearerOnly =
             guards.some((g) => /passport\.authenticate\(\s*['"](?:jwt|bearer)|express-?jwt/i.test(g) || bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)) ||
-            (/headers(?:\.authorization|\[\s*['"]authorization)/i.test(handlerText) && !/req\.(?:cookies|session)/.test(handlerText));
+            (TOKEN_HEADER.test(handlerText) && !/req\.(?:cookies|session)/.test(handlerText)) ||
+            // No guard, no session setup in this file and no cookie identity read: there is no cookie to forge with.
+            (guards.length === 0 && !/\breq\.(?:session|cookies|user)\b|\bisAuthenticated\b/.test(handlerText) &&
+              !/express-session|cookie-session|cookie-parser|cookieParser|passport/.test(src));
 
           routes.push({
             bearerOnly,

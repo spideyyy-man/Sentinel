@@ -23,7 +23,7 @@ const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|upda
 const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
 
 const PRIVILEGED_FIELD = /^(?:role|roles|isAdmin|is_admin|admin|permissions|isStaff|isSuperuser|isVerified|balance|credits)$/;
-const SENSITIVE_NAME = /^(?:password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
+const SENSITIVE_NAME = /^(?:pass|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
 const LOG_CALL = /^(?:console|logger|log|winston|pino|bunyan|fastify\.log|req\.log)\.(?:log|info|warn|warning|error|debug|trace|fatal|verbose)$/;
 const REQUEST_TEXT = /\b(?:req|request|ctx\.request|ctx)\??\.(?:body|query|params)\b/;
 const BUILTIN_CONSTRUCTORS = /^(?:Array|ArrayBuffer|Blob|Boolean|Buffer|Date|Error|TypeError|FormData|Headers|Map|Set|WeakMap|Number|Object|Promise|Proxy|RegExp|Request|Response|String|URL|URLSearchParams|Uint8Array|TextEncoder|TextDecoder|File)$/;
@@ -165,7 +165,15 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
         if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m))) continue;
         const found = names(m);
         const route = found.find((d) => /^(?:Post|Put|Patch|Delete)$/.test(d.name));
-        if (route && !found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name))) report(p, 'BE-MISSING-AUTHZ', route.node, out);
+        const guardedHere = found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name));
+        if (route && !guardedHere) report(p, 'BE-MISSING-AUTHZ', route.node, out);
+        // Reads of operational or bulk account data need a guard as much as writes do.
+        const read = found.find((d) => d.name === 'Get');
+        if (read && !guardedHere) {
+          const segment = (d: { node: AstNode } | undefined) => getStringValue(((d?.node.expression as AstNode | undefined)?.arguments as AstNode[] | undefined)?.[0] as AstNode) ?? '';
+          const path = `/${segment(own.find((d) => d.name === 'Controller'))}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
+          if (/\/(?:admin|config|env|system|debug|internal|export|dump)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path)) report(p, 'BE-MISSING-AUTHZ', read.node, out);
+        }
       }
     });
   }
@@ -314,15 +322,78 @@ function fullUserRecords(p: Parsed) {
   return names;
 }
 
+/** What frameworks without `res.send` answer with: NestJS return values and thrown exception bodies. */
+function returnedBodies(p: Parsed): AstNode[] {
+  const bodies: AstNode[] = [];
+  const decorated = (n: AstNode, pattern: RegExp) => ((n.decorators as AstNode[] | undefined) ?? []).some((d) => {
+    const e = d.expression as AstNode;
+    return pattern.test(String(((e.callee as AstNode | undefined) ?? e).name ?? ''));
+  });
+  walkAst(p.ast, (n) => {
+    if (n.type === 'ClassMethod' && decorated(n, /^(?:Get|Post|Put|Patch|Delete|All)$/)) {
+      walkAst(n.body as AstNode, (s) => {
+        if (s.type === 'ReturnStatement' && s.argument) bodies.push(s.argument as AstNode);
+      });
+    }
+    if (n.type === 'NewExpression' && /(?:Http|[A-Z]\w+)Exception$/.test(nodeText(p.code, n.callee as AstNode)) && args(n)[0]) bodies.push(args(n)[0]);
+  });
+  return bodies;
+}
+
+const SECRET_ENV = /^process\.env\.\w*(?:SECRET|PASSWORD|PRIVATE_KEY|API_KEY|TOKEN|DATABASE_URL|DB_URL|CONNECTION_STRING|_DSN)$/;
+
+/** Secrets, stacks and passwords placed anywhere inside a response value. */
+function leaksInside(p: Parsed, body: AstNode, deep: boolean, out: RawDetection[]) {
+  const visit = (v: AstNode | undefined, key: string): void => {
+    if (!v) return;
+    if (v.type === 'ObjectExpression') {
+      for (const x of (v.properties as AstNode[]) ?? []) {
+        if (x.type === 'SpreadElement') visit(x.argument as AstNode, '');
+        else if (x.type === 'ObjectProperty') visit(x.value as AstNode, keyName(x));
+      }
+      return;
+    }
+    if (v.type === 'ArrayExpression') return void ((v.elements as (AstNode | null)[]) ?? []).forEach((e) => visit(e ?? undefined, key));
+    if (v.type === 'ConditionalExpression') {
+      // A value shown only outside production is not the production response.
+      if (/NODE_ENV/.test(nodeText(p.code, v.test as AstNode))) return;
+      visit(v.consequent as AstNode, key);
+      return visit(v.alternate as AstNode, key);
+    }
+    if (v.type === 'LogicalExpression') {
+      visit(v.left as AstNode, key);
+      return visit(v.right as AstNode, key);
+    }
+    const text = nodeText(p.code, v);
+    if (SECRET_ENV.test(text) || (deep && text === 'process.env')) return report(p, 'BE-ENV-EXPOSURE', v, out);
+    if (!deep) return;
+    if (getMemberName(v) === 'stack' && ERROR_NAME.test(nodeText(p.code, v.object as AstNode))) return report(p, 'BE-ERROR-EXPOSURE', v, out);
+    if (/^\w*password(?:Hash)?$/i.test(key) && /MemberExpression/.test(v.type) && /password(?:Hash)?$/i.test(getMemberName(v) ?? '')) report(p, 'BE-USER-RECORD-EXPOSURE', v, out);
+  };
+  visit(body, '');
+}
+
 function exposure(p: Parsed, out: RawDetection[]) {
   const records = fullUserRecords(p);
+  for (const body of returnedBodies(p)) leaksInside(p, body, true, out);
   walkAst(p.ast, (n) => {
+    // A password placed in a token is readable by anyone who holds the token.
+    if (n.type === 'CallExpression' && /^(?:(?:jwt|jsonwebtoken)\.sign|(?:this\.)?jwtService\.sign(?:Async)?)$/i.test(nodeText(p.code, n.callee as AstNode))) {
+      const payload = args(n)[0];
+      if (payload?.type === 'ObjectExpression' && ((payload.properties as AstNode[]) ?? []).some((x) => x.type === 'ObjectProperty' && /^(?:password|passwordHash)$/i.test(keyName(x)))) {
+        report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+      }
+    }
     const body = responseBody(p, n);
     if (!body) return;
     const text = nodeText(p.code, body);
+    // Only nested secrets here; the checks below cover the top level of an Express body.
+    if (body.type === 'ObjectExpression') leaksInside(p, body, false, out);
+    // Fastify routes `reply.send(error)` to its error handler, which is the intended way to fail.
+    const framework = body.type === 'Identifier' && /^reply\b/.test(nodeText(p.code, n.callee as AstNode));
     // Layer 2 already reports `{ error: err }` and `err.stack` passed to res.json().
     const alreadyReported = getMemberName(n.callee as AstNode) === 'json' && /\b(?:err|error)\.stack\b|\{\s*(?:error|err)\s*:\s*(?:err|error)\s*\}/.test(text);
-    if (!alreadyReported && isRawError(p, body)) report(p, 'BE-ERROR-EXPOSURE', n, out);
+    if (!alreadyReported && !framework && isRawError(p, body)) report(p, 'BE-ERROR-EXPOSURE', n, out);
     const values = body.type === 'ObjectExpression' ? ((body.properties as AstNode[]) ?? []).map((x) => (x.type === 'SpreadElement' ? x.argument : x.value) as AstNode) : [body];
     if (values.some((v) => nodeText(p.code, v) === 'process.env')) report(p, 'BE-ENV-EXPOSURE', n, out);
     const leaksField = body.type === 'ObjectExpression' && ((body.properties as AstNode[]) ?? []).some((x) =>
@@ -395,6 +466,75 @@ function handDecodedJwt(p: Parsed, out: RawDetection[]) {
   });
 }
 
+/** Tokens without expiry, sessions kept across login, and weakly or never hashed passwords. */
+function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: boolean; hashes: boolean }) {
+  const objects = new Map<string, string>();
+  const fromRequest = new Set<string>();
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'VariableDeclarator' || !n.init) return;
+    const id = n.id as AstNode;
+    const init = nodeText(p.code, n.init as AstNode);
+    if ((n.init as AstNode).type === 'ObjectExpression') objects.set(paramName(id), init);
+    if (!/^(?:req|request|ctx\.request)\.body\b/.test(init)) return;
+    if (id.type === 'ObjectPattern') for (const x of (id.properties as AstNode[]) ?? []) fromRequest.add(paramName(x.value as AstNode));
+    else fromRequest.add(paramName(id));
+  });
+  walkAst(p.ast, (n) => {
+    if (n.type === 'CallExpression') {
+      const callee = nodeText(p.code, n.callee as AstNode);
+      const [first, second, third] = args(n);
+      if (/^(?:jwt|jsonwebtoken)\.sign$/i.test(callee) && first && second && (!third || /Function/.test(third.type))) {
+        const payload = first.type === 'Identifier' ? objects.get(String(first.name)) : first.type === 'ObjectExpression' ? nodeText(p.code, first) : undefined;
+        if (payload !== undefined && !/\bexp\b|\.\.\./.test(payload)) report(p, 'BE-JWT-NO-EXPIRY', n, out);
+      }
+      if ((/^(?:md5|sha1)$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first))) ||
+        (/createHash\(\s*['"](?:md5|sha-?1)['"]\s*\)\.update$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first)))) {
+        report(p, 'BE-WEAK-PASSWORD-HASH', n, out);
+      }
+      const method = getMemberName(n.callee as AstNode) ?? '';
+      if (!project.hashes && /^(?:create|insert|insertOne|insertMany|save|register)$/.test(method) && first?.type === 'ObjectExpression') storedPassword(first);
+    }
+    if (!project.hashes && n.type === 'NewExpression' && /^[A-Z]/.test(nodeText(p.code, n.callee as AstNode)) && args(n)[0]?.type === 'ObjectExpression') storedPassword(args(n)[0]);
+    if (!project.regenerates && isFunction(n) && /\b(?:req|request)\.body\b[\s\S]*passw|passw[\s\S]*\b(?:req|request)\.body\b/i.test(nodeText(p.code, n))) {
+      walkAst(n.body as AstNode, (a) => {
+        if (a.type === 'AssignmentExpression' && /^(?:req|request)\.session\.(?:user\w*|account\w*|authenticated|logged_?[Ii]n|isAuthenticated)$/.test(nodeText(p.code, a.left as AstNode)) && !/^(?:null|undefined|false)$/.test(nodeText(p.code, a.right as AstNode))) {
+          report(p, 'BE-SESSION-FIXATION', a, out);
+        }
+      });
+    }
+  });
+  function storedPassword(object: AstNode) {
+    for (const x of (object.properties as AstNode[]) ?? []) {
+      if (x.type !== 'ObjectProperty' || !/^(?:password|passwd|pwd)$/i.test(keyName(x))) continue;
+      const value = x.value as AstNode;
+      if (/^(?:req|request|ctx\.request)\.body\./.test(nodeText(p.code, value)) || (value.type === 'Identifier' && fromRequest.has(String(value.name)))) report(p, 'BE-CLEARTEXT-PASSWORD', x, out);
+    }
+  }
+}
+
+/** Cookies written by hand, and session middleware that never marks its cookie Secure. */
+function cookieSettings(p: Parsed, out: RawDetection[]) {
+  const sessionName = /\b(\w+)\s*(?:=\s*require\(\s*|from\s+)['"](?:express-session|cookie-session|client-sessions)['"]/.exec(p.code)?.[1];
+  const objects = new Map<string, string>();
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression') objects.set(paramName(n.id as AstNode), nodeText(p.code, n.init as AstNode));
+  });
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'CallExpression') return;
+    const callee = nodeText(p.code, n.callee as AstNode);
+    const [first, second] = args(n);
+    if (sessionName && callee === sessionName && first?.type === 'ObjectExpression') {
+      const options = nodeText(p.code, first).replace(/\bcookie\s*:\s*(\w+)/g, (all, name: string) => objects.get(name) ?? all);
+      // A cookie object built elsewhere cannot be judged here.
+      if (!/\bsecure\b|\.\.\.|\bcookie\s*(?::\s*\w|,|\})(?!\s*\{)/.test(options)) report(p, 'BE-INSECURE-COOKIE', n, out);
+    }
+    if (/\.(?:setHeader|header|set)$/.test(callee) && first && /^set-cookie$/i.test(getStringValue(first) ?? '') && second) {
+      const value = nodeText(p.code, second);
+      if (/^[`'"](?:token|session|sid|auth|jwt)\w*=(?!;)/i.test(value) && !/httponly/i.test(value)) report(p, 'BE-INSECURE-COOKIE', n, out);
+    }
+  });
+}
+
 // --- Templates ---
 
 const DOM_SOURCE = /\blocation\.(?:hash|search|href|pathname)\b|\bdocument\.(?:URL|documentURI|referrer)\b|\bURLSearchParams\b|\bevent\.data\b/;
@@ -449,7 +589,13 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   if (parsed.length === 0) return out;
   missingAuthorization(parsed, collectDeclarations(parsed), out);
   unguardedControllers(parsed, out);
+  const project = {
+    regenerates: parsed.some((p) => /\.regenerate\s*\(|\bpassport\b/.test(p.code)),
+    hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
+  };
   for (const p of parsed) {
+    accountRules(p, out, project);
+    cookieSettings(p, out);
     unguardedResolvers(p, out);
     massAssignment(p, out);
     logging(p, out);

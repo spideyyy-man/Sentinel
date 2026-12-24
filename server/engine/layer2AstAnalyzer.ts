@@ -1046,7 +1046,7 @@ export function runLayer2AstAnalysis(
           }
 
           // 4. Insecure cookie flags
-          if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'cookie' && args.length >= 3) {
+          if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'cookie' && args.length >= 3 && !/^(?:''|""|null)$/.test(nodeText(file.content, args[1]))) {
             const optsText = nodeText(file.content, args[2]);
             if (/httpOnly\s*:\s*false/.test(optsText) || /secure\s*:\s*false/.test(optsText)) {
               addDetection({
@@ -1720,8 +1720,11 @@ export function runLayer2AstAnalysis(
                 for (const p of props) {
                   if (p.type !== 'ObjectProperty') continue;
                   const val = p.value as AstNode | undefined;
+                  // `{ $eq: x }` compares literally and `$text.$search` accepts only a string.
+                  const literalOnly = val?.type === 'ObjectExpression' && ((val.properties as AstNode[]) ?? []).every((q) => (q.key as AstNode | undefined)?.name === '$eq' || getStringValue(q.key as AstNode) === '$eq' || (q.key as AstNode | undefined)?.name === '$search');
                   if (
                     val &&
+                    !literalOnly &&
                     hasDirectUntrustedRequestRef(file.content, val) &&
                     !onlyRouteParams(file.content, val) &&
                     !isScalarCoercedExpr(file.content, val) &&
