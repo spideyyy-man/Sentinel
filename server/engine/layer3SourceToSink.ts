@@ -1213,6 +1213,10 @@ export function runLayer3SourceToSink(
             const r = evaluateExpr(sub, curEnv);
             if (r.value) {
               const value = asText(r.value);
+              // The text itself says it is an LDAP filter, whoever later runs the search.
+              if (isBackendCtx && isUnsanitizedFor(r.value, 'sql') && /^\((?:[&|!]\(|(?:uid|cn|sAMAccountName|objectClass|mail)=)/.test(String(((expr.quasis as AstNode[])[0]?.value as { raw?: string } | undefined)?.raw ?? ''))) {
+                emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', r.value, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr));
+              }
               if (/<[a-zA-Z]/.test(nodeText(curCode, expr))) value.inHtml = true;
               return { value };
             }

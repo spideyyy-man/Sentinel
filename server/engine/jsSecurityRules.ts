@@ -429,9 +429,12 @@ function exposure(p: Parsed, out: RawDetection[]) {
 
 function jwtOptions(p: Parsed, out: RawDetection[]) {
   const objects = new Map<string, string>();
+  const weakOption = new Map<string, number>();
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression') {
       objects.set(paramName(n.id as AstNode), nodeText(p.code, n.init as AstNode));
+      const weak = ((n.init as AstNode).properties as AstNode[]).find((x) => /^(?:ignoreExpiration\s*:\s*true|algorithms\s*:[^\]]*["'`]none["'`])/i.test(nodeText(p.code, x)));
+      if (weak) weakOption.set(paramName(n.id as AstNode), nodeLine(weak));
     }
   });
   // `process.env.JWT_SECRET || 'changeme'` signs with a public value whenever the variable is unset.
@@ -459,7 +462,8 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
     const text = (held ?? nodeText(p.code, options)).replace(/\.\.\.(\w+)/g, (all, name: string) => objects.get(name) ?? all);
     // An inline "none" list is reported by the Layer 2 algorithm rule; a variable is only visible here.
     if (/ignoreExpiration\s*:\s*true/.test(text) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
-      report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
+      // With options held in a variable, point at the setting that weakens the check.
+      report(p, 'BE-JWT-WEAK-OPTIONS', n, out, held ? weakOption.get(String(options.name)) : undefined);
     }
   });
 }
