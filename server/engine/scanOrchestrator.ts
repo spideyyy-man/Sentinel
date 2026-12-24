@@ -522,7 +522,7 @@ export async function runScanPipeline(
     ) {
       return false;
     }
-    if (/^BE-(?:DYNAMIC-CODE-EXEC|UNSAFE-DESERIALIZATION|XXE|REGEXP-INJECTION)$/.test(det.ruleId) && provenSafeSinkSet.has(`${det.file}:${det.line}`)) {
+    if (/^BE-(?:NOSQL-INJECTION|DYNAMIC-CODE-EXEC|UNSAFE-DESERIALIZATION|XXE|REGEXP-INJECTION)$/.test(det.ruleId) && provenSafeSinkSet.has(`${det.file}:${det.line}`)) {
       return false;
     }
     if (/^(?:BE-BOLA-IDOR|BE-MISSING-AUTHZ)$/.test(det.ruleId) && openAppFiles.has(det.file)) {
