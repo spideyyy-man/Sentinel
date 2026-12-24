@@ -32,6 +32,7 @@ Only if intentionally deploying a **single instance** (`--max-instances=1`) with
 | Variable | Default | Notes |
 | :--- | :--- | :--- |
 | `APP_URL` | — | Canonical HTTPS origin allowed by CORS/Origin guard |
+| `SENTINEL_TRUST_PROXY` | unset | Proxy hops whose `X-Forwarded-For` is trusted for per-IP limits; Cloud Run needs `1` |
 | `GEMINI_API_KEY` | unset | Enables optional on-demand finding walkthroughs; deterministic guidance always works without it |
 | `GITHUB_TOKEN` | unset | Increases GitHub API rate limit; never exposed to browser or logs |
 | `SENTINEL_PG_POOL_MAX` | `10` | Keep `max_instances * SENTINEL_PG_POOL_MAX < Cloud SQL max_connections - 15` |
@@ -74,7 +75,7 @@ gcloud run deploy sentinel-v1 \
   --concurrency 40 \
   --timeout 180 \
   --add-cloudsql-instances "PROJECT_ID:REGION:INSTANCE_NAME" \
-  --set-env-vars "NODE_ENV=production,SENTINEL_STORAGE_PROVIDER=postgres,CLOUD_SQL_CONNECTION_NAME=PROJECT_ID:REGION:INSTANCE_NAME,PGDATABASE=sentinel,PGUSER=sentinel_app,SENTINEL_PG_POOL_MAX=10,APP_URL=https://sentinel.example.com" \
+  --set-env-vars "NODE_ENV=production,SENTINEL_STORAGE_PROVIDER=postgres,CLOUD_SQL_CONNECTION_NAME=PROJECT_ID:REGION:INSTANCE_NAME,PGDATABASE=sentinel,PGUSER=sentinel_app,SENTINEL_PG_POOL_MAX=10,SENTINEL_TRUST_PROXY=1,APP_URL=https://sentinel.example.com" \
   --set-secrets "SENTINEL_SESSION_SECRET=sentinel-session-secret:latest,PGPASSWORD=sentinel-pg-password:latest,GEMINI_API_KEY=sentinel-gemini-key:latest"
 ```
 

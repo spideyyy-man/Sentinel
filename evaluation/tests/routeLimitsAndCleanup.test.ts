@@ -127,3 +127,42 @@ test('backup, restore and cleanup return 503 when session storage rejects', asyn
     }
   });
 });
+
+test('a rotated X-Forwarded-For does not evade per-IP limits unless a proxy is configured', async () => {
+  for (const [env, secondStatus] of [[{}, 429], [{ SENTINEL_TRUST_PROXY: '1' }, 202]] as const) {
+    await withServer({ env, rateLimitMax: 1 }, async ({ baseUrl, manager }) => {
+      manager.startAsyncScanSession = async () => 'scan-1';
+      const post = (ip: string) =>
+        fetch(`${baseUrl}/api/scan/fixture`, { method: 'POST', headers: { 'x-forwarded-for': ip } });
+      assert.equal((await post('203.0.113.1')).status, 202);
+      assert.equal((await post('203.0.113.2')).status, secondStatus);
+    });
+  }
+});
+
+test('cleanup and restore are refused while a scan is still being ingested', async () => {
+  await withServer({}, async ({ baseUrl, manager }) => {
+    let entered: () => void = () => {};
+    let finish: (scanId: string) => void = () => {};
+    const ingesting = new Promise<void>((resolve) => { entered = resolve; });
+    manager.startAsyncScanSession = () => {
+      entered();
+      return new Promise((resolve) => { finish = resolve; });
+    };
+    const post = (route: string) =>
+      fetch(`${baseUrl}/api/${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: 'missing.sqlite' }),
+      });
+
+    const scan = post('scan/fixture');
+    await ingesting;
+    assert.equal(manager.getActiveScanCount(), 0);
+    assert.equal((await post('storage/cleanup-temp')).status, 409);
+    assert.equal((await post('storage/restore')).status, 409);
+    finish('scan-1');
+    assert.equal((await scan).status, 202);
+    assert.notEqual((await post('storage/restore')).status, 409);
+  });
+});

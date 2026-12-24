@@ -19,6 +19,7 @@ import type {
   VerificationStatus,
 } from '../../shared/types';
 import type { PostgresConnectionSettings } from '../config/runtimeConfig';
+import { logger } from '../observability/logger';
 import {
   applyPostgresMigrations,
   getPostgresMigrationStatus,
@@ -120,7 +121,10 @@ export class PostgresScanRepository implements ScanRepository {
       this.pool = settingsOrPool;
       this.locationLabel = locationLabel || 'postgresql-pool';
     } else {
-      this.pool = new Pool(buildPgPoolConfig(settingsOrPool)) as unknown as PgPoolLike;
+      const pool = new Pool(buildPgPoolConfig(settingsOrPool));
+      // An idle client dropped by the server emits 'error'; unhandled, it kills the process.
+      pool.on('error', (err) => logger.error('postgres_idle_client_error', { error: err.message }));
+      this.pool = pool as unknown as PgPoolLike;
       this.locationLabel =
         locationLabel ||
         (settingsOrPool.cloudSqlConnectionName
