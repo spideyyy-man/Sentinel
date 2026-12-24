@@ -2154,6 +2154,10 @@
    "verdict": "debatable",
    "why": "CSRF on login or registration"
   },
+  "expressCart|routes/admin.js|242|csrf": {
+   "verdict": "tp",
+   "why": "signed-in staff create an API key with no token on the POST"
+  },
   "expressCart|routes/customer.js|226|redos,dos": {
    "verdict": "debatable",
    "why": "missing rate limiting or a request timeout is hardening advice"
@@ -2169,6 +2173,10 @@
   "expressCart|routes/customer.js|26|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "expressCart|routes/customer.js|226|csrf": {
+   "verdict": "tp",
+   "why": "signed-in staff change a customer with no token on the POST"
   },
   "expressCart|routes/customer.js|262|nosqli": {
    "verdict": "debatable",
@@ -2261,6 +2269,10 @@
   "expressCart|routes/order.js|124|csrf": {
    "verdict": "fp",
    "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|routes/order.js|286|csrf": {
+   "verdict": "tp",
+   "why": "signed-in staff change an order with no token on the POST"
   },
   "expressCart|routes/order.js|212|redos,dos": {
    "verdict": "debatable",
@@ -3493,6 +3505,10 @@
   "kutt|server/routes/auth.routes.js|13|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "kutt|server/routes/auth.routes.js|46|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
   },
   "kutt|server/routes/auth.routes.js|48|redos,dos": {
    "verdict": "debatable",

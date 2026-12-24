@@ -311,6 +311,8 @@ export function runAppSecurityContextAnalysis(
   const guardIdentity = (guard: string, onRoute: boolean): boolean => {
     if (/=>|\bfunction\b/.test(guard)) return REFUSES.test(guard) && readsIdentity(guard);
     return (guard.replace(/(['"`]).*?\1/g, '').match(/[A-Za-z_$][\w$.]*/g) ?? []).some((path) => {
+      // A rate limiter refuses callers too, but not for who they are.
+      if (/limit/i.test(path)) return false;
       const body = handlerNamed(path)?.text;
       if (body) return (onRoute || REFUSES.test(body)) && readsIdentity(body);
       return onRoute && AUTH_GUARD_NAME.test(path) && !NOT_A_GUARD.test(path);
