@@ -182,8 +182,14 @@ function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): bool
 }
 
 /** Numbers, entries of a constant table and operator configuration: nothing a client wrote. */
-function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode): boolean {
+function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string, boolean>): boolean {
   if (value._type === 'Constant') return true;
+  // `limit.strip()` and `limit.replace(...)` stay as harmless as `limit`.
+  if (value._type === 'Call' && (value as PyCall).func._type === 'Attribute') {
+    const receiver = (value as PyCall).func as unknown as { value: PyAstNode; attr: string };
+    if (/^(?:strip|lstrip|rstrip|lower|upper|replace)$/.test(receiver.attr) && known.get(getDottedName(receiver.value) || '') &&
+        (value as PyCall).args.every((a) => a._type === 'Constant')) return true;
+  }
   const constantTable = (node: PyAstNode | undefined) => {
     const table = node?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(node)!)?.value : undefined;
     return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
@@ -196,7 +202,7 @@ function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode): boolean {
   const call = value as PyCall;
   const d = resolve(mod, getDottedName(call.func) || '');
   if (/^(?:int|float|len)$/.test(d) || d === 'os.getenv' || d === 'os.environ.get') return true;
-  if (d === 'str') return !!call.args[0] && isHarmlessValue(mod, call.args[0]);
+  if (d === 'str') return !!call.args[0] && isHarmlessValue(mod, call.args[0], known);
   return call.func._type === 'Attribute' && (call.func as unknown as { attr: string }).attr === 'get' &&
     constantTable((call.func as unknown as { value: PyAstNode }).value) && (!call.args[1] || call.args[1]._type === 'Constant');
 }
@@ -208,7 +214,7 @@ function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
     if (n !== scope && (n._type === 'FunctionDef' || n._type === 'AsyncFunctionDef' || n._type === 'ClassDef')) return false;
     if (n._type === 'Assign') {
       const a = n as unknown as PyAssign;
-      for (const t of a.targets) for (const name of extractTargetIdentifiers(t)) state.set(name, isHarmlessValue(mod, a.value));
+      for (const t of a.targets) for (const name of extractTargetIdentifiers(t)) state.set(name, isHarmlessValue(mod, a.value, state));
     }
     return;
   });
@@ -245,6 +251,31 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
       for (const t of a.targets) sessions.add(getDottedName(t) || '');
     }
   });
+
+  // A request's own Origin echoed back with credentials, with nothing comparing it first.
+  for (const fn of mod.allFunctions) {
+    const origins = new Set<string>();
+    let echo = 0;
+    let credentials = false;
+    let compared = false;
+    const isOrigin = (node: PyAstNode | undefined): boolean => !!node && (origins.has(getDottedName(node) || '') ||
+      contains(node, (x) => /^origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.headers/.test(getDottedName(x) || '')));
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'If') {
+        const test = (n as unknown as { test: PyAstNode }).test;
+        if (contains(test, (x) => x._type === 'Compare' || x._type === 'Call') && contains(test, (x) => origins.has(getDottedName(x) || ''))) compared = true;
+      }
+      if (n._type !== 'Assign') return;
+      const a = n as unknown as PyAssign;
+      for (const t of a.targets) {
+        if (t._type === 'Name') { if (isOrigin(a.value)) origins.add(getDottedName(t)!); continue; }
+        const header = t._type === 'Subscript' ? extractConstString((t as unknown as { slice: PyAstNode }).slice) || '' : '';
+        if (/^access-control-allow-origin$/i.test(header) && isOrigin(a.value)) echo = n.lineno || fn.line;
+        if (/^access-control-allow-credentials$/i.test(header) && /^true$/i.test(extractConstString(a.value) || '')) credentials = true;
+      }
+    });
+    if (echo && credentials && !compared) emit(CORS, echo);
+  }
 
   const visitScope = (scope: PyAstNode, scopeName: string) => {
     const builtSql = new Set<string>();
@@ -411,7 +442,9 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     walkPyAst(fn.node, (n) => {
       if (n._type !== 'ExceptHandler') return;
       const handler = n as unknown as { type?: PyAstNode | null; name?: string | null };
-      if (handler.name && BROAD_EXCEPTIONS.test(getDottedName(handler.type) || '')) errorNames.add(handler.name);
+      // A narrow exception's text is often a deliberate message, except when the response calls it a server fault.
+      const serverFault = contains(n, (x) => x._type === 'Return' && contains(x, (c) => (c as unknown as { value?: unknown }).value === 500));
+      if (handler.name && (serverFault || BROAD_EXCEPTIONS.test(getDottedName(handler.type) || ''))) errorNames.add(handler.name);
     });
 
     const tainted = new Set<string>();

@@ -308,6 +308,13 @@ interface GuardEffect {
   positiveBranchSafe: boolean;
 }
 
+/** Allowlisted, numeric, or proven to have no scheme, host or backslash. */
+function isGuardedRedirect(t: PyTaintState): boolean {
+  const s = t.sanitizers;
+  return s.has('url_allowlist') || s.has('strict_allowlist') || s.has('int_cast') ||
+    (s.has('partial_url_netloc_guard') && s.has('url_scheme_guard') && (s.has('url_backslash_guard') || s.has('url_leading_slash')));
+}
+
 function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyAstNode) => boolean = () => false): GuardEffect[] {
   const effects: GuardEffect[] = [];
   const inspect = (node: PyAstNode) => inspectGuardCondition(node, isConstantCollection);
@@ -662,7 +669,7 @@ class PythonTaintSession {
         const d = requestName(n);
         if (
           (handler && /^self\.(?:path|headers|rfile|requestline|request)\b/.test(d)) ||
-          /^self\.get_(?:query_|body_)?arguments?$/.test(d) ||
+          /^self\.get_(?:(?:query_|body_)?arguments?|cookie)$/.test(d) ||
           /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url|forms|params)\b/.test(
             d,
           )
@@ -1962,7 +1969,7 @@ class PythonTaintSession {
     const target = a.targets?.[0];
     if (target?._type !== 'Subscript') return;
     if (!/^location$/i.test(extractConstString((target as PySubscript).slice) || '')) return;
-    if (taint.sanitizers.has('url_allowlist') || taint.sanitizers.has('strict_allowlist')) return;
+    if (isGuardedRedirect(taint)) return;
     this.emitSink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium',
       'Location header', taint, mod, a.lineno || fn.line, fw,
       'Redirect only to relative paths or an explicit host allowlist.');
@@ -2046,7 +2053,7 @@ class PythonTaintSession {
     }
     if (shortName === 'send_header' && argTaints[1]) {
       if (/^location$/i.test(extractConstString(call.args[0]) || '')) {
-        if (!argTaints[1].sanitizers.has('url_allowlist')) {
+        if (!isGuardedRedirect(argTaints[1])) {
           sink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium', argTaints[1], 'Redirect only to relative paths or an explicit host allowlist.');
         }
       } else {
@@ -2054,7 +2061,7 @@ class PythonTaintSession {
       }
     }
     if (/^HTTP(?:Found|MovedPermanently|SeeOther|TemporaryRedirect|PermanentRedirect)$/.test(shortName) && argTaints[0]) {
-      if (!argTaints[0].sanitizers.has('url_allowlist')) {
+      if (!isGuardedRedirect(argTaints[0])) {
         sink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium', argTaints[0], 'Redirect only to relative paths or an explicit host allowlist.');
       }
     }
@@ -2092,7 +2099,7 @@ class PythonTaintSession {
     }
     // `([class]*[class])*`: a repeated group with no separator backtracks exponentially.
     if (/^re\.(?:compile|search|match|fullmatch|findall|finditer)$/.test(resolvedDotted) && argTaints[1] &&
-        /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wd])[*+](?:\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || '')) {
+        /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wds]|[A-Za-z0-9])[*+](?:(?:\[(?:\\.|[^\]\\])*\]|\\[wds])[?*]|\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || '')) {
       sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[1], 'Remove the nested repetition, or bound the input length.');
     }
     if (resolvedDotted === 'json.loads' && argTaints[0] && /cookies/i.test(argTaints[0].sourceLabel) &&
@@ -2310,7 +2317,8 @@ class PythonTaintSession {
         const filterTaint = argTaints[0];
         if (
           filterTaint.sanitizers.has('int_cast') ||
-          filterTaint.sanitizers.has('scalar_coerced') ||
+          // A scalar cannot smuggle in an operator object, but `$where` text is run as JavaScript.
+          (filterTaint.sanitizers.has('scalar_coerced') && !this.nodeContainsText(call.args[0], /^\$where$/)) ||
           filterTaint.sanitizers.has('strict_allowlist')
         ) {
           this.findingsSuppressedBySanitizer++;
@@ -2553,7 +2561,7 @@ class PythonTaintSession {
         this.findingsSuppressedBySanitizer++;
         return;
       }
-      const dataTaint = argTaints[0];
+      const dataTaint = argTaints[0]?.sanitizers.has('authenticated') ? null : argTaints[0];
       if (dataTaint) {
         this.emitFinding({
           ruleId: 'PY-UNSAFE-DESER',
@@ -2800,14 +2808,7 @@ class PythonTaintSession {
     if (isRedirectSink) {
       const targetTaint = argTaints[0] || kwTaints.get('url') || kwTaints.get('location') || null;
       if (targetTaint) {
-        const hasFullSafeRedirectGuard =
-          targetTaint.sanitizers.has('url_allowlist') ||
-          targetTaint.sanitizers.has('strict_allowlist') ||
-          targetTaint.sanitizers.has('int_cast') ||
-          (targetTaint.sanitizers.has('partial_url_netloc_guard') &&
-            targetTaint.sanitizers.has('url_scheme_guard') &&
-            (targetTaint.sanitizers.has('url_backslash_guard') || targetTaint.sanitizers.has('url_leading_slash')));
-        if (hasFullSafeRedirectGuard) {
+        if (isGuardedRedirect(targetTaint)) {
           this.findingsSuppressedBySanitizer++;
           return;
         }
