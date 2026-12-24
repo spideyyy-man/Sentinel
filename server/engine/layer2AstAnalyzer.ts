@@ -580,7 +580,7 @@ export function runLayer2AstAnalysis(
             if (/^(?:(?:window|globalThis|self)\.)?(?:localStorage|sessionStorage)$/.test(storageObj)) {
               const combined = (nodeText(file.content, args[0]) + ' ' + nodeText(file.content, args[1])).toLowerCase();
               // `setItem('sessionExpired', '1')` stores a flag, not a token.
-              const flag = /^(?:StringLiteral|BooleanLiteral|NumericLiteral)$/.test(args[1].type) && nodeText(file.content, args[1]).length <= 7;
+              const flag = /^(?:['"](?:[01]|true|false|yes|no)?['"]|[01]|true|false)$/.test(nodeText(file.content, args[1]));
               if (!flag && /(token|jwt|auth|session|secret|credential|bearer)/.test(combined)) {
                 addDetection({
                   node,
