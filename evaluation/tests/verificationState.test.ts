@@ -78,7 +78,7 @@ test('a skipped or failed required check never reads as current', () => {
     s => { s.engines[0].status = 'failed'; },
     s => { s.engines[1].status = 'failed'; },
     s => { s.engines.push({ id: 'python-ast-taint', status: 'skipped' } as ScanResult['engines'][number]); },
-    s => { s.coverage.analysisCompleteness.filesParsedUnsuccessfully = 1; },
+    s => { s.coverage.analysisCompleteness!.filesParsedUnsuccessfully = 1; },
     s => { s.project.dependencyInventories = [{ ecosystem: 'pypi', entries: [{}] }] as ScanResult['project']['dependencyInventories']; },
   ];
   for (const breakIt of breakages) {
