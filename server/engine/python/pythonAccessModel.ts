@@ -22,7 +22,7 @@ const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oaut
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
 const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
 const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|categor(?:y|ies)|tags?|menus?|books?)(?:\/[<{][^/]*)?\/?$/i;
-const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.-]|$)/i;
+const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.\s-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
 export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price'; mod: PyModuleInfo; line: number; from: number; to: number }
@@ -224,7 +224,9 @@ function massAssignment(graph: PythonProjectGraph, r: Route, changes: boolean, r
     if (spread.test(r.own)) report(at(spread));
   }
   const overwrite = /\b\w*user\w*\.__dict__\.update\(/i;
-  if (overwrite.test(r.own)) report(at(overwrite));
+  // `update({'email': ...})` or a dict filled field by field names what may change.
+  const written = overwrite.exec(r.own) && /__dict__\.update\(\s*(\w+)/.exec(r.own)?.[1];
+  if (written && new RegExp(`\\b${written}\\s*=(?!\\s*(?:dict\\(\\)|\\{\\s*\\}))[^=][\\s\\S]{0,160}(?:request|form|data|payload|body)\\b`).test(r.own)) report(at(overwrite));
   // A request model that has the role among its fields: `body.role` written to the store.
   for (const [param, type] of Object.entries(r.fn.paramAnnotations)) {
     const cls = resolvePythonCallable(graph, r.fn.file, type).cls;

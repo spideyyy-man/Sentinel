@@ -176,3 +176,37 @@ test('Python: order total from the form', async () => {
   assert.equal(await found('request.form.get("total")'), 1);
   assert.equal(await found('basket_total(session["uid"])'), 0);
 });
+
+test('fastify hook in autohooks, and an inline sign-in with public pages in front of a class router', () => {
+  const hook = "export default async function (fastify) { fastify.addHook('onRequest', async (request, reply) => { if (!request.session.user) reply.unauthorized('sign in'); }); }";
+  const boatsRoute = "export default async function (fastify) { fastify.post('/', async (request) => fastify.repo.create({ name: request.body.name, by: request.session.user.id })); fastify.get('/mine', { preHandler: (request, reply) => request.isAuthenticated(reply) }, async (request) => fastify.repo.find(request.session.user.id)); fastify.post('/log', async () => { await fastify.repo.save({ at: 1 }); return {}; }); }";
+  assert.deepEqual(js({ 'src/api/autohooks.ts': hook, 'src/api/boats/index.ts': boatsRoute }), []);
+  assert.deepEqual(js({ 'src/api/boats/index.ts': boatsRoute }), ['BE-MISSING-AUTHZ index.ts']);
+
+  const pages = (where: string) => js({
+    'app.js': "const express = require('express');\nconst session = require('cookie-session');\nconst boats = require('./routes/boats');\nconst app = express();\napp.use(function (req, res, next) { if (req.session && req.session.sailor) { req.sailor = JSON.parse(req.session.sailor); return next(); } if (isPublic(req.path)) return next(); return res.status(403).end(); });\napp.use('/boats', boats);\napp.listen(1);\n",
+    'routes/boats.js': "const express = require('express');\nconst BoatStore = require('../db/boats');\nclass Boats {\n  constructor() { this.router = express.Router(); this.router.post('/scrap/:id', Boats.scrap); return this.router; }\n  static async scrap(req, res) { const n = await BoatStore.deleteOne(Number(req.params.id)" + (where && ', req.sailor.id') + "); res.locals.note = 'gone'; res.redirect('/?n=' + n); }\n}\nmodule.exports = new Boats();\n",
+    'db/boats.js': "class BoatStore { static deleteOne(id, sailor) { return db.result('DELETE FROM boats WHERE id = $1" + where + "', [id, sailor]); } }\nmodule.exports = BoatStore;\n",
+  });
+  assert.ok(pages('').some((d) => /IDOR/.test(d)));
+  assert.deepEqual(pages(' AND owner_id = $2'), []);
+});
+
+test('a list one version of the API guards and another leaves open', () => {
+  const mount = "app.use('/', require('./boats'));";
+  const open = "router.get('/v1/logbooks', async (req, res) => res.json(await Boat.find({})));";
+  assert.ok(project(mount, `router.get('/v2/logbooks', signedIn, async (req, res) => res.json(await Boat.find({ owner: req.member.id })));\n${open}`).includes('BE-MISSING-AUTHZ boats.js'));
+  assert.deepEqual(project(mount, `router.get('/v2/harbours', signedIn, async (req, res) => res.json(await Boat.find({ owner: req.member.id })));\n${open}`), []);
+});
+
+test('the owner of a new record named by the client', () => {
+  const mount = "app.use('/', require('./boats'));";
+  const add = (owner: string) => project(mount, `router.post('/add', signedIn, async (req, res) => { const { name, ownerId } = req.body; await Boat.create({ name, ${owner} }); res.json({}); });`);
+  assert.deepEqual(add('ownerId'), ['BE-BOLA-IDOR boats.js']);
+  assert.deepEqual(add('ownerId: req.member.id'), []);
+});
+
+test('Python 3.14 except clauses do not hide a file', async () => {
+  const route = '@app.route("/boats/scrap", methods=["POST"])\ndef scrap():\n    try:\n        db.execute("DELETE FROM boats WHERE id = ?", (request.form["id"],))\n    except ValueError, KeyError, TypeError:\n        return "bad"\n    return "ok"\n';
+  assert.ok((await py({ 'app.py': FLASK(route) })).some((d) => /ACCESS|IDOR/.test(d)));
+});

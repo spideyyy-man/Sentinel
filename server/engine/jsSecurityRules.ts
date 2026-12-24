@@ -260,11 +260,10 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
       if (receiver === 'Object' && method === 'assign' && records.has(paramName(args(n)[0])) && args(n).slice(1).some((a) => aliases.has(paramName(a)))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
       if (method === 'set' && records.has(receiver) && args(n).length === 1 && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
       if (method === 'push' && /(?:users|accounts|members|customers)$/i.test(receiver) && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
-      // A controller of the project picks the fields itself; what it stores is judged there.
-      if (/Controller$/.test(receiver)) return;
       if (!/^(?:[\w$]+\.)*(?:[A-Z]\w*|\w*(?:[Mm]odel|[Cc]ollection|[Rr]epo|[Dd]b|prisma)\w*)(?:\.\w+|\([^()]*\))*$/.test(receiver)) return;
       const creates = /^(?:create|insert|insertOne|insertMany|bulkCreate|build)$/.test(method) && receiver !== 'Object';
-      const updates = /^(?:update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|findByPkAndUpdate|upsert)$/.test(method);
+      // An update handed to a controller names its record apart; which fields it takes is decided there.
+      const updates = !/Controller$/.test(receiver) && /^(?:update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|findByPkAndUpdate|upsert)$/.test(method);
       if ((creates && isWholeBody(p, args(n)[0], aliases)) || (updates && args(n).some((a) => isWholeBody(p, a, aliases)))) {
         report(p, 'BE-MASS-ASSIGNMENT', n, out);
       }

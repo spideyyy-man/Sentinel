@@ -48,7 +48,7 @@ interface Route {
   mod: ParsedModule; node: AstNode; receiver: string; method: string; path: string;
   guards: Guard[]; handler: Fn; name: string; middleware: string;
   /** What the handler and the helpers it calls say, without comments and log lines. */
-  text: string; own: string; asks: boolean; scoped: boolean; mounted: boolean; nest?: AstNode;
+  text: string; own: string; asks: boolean; blind: boolean; scoped: boolean; mounted: boolean; nest?: AstNode;
 }
 interface Use { mod: ParsedModule; receiver: string; pos: number; prefix: string; guards: Guard[]; targets: string[] }
 
@@ -59,6 +59,9 @@ const textOf = (mod: ParsedModule, n: AstNode | undefined | null) => nodeText(mo
 const startOf = (n: AstNode) => (n.type === 'ClassMethod' ? (n.key as AstNode).start : n.start) ?? 0;
 const uncommented = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|(?<![:'"\\])\/\/[^\n]*/g, '');
 const join = (a: string, b: string) => `/${a}/${b}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
+
+/** `/api/v2/tasks/` -> `tasks`; empty for a path that ends in a parameter. */
+const collection = (path: string) => /\/([\w-]+)\/?$/.exec(path)?.[1] ?? path;
 
 function changesData(text: string): boolean {
   if (SQL_CHANGE.test(text)) return true;
@@ -104,11 +107,13 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
   const resolve = (mod: ParsedModule, callee: AstNode | undefined, owner?: string, loose = false): Fn | null => {
     const hit = resolveStaticCallee(graph, mod, callee, owner);
     if (hit) return { mod: hit.targetMod, node: hit.fn.node, owner: hit.fn.ownerObject };
-    const name = getMemberName(callee);
-    if (!name || !callee) return null;
+    if (!callee) return null;
+    const plain = callee.type === 'Identifier' ? String(callee.name) : null;
+    const name = plain ?? getMemberName(callee);
+    if (!name) return null;
     if (!loose && !/service|repo|dao|controller|helper|manager|auth/i.test(textOf(mod, callee.object as AstNode))) return null;
     const found = byName.get(name);
-    if (!found || found.length === 1) return found?.[0] ?? null;
+    if (!found || (found.length === 1 && !plain)) return found?.[0] ?? null;
     const from = mod.imports.get(/^\w+/.exec(textOf(mod, callee))?.[0] ?? '')?.targetFilePath ?? mod.file.path;
     const near = found.filter((f) => f.mod.file.path === from);
     return near.length === 1 ? near[0] : null;
@@ -116,8 +121,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
 
   // Properties the project itself puts on the request (`req.member = ...`) identify the caller as `req.user` does.
   const populated = new Set(['user', 'session', 'auth', 'account', 'currentUser', 'userId', 'principal', 'identity', 'isAuthenticated', 'cookies', 'signedCookies', 'token', 'decoded']);
-  for (const m of code.matchAll(/\b(?:req|request|ctx\.state|ctx|res\.locals)(?:\s+as\s+\w+\))?\.(\w+)\s*=(?!=)/g)) {
-    if (!/^(?:body|query|params|file|files|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[1])) populated.add(m[1]);
+  for (const m of code.matchAll(/\b(req|request|ctx\.state|ctx|res\.locals)(?:\s+as\s+\w+\))?\.(\w+)\s*=(?!=)([^\n;]{0,80})/g)) {
+    const identity = /user|auth|account|member|principal|identity|login|actor|viewer|tenant|staff/i;
+    if (identity.test(m[2]) || (m[1] !== 'res.locals' && /user|decode|verif|session|jwt|claims|payload/i.test(m[3]) && !/^(?:body|query|params|files?|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[2]))) populated.add(m[2]);
   }
   const names = [...populated].join('|');
   const ASKS = new RegExp(`\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
@@ -184,15 +190,15 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
   // --- Collect routes and mounts ---
   const routes: Route[] = [];
   const uses: Use[] = [];
-  const add = (r: Omit<Route, 'text' | 'own' | 'asks' | 'scoped'>) => {
+  const add = (r: Omit<Route, 'text' | 'own' | 'asks' | 'blind' | 'scoped'>) => {
     const { text, blind } = reach(r.handler);
     const src = r.handler.mod.file.content;
     const own = uncommented(src.slice(startOf(r.handler.node), r.handler.node.end ?? 0));
     // NestJS hands the caller over as a decorated parameter: `@CurrentUser() user`.
     const injected = !!r.nest && /@\w*(?:User|Auth|Account|Session|Tenant|Principal)\w*\(/.test(src.slice((r.handler.node.key as AstNode).end ?? 0, (r.handler.node.body as AstNode).start ?? 0));
-    routes.push({ ...r, text, own, asks: blind || injected || ASKS.test(text.replace(/\bsession\??\.(?:cart|basket|message\w*|flash|captcha|locale|lang\w*)\b/gi, '')), scoped: injected && /\.(?:find\w*|delete\w*|remove\w*|update\w*)\(\s*\{[^}]*\b(?:owner|user|author|creator|account|tenant|org)\w*/i.test(text) });
+    routes.push({ ...r, text, own, blind, asks: blind || injected || ASKS.test(text.replace(/\bsession\??\.(?:cart|basket|message\w*|flash|captcha|locale|lang\w*)\b/gi, '')), scoped: injected && /\.(?:find\w*|delete\w*|remove\w*|update\w*)\(\s*\{[^}]*\b(?:owner|user|author|creator|account|tenant|org)\w*/i.test(text) });
   };
-  const routeFiles = new Set(mods.filter((m) => /\.(?:get|post|put|patch|delete|all|use|register|route)\s*\(/.test(m.file.content)).map((m) => m.file.path));
+  const routeFiles = new Set(mods.filter((m) => /\.(?:get|post|put|patch|delete|all|use|register|route|addHook)\s*\(/.test(m.file.content)).map((m) => m.file.path));
 
   /** Where `expr` leads when it names a router: `file#name`, `file#*` for whatever the file exports. */
   const routerOf = (mod: ParsedModule, expr: AstNode): string | null => {
@@ -292,7 +298,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
         const guard = guardOf(mod, g);
         if (guard) guards.push(guard);
       }
-      add({ mod, node: n, receiver: owner, method, path, guards, handler, name: textOf(mod, last).slice(0, 80), middleware: between.map((g) => textOf(mod, g)).join(' '), mounted: false });
+      add({ mod, node: n, receiver: owner, method, path, guards, handler, name: isFunction(last) ? '' : textOf(mod, last).slice(0, 80), middleware: between.map((g) => textOf(mod, g)).join(' '), mounted: false });
     });
   }
 
@@ -377,9 +383,10 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (!r.guards.some((g) => g.role || staff(g))) clientDecides(r, result.detections);
     const login = r.guards.some((g) => g.login);
     const settles = r.guards.some((g) => g.role || g.owner || staff(g));
-    const places = [`${r.mod.file.path}:${nodeLine(r.node)}`, `${r.handler.mod.file.path}:${nodeLine(r.handler.node)}`];
+    const places = [`${r.mod.file.path}:${nodeLine(r.node)}`, `${r.handler.mod.file.path}:${nodeLine(r.handler.node)}`,
+      ...(r.nest ? [r.nest, r.node.key as AstNode].map((n) => `${r.mod.file.path}:${nodeLine(n)}`) : [])];
     // A comparison with the owner made in a helper; one in the handler itself is judged by the data-flow analysis.
-    const helperChecks = OWNER_COMPARE.test(r.text) && !OWNER_COMPARE.test(r.own) && REFUSES.test(r.text + r.own);
+    const helperChecks = OWNER_COMPARE.test(r.text) && !OWNER_COMPARE.test(r.own) && (REFUSES.test(r.text + r.own) || /\b404\b|not\s*found/i.test(r.text));
     if (settles || helperChecks || r.scoped) for (const p of places) result.settled.add(p);
     if (login) for (const p of places) result.guarded.add(p);
     if (settles || open.has(r.mod.file.path)) continue;
@@ -391,7 +398,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const roleAsked = ROLE_TEST.test(r.text);
 
     if (!login) {
-      if (r.asks || FIRST_RUN.test(r.text)) continue;
+      // An admin page that reads the visitor's cart from the session still lets everybody in.
+      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text))) || FIRST_RUN.test(r.text)) continue;
       if (WIPES.test(r.path) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
@@ -401,6 +409,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
       if (r.nest && /@UseGuards/.test(code)) continue;
       if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text)) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
       else if (changes && guardedSibling && (r.method !== 'get' || CLIENT_KEY.test(r.own))) report('BE-MISSING-AUTHZ', r, 'Unguarded Change Next to Guarded Routes');
+      else if (r.method === 'get' && !changes && READ.test(r.text) && !CATALOGUE.test(r.path) && siblings.some((s) => s.method === 'get' && s.guards.some((g) => g.login) && collection(s.path) === collection(r.path))) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Records Another Route Guards');
       else if (r.method === 'get' && guardedSibling && PERSONAL.test(r.path) && !CATALOGUE.test(r.path) && READ.test(r.text) && !changes) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Personal Records Next to Guarded Routes');
       continue;
     }
@@ -422,6 +431,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (r.asks || PUBLIC.test(about) || (r.method === 'post' && CONTRIBUTION.test(r.path))) continue;
     const byClientKey = r.nest ? /@(?:Param|Query|Body)\(/.test(r.own) : CLIENT_KEY.test(r.own);
     if (changes && byClientKey) {
+      if (result.detections.some((d) => d.finding.title.startsWith('Owner of the New') && d.finding.file === r.handler.mod.file.path && d.finding.line >= nodeLine(r.handler.node) && d.finding.line <= (r.handler.node.loc?.end.line ?? 0))) continue;
       if (r.method !== 'post' || /\/[:{]/.test(r.path) || /\bid\b|_id\b|\w+Id\b/.test(r.own)) report('BE-BOLA-IDOR', r, 'Record Changed by a Client-Supplied Key Without Looking at the Caller');
       // Creating shared records (products, coupons) is staff work where the project has staff.
       else if (SHARED_GOODS.test(about) && routes.some((s) => s.guards.some((g) => g.role))) report('BE-MISSING-AUTHZ', r, 'Any Signed-In User Can Create Shared Records');
@@ -476,6 +486,10 @@ function clientDecides(r: Route, out: AccessModelResult['detections']) {
     emit(value, { title: 'Role or Admin Flag Taken From the Request' });
     break;
   }
+  if (r.guards.some((g) => g.login) && !r.asks) {
+    const value = taken('(?:user|owner|author|creator|customer|account|sender)(?:_?[iI]d|Name)').find((v) => new RegExp(`${STORES}[{,\\[:(]\\s*(?:${v})\\s*[,}\\])]`).test(r.own));
+    if (value && /^post$/.test(r.method)) emit(value, { ruleId: 'BE-BOLA-IDOR', cweId: 'CWE-639', vulnFamily: 'bola-idor', title: 'Owner of the New Record Taken From the Request' });
+  }
   if (!/order|checkout|purchase|\bbuy/i.test(`${r.path} ${r.name}`) || /\bSELECT\b[^;]{0,80}price|\.(?:price|unit_?amount)\b[^;\n]{0,60}[=!]==?/i.test(r.text)) return;
   const items = taken('items|products|cart|lines');
   const sum = new RegExp(`\\b(?:${items.join('|')})\\b[^;]{0,30}\\.reduce\\([^;]{0,120}\\.(?:price|amount|cost)\\b`);
@@ -484,7 +498,7 @@ function clientDecides(r: Route, out: AccessModelResult['detections']) {
 }
 
 /** NestJS controllers: guards on class and method, a global guard, and `consumer.apply(X).forRoutes(...)`. */
-function collectNest(mods: ParsedModule[], code: string, add: (r: Omit<Route, 'text' | 'own' | 'asks' | 'scoped'>) => void) {
+function collectNest(mods: ParsedModule[], code: string, add: (r: Omit<Route, 'text' | 'own' | 'asks' | 'blind' | 'scoped'>) => void) {
   const global = /\bAPP_GUARD\b|\.useGlobalGuards\(/.test(code);
   const covered: { path: string; method: string }[] = [];
   for (const m of code.matchAll(/\.apply\(([^)]*)\)([\s\S]{0,400}?)\.forRoutes\(([\s\S]*?)\)\s*[;}]/g)) {

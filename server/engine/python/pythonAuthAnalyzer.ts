@@ -134,7 +134,7 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
       continue;
     }
     // Reading a post or a product by id is what the page is for, signed in or not, unless it changes it or shows something private.
-    if (isPublicPath && !inspection.accessHits.some((h) => h.isWriteOrDelete) && !/\.delete\(|\.save\(|\bDELETE\s+FROM|\bUPDATE\s|secret|private|passw/i.test(ownText(graph, route.handlerFunction))) {
+    if (isPublicPath && !inspection.accessHits.some((h) => h.isWriteOrDelete) && !route.methods.some((m) => /^(?:PUT|PATCH|DELETE)$/.test(m)) && !/\.delete\(|\.save\(|\bDELETE\s+FROM|\bUPDATE\s|secret|private|passw/i.test(ownText(graph, route.handlerFunction))) {
       continue;
     }
 

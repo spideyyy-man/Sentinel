@@ -90,12 +90,16 @@ def serialize_node(node, depth, state):
 PY2_PRINT = re.compile(r"(?m)^([ \t]*)print[ \t]+(?![(=])(.*?),?[ \t]*$")
 PY2_EXCEPT = re.compile(r"(?m)^([ \t]*except[ \t]+[\w.]+)[ \t]*,[ \t]*(\w+)[ \t]*:")
 
+# Python 3.14 (PEP 758): `except A, B, C:`; older interpreters want parentheses.
+BARE_EXCEPT = re.compile(r"(?m)^([ \t]*except\*?[ \t]+)([\w.]+(?:[ \t]*,[ \t]*[\w.]+)+)[ \t]*:")
+
 
 def recover_tree(content, path):
     """One bad line must not hide a whole file: rewrite Python 2 statements, then indent or blank what still fails.
 
     Line numbers are preserved. Returns None when more than a tenth of the file would have to go.
     """
+    content = BARE_EXCEPT.sub(lambda m: m.group() if re.search(r",[ \t]*[a-z_]\w*[ \t]*:$", m.group()) else f"{m.group(1)}({m.group(2)}):", content)
     lines = PY2_EXCEPT.sub(r"\1 as \2:", PY2_PRINT.sub(r"\1print(\2)", content)).split("\n")
     nonblank = sum(1 for line in lines if line.strip())
     budget = min(40, max(2, nonblank // 10))

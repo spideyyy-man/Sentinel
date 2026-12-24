@@ -774,6 +774,8 @@ function extractObjectIdBindings(
 
   const isAllowedSourceKey = (sourceKind: 'params' | 'query' | 'body', keyName: string): boolean => {
     if (SECRET_PARAM_RE.test(keyName)) return false;
+    // `/trains/:from-:to` is a search, not somebody's record.
+    if (/^(?:from|to|start|end|since|until|page|limit|sort|lang|locale|date|year|month)$/i.test(keyName)) return false;
     if (sourceKind === 'params') {
       return routeParamSet.size === 0 || routeParamSet.has(keyName);
     }
