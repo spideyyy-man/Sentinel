@@ -380,6 +380,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
       alreadyFound.some((d) => d.file === mod.file && d.vulnFamily === 'idor-bola' && d.line >= from && d.line <= to),
     );
     checkClassesAndCalls(graph, mod, emit);
+    checkAnonymousRoutes(graph, mod, emit, (from, to) => alreadyFound.some((d) => d.file === mod.file && d.cweId !== 'CWE-532' && d.vulnFamily === 'idor-bola' && d.line >= from && d.line <= to));
   }
   return detections;
 }
@@ -390,7 +391,7 @@ const LOGGED_NAME = /(?:^|_)(?:password|passwd|pwd|secret|secret_?key|api_?key|p
 const NOT_A_SECRET = /^(?:has|is|num|len|next|page|csrf)_/i;
 const LOG_METHOD = /^(?:debug|info|warning|warn|error|exception|critical|log)$/;
 /** Calls that hand their argument through unchanged; anything else (len, bool, mask, hash) is assumed to reduce it. */
-const PASSTHROUGH = /^(?:str|repr|dict|list|format|dumps|strip|lower|upper|encode|decode|join)$/;
+const PASSTHROUGH = /^(?:str|repr|dict|list|format|dumps|json|model_dump|model_dump_json|strip|lower|upper|encode|decode|join)$/;
 const WHOLE_REQUEST = /^(?:self\.)?(?:request\.(?:headers|data|POST|form|json|cookies|META|COOKIES)|self\.headers)$/;
 
 const secretName = (name: string) => LOGGED_NAME.test(name) && !NOT_A_SECRET.test(name);
@@ -441,7 +442,7 @@ function leaksSecret(node: PyAstNode | null | undefined, scope: LogScope, depth 
     case 'Call': {
       const call = node as PyCall;
       const raw = getDottedName(call.func) || '';
-      const short = raw.split('.').pop() || '';
+      const short = call.func._type === 'Attribute' ? (call.func as unknown as { attr: string }).attr : raw;
       const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode }).value : null;
       if (short === 'get') {
         const key = extractConstString(call.args[0]);
@@ -492,6 +493,8 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
     const fetched = new Set<string>();
     const members = new Set<string>();
     const joined = new Map<string, number>();
+    const assigned = new Map<string, PyAstNode>();
+    const usesTar = Array.from(mod.imports.values()).some((i) => i.rawModule === 'tarfile');
     const cls = fn.className ? mod.classes.get(fn.className) : undefined;
     const loginRequired =
       decoratorNames(fn).includes('login_required') || !!cls?.bases.some((b) => /LoginRequiredMixin$/.test(b));
@@ -508,8 +511,10 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         const source = value._type === 'Attribute' ? (value as unknown as { value: PyAstNode }).value : value;
         const origin = source._type === 'Call' ? resolve(mod, getDottedName((source as PyCall).func) || '') : '';
         for (const name of assign.targets.flatMap((t) => extractTargetIdentifiers(t))) {
+          assigned.set(name, value);
           if (leaksSecret(value, scope)) scope.tainted.add(name);
-          if (/^(?:requests|httpx)\.(?:get|post|request)$|(?:^|\.)urlopen$/.test(origin)) fetched.add(name);
+          // Bytes off the network or a queue.
+          if (/^(?:requests|httpx)\.(?:get|post|request)$|(?:^|\.)(?:urlopen|lpop|rpop|blpop|brpop|recv|recvfrom)$/.test(origin)) fetched.add(name);
           if (/\.join$/.test(origin) && contains(value, (n) => members.has(getDottedName(n) || ''))) joined.set(name, line);
         }
       } else if (node._type === 'For') {
@@ -534,20 +539,23 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
           const logged = [...call.args, ...call.keywords.filter((k) => k.arg !== 'exc_info').map((k) => k.value)];
           if (logged.some((a) => leaksSecret(a, scope))) emit(LOGGED_SECRET, line);
         }
-        if (/^pickle\.loads?$/.test(d)) {
+        if (/^(?:pickle|dill|cPickle)\.loads?$/.test(d)) {
           const data = call.args[0];
           if (contains(data, (n) => fetched.has(getDottedName(n)?.split('.')[0] || ''))) emit(PICKLE_REMOTE, line);
         }
         if (short === 'open' && (joined.has(getDottedName(call.args[0]) || '') || contains(call.args[0], (n) => members.has(getDottedName(n) || ''))) && /w|a/.test(extractConstString(call.args[1]) || '')) {
           emit(UNSAFE_EXTRACT, line);
         }
+        if (usesTar && short === 'extract' && !getKeywordArg(call, 'filter') && members.has(getDottedName(call.args[0]) || '')) emit(UNSAFE_EXTRACT, line);
         if (/^subprocess\./.test(d) && extractConstBool(getKeywordArg(call, 'shell')) === true && call.args[0]) {
-          const command = call.args[0];
+          const command = assigned.get(getDottedName(call.args[0]) || '') ?? call.args[0];
           const built = command._type === 'JoinedStr' || command._type === 'BinOp';
           if (built && isTask && isArgument(command) && !contains(command, (n) => /quote$/.test(getDottedName(n) || ''))) emit(SHELL, line);
         }
-        if (unscoped && isArgument(call)) {
-          const get = /^(\w+)\.(?:objects|query)\.(?:get|get_or_404)$/.exec(raw);
+        const fromRequest = contains(call, (n) => /^request\.(?:GET|POST|args|form|query_params)$/.test(getDottedName(n) || ''));
+        if (unscoped && (isArgument(call) || fromRequest)) {
+          const byId = call.args.length === 0 && call.keywords.length === 1 && /^(?:pk|id)$/.test(call.keywords[0].arg || '');
+          const get = /^(\w+)\.(?:objects|query)\.(?:get|get_or_404)$/.exec(raw) ?? (byId ? /^(\w+)\.objects\.filter$/.exec(raw) : null);
           const model = short === 'get_object_or_404' && call.args.length === 1 && call.keywords.length === 1 ? getDottedName(call.args[0]) : get?.[1];
           if (model && !isSharedModel(graph, mod, model) && !ownershipReported(fn.line, fn.endLine)) emit(UNSCOPED, line);
         }
@@ -564,7 +572,10 @@ function checkClassesAndCalls(graph: PythonProjectGraph, mod: PyModuleInfo, emit
     if (cls.bases.some((b) => /ModelSerializer$|ModelForm$/.test(b))) {
       for (const item of meta?.body || []) {
         const a = item as unknown as PyAssign;
-        if (item._type === 'Assign' && getDottedName(a.targets[0]) === 'fields' && extractConstString(a.value) === '__all__') emit(MASS_ASSIGN, item.lineno || cls.line);
+        if (item._type !== 'Assign') continue;
+        const option = getDottedName(a.targets[0]);
+        const excludesNothing = option === 'exclude' && /^(?:List|Tuple)$/.test(a.value._type) && !(a.value as unknown as { elts: unknown[] }).elts.length;
+        if (excludesNothing || (option === 'fields' && extractConstString(a.value) === '__all__')) emit(MASS_ASSIGN, item.lineno || cls.line);
       }
     }
     const queryset = cls.classAttributes.get('queryset');
@@ -591,4 +602,35 @@ function checkClassesAndCalls(graph: PythonProjectGraph, mod: PyModuleInfo, emit
     }
     return;
   });
+}
+
+const AUTH_HINT = /auth|user|token|key|admin|perm|secur|login|verify|current|require|session|header|identity|principal|credential/i;
+
+/**
+ * A Flask or FastAPI route that deletes records (or sits under /admin) with no sign of authentication:
+ * no decorator, dependency or reference to a caller, and no application-wide hook that rejects requests.
+ */
+function checkAnonymousRoutes(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit, reported: (from: number, to: number) => boolean): void {
+  const gated = Array.from(graph.modules.values()).some((m) =>
+    m.allFunctions.some(
+      (f) =>
+        f.decorators.some((d) => /before_(?:app_)?request$|\.middleware$/.test(d.dottedName)) &&
+        contains(f.node, (n) => n._type === 'Raise' || /(?:^|\.)abort$/.test(getDottedName(n) || '')),
+    ),
+  );
+  if (gated) return;
+  for (const route of graph.routes) {
+    const fn = route.handlerFunction;
+    if (!fn || route.file !== mod.file || (route.framework !== 'Flask' && route.framework !== 'FastAPI')) continue;
+    if (!route.methods.includes('DELETE') && !/\/admin\b/.test(route.path)) continue;
+    if (route.authMarkers.length || route.hasUnresolvedAuthHelper || route.dependencyCallables.some((d) => AUTH_HINT.test(d.name))) continue;
+    if (fn.decorators.length > 1 || fn.params.some((p) => AUTH_HINT.test(`${p} ${fn.paramAnnotations[p] || ''}`))) continue;
+    if (contains(fn.node, (n) => AUTH_HINT.test(getDottedName(n) || '')) || reported(fn.line, fn.endLine)) continue;
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Call' && /\.(?:delete|drop|remove_all|purge|destroy)$/.test(getDottedName((n as PyCall).func) || '')) {
+        // The route decorator itself is `app.delete(...)`; only the body counts.
+        if ((n.lineno || 0) >= fn.line) emit(OPEN_ACCESS, n.lineno || fn.line);
+      }
+    });
+  }
 }

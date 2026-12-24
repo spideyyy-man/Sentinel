@@ -400,6 +400,8 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
         const target = parts.slice(0, -1).join('.');
         const arg0 = call.args[0];
         const argStr = extractConstString(arg0);
+        // A bare `/` also admits `//evil.example`.
+        if (argStr === '/') return effects;
         if (argStr && argStr.startsWith('/') && !argStr.startsWith('//')) {
           effects.push({ varName: target, tag: 'url_allowlist', positiveBranchSafe: true });
         } else {
@@ -637,6 +639,10 @@ class PythonTaintSession {
     if (value._type === 'Name') {
       const id = (value as PyName).id;
       typeName = this.localTypesOf(fn).get(id) || fn.paramAnnotations[id];
+      const imported = typeName ? undefined : mod.imports.get(id);
+      const home = imported?.resolvedFile ? this.graph.modules.get(imported.resolvedFile) : undefined;
+      const instanceOf = home?.instanceTypes.get(imported!.importedName || id);
+      if (home && instanceOf) return resolvePythonCallable(this.graph, home.file, instanceOf).cls?.methods.get(attr);
     } else if (value._type === 'Call') {
       typeName = getDottedName((value as PyCall).func) || undefined;
     }
@@ -661,10 +667,12 @@ class PythonTaintSession {
 
   /** `CHOICES.get(key)` / `CHOICES[key]` on a module dict of constants yields a constant. */
   private isConstantTable(node: PyAstNode, mod: PyModuleInfo, env: Map<string, PyTaintState>): boolean {
-    if (node._type !== 'Name') return false;
-    const id = (node as PyName).id;
-    const top = env.has(id) ? undefined : mod.topLevelAssigns.get(id);
-    return top?.value._type === 'Dict' && (top.value as PyDict).values.every((v) => v._type === 'Constant');
+    let table: PyAstNode | undefined = node;
+    if (node._type === 'Name') {
+      const id = (node as PyName).id;
+      table = env.has(id) ? undefined : mod.topLevelAssigns.get(id)?.value;
+    }
+    return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
   }
 
   private buildRouteInitialEnv(route: PyRouteRecord): Map<string, PyTaintState> {
@@ -1198,6 +1206,10 @@ class PythonTaintSession {
         if (!baseTaint) return null;
         const tag = baseTaint.objectClass ? this.fieldSanitizer(baseTaint.objectClass, attrNode.attr) : null;
         if (tag) return { ...withSanitizer(baseTaint, tag), objectClass: undefined };
+        // `Path(x).name` drops every directory component.
+        if (attrNode.attr === 'name' && attrNode.value._type === 'Call' && /(?:^|\.)(?:Pure)?(?:Posix)?Path$/.test(getDottedName((attrNode.value as PyCall).func) || '')) {
+          return withSanitizer(baseTaint, 'path_basename');
+        }
         if (attrNode.attr === 'filename') {
           const copy = cloneTaint(baseTaint);
           copy.isUploadFilename = true;
@@ -1513,6 +1525,12 @@ class PythonTaintSession {
     let receiverTaint: PyTaintState | null = null;
     if (call.func._type === 'Attribute') {
       receiverTaint = this.evalExpr((call.func as { value: PyAstNode }).value, mod, fn, env, ctx);
+    }
+
+    if (/^(?:append|extend|insert)$/.test(shortName) && call.func._type === 'Attribute') {
+      const container = getDottedName((call.func as { value: PyAstNode }).value);
+      const added = argTaints[argTaints.length - 1];
+      if (container && added) env.set(container, mergeTaint(env.get(container) ?? null, added)!);
     }
 
     // ── Check All Vulnerability Sinks (Rules A–K) ───────────────────────────
@@ -2169,7 +2187,8 @@ class PythonTaintSession {
         Array.from(mod.imports.values()).some((i) => /^(?:requests|httpx|aiohttp|urllib)/.test(i.rawModule)));
 
     if (isHttpClientSink) {
-      const urlTaint = argTaints[0] || kwTaints.get('url') || null;
+      // `.request(method, url)` takes the URL second.
+      const urlTaint = argTaints[shortName === 'request' ? 1 : 0] || kwTaints.get('url') || null;
       if (urlTaint) {
         if (
           urlTaint.sanitizers.has('url_allowlist') ||
@@ -2233,11 +2252,15 @@ class PythonTaintSession {
       resolvedDotted === 'shutil.copy' ||
       resolvedDotted === 'shutil.move' ||
       resolvedDotted === 'os.remove' ||
-      resolvedDotted === 'os.unlink';
+      resolvedDotted === 'os.unlink' ||
+      resolvedDotted === 'shutil.rmtree';
+    // `path.open()` on a path object built from input.
+    const mode = extractConstString(call.args[0]);
+    const isPathOpen = shortName === 'open' && rawDotted !== 'open' && !!receiverTaint && (call.args.length === 0 || /^[rwax]b?\+?$/.test(mode || ''));
 
-    if (isFileSaveSink || isFileOpenSink) {
+    if (isFileSaveSink || isFileOpenSink || isPathOpen) {
       const pathTaint =
-        shortName === 'read_text' || shortName === 'read_bytes' || shortName === 'write_text' || shortName === 'write_bytes'
+        isPathOpen || shortName === 'read_text' || shortName === 'read_bytes' || shortName === 'write_text' || shortName === 'write_bytes'
           ? receiverTaint
           : argTaints[0] || kwTaints.get('path') || kwTaints.get('path_or_file') || null;
 
@@ -2310,7 +2333,9 @@ class PythonTaintSession {
       resolvedDotted === 'pickle.load' ||
       resolvedDotted === 'cPickle.loads' ||
       resolvedDotted === 'marshal.loads' ||
-      resolvedDotted === 'dill.loads';
+      resolvedDotted === 'dill.loads' ||
+      resolvedDotted === 'jsonpickle.decode' ||
+      resolvedDotted === 'pickle.Unpickler';
 
     const isYamlUnsafe =
       resolvedDotted === 'yaml.unsafe_load' ||
