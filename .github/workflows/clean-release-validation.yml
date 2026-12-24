@@ -233,6 +233,7 @@ jobs:
           - { id: set1, set: '.' }
           - { id: set2, set: set2 }
           - { id: set3, set: set3 }
+          - { id: set4, set: set4 }
     env:
       BENCH_SET: ${{ matrix.set }}
     steps:
