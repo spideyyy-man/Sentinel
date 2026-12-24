@@ -1748,7 +1748,7 @@ export function runLayer3SourceToSink(
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
             if (
               mName &&
-              ['match', 'trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
+              ['trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
               objEval.value
             ) {
               // These throw unless the value is a string, so it cannot be a query-operator object afterwards.
@@ -2716,12 +2716,6 @@ export function runLayer3SourceToSink(
           const archive = (callee as AstNode).object as AstNode;
           const tv = evaluateExpr(archive, curEnv).value;
           if (tv) emitFinding('TAINT-PATH-TRAVERSAL', 'path-traversal', 'CWE-22', 'High', 'Zip Slip: Uploaded Archive Extracted Without Checking Entry Names', 'Resolve every entry path and reject those outside the target directory.', tv, sFile, line, col, fullSnippet);
-        }
-
-        // The whole request object as view locals: Express view options such as `layout` or `settings` become the caller's.
-        if (beCtx && mName === 'render' && /^(?:res|response|reply)$/.test(objName) && args.length >= 2 && /^(?:req|request)\.(?:body|query)$/.test(nodeText(sCode, args[1]))) {
-          const tv = evaluateExpr(args[1], curEnv).value;
-          if (tv) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-injection', 'CWE-73', 'High', 'Request Object Passed Whole as Template Locals', 'Pass only the named fields the view needs.', tv, sFile, line, col, fullSnippet);
         }
 
         // express-fileupload: `upload.mv(dir + upload.name)` stores whatever name and type the client chose.
