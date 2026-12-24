@@ -46,14 +46,16 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): vo
     if (!writes) {
       // Routes that carry a secret in the link are not forgeable by another site.
       const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && /\bcurrent_?user\b|get_current/i.test(body);
-      if (WRITE.test(body) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
+      // The handler's own name (`def reset_page(`) is not a call that writes.
+      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
     }
     if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content)) continue;
     if (protectedProject || /validate_on_submit|csrf/i.test(body) || /log_?in|log_?out|sign_?(?:in|up)|register/i.test(route.path)) continue;
     // FastAPI's `current_user` dependency is normally a bearer token; only an explicit cookie counts there.
     const identity = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) ? /\brequest\.(?:cookies|session)\b|\bCookie\(/ : COOKIE_IDENTITY;
-    const read = body.replace(/\bsession\s*\[[^\]]*\]\s*=(?!=)|\bsession\.pop\([^)]*\)/g, '');
+    // A handler that writes or clears the session before reading it is signing someone in, not acting for them.
+    const read = body.split(/\bsession\s*\[[^\]]*\]\s*=(?!=)|\bsession\.pop\(/)[0];
     const cookie = identity.test(read) || fn.decorators.some((d) => COOKIE_LOGIN_DECORATOR.test(d.dottedName));
     // A JSON body needs a CORS preflight that a plain cross-site form cannot pass.
     const jsonOnly = /request\.(?:get_)?json\b/.test(body) && !/force\s*=\s*True|request\.(?:form|files|args|values|data|POST)/.test(body);

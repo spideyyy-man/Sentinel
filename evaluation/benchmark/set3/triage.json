@@ -1,5 +1,6 @@
 {
  "additions": [
+  {"id": "add-auth-02", "project": "flasky", "class": "csrf", "note": "follow and unfollow change data on a logged-in GET", "locations": [["app/main/views.py", 160, 163], ["app/main/views.py", 177, 180]]},
   {"id": "brokencrystals-t01", "project": "brokencrystals", "class": "secret", "note": "database passwords in a publicly served file", "locations": [["client/public/config.json", 4, 4], ["client/public/config.json", 11, 11], ["client/public/config.json", 18, 18]]},
   {"id": "brokencrystals-t02", "project": "brokencrystals", "class": "xss", "note": "script source taken from a polluted property", "locations": [["client/src/pages/marketplace/Marketplace.tsx", 160, 162]]},
   {"id": "brokencrystals-t03", "project": "brokencrystals", "class": "access", "note": "file delete and write without authentication", "locations": [["src/file/file.controller.ts", 249, 249], ["src/file/file.controller.ts", 274, 274]]},
