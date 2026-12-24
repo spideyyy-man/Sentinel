@@ -105,3 +105,8 @@ test('NestJS: admin area with sign-in only, and a user record read without a gua
   assert.equal(found('users', "@Get(':id')\n  @UseGuards(AuthGuard)"), 0);
   assert.equal(found('articles', "@Get(':id')"), 0);
 });
+
+test('a current-password check authorises acting on that account', () => {
+  const change = 'export const update = async (req, res) => { const t = await Thing.findById(req.params.id); if (!(await bcrypt.compare(req.body.password, t.password))) return res.sendStatus(401); await Thing.updateOne({ _id: req.params.id }, { note: req.body.note }); res.json({}); };';
+  assert.deepEqual(access(project("router.put('/:id', authenticate, c.update);", change)), []);
+});

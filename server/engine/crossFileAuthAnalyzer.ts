@@ -1065,6 +1065,10 @@ function traceDataAccessInFunction(
   if (bodyRole.hasPrivilegedRole) {
     return { ownershipVerified: true, unresolvedAuthHelpers };
   }
+  // Knowing the account's current password authorises acting on that account.
+  if (/\b(?:bcrypt\w*\.compare(?:Sync)?|argon2\.verify|(?:compare|verify|check|match)Password)\([^)]*(?:password|passwd|pwd)/i.test(nodeText(code, fn.body))) {
+    return { ownershipVerified: true, unresolvedAuthHelpers };
+  }
 
   const ownCheck = inspectOwnershipComparisons(
     code,

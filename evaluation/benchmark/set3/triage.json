@@ -13,6 +13,9 @@
   {"id": "vulnerable-app-t01", "project": "vulnerable-app", "class": "cleartext", "note": "auth token in web storage", "locations": [["src/client/app/layout/ht-top-nav.directive.js", 57, 57]]}
  ],
  "aliases": {
+  "HackMEAN-015": {"locations": [["api/hackmean_controller.js", 223, 245]], "cwes": []},
+  "HackMEAN-019": {"locations": [["api/hackmean_controller.js", 298, 311]], "cwes": []},
+  "shopease-security-training-019": {"locations": [["src/modules/notifications/notification.controller.ts", 29, 37]], "cwes": []},
   "brokencrystals-052": {"locations": [["client/src/pages/marketplace/Partners/Partners.tsx", 14, 14]], "cwes": []},
   "brokencrystals-034": {"locations": [], "cwes": [116]},
   "brokencrystals-041": {"locations": [], "cwes": [912, 434]},
