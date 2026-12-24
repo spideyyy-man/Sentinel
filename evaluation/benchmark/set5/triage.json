@@ -1,0 +1,5754 @@
+{
+ "additions": [
+  {
+   "id": "expressCart-a1",
+   "project": "expressCart",
+   "class": "crypto",
+   "note": "TLS certificate check turned off for the Verifone payment gateway",
+   "locations": [
+    [
+     "lib/payment-common.js",
+     26,
+     26
+    ],
+    [
+     "lib/payment-common.js",
+     33,
+     33
+    ],
+    [
+     "lib/payments/verifone.js",
+     26,
+     26
+    ],
+    [
+     "lib/payments/verifone.js",
+     32,
+     32
+    ],
+    [
+     "lib/payments/verifone.js",
+     38,
+     38
+    ],
+    [
+     "lib/payments/verifone.js",
+     44,
+     44
+    ]
+   ],
+   "cwes": [
+    295,
+    297,
+    319
+   ]
+  },
+  {
+   "id": "expressCart-a2",
+   "project": "expressCart",
+   "class": "exposure",
+   "note": "payment provider error text returned to the client",
+   "locations": [
+    [
+     "lib/payments/adyen.js",
+     38,
+     38
+    ]
+   ],
+   "cwes": [
+    209
+   ]
+  },
+  {
+   "id": "expressCart-a3",
+   "project": "expressCart",
+   "class": "nosqli",
+   "note": "payment callback address can be an operator object, so any order can be marked paid",
+   "locations": [
+    [
+     "lib/payments/blockonomics.js",
+     24,
+     24
+    ]
+   ],
+   "cwes": [
+    943
+   ]
+  },
+  {
+   "id": "expressCart-a4",
+   "project": "expressCart",
+   "class": "nosqli",
+   "note": "discount code can be an operator object, so any active discount applies without its code",
+   "locations": [
+    [
+     "routes/index.js",
+     361,
+     361
+    ]
+   ],
+   "cwes": [
+    943
+   ]
+  },
+  {
+   "id": "expressCart-a5",
+   "project": "expressCart",
+   "class": "proto",
+   "note": "cart id from the body used as an object key, so __proto__ writes to Object.prototype",
+   "locations": [
+    [
+     "routes/index.js",
+     642,
+     642
+    ],
+    [
+     "routes/index.js",
+     643,
+     643
+    ]
+   ],
+   "cwes": [
+    78,
+    79,
+    94,
+    400,
+    471,
+    915
+   ]
+  },
+  {
+   "id": "expressCart-a6",
+   "project": "expressCart",
+   "class": "path",
+   "note": "product id and image name joined into paths that are then deleted",
+   "locations": [
+    [
+     "routes/product.js",
+     386,
+     386
+    ],
+    [
+     "routes/product.js",
+     451,
+     451
+    ]
+   ],
+   "cwes": [
+    22,
+    23,
+    36,
+    73,
+    99
+   ]
+  },
+  {
+   "id": "expressCart-a7",
+   "project": "expressCart",
+   "class": "session",
+   "note": "no session regeneration at login",
+   "locations": [
+    [
+     "routes/admin.js",
+     106,
+     106
+    ],
+    [
+     "routes/admin.js",
+     108,
+     108
+    ],
+    [
+     "routes/admin.js",
+     93,
+     93
+    ],
+    [
+     "routes/customer.js",
+     442,
+     442
+    ]
+   ],
+   "cwes": [
+    384
+   ]
+  },
+  {
+   "id": "expressCart-a8",
+   "project": "expressCart",
+   "class": "logging",
+   "note": "payment callback parameter written raw to the log",
+   "locations": [
+    [
+     "lib/payments/blockonomics.js",
+     52,
+     52
+    ],
+    [
+     "lib/payments/blockonomics.js",
+     65,
+     65
+    ],
+    [
+     "lib/payments/blockonomics.js",
+     69,
+     69
+    ]
+   ],
+   "cwes": [
+    117
+   ]
+  },
+  {
+   "id": "expressCart-a9",
+   "project": "expressCart",
+   "class": "secret",
+   "note": "committed private key for the Zip payment gateway",
+   "locations": [
+    [
+     "config/payment/config/zip.json",
+     3,
+     3
+    ]
+   ],
+   "cwes": [
+    798
+   ]
+  },
+  {
+   "id": "flaskbb-a1",
+   "project": "flaskbb",
+   "class": "redos",
+   "note": "attachment regex with ambiguous alternatives backtracks exponentially on a crafted post",
+   "locations": [
+    [
+     "flaskbb/forum/utils.py",
+     53,
+     53
+    ]
+   ],
+   "cwes": [
+    400,
+    1333
+   ]
+  },
+  {
+   "id": "flask-todolist-a1",
+   "project": "flask-todolist",
+   "class": "redirect",
+   "note": "next parameter check passes triple-slash URLs",
+   "locations": [
+    [
+     "app/auth/views.py",
+     43,
+     43
+    ],
+    [
+     "app/auth/views.py",
+     46,
+     46
+    ]
+   ],
+   "cwes": [
+    601
+   ]
+  },
+  {
+   "id": "kutt-a1",
+   "project": "kutt",
+   "class": "cookie",
+   "note": "OIDC session cookie without the Secure flag",
+   "locations": [
+    [
+     "server/server.js",
+     47,
+     47
+    ]
+   ],
+   "cwes": [
+    522,
+    614
+   ]
+  },
+  {
+   "id": "kutt-a2",
+   "project": "kutt",
+   "class": "xss",
+   "note": "reported link written unescaped into the HTML e-mail",
+   "locations": [
+    [
+     "server/mail/mail.js",
+     131,
+     131
+    ]
+   ],
+   "cwes": [
+    79,
+    116
+   ]
+  },
+  {
+   "id": "multi-tenant-invoicing-vulnerable-a1",
+   "project": "multi-tenant-invoicing-vulnerable",
+   "class": "secret",
+   "note": "seeded accounts with a documented password",
+   "locations": [
+    [
+     "db/seed.sql",
+     6,
+     6
+    ],
+    [
+     "db/seed.sql",
+     7,
+     7
+    ]
+   ],
+   "cwes": [
+    798
+   ]
+  },
+  {
+   "id": "faultshop-a1",
+   "project": "faultshop",
+   "class": "exposure",
+   "note": "raw exception text returned",
+   "locations": [
+    [
+     "app.py",
+     264,
+     264
+    ],
+    [
+     "app.py",
+     376,
+     376
+    ],
+    [
+     "app.py",
+     433,
+     433
+    ],
+    [
+     "app.py",
+     460,
+     460
+    ]
+   ],
+   "cwes": [
+    209,
+    497
+   ]
+  },
+  {
+   "id": "faultshop-a2",
+   "project": "faultshop",
+   "class": "csrf",
+   "note": "checkout, upload, review and admin forms without a token",
+   "locations": [
+    [
+     "app.py",
+     209,
+     209
+    ],
+    [
+     "app.py",
+     227,
+     227
+    ],
+    [
+     "app.py",
+     324,
+     324
+    ],
+    [
+     "app.py",
+     78,
+     78
+    ],
+    [
+     "templates/admin_tools.html",
+     15,
+     15
+    ],
+    [
+     "templates/checkout.html",
+     7,
+     7
+    ],
+    [
+     "templates/product.html",
+     16,
+     16
+    ],
+    [
+     "templates/upload.html",
+     8,
+     8
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  {
+   "id": "penetration-testing-challenge-a1",
+   "project": "penetration-testing-challenge",
+   "class": "exposure",
+   "note": "raw exception text returned or shown",
+   "locations": [
+    [
+     "application/routes/post.router.js",
+     49,
+     49
+    ],
+    [
+     "application/routes/users.router.js",
+     32,
+     32
+    ],
+    [
+     "application/routes/users.router.js",
+     73,
+     73
+    ],
+    [
+     "application/routes/users.router.js",
+     92,
+     92
+    ],
+    [
+     "application/routes/users.router.js",
+     114,
+     114
+    ],
+    [
+     "third-party-server/server.js",
+     65,
+     65
+    ],
+    [
+     "third-party-server/server.js",
+     68,
+     68
+    ],
+    [
+     "third-party-server/server.js",
+     80,
+     80
+    ]
+   ],
+   "cwes": [
+    209
+   ]
+  },
+  {
+   "id": "vulnerable-typescript-app-a1",
+   "project": "vulnerable-typescript-app",
+   "class": "exposure",
+   "note": "raw error messages returned",
+   "locations": [
+    [
+     "src/server.ts",
+     128,
+     128
+    ],
+    [
+     "src/server.ts",
+     140,
+     140
+    ],
+    [
+     "src/server.ts",
+     175,
+     175
+    ],
+    [
+     "src/server.ts",
+     190,
+     190
+    ],
+    [
+     "src/server.ts",
+     92,
+     92
+    ]
+   ],
+   "cwes": [
+    209
+   ]
+  },
+  {
+   "id": "vuln-nodejs-app-a1",
+   "project": "vuln-nodejs-app",
+   "class": "xss",
+   "note": "XML comment text reflected as HTML",
+   "locations": [
+    [
+     "controllers/vuln_controller.js",
+     115,
+     115
+    ]
+   ],
+   "cwes": [
+    79,
+    116
+   ]
+  },
+  {
+   "id": "vuln-nodejs-app-a2",
+   "project": "vuln-nodejs-app",
+   "class": "xss",
+   "note": "path reflected as HTML by the template lab",
+   "locations": [
+    [
+     "controllers/vuln_controller.js",
+     168,
+     168
+    ]
+   ],
+   "cwes": [
+    79
+   ]
+  },
+  {
+   "id": "vuln-nodejs-app-a3",
+   "project": "vuln-nodejs-app",
+   "class": "xss",
+   "note": "organization name reflected as HTML",
+   "locations": [
+    [
+     "controllers/vuln_controller.js",
+     255,
+     255
+    ]
+   ],
+   "cwes": [
+    79,
+    116
+   ]
+  },
+  {
+   "id": "vulnparty-js-a1",
+   "project": "vulnparty-js",
+   "class": "logging",
+   "note": "request values written raw to the log",
+   "locations": [
+    [
+     "books.js",
+     28,
+     28
+    ],
+    [
+     "ftp.js",
+     29,
+     29
+    ],
+    [
+     "get.js",
+     14,
+     14
+    ],
+    [
+     "get.js",
+     25,
+     25
+    ],
+    [
+     "get.js",
+     30,
+     30
+    ],
+    [
+     "safe_get.js",
+     22,
+     22
+    ],
+    [
+     "safe_get.js",
+     30,
+     30
+    ],
+    [
+     "safe_get.js",
+     35,
+     35
+    ],
+    [
+     "server.js",
+     104,
+     104
+    ],
+    [
+     "server.js",
+     57,
+     57
+    ],
+    [
+     "server.js",
+     63,
+     63
+    ],
+    [
+     "server.js",
+     82,
+     82
+    ],
+    [
+     "server.js",
+     85,
+     85
+    ]
+   ],
+   "cwes": [
+    117
+   ]
+  }
+ ],
+ "aliases": {
+  "breakableflask-003": {
+   "locations": [
+    [
+     "main.py",
+     343,
+     343
+    ]
+   ],
+   "cwes": [
+    79,
+    116
+   ]
+  },
+  "breakableflask-013": {
+   "locations": [
+    [
+     "main.py",
+     247,
+     247
+    ],
+    [
+     "main.py",
+     251,
+     251
+    ]
+   ],
+   "cwes": [
+    565
+   ]
+  },
+  "breakableflask-009": {
+   "locations": [
+    [
+     "main.py",
+     456,
+     456
+    ],
+    [
+     "main.py",
+     468,
+     468
+    ]
+   ],
+   "cwes": [
+    74,
+    96
+   ]
+  },
+  "breakableflask-011": {
+   "locations": [
+    [
+     "main.py",
+     484,
+     484
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "DjanGoat-016": {
+   "locations": [
+    [
+     "app/models/Benefits/benefits.py",
+     68,
+     68
+    ]
+   ],
+   "cwes": [
+    22,
+    23,
+    36,
+    73,
+    99
+   ]
+  },
+  "DjanGoat-028": {
+   "locations": [
+    [
+     "app/models/User/user.py",
+     141,
+     141
+    ]
+   ],
+   "cwes": [
+    327
+   ]
+  },
+  "DjanGoat-013": {
+   "locations": [
+    [
+     "app/views/sessions/views.py",
+     63,
+     63
+    ]
+   ],
+   "cwes": [
+    209
+   ]
+  },
+  "DjanGoat-009": {
+   "locations": [
+    [
+     "app/views/users/views.py",
+     75,
+     75
+    ]
+   ],
+   "cwes": [
+    915
+   ]
+  },
+  "DSVPWA-014": {
+   "locations": [
+    [
+     "dsvpwa/attacks.py",
+     391,
+     391
+    ]
+   ],
+   "cwes": [
+    939
+   ]
+  },
+  "DSVPWA-024": {
+   "locations": [
+    [
+     "dsvpwa/server.py",
+     38,
+     38
+    ]
+   ],
+   "cwes": [
+    256
+   ]
+  },
+  "expressCart-001": {
+   "locations": [
+    [
+     "app.js",
+     366,
+     366
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "expressCart-002": {
+   "locations": [
+    [
+     "app.js",
+     61,
+     61
+    ],
+    [
+     "routes/product.js",
+     97,
+     97
+    ],
+    [
+     "routes/reviews.js",
+     68,
+     68
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "faultshop-005": {
+   "locations": [
+    [
+     "app.py",
+     107,
+     107
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "faultshop-019": {
+   "locations": [
+    [
+     "app.py",
+     273,
+     273
+    ]
+   ],
+   "cwes": [
+    704
+   ]
+  },
+  "faultshop-006": {
+   "locations": [
+    [
+     "init_db.py",
+     15,
+     15
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "faultshop-012": {
+   "locations": [
+    [
+     "init_db.py",
+     75,
+     75
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "faultshop-018": {
+   "locations": [
+    [
+     "templates/my_account.html",
+     22,
+     22
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "faultshop-017": {
+   "locations": [
+    [
+     "templates/my_account.html",
+     29,
+     29
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "flask-todolist-001": {
+   "locations": [
+    [
+     ".env",
+     2,
+     2
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "hackable-001": {
+   "locations": [
+    [
+     "main.py",
+     25,
+     25
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "hackable-002": {
+   "locations": [
+    [
+     "main.py",
+     56,
+     56
+    ]
+   ],
+   "cwes": [
+    704
+   ]
+  },
+  "lets-be-bad-guys-011": {
+   "locations": [
+    [
+     "badguys/templates/vulnerable/csrf/gift_card.html",
+     18,
+     18
+    ],
+    [
+     "badguys/templates/vulnerable/direct_object_references/profile.html",
+     15,
+     15
+    ],
+    [
+     "badguys/templates/vulnerable/injection/code_execution.html",
+     28,
+     28
+    ],
+    [
+     "badguys/templates/vulnerable/injection/sql.html",
+     19,
+     19
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "lets-be-bad-guys-009": {
+   "locations": [
+    [
+     "badguys/vulnerable/views.py",
+     182,
+     182
+    ],
+    [
+     "badguys/vulnerable/views.py",
+     183,
+     183
+    ]
+   ],
+   "cwes": [
+    96
+   ]
+  },
+  "node-express-mongoose-demo-002": {
+   "locations": [
+    [
+     "config/express.js",
+     111,
+     111
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "todos-express-password-003": {
+   "locations": [
+    [
+     "app.js",
+     30,
+     30
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "vulnerable-web-app-012": {
+   "locations": [
+    [
+     "app/src/js/server.js",
+     19,
+     19
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "penetration-testing-challenge-008": {
+   "locations": [
+    [
+     "application/app.js",
+     29,
+     29
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "onesie-life-005": {
+   "locations": [
+    [
+     "lib/index.js",
+     20,
+     20
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "penetration-testing-challenge-009": {
+   "locations": [
+    [
+     ".env",
+     4,
+     4
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "penetration-testing-challenge-004": {
+   "locations": [
+    [
+     "application/routes/post.router.js",
+     91,
+     91
+    ]
+   ],
+   "cwes": [
+    915
+   ]
+  },
+  "python-insecure-app-001": {
+   "locations": [
+    [
+     "app/main.py",
+     41,
+     41
+    ]
+   ],
+   "cwes": [
+    74
+   ]
+  },
+  "vuln-nodejs-app-035": {
+   "locations": [
+    [
+     ".env",
+     4,
+     4
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "vuln-nodejs-app-038": {
+   "locations": [
+    [
+     "routes/app.js",
+     27,
+     27
+    ],
+    [
+     "server.js",
+     2,
+     2
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  },
+  "vuln-nodejs-app-021": {
+   "locations": [
+    [
+     "views/organization.ejs",
+     63,
+     63
+    ]
+   ],
+   "cwes": [
+    20,
+    940
+   ]
+  },
+  "vuln-nodejs-app-019": {
+   "locations": [
+    [
+     "views/user-edit.ejs",
+     38,
+     38
+    ]
+   ],
+   "cwes": [
+    20,
+    940
+   ]
+  },
+  "vulnerable-typescript-app-003": {
+   "locations": [
+    [
+     ".env",
+     10,
+     10
+    ]
+   ],
+   "cwes": [
+    312
+   ]
+  },
+  "vulnerable-typescript-app-001": {
+   "locations": [
+    [
+     "src/server.ts",
+     79,
+     79
+    ]
+   ],
+   "cwes": [
+    798
+   ]
+  },
+  "vulnerable-typescript-app-022": {
+   "locations": [
+    [
+     "src/server.ts",
+     253,
+     253
+    ]
+   ],
+   "cwes": [
+    798
+   ]
+  },
+  "vulnshop-001": {
+   "locations": [
+    [
+     "server/src/index.ts",
+     20,
+     20
+    ],
+    [
+     "server/src/index.ts",
+     25,
+     25
+    ]
+   ],
+   "cwes": [
+    798
+   ]
+  },
+  "vulnshop-018": {
+   "locations": [
+    [
+     "server/src/index.ts",
+     75,
+     75
+    ]
+   ],
+   "cwes": [
+    213
+   ]
+  },
+  "vulnshop-021": {
+   "locations": [
+    [
+     "server/src/index.ts",
+     83,
+     83
+    ]
+   ],
+   "cwes": [
+    213
+   ]
+  },
+  "VulnWebApp-001": {
+   "locations": [
+    [
+     "run.py",
+     122,
+     122
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-002": {
+   "locations": [
+    [
+     "run.py",
+     126,
+     126
+    ],
+    [
+     "run.py",
+     128,
+     128
+    ],
+    [
+     "run.py",
+     132,
+     132
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-003": {
+   "locations": [
+    [
+     "run.py",
+     154,
+     154
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-004": {
+   "locations": [
+    [
+     "run.py",
+     159,
+     159
+    ],
+    [
+     "run.py",
+     166,
+     166
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-005": {
+   "locations": [
+    [
+     "run.py",
+     147,
+     147
+    ],
+    [
+     "run.py",
+     164,
+     164
+    ]
+   ],
+   "cwes": [
+    89,
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-007": {
+   "locations": [
+    [
+     "run.py",
+     199,
+     199
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-008": {
+   "locations": [
+    [
+     "run.py",
+     212,
+     212
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-009": {
+   "locations": [
+    [
+     "run.py",
+     229,
+     229
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-010": {
+   "locations": [
+    [
+     "run.py",
+     246,
+     246
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-011": {
+   "locations": [
+    [
+     "run.py",
+     294,
+     294
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "VulnWebApp-026": {
+   "locations": [
+    [
+     "run.py",
+     30,
+     30
+    ],
+    [
+     "web/templates/authenticated.html",
+     103,
+     103
+    ],
+    [
+     "web/templates/private_messages.html",
+     72,
+     72
+    ]
+   ],
+   "cwes": [
+    352
+   ]
+  }
+ },
+ "verdicts": {
+  "breakableflask|main.py|14|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "breakableflask|main.py|15|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "breakableflask|main.py|16|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "breakableflask|main.py|222|authn": {
+   "verdict": "fp",
+   "why": "token is decoded only after or together with its signature check"
+  },
+  "breakableflask|main.py|227|authn": {
+   "verdict": "fp",
+   "why": "token is decoded only after or together with its signature check"
+  },
+  "breakableflask|main.py|321|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "breakableflask|main.py|346|deser": {
+   "verdict": "fp",
+   "why": "serialising is not deserialising"
+  },
+  "breakableflask|main.py|403|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "breakableflask|main.py|438|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "breakableflask|main.py|523|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "reflected only to a sender who already holds the CSRF token or the forged cookie"
+  },
+  "breakableflask|main.py|524|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "reflected only to a sender who already holds the CSRF token or the forged cookie"
+  },
+  "breakableflask|main.py|526|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "reflected only to a sender who already holds the CSRF token or the forged cookie"
+  },
+  "breakableflask|main.py|528|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "breakableflask|main.py|548|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "breakableflask|main.py|572|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "breakableflask|main.py|8|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/management/commands/seed.py|5|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/models/Analytics/analytics.py|44|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or on fixed text"
+  },
+  "DjanGoat|app/models/Message/message.py|28|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/models/User/user.py|41|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "DjanGoat|app/models/utils.py|3|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/admin/views.py|63|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "DjanGoat|app/views/api/users/views.py|6|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/dashboard/views.py|27|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/dashboard/views.py|37|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/index.py|10|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/index.py|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/password_resets/views.py|10|jwt,crypto": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/password_resets/views.py|11|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/password_resets/views.py|25|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/password_resets/views.py|67|deser": {
+   "verdict": "fp",
+   "why": "serialising is not deserialising"
+  },
+  "DjanGoat|app/views/password_resets/views.py|74|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/password_resets/views.py|91|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DjanGoat|app/views/users/paid_time_off/views.py|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/paid_time_off/views.py|21|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/pay/views.py|75|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/performance/views.py|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/performance/views.py|20|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/views.py|101|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/views.py|55|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/views.py|69|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "DjanGoat|app/views/users/views.py|80|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "reflected only to a sender who already holds the CSRF token or the forged cookie"
+  },
+  "DjanGoat|app/views/users/views.py|97|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "DjanGoat|pygoat/settings.py|27|cwe644": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "DjanGoat|static/app/javascript/loader.js|106|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|24|codei,template,deser": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|26|codei,template,deser": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|3|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|41|codei,template,deser": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|static/app/javascript/loader.js|59|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "DjanGoat|template/admin/modal_notFound.html|6|csrf": {
+   "verdict": "debatable",
+   "why": "form without a token on an error dialog"
+  },
+  "DjanGoat|template/sessions/login.html|82|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "DjanGoat|template/users/benefit_forms.html|32|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP or FTP to a local lab server or public file"
+  },
+  "DjanGoat|template/users/benefit_forms.html|53|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP or FTP to a local lab server or public file"
+  },
+  "DjanGoat|template/users/benefit_forms.html|78|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "DjanGoat|template/users/pay/index.html|20|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "DSVPWA|dsvpwa/attacks.py|344|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "DSVPWA|dsvpwa/attacks.py|362|deser": {
+   "verdict": "fp",
+   "why": "serialising is not deserialising"
+  },
+  "DSVPWA|dsvpwa/attacks.py|364|deser": {
+   "verdict": "fp",
+   "why": "serialising is not deserialising"
+  },
+  "DSVPWA|dsvpwa/attacks.py|7|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/attacks.py|9|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/handlers.py|12|logic": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/handlers.py|134|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "DSVPWA|dsvpwa/handlers.py|137|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "DSVPWA|dsvpwa/handlers.py|163|xxe": {
+   "verdict": "fp",
+   "why": "parses a fixed file shipped with the application"
+  },
+  "DSVPWA|dsvpwa/handlers.py|254|xss,xmlinj,headerinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "DSVPWA|dsvpwa/handlers.py|284|debug,exposure": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "DSVPWA|dsvpwa/handlers.py|36|xxe": {
+   "verdict": "fp",
+   "why": "parses a fixed file shipped with the application"
+  },
+  "DSVPWA|dsvpwa/handlers.py|8|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/server.py|2|logic": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/server.py|32|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVPWA|dsvpwa/server.py|9|xxe": {
+   "verdict": "fp",
+   "why": "parses a fixed file shipped with the application"
+  },
+  "expressCart|app.js|419|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "expressCart|app.js|43|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "expressCart|app.js|44|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "expressCart|app.js|443|debug,exposure": {
+   "verdict": "fp",
+   "why": "view prints only the message"
+  },
+  "expressCart|app.js|46|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|bin/testdata.json|131|secret": {
+   "verdict": "debatable",
+   "why": "only hashes of test accounts are committed"
+  },
+  "expressCart|bin/testdata.json|143|secret": {
+   "verdict": "debatable",
+   "why": "only hashes of test accounts are committed"
+  },
+  "expressCart|bin/testdata.json|150|secret": {
+   "verdict": "debatable",
+   "why": "only hashes of test accounts are committed"
+  },
+  "expressCart|bin/testdata.json|157|secret": {
+   "verdict": "debatable",
+   "why": "only hashes of test accounts are committed"
+  },
+  "expressCart|config/payment/config/adyen.json|4|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/blockonomics.json|3|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/paypal.json|5|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/payway.json|3|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/payway.json|4|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/stripe.json|3|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|config/payment/config/verifone.json|5|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "expressCart|docker-compose.yml|16|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|docker-compose.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|Dockerfile|25|massassign": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|lib/common.js|143|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "expressCart|lib/common.js|149|nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/common.js|268|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|139|cwe367": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|139|upload": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|14|redirect": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|148|upload": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|162|redirect": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|163|cwe367": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/config.js|46|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "expressCart|lib/config.js|62|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "expressCart|lib/config.js|86|dos": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/menu.js|86|dos": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payment-common.js|26|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payment-common.js|28|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payments/adyen.js|10|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/adyen.js|128|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "expressCart|lib/payments/adyen.js|28|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/adyen.js|29|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/authorizenet.js|11|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/blockonomics.js|13|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|lib/payments/blockonomics.js|39|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "expressCart|lib/payments/blockonomics.js|72|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/blockonomics.js|79|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/blockonomics.js|84|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/instore.js|9|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/paypal.js|128|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/paypal.js|14|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|lib/payments/payway.js|12|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/payway.js|29|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "expressCart|lib/payments/payway.js|29|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "expressCart|lib/payments/stripe.js|194|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "expressCart|lib/payments/stripe.js|223|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "expressCart|lib/payments/stripe.js|65|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|lib/payments/stripe.js|9|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/verifone.js|10|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|lib/payments/verifone.js|26|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payments/verifone.js|27|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payments/verifone.js|38|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payments/verifone.js|39|exposure": {
+   "verdict": "fp",
+   "why": "card data or keys are not logged or returned on this line"
+  },
+  "expressCart|lib/payments/zip.js|110|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/zip.js|13|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/zip.js|163|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/payments/zip.js|209|exposure": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "expressCart|lib/payments/zip.js|25|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|lib/schema.js|7|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|public/javascripts/admin.js|372|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|381|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|390|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|399|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|408|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|485|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|855|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/admin.js|908|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|public/javascripts/common.js|185|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "expressCart|public/javascripts/expressCart.js|376|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|public/javascripts/expressCart.js|445|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|public/javascripts/expressCart.js|538|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "address or path is built from the page itself or has a fixed prefix"
+  },
+  "expressCart|routes/admin.js|142|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/admin.js|171|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/admin.js|171|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|225|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|242|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|263|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|274|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|290|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/admin.js|290|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|309|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|327|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|359|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|371|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|378|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|396|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|399|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|406|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|415|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|425|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|435|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|445|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|46|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|467|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|476|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|495|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|514|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|547|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "expressCart|routes/admin.js|560|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|568|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|582|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|602|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "expressCart|routes/admin.js|628|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|632|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|641|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|645|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|676|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|68|authn,session": {
+   "verdict": "fp",
+   "why": "login page or client-side cookie session; there is no server session to fix"
+  },
+  "expressCart|routes/admin.js|680|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|690|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|710|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|744|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|753|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "expressCart|routes/admin.js|759|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|766|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|815|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|818|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|825|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|826|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|829|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|830|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|833|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|834|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/admin.js|840|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|848|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/admin.js|93|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "expressCart|routes/customer.js|226|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|253|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/customer.js|253|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/customer.js|26|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "expressCart|routes/customer.js|262|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/customer.js|281|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|285|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/customer.js|285|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/customer.js|294|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/customer.js|306|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|309|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/customer.js|341|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|364|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|397|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/customer.js|402|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/customer.js|51|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "expressCart|routes/index.js|332|csrf": {
+   "verdict": "debatable",
+   "why": "storefront checkout or cancel request without a token; low impact"
+  },
+  "expressCart|routes/index.js|44|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/index.js|552|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but it only selects a public product"
+  },
+  "expressCart|routes/index.js|56|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|routes/index.js|719|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but it only selects a public product"
+  },
+  "expressCart|routes/index.js|747|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but it only selects a public product"
+  },
+  "expressCart|routes/index.js|802|cmdi,codei,template,deser,xss,xmlinj,proto,massassign,redos,dos": {
+   "verdict": "fp",
+   "why": "key is a database id already looked up"
+  },
+  "expressCart|routes/index.js|803|cmdi,codei,template,deser,xss,xmlinj,proto,massassign,redos,dos": {
+   "verdict": "fp",
+   "why": "key is a database id already looked up"
+  },
+  "expressCart|routes/index.js|826|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "session or token holds only identifiers or cart data"
+  },
+  "expressCart|routes/order.js|110|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|124|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "expressCart|routes/order.js|212|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|22|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|247|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|252|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/order.js|286|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|294|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/order.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|58|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/order.js|64|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|90|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/order.js|92|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/product.js|127|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "expressCart|routes/product.js|153|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|194|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|21|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|215|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|238|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|260|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|266|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|277|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|291|redos,dos": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|294|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|310|redos,dos": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|313|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|319|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|364|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|376|redos,dos": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|380|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|383|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|401|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|405|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|414|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|419|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|427|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|431|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|439|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|447|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/product.js|46|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|79|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/product.js|97|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/reviews.js|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/reviews.js|35|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/reviews.js|68|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/reviews.js|71|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/transactions.js|11|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/transactions.js|36|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/transactions.js|68|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "expressCart|routes/transactions.js|68|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|104|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/user.js|119|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/user.js|130|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|136|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/user.js|180|nosqli": {
+   "verdict": "debatable",
+   "why": "an object can reach the query, but only from signed-in staff who may already change these records"
+  },
+  "expressCart|routes/user.js|199|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|226|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "expressCart|routes/user.js|32|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|76|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|89|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|routes/user.js|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "expressCart|views/customers.hbs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|174|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|views/layouts/layout.hbs|175|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|views/layouts/layout.hbs|200|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|207|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|219|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|227|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|230|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|232|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|245|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|265|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/layouts/layout.hbs|283|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|views/layouts/layout.hbs|4|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML or price text authored by the shop administrator"
+  },
+  "expressCart|views/layouts/layout.hbs|53|cwe830": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|views/order.hbs|29|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/orders.hbs|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/orders.hbs|49|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/globalSearchModal.hbs|10|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|10|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|100|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|109|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|20|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|24|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|30|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|37|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|41|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|46|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|52|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|56|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|6|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|61|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|68|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|81|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|87|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/partials/menu.hbs|93|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/product-new.hbs|115|cwe830": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|views/products.hbs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/products.hbs|28|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/reviews.hbs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/reviews.hbs|38|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/settings-menu.hbs|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/settings-menu.hbs|2|cwe830": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|views/settings-menu.hbs|23|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/settings-menu.hbs|26|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/settings-menu.hbs|41|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/settings-page.hbs|31|cwe830": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|views/settings-pages.hbs|32|cwe830": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "expressCart|views/settings.hbs|100|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/themes/Cloth/cart.hbs|43|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/themes/Cloth/checkout-payment.hbs|49|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/themes/Cloth/product.hbs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/themes/Cloth/product.hbs|80|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/themes/Cloth/product.hbs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/transaction.hbs|20|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/transaction.hbs|21|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/transactions.hbs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/users.hbs|22|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "expressCart|views/users.hbs|23|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "fastify-example|deploy-recipes/cloud-run/deploy-action.yml|11|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "fastify-example|rollup.config.js|20|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "fastify-example|routes/redirect/worker.cjs|20|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "fastify-example|scripts/prepare-elasticsearch.js|12|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "fastify-example|scripts/prepare-elasticsearch.js|14|cleartext": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "fastify-example|scripts/prepare-elasticsearch.js|15|cwe295": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "fastify-example|scripts/prepare-elasticsearch.js|38|exposure,logging": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "fastify-example|scripts/prepare-elasticsearch.js|38|exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "faultshop|app.py|362|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "session or token holds only identifiers or cart data"
+  },
+  "faultshop|app.py|4|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "faultshop|app.py|467|cwe605": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "faultshop|app.py|467|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "faultshop|app.py|70|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or on fixed text"
+  },
+  "faultshop|app.py|78|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "faultshop|csrf_attacker/ataque.html|26|csrf": {
+   "verdict": "fp",
+   "why": "attack demonstration page, not part of the application"
+  },
+  "faultshop|invoices/internal/config_backup.txt|9|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "faultshop|static/attacker.html|18|csrf": {
+   "verdict": "fp",
+   "why": "attack demonstration page, not part of the application"
+  },
+  "faultshop|templates/login.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "faultshop|templates/register.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "faultshop|templates/reset_password.html|13|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "faultshop|templates/reset_password.html|30|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP or FTP to a local lab server or public file"
+  },
+  "faultshop|templates/reset_password.html|37|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "faultshop|templates/setup.html|34|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "flask-todolist|app/api/views.py|14|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/api/views.py|15|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/models.py|137|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/models.py|140|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/models.py|199|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/models.py|205|cwe673": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "flask-todolist|app/templates/index.html|12|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flask-todolist|app/templates/login.html|12|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flask-todolist|app/templates/overview.html|34|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flask-todolist|app/templates/todolist.html|16|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flask-todolist|utils/fake_generator.py|25|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "flask-todolist|utils/fake_generator.py|32|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask-todolist|utils/fake_generator.py|36|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "flask-todolist|utils/fake_generator.py|43|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask-todolist|utils/fake_generator.py|45|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "flask-todolist|utils/fake_generator.py|55|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "flaskbb|docker/healthcheck.py|20|cwe939": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "flaskbb|docker/healthcheck.py|20|template,path,upload": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "flaskbb|flaskbb/cli/bootstrap.py|99|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "flaskbb|flaskbb/cli/main.py|398|codei,template,deser": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "flaskbb|flaskbb/cli/main.py|398|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "flaskbb|flaskbb/cli/main.py|431|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/cli/utils.py|15|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flaskbb|flaskbb/cli/utils.py|197|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/configs/default.py|182|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/configs/default.py|188|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/configs/default.py|266|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/configs/default.py|279|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/core/tokens.py|72|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/email.py|61|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "flaskbb|flaskbb/email.py|77|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "flaskbb|flaskbb/markup.py|387|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "flaskbb|flaskbb/migrations/201802282131_232e68a03aa2_change_emoji_shortcodes_to_characters.py|700|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flaskbb|flaskbb/migrations/202607102150_1783713047_settings_refactoring.py|10|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flaskbb|flaskbb/migrations/202607102150_1783713047_settings_refactoring.py|46|deser": {
+   "verdict": "debatable",
+   "why": "unpickles the application's own database values"
+  },
+  "flaskbb|flaskbb/migrations/202607141118_1784020734_migrate_plugin_store.py|10|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flaskbb|flaskbb/migrations/202607141118_1784020734_migrate_plugin_store.py|77|deser": {
+   "verdict": "debatable",
+   "why": "unpickles the application's own database values"
+  },
+  "flaskbb|flaskbb/migrations/202607211500_1784625534_add_fts_search_indexes.py|76|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/migrations/202607211500_1784625534_add_fts_search_indexes.py|80|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/migrations/202607211500_1784625534_add_fts_search_indexes.py|85|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/migrations/202607211500_1784625534_add_fts_search_indexes.py|90|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/plugins/utils.py|127|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|124|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|130|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|60|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|62|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|65|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/backends/sqlite.py|69|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/search/base.py|121|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "flaskbb|flaskbb/search/base.py|136|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "flaskbb|flaskbb/templates/_macros/form.html|228|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/auth/account_activation.html|11|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/auth/forgot_password.html|11|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/auth/reauth.html|11|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/auth/request_account_activation.html|11|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/auth/reset_password.html|11|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/forum.html|20|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/memberlist.html|21|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|102|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|120|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|130|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|20|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|39|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|51|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|65|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|77|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_controls.html|92|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|145|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|159|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|186|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|199|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|213|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|225|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic_horizontal.html|258|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|104|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|235|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|249|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|282|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|297|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|313|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|327|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|362|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/forum/topic.html|92|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/attachments.html|56|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/banned_users.html|106|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/banned_users.html|35|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/category_form.html|22|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/group_form.html|23|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/plugins.html|59|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/plugins.html|67|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/settings.html|21|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/management/users.html|35|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/user/change_email.html|8|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/user/change_password.html|8|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/user/general_settings.html|8|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/user/profile_layout.html|51|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/templates/user/profile_layout.html|62|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "flaskbb|flaskbb/utils/database.py|360|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "flaskbb|flaskbb/utils/helpers.py|125|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "flaskbb|flaskbb/utils/helpers.py|167|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "flaskbb|flaskbb/utils/helpers.py|399|logging": {
+   "verdict": "fp",
+   "why": "log line holds no secret or line break from outside"
+  },
+  "flaskbb|flaskbb/utils/helpers.py|496|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "flaskbb|flaskbb/utils/populate.py|217|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "flaskbb|flaskbb/utils/translations.py|112|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|125|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|14|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flaskbb|flaskbb/utils/translations.py|154|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|171|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|184|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|210|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|223|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|237|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|83|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/translations.py|96|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "flaskbb|flaskbb/utils/validators.py|66|cwe939": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "flaskbb|flaskbb/utils/validators.py|66|template,path,upload": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "flaskbb|pyproject.toml|182|cwe829": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "full-stack-fastapi-template|.env|6|logging,cleartext": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "full-stack-fastapi-template|backend/app/alembic/env.py|13|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "full-stack-fastapi-template|backend/app/alembic/env.py|66|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "full-stack-fastapi-template|backend/app/api/routes/login.py|121|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "full-stack-fastapi-template|backend/app/utils.py|29|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "full-stack-fastapi-template|backend/app/utils.py|30|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "full-stack-fastapi-template|backend/app/utils.py|40|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "full-stack-fastapi-template|backend/app/utils.py|41|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "full-stack-fastapi-template|frontend/src/hooks/useAuth.ts|45|cleartext": {
+   "verdict": "debatable",
+   "why": "access token or visitor details kept in browser storage"
+  },
+  "full-stack-fastapi-template|scripts/prepare_release.py|59|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "hackable|main.py|25|cleartext": {
+   "verdict": "fp",
+   "why": "password is hashed or never leaves the function"
+  },
+  "hackable|main.py|89|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "hackable|main.py|90|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "hackable|main.py|91|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "hackable|main.py|95|cwe605": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "hackable|main.py|95|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "hackable|templates/login.html|14|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "isso|Dockerfile|99|massassign": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "isso|isso/config.py|10|cwe": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "isso|isso/db/__init__.py|41|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "isso|isso/db/comments.py|233|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "isso|isso/db/comments.py|354|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "isso|isso/ext/notifications.py|257|cwe939": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "isso|isso/ext/notifications.py|257|template,path,upload": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "isso|isso/js/app/dom.js|105|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/js/app/dom.js|187|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/js/app/dom.js|84|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/js/app/isso.js|133|cleartext": {
+   "verdict": "debatable",
+   "why": "access token or visitor details kept in browser storage"
+  },
+  "isso|isso/js/app/isso.js|349|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/js/app/isso.js|354|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/js/app/isso.js|74|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "renderer escapes or sanitises the content"
+  },
+  "isso|isso/migrate.py|15|logic": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "isso|isso/migrate.py|207|xxe": {
+   "verdict": "debatable",
+   "why": "importer parses a dump supplied by the administrator; same judgement as the neutral entry"
+  },
+  "isso|isso/migrate.py|39|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "isso|isso/migrate.py|99|cwe605": {
+   "verdict": "fp",
+   "why": "0.0.0.0 is a placeholder address, not a bind"
+  },
+  "isso|isso/templates/login.html|24|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "isso|isso/utils/__init__.py|125|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "isso|isso/utils/__init__.py|132|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "isso|isso/utils/__init__.py|39|cwe605": {
+   "verdict": "fp",
+   "why": "0.0.0.0 is a placeholder address, not a bind"
+  },
+  "isso|isso/utils/cache.py|1|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "isso|isso/utils/cache.py|22|deser": {
+   "verdict": "fp",
+   "why": "serialising is not deserialising"
+  },
+  "isso|isso/utils/cache.py|29|deser": {
+   "verdict": "fp",
+   "why": "in-process cache of the application's own data"
+  },
+  "isso|isso/utils/parse.py|17|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "isso|isso/views/comments.py|10|cwe": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "isso|isso/views/comments.py|17|logic": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "kutt|knexfile.js|4|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "kutt|server/handlers/links.handler.js|138|cleartext": {
+   "verdict": "fp",
+   "why": "password is hashed or never leaves the function"
+  },
+  "kutt|server/handlers/links.handler.js|492|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/handlers/renders.handler.js|97|exposure": {
+   "verdict": "fp",
+   "why": "password is hashed or never leaves the function"
+  },
+  "kutt|server/queues/queues.js|26|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "kutt|server/routes/auth.routes.js|13|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "kutt|server/routes/auth.routes.js|48|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/auth.routes.js|58|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/auth.routes.js|69|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|16|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|23|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
+  },
+  "kutt|server/routes/domain.routes.js|26|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|27|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|30|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|36|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|37|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|47|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|48|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|51|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|57|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|58|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|68|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/domain.routes.js|69|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|18|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|26|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|27|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|34|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
+  },
+  "kutt|server/routes/link.routes.js|38|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|39|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|49|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|50|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|60|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|73|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|82|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|83|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|93|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/link.routes.js|94|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|100|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|101|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|108|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|109|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|116|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|117|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|123|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|124|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|132|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|140|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|148|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|156|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|164|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|172|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|181|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|190|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|198|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|205|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|213|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|221|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|23|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|32|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|33|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|49|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|50|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|56|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|57|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|63|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|65|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|71|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|78|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|79|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|85|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|86|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|93|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/renders.routes.js|94|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|16|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|22|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|23|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|30|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
+  },
+  "kutt|server/routes/user.routes.js|33|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|34|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|44|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|54|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|65|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/routes/user.routes.js|66|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "kutt|server/server.js|31|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
+  },
+  "kutt|server/server.js|36|cwe348": {
+   "verdict": "debatable",
+   "why": "proxy trust set by the operator"
+  },
+  "kutt|server/server.js|40|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
+  },
+  "kutt|server/utils/utils.js|66|jwt,crypto": {
+   "verdict": "debatable",
+   "why": "slightly biased random password"
+  },
+  "kutt|server/views/layout.hbs|30|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "kutt|server/views/layout.hbs|34|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "kutt|server/views/layout.hbs|37|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "kutt|static/scripts/main.js|290|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "lets-be-bad-guys|badguys/settings.py|24|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "lets-be-bad-guys|badguys/static/js/exercises/xss-path.js|15|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "lets-be-bad-guys|badguys/static/js/exercises/xss-query.js|22|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "lets-be-bad-guys|badguys/templates/base.html|89|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary link to another site"
+  },
+  "lets-be-bad-guys|badguys/templates/base.html|90|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary link to another site"
+  },
+  "lets-be-bad-guys|badguys/templates/conclusion.html|35|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary link to another site"
+  },
+  "lets-be-bad-guys|badguys/templates/vulnerable/injection/sql.html|38|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary link to another site"
+  },
+  "lets-be-bad-guys|badguys/vulnerable/views.py|65|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "lets-be-bad-guys|badguys/vulnerable/views.py|77|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "lets-be-bad-guys|badguys/vulnerable/views.py|79|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "linkding|bookmarks/management/commands/create_initial_superuser.py|34|cwe521": {
+   "verdict": "debatable",
+   "why": "weak password policy"
+  },
+  "linkding|bookmarks/management/commands/generate_secret_key.py|22|cookie,exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "key file is how the application keeps its key"
+  },
+  "linkding|bookmarks/management/commands/migrate_tasks.py|51|cwe706": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "linkding|bookmarks/management/commands/migrate_tasks.py|65|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/management/commands/migrate_tasks.py|66|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/middlewares.py|93|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "linkding|bookmarks/migrations/0041_merge_metadata.py|11|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/migrations/0041_merge_metadata.py|14|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/migrations/0041_merge_metadata.py|17|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/migrations/0041_merge_metadata.py|20|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/models.py|164|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "linkding|bookmarks/models.py|466|jwt,crypto": {
+   "verdict": "fp",
+   "why": "hash not used for security"
+  },
+  "linkding|bookmarks/queries.py|291|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/services/assets.py|200|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "linkding|bookmarks/services/assets.py|204|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "linkding|bookmarks/services/assets.py|204|upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "linkding|bookmarks/services/assets.py|216|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "linkding|bookmarks/services/assets.py|221|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "linkding|bookmarks/services/favicon_loader.py|76|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "linkding|bookmarks/services/favicon_loader.py|76|ssrf": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "linkding|bookmarks/services/favicon_loader.py|81|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "linkding|bookmarks/services/http_client.py|288|cleartext": {
+   "verdict": "fp",
+   "why": "address of the local host or a configured service"
+  },
+  "linkding|bookmarks/services/http_client.py|291|ssrf": {
+   "verdict": "fp",
+   "why": "request goes through the address-checking client"
+  },
+  "linkding|bookmarks/services/monolith.py|4|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "linkding|bookmarks/services/preview_image_loader.py|19|jwt,crypto": {
+   "verdict": "fp",
+   "why": "hash not used for security"
+  },
+  "linkding|bookmarks/services/singlefile.py|27|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "linkding|bookmarks/services/singlefile.py|5|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "linkding|bookmarks/services/website_loader.py|103|ssrf": {
+   "verdict": "fp",
+   "why": "request goes through the address-checking client"
+  },
+  "linkding|bookmarks/services/website_loader.py|85|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "linkding|bookmarks/settings/__init__.py|1|cwe644": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "linkding|bookmarks/settings/base.py|145|dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "linkding|bookmarks/settings/base.py|30|cwe644": {
+   "verdict": "debatable",
+   "why": "ALLOWED_HOSTS or Host header handling; same judgement as the neutral entries"
+  },
+  "linkding|bookmarks/templates/bookmarks/bookmark_page.html|25|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/templates/bookmarks/edit.html|12|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "linkding|bookmarks/templates/bookmarks/new.html|12|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "linkding|bookmarks/templates/registration/login.html|12|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "linkding|bookmarks/templates/tags/edit.html|2|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "linkding|bookmarks/templates/tags/new.html|2|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "linkding|bookmarks/templatetags/shared.py|126|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/templatetags/shared.py|126|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/templatetags/shared.py|139|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/templatetags/shared.py|139|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/views/bookmarks.py|212|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "linkding|bookmarks/views/bookmarks.py|247|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "linkding|bookmarks/views/toasts.py|18|redirect": {
+   "verdict": "fp",
+   "why": "fixed or same-site redirect target"
+  },
+  "linkding|bookmarks/views/turbo.py|25|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "linkding|bookmarks/widgets.py|83|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|bookmarks/widgets.py|83|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "linkding|pyproject.toml|46|cwe829": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "linkding|scripts/generate-changelog.py|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/configuration.yml|117|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/configuration.yml|17|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/configuration.yml|32|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/configuration.yml|60|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/configuration.yml|66|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/authelia/users_database.yml|13|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/compose.yml|14|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/authelia-oidc/compose.yml|17|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/postgres/compose.yml|11|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/postgres/compose.yml|22|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "linkding|scripts/test-environments/postgres/compose.yml|28|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "microblog|app/api/tokens.py|16|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "microblog|app/api/tokens.py|8|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "microblog|app/api/users.py|21|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "microblog|app/api/users.py|31|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "microblog|app/api/users.py|41|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "microblog|app/auth/email.py|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "microblog|app/auth/routes.py|46|cwe521": {
+   "verdict": "debatable",
+   "why": "weak password policy"
+  },
+  "microblog|app/auth/routes.py|81|cwe521": {
+   "verdict": "debatable",
+   "why": "weak password policy"
+  },
+  "microblog|app/cli.py|18|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "microblog|app/cli.py|20|cmdi": {
+   "verdict": "debatable",
+   "why": "developer command passes its own argument to a shell"
+  },
+  "microblog|app/cli.py|29|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "microblog|app/cli.py|31|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "microblog|app/cli.py|39|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command or argument list without a shell string"
+  },
+  "microblog|app/main/routes.py|160|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "microblog|app/main/routes.py|219|csrf": {
+   "verdict": "debatable",
+   "why": "change over GET"
+  },
+  "microblog|app/models.py|257|cwe521": {
+   "verdict": "debatable",
+   "why": "weak password policy"
+  },
+  "microblog|app/tasks.py|47|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "text template, configuration file or e-mail body, not a web page"
+  },
+  "microblog|app/templates/user_popup.html|13|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "microblog|app/templates/user_popup.html|20|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "microblog|app/templates/user.html|21|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "microblog|app/templates/user.html|28|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "microblog|app/translate.py|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "microblog|app/translate.py|14|ssrf": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "microblog|Dockerfile|16|massassign": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "microblog|tests.py|29|cwe521": {
+   "verdict": "fp",
+   "why": "test code"
+  },
+  "microblog|tests.py|29|secret": {
+   "verdict": "fp",
+   "why": "test code"
+  },
+  "nestjs-realworld-example-app|prisma/.env|7|logging,cleartext": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "nestjs-realworld-example-app|prisma/.env|7|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "nestjs-realworld-example-app|src/user/auth.middleware.ts|15|authn": {
+   "verdict": "fp",
+   "why": "token is decoded only after or together with its signature check"
+  },
+  "nestjs-realworld-example-app|src/user/user.controller.ts|45|nosqli": {
+   "verdict": "fp",
+   "why": "value is validated as a string before the query"
+  },
+  "nestjs-realworld-example-app|src/user/user.decorator.ts|14|authn": {
+   "verdict": "fp",
+   "why": "token is decoded only after or together with its signature check"
+  },
+  "node-express-mongoose-demo|app/views/articles/index.mobile.pug|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "node-express-mongoose-demo|app/views/includes/messages.pug|1|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "node-express-mongoose-demo|app/views/includes/messages.pug|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "node-express-mongoose-demo|app/views/includes/messages.pug|21|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "node-express-mongoose-demo|app/views/includes/messages.pug|31|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "node-express-mongoose-demo|config/routes.js|80|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|81|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|83|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|84|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|85|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|92|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|93|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|config/routes.js|96|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "node-express-mongoose-demo|docker-compose.yml|22|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "node-express-mongoose-demo|server.js|24|csrf": {
+   "verdict": "fp",
+   "why": "the form or the application sends and checks a CSRF token"
+  },
+  "node-express-mongoose-demo|server.js|35|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "node-typescript-koa-rest|.example.env|11|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|docker-compose.yml|11|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "node-typescript-koa-rest|docker-compose.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "node-typescript-koa-rest|docker-compose.yml|9|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|integrationtests/env/heroku-dev.postman_environment.json|12|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|integrationtests/env/heroku-dev.postman_environment.json|17|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|integrationtests/env/local-dev.postman_environment.json|12|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|integrationtests/env/local-dev.postman_environment.json|17|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|loadtests/locustfile.py|11|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|README.md|16|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|README.md|181|cwe295": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "node-typescript-koa-rest|README.md|25|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "onesie-life|lib/csp-report/index.js|12|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "onesie-life|lib/csp-report/index.js|14|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "onesie-life|lib/csp-report/index.js|14|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "onesie-life|lib/index.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "onesie-life|lib/login/index.js|15|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "onesie-life|lib/login/index.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "onesie-life|lib/post/index.js|17|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "onesie-life|lib/post/index.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "onesie-life|lib/register/index.js|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "onesie-life|lib/register/index.js|6|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "onesie-life|lib/shared/utils.js|5|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "pantry-lab-node|check.mjs|77|secret": {
+   "verdict": "fp",
+   "why": "test code"
+  },
+  "pantry-lab-node|html.js|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "pantry-lab-node|solution/server.js|164|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "pantry-lab-node|solution/server.js|178|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "pantry-lab-node|solution/server.js|197|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "pantry-lab-node|solution/server.js|205|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "pantry-lab-node|solution/server.js|228|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "pantry-lab-node|solution/server.js|277|ssrf": {
+   "verdict": "debatable",
+   "why": "remaining DNS rebinding case stated in the comment"
+  },
+  "pantry-lab-node|solution/server.js|351|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "penetration-testing-challenge|application/app.js|47|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "penetration-testing-challenge|application/db/permissions.db.js|15|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|14|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|14|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|43|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|43|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|54|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|54|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|54|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|61|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|68|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|68|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/db/post.db.js|68|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/roles.db.js|21|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/roles.db.js|28|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/tokenStore.db.js|10|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/tokenStore.db.js|17|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/tokenStore.db.js|24|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|13|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|13|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|20|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|33|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|40|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|47|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|55|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/db/user.db.js|71|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|application/routes/index.router.js|13|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/routes/index.router.js|13|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/routes/post.router.js|82|proto,massassign": {
+   "verdict": "fp",
+   "why": "only the title and text fields are used"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|113|exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|18|authn,session": {
+   "verdict": "fp",
+   "why": "login page or client-side cookie session; there is no server session to fix"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|18|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|23|authn,session": {
+   "verdict": "fp",
+   "why": "login page or client-side cookie session; there is no server session to fix"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|60|authn,session": {
+   "verdict": "fp",
+   "why": "login page or client-side cookie session; there is no server session to fix"
+  },
+  "penetration-testing-challenge|application/routes/users.router.js|91|exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|database/migration-manager/app.js|101|codei,template,deser": {
+   "verdict": "fp",
+   "why": "module name comes from the code or configuration"
+  },
+  "penetration-testing-challenge|docker-compose.yml|13|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "penetration-testing-challenge|docker-compose.yml|24|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "penetration-testing-challenge|docker-compose.yml|39|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "penetration-testing-challenge|docker-compose.yml|4|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "penetration-testing-challenge|third-party-server/db/keylog.db.js|11|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/db/keylog.db.js|19|logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "penetration-testing-challenge|third-party-server/db/keylog.db.js|19|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/db/keylog.db.js|68|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/db/sessionLog.db.js|11|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/db/sessionLog.db.js|65|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "penetration-testing-challenge|third-party-server/db/sessionLog.db.js|65|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/db/sessionLog.db.js|72|template": {
+   "verdict": "fp",
+   "why": "constant query text is the first argument of the log call"
+  },
+  "penetration-testing-challenge|third-party-server/server.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "penetration-testing-challenge|third-party-server/server.js|6|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "python-insecure-app|app/main.py|31|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "saas-starter|app/(dashboard)/page.tsx|114|cwe1022": {
+   "verdict": "debatable",
+   "why": "link opened without rel=noopener"
+  },
+  "saas-starter|app/(dashboard)/page.tsx|22|cwe1022": {
+   "verdict": "debatable",
+   "why": "link opened without rel=noopener"
+  },
+  "shynet|.devcontainer/docker-compose.yml|21|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|.devcontainer/docker-compose.yml|29|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "shynet|docker-compose.yml|19|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|docker-compose.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|docker-compose.yml|31|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|kubernetes/deployments.yml|19|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|kubernetes/deployments.yml|44|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|kubernetes/deployments.yml|80|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "shynet|shynet/core/factories.py|28|cwe521": {
+   "verdict": "fp",
+   "why": "test code"
+  },
+  "shynet|shynet/core/management/commands/demo.py|100|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|101|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|102|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|104|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|87|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|91|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|94|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|95|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|96|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/core/management/commands/demo.py|98|random": {
+   "verdict": "fp",
+   "why": "random seed, jitter or demo data"
+  },
+  "shynet|shynet/dashboard/templates/account/email_confirm.html|15|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email_confirm.html|28|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email_confirm.html|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/email_confirmation_message.txt|1|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/email_confirmation_message.txt|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/email_confirmation_subject.txt|3|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/password_reset_key_message.txt|1|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/password_reset_key_message.txt|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/email/password_reset_key_subject.txt|3|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/cannot_delete_primary_email.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/email_confirmation_sent.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/email_confirmed.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/email_deleted.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/logged_in.txt|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/logged_out.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/password_changed.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/password_set.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/primary_email_set.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/messages/unverified_primary_email.txt|2|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/password_reset_done.html|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/password_reset_from_key.html|10|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/password_reset_from_key.html|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/signup.html|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/snippets/already_logged_in.html|6|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/verification_sent.html|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/verified_email_required.html|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/verified_email_required.html|15|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/verified_email_required.html|19|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/account/verified_email_required.html|6|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/includes/map_chart.html|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/includes/time_chart.html|81|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/includes/time_chart.html|86|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/includes/time_chart.html|88|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/pages/service_delete.html|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/pages/service_delete.html|8|csrf": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/pages/service_update.html|15|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/pages/service_update.html|22|csrf": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templates/dashboard/pages/service.html|17|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templatetags/helpers.py|183|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templatetags/helpers.py|192|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "shynet|shynet/dashboard/templatetags/helpers.py|97|xss": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|bin/www|22|cleartext": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "todos-express-password|routes/index.js|102|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|112|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|34|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|39|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|57|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|71|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|80|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|routes/index.js|92|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "todos-express-password|views/index.ejs|37|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|views/index.ejs|43|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|views/index.ejs|46|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|views/index.ejs|72|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|views/index.ejs|75|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "todos-express-password|views/index.ejs|78|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|controllers/auth_controller.js|60|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain data or server-built, not attacker HTML"
+  },
+  "vuln-nodejs-app|controllers/vuln_controller.js|622|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed, generated or guarded path"
+  },
+  "vuln-nodejs-app|controllers/vuln_controller.js|77|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "vuln-nodejs-app|controllers/vuln_controller.js|97|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "vuln-nodejs-app|routes/app.js|100|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|103|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|104|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|106|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|108|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|110|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|113|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|117|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|118|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|121|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|124|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|129|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|131|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|133|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|135|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|138|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|139|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|141|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|143|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|145|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|147|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|21|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|23|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|25|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|27|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|33|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|35|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|37|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|39|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|41|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|43|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|47|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|49|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|51|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|54|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|57|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|63|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|65|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|69|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|73|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|76|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|77|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|80|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|81|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|83|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|85|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|87|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|89|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|91|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|94|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|95|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|routes/app.js|99|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vuln-nodejs-app|solutions/solutions.md|241|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "vuln-nodejs-app|views/add-user.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cors-api-token.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cors-api-token.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cors-edit-password.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cors-edit-password.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cross-site-websocket-hijacking.ejs|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/cross-site-websocket-hijacking.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/deserialization.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/deserialization.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/edit_password.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-idor-show-profile.ejs|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-idor-show-profile.ejs|62|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-idor-show-profile.ejs|8|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-information-disclosure.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-information-disclosure.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-update-profile.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-update-profile.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-user-profile.ejs|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-user-profile.ejs|62|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/graphql-user-profile.ejs|8|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/index.ejs|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/index.ejs|8|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/jsonp-injection.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/jsonp-injection.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/jwt1.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/jwt1.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/login_totp_verification.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/login_totp_verification.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/login.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/login.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/mongodb-notes.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/mongodb-notes.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/nosql-javascript-injection.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/nosql-javascript-injection.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/notes.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/notes.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/organization.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/organization.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/ping.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/ping.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/register.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/register.ejs|54|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/register.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/sqli-fixed.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/sqli-fixed.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/sqli.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/sqli.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/svg-xss.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/svg-xss.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/ticket-booking.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/ticket.ejs|17|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/ticket.ejs|23|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/totp.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/totp.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/user-edit.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/user-edit.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token-popup.ejs|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token.ejs|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token.ejs|36|logic": {
+   "verdict": "debatable",
+   "why": "message listener without an origin check; it only fills a text field"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/websocket-xss.ejs|13|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/websocket-xss.ejs|7|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/xss.ejs|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/xss.ejs|9|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/xxe.ejs|4|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|views/xxe.ejs|8|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped by the template, escaped on input, or a fixed string"
+  },
+  "vuln-nodejs-app|vuln_react_app/src/MyComponents/React_href_xss.js|35|exposure,logging": {
+   "verdict": "debatable",
+   "why": "user data or a request body written to the log; no credential in it and line breaks are escaped"
+  },
+  "vulnerable-api|openapi/vAPI.yaml|39|secret": {
+   "verdict": "debatable",
+   "why": "example or test-environment value, not used by a deployment"
+  },
+  "vulnerable-api|vAPI.py|153|exposure": {
+   "verdict": "fp",
+   "why": "log line holds no secret or line break from outside"
+  },
+  "vulnerable-api|vAPI.py|22|logic": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "vulnerable-api|vAPI.py|57|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "vulnerable-typescript-app|src/server.ts|100|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-typescript-app|src/server.ts|64|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "vulnerable-typescript-app|src/server.ts|65|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "vulnerable-typescript-app|src/server.ts|69|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulnerable-typescript-app|src/server.ts|73|exposure": {
+   "verdict": "fp",
+   "why": "password is hashed or never leaves the function"
+  },
+  "vulnerable-typescript-app|src/server.ts|87|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/auth.js|16|exposure": {
+   "verdict": "fp",
+   "why": "password is hashed or never leaves the function"
+  },
+  "vulnerable-web-app|app/src/js/routes/auth.js|32|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "vulnerable-web-app|app/src/js/routes/home.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/home.js|6|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/login.js|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/login.js|6|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/upload.js|18|logging": {
+   "verdict": "debatable",
+   "why": "logs the request path, an e-mail address or an uploaded file name"
+  },
+  "vulnerable-web-app|app/src/js/routes/upload.js|5|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/routes/uploads.js|4|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnerable-web-app|app/src/js/server.js|11|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "vulnerable-web-app|app/src/js/server.js|19|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "vulnerable-web-app|app/src/public/html/home.html|11|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "vulnerable-web-app|app/src/public/html/login.html|11|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulnparty-js|ftp.js|31|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP or FTP to a local lab server or public file"
+  },
+  "vulnparty-js|server.js|12|csrf": {
+   "verdict": "fp",
+   "why": "no cookie-authenticated state change to forge"
+  },
+  "vulnparty-js|server.js|63|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "vulnshop|server/src/db.ts|13|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "vulnshop|server/src/db.ts|13|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "constant or configuration values, no outside input"
+  },
+  "vulnshop|server/src/index.ts|30|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulnshop|server/src/index.ts|30|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|37|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|43|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|54|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|59|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|66|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|69|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|74|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|77|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|83|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|84|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|85|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|88|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|91|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "vulnshop|server/src/index.ts|97|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting or a request timeout is hardening advice"
+  },
+  "VulnWebApp|run.py|104|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "VulnWebApp|run.py|266|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource, or the staff login is enforced by middleware"
+  },
+  "VulnWebApp|run.py|320|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or transport hardening"
+  },
+  "VulnWebApp|web/static/js/bootstrap.bundle.js|143|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|1033|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|1409|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|144|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|1839|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|198|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|3262|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|3573|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|370|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/static/js/bootstrap.js|533|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "VulnWebApp|web/templates/index.html|67|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  }
+ }
+}
