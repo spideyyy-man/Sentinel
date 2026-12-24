@@ -33,6 +33,24 @@ test('a storage error during scan authorization returns 503 instead of crashing'
   });
 });
 
+test('a rejected storage call inside a route handler returns 500 instead of crashing', async () => {
+  await withServer(async (baseUrl, app, repo) => {
+    (app.locals.scanManager as { getScanSession: () => Promise<unknown> }).getScanSession = async () => ({
+      scanId: '11111111-1111-4111-8111-111111111111',
+      ownerWorkspaceId: 'workspace-1',
+      status: 'completed',
+    });
+    repo.findWorkspaceByTokenHash = async () => 'workspace-1';
+    repo.getScanFindings = async () => {
+      throw new Error('database is not open');
+    };
+    const resp = await fetch(`${baseUrl}/api/scan/11111111-1111-4111-8111-111111111111/findings`, {
+      headers: { 'x-sentinel-workspace': 'a'.repeat(43) },
+    });
+    assert.equal(resp.status, 500);
+  });
+});
+
 test('temp cleanup is refused while a scan is running', async () => {
   await withServer(async (baseUrl, app) => {
     (app.locals.scanManager as { getActiveScanCount: () => number }).getActiveScanCount = () => 1;

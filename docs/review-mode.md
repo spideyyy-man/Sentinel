@@ -1,0 +1,64 @@
+# Review mode
+
+Scans a local folder and reports findings that are **new** compared with a baseline. The reviewed code is read, never executed or checked out.
+
+```
+npm run sentinel -- review <folder> [--base <git-ref> | --baseline <file>] [--save <file>]
+    [--fail-on critical|high|medium|low|none] [--suppressions <file>]
+    [--markdown <file>] [--sarif <file>] [--online]
+```
+
+`sentinel review ...` works the same when the package bin is linked. Paths are relative to where you run the command.
+
+## Examples
+
+```
+sentinel review . --base origin/main --markdown review.md --sarif review.sarif
+sentinel review . --save ../baseline.json
+sentinel review . --baseline ../baseline.json --fail-on medium
+```
+
+Without `--base` or `--baseline`, every finding is new.
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | No new, unsuppressed findings at or above `--fail-on` (default `high`) |
+| 1 | At least one such finding |
+| 2 | The scan was incomplete (parse failure, engine failure, size limit, unsupported language, no analyzable files). Takes precedence over 1 |
+| 3 | Usage, setup or scanner error |
+
+## How findings are matched
+
+A fingerprint is built from the file, rule, title and the text of the flagged line, not the line number. Moving code within a file keeps it "unchanged". Editing the flagged line or renaming the file shows as one fixed and one new. Identical copies are counted, so a second copy is new.
+
+## Suppressions
+
+```json
+{
+  "suppressions": [
+    { "fingerprint": "<from the report>", "reason": "Test fixture", "expires": "2027-01-31" },
+    { "path": "examples/", "rule": "<rule or CWE id>", "reason": "Not shipped" }
+  ]
+}
+```
+
+`reason` is required, plus `fingerprint` or `path` (a trailing `/` matches a directory). `expires` is inclusive (UTC). Suppressed findings are counted and listed with their reason; they only stop affecting the gate.
+
+Which `.sentinel.json` applies:
+
+- `--base`: the one at that ref.
+- `--baseline`: the one stored in the baseline when it was saved.
+- Neither: the one in the folder, which the report states.
+- `--suppressions <file>` overrides these.
+
+A differing `.sentinel.json` in the change under review is reported and not applied. In CI, keep baselines and suppression files where the change under review cannot edit them.
+
+## Scope and limits
+
+- Static analysis only. No findings does not prove the code is secure.
+- Offline by default: dependency advisories need `--online`, and then an incomplete lookup exits 2.
+- External Semgrep/Gitleaks binaries are not used, so results do not vary between machines.
+- Symlinks are not followed. Dependency and build folders (`node_modules`, `dist`, `build`, `vendor` and similar), binaries and minified bundles are not scanned.
+- With `--base`, untracked local files (for example `.env`) count as new.
