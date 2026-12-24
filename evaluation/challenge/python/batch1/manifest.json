@@ -1,0 +1,1084 @@
+{
+ "batch": 1,
+ "lineTolerance": 0,
+ "cases": [
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 13,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-001"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 18,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r1-002"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 39,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r1-003"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 46,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r1-004"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 53,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r1-005"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 60,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-006"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 65,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-007"
+  },
+  {
+   "file": "aiohttp_gateway/handlers.py",
+   "line": 66,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-008"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 12,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-009"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 13,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-010"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 21,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-011"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 27,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-012"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 34,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-013"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 41,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-014"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 47,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-015"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 52,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r1-016"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 53,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r1-017"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 58,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-018"
+  },
+  {
+   "file": "celery_jobs/tasks.py",
+   "line": 59,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-019"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 11,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-020"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 15,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-021"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 18,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-022"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 21,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-023"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 25,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-024"
+  },
+  {
+   "file": "django_portal/queries.py",
+   "line": 30,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-025"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 46,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-026"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 55,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-027"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 61,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-028"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 65,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-029"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 73,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-030"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 79,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-031"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 89,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-032"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 96,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-033"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 102,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r1-034"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 108,
+   "class": "template-injection",
+   "label": "vulnerable",
+   "id": "r1-035"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 113,
+   "class": "template-injection",
+   "label": "safe",
+   "id": "r1-036"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 119,
+   "class": "xss",
+   "label": "vulnerable",
+   "id": "r1-037"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 124,
+   "class": "xss",
+   "label": "safe",
+   "id": "r1-038"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 128,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r1-039"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 135,
+   "class": "open-redirect",
+   "label": "safe",
+   "id": "r1-040"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 140,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-041"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 146,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-042"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 152,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-043"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 153,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-044"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 155,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-045"
+  },
+  {
+   "file": "django_portal/views.py",
+   "line": 156,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-046"
+  },
+  {
+   "file": "drf_api/serializers.py",
+   "line": 9,
+   "class": "mass-assignment",
+   "label": "vulnerable",
+   "id": "r1-047"
+  },
+  {
+   "file": "drf_api/serializers.py",
+   "line": 15,
+   "class": "mass-assignment",
+   "label": "safe",
+   "id": "r1-048"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 18,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-049"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 28,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-050"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 33,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-051"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 39,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-052"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 52,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-053"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 53,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-054"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 61,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-055"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 68,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r1-056"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 69,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-057"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 70,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-058"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 77,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-059"
+  },
+  {
+   "file": "drf_api/views.py",
+   "line": 84,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-060"
+  },
+  {
+   "file": "fastapi_service/deps.py",
+   "line": 11,
+   "class": "jwt",
+   "label": "safe",
+   "id": "r1-061"
+  },
+  {
+   "file": "fastapi_service/deps.py",
+   "line": 16,
+   "class": "jwt",
+   "label": "vulnerable",
+   "id": "r1-062"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 12,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-063"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 16,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-064"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 20,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-065"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 24,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-066"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 28,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-067"
+  },
+  {
+   "file": "fastapi_service/repo.py",
+   "line": 32,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-068"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 40,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-069"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 50,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r1-070"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 57,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-071"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 64,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r1-072"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 70,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-073"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 71,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-074"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 73,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-075"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 78,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-076"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 83,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-077"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 91,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-078"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 99,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-079"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 105,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-080"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 111,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-081"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 116,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-082"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 125,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-083"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 131,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-084"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 136,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r1-085"
+  },
+  {
+   "file": "fastapi_service/routes.py",
+   "line": 141,
+   "class": "open-redirect",
+   "label": "safe",
+   "id": "r1-086"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 12,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-087"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 19,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-088"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 27,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-089"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 35,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-090"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 43,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-091"
+  },
+  {
+   "file": "flask_shop/catalog.py",
+   "line": 51,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-092"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 26,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-093"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 31,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-094"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 37,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-095"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 44,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-096"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 50,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-097"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 56,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-098"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 63,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-099"
+  },
+  {
+   "file": "flask_shop/files.py",
+   "line": 70,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-100"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 16,
+   "class": "template-injection",
+   "label": "vulnerable",
+   "id": "r1-101"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 22,
+   "class": "template-injection",
+   "label": "safe",
+   "id": "r1-102"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 29,
+   "class": "template-injection",
+   "label": "vulnerable",
+   "id": "r1-103"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 36,
+   "class": "template-injection",
+   "label": "safe",
+   "id": "r1-104"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 41,
+   "class": "template-injection",
+   "label": "safe",
+   "id": "r1-105"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 47,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r1-106"
+  },
+  {
+   "file": "flask_shop/render.py",
+   "line": 59,
+   "class": "open-redirect",
+   "label": "safe",
+   "id": "r1-107"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 32,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-108"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 38,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-109"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 48,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-110"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 53,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-111"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 58,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-112"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 65,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-113"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 66,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-114"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 67,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-115"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 68,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-116"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 69,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-117"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 76,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-118"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 77,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-119"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 78,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-120"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 80,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-121"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 87,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-122"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 94,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-123"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 102,
+   "class": "mass-assignment",
+   "label": "vulnerable",
+   "id": "r1-124"
+  },
+  {
+   "file": "flask_shop/session_api.py",
+   "line": 111,
+   "class": "mass-assignment",
+   "label": "safe",
+   "id": "r1-125"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 30,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r1-126"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 34,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r1-127"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 37,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-128"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 48,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-129"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 49,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-130"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 58,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-131"
+  },
+  {
+   "file": "graphql_app/schema.py",
+   "line": 64,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-132"
+  },
+  {
+   "file": "graphql_app/store.py",
+   "line": 7,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-133"
+  },
+  {
+   "file": "stdlib_tools/cli.py",
+   "line": 11,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r1-134"
+  },
+  {
+   "file": "stdlib_tools/cli.py",
+   "line": 13,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r1-135"
+  },
+  {
+   "file": "stdlib_tools/cli.py",
+   "line": 19,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r1-136"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 26,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r1-137"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 27,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r1-138"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 28,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r1-139"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 30,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r1-140"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 31,
+   "class": "code-injection",
+   "label": "vulnerable",
+   "id": "r1-141"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 32,
+   "class": "code-injection",
+   "label": "safe",
+   "id": "r1-142"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 37,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r1-143"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 38,
+   "class": "xxe",
+   "label": "safe",
+   "id": "r1-144"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 39,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r1-145"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 40,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r1-146"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 41,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r1-147"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 45,
+   "class": "weak-random",
+   "label": "vulnerable",
+   "id": "r1-148"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 49,
+   "class": "weak-random",
+   "label": "safe",
+   "id": "r1-149"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 53,
+   "class": "weak-random",
+   "label": "safe",
+   "id": "r1-150"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 57,
+   "class": "weak-crypto",
+   "label": "vulnerable",
+   "id": "r1-151"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 61,
+   "class": "weak-crypto",
+   "label": "safe",
+   "id": "r1-152"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 65,
+   "class": "insecure-temp",
+   "label": "vulnerable",
+   "id": "r1-153"
+  },
+  {
+   "file": "stdlib_tools/server.py",
+   "line": 69,
+   "class": "insecure-temp",
+   "label": "safe",
+   "id": "r1-154"
+  }
+ ]
+}
