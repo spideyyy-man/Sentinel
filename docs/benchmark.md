@@ -1,15 +1,155 @@
 # Held-out benchmark: Sentinel against free scanners
 
-Three sets of projects, scored with one rule. **Set 3 is the only untuned figure.** Sets 1 and 2 have been used to change
+Four sets of projects, scored with one rule. **Set 4 is the only untuned figure.** Sets 1 to 3 have been used to change
 Sentinel's rules, so their numbers no longer say what it does on new code.
 
-**Summary (set 3).** Over both languages Sentinel found more of the listed issues than any other tool measured (30%
-against 23% for CodeQL `security-extended`, 22% for CodeQL's default suite and 19% for Semgrep) and still missed 70%.
-It was clearly less precise than CodeQL (72% against 80% to 84%) with more false positives (47 against 15 to 22), and on
-the six maintained projects it raised 20 false alarms against 3 for CodeQL and 11 for Semgrep. CodeQL or Semgrep found
-more on several projects and classes (listed below). Commercial and LLM-based reviewers were not measured.
+**Summary (set 4).** Over both languages Sentinel found 55% of the listed issues, against 32% for CodeQL
+`security-extended`, 31% for CodeQL's default suite and 28% for Semgrep, and still missed 45%. It was less precise than
+CodeQL (87% against 92%) with about three times as many false positives (27 against 8 or 9), and on the twelve
+maintained projects it raised 7 false alarms against 4 for CodeQL and 89 for Semgrep. It was weak on missing
+authorization, authentication logic, cleartext handling and data exposure. Commercial and LLM-based reviewers were not
+measured.
 
-## Set 3: untuned
+## Set 4: untuned
+
+19 deliberately vulnerable applications and 12 maintained applications, libraries and example repositories, none used in
+sets 1 to 3 or `docs/real-project-accuracy.md`. The ground truth (232 entries) was committed (`5c7ecb6`) before any tool
+was run on them; the rules measured are those of `fed63b3`.
+[Workflow run](https://github.com/spideyyy-man/Sentinel/actions/runs/51632344447) (job `Held-out benchmark (set4)`; its
+scoreboard predates triage, so it shows unlabelled findings).
+
+### JavaScript / TypeScript
+
+chat.js, vulnerable-nodejs-express-mysql, ivna, crazy-vulnerable-nodejs-application, javascript-ecom-lab, WSGoat,
+Damn-Vulnerable-Ecommerce-API, api-auth-lab, vulnerable-nodejs-app; maintained: mdn/express-locallibrary-tutorial,
+gothinkster/node-express-realworld-example-app, koajs/examples, socketio/chat-example, expressjs/serve-static,
+fastify/demo.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 53% (56/105) | 55% (61/110) | 86% (92/107) | 15 | 38 | 67 |
+| Semgrep OSS `p/default` | 14% (15/105) | 19% (21/110) | 24% (22/92) | 70 | 21 | 21 |
+| CodeQL code-scanning | 30% (32/105) | 31% (34/110) | 93% (40/43) | 3 | 57 | 46 |
+| CodeQL security-extended | 30% (32/105) | 31% (34/110) | 91% (40/44) | 4 | 65 | 46 |
+| njsscan | 1% (1/105) | 1% (1/110) | 7% (1/15) | 14 | 0 | 2 |
+
+### Python
+
+flask-webgoat, videvelopers/Vulnerable-Flask-App, extremely-vulnerable-flask-app, vuln_django_play,
+karkabou-a-vulnerable-app, vulnerable-fastapi-owasp-lab, Vulnerable-FastAPI, DVFaaS, Damn-Vulnerable-Flask-Application,
+Damn-Vulnerable-Blog; maintained: aiohttp-demos, django-locallibrary-tutorial, Flask-SocketIO, quart, fastapi-users,
+REST-auth.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 54% (69/127) | 55% (73/133) | 88% (92/104) | 12 | 44 | 68 |
+| Semgrep OSS `p/default` | 25% (32/127) | 35% (46/133) | 61% (91/148) | 57 | 59 | 44 |
+| CodeQL code-scanning | 26% (33/127) | 31% (41/133) | 92% (57/62) | 5 | 6 | 46 |
+| CodeQL security-extended | 28% (35/127) | 33% (44/133) | 92% (61/66) | 5 | 9 | 49 |
+| Bandit | 28% (36/127) | 29% (39/133) | 19% (50/261) | 211 | 27 | 23 |
+
+### Both languages
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 54% (125/232) | 55% (134/243) | 87% (184/211) | 27 | 82 | 68 |
+| Semgrep OSS `p/default` | 20% (47/232) | 28% (67/243) | 47% (113/240) | 127 | 80 | 35 |
+| CodeQL code-scanning | 28% (65/232) | 31% (75/243) | 92% (97/105) | 8 | 63 | 46 |
+| CodeQL security-extended | 29% (67/232) | 32% (78/243) | 92% (101/110) | 9 | 74 | 48 |
+
+Hard-coded secrets are a class Sentinel reports far more than the others. Without the 33 `secret` entries, recall with
+later additions is: Sentinel 53% (111/210), CodeQL extended 37% (78/210), CodeQL 36% (75/210), Semgrep 30% (62/210).
+
+Every tool that was also measured on set 3 found a larger share here, so set 4 is easier code (mostly small teaching
+apps). Do not read the move from 30% on set 3 to 55% here as the size of the improvement in Sentinel.
+
+### False positives on the maintained projects
+
+| Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|
+| 7 | 89 | 4 | 4 | 196 | 14 |
+
+Most of Bandit's are `assert` statements in one Flask-SocketIO test file.
+
+### Entries found per project
+
+| Project | Entries | Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|
+| chat.js | 9 | 7 | 3 | 6 | 6 | - | 0 |
+| vulnerable-nodejs-express-mysql | 7 | 4 | 1 | 1 | 1 | - | 0 |
+| ivna | 20 | 14 | 4 | 8 | 8 | - | 0 |
+| crazy-vulnerable-nodejs-application | 19 | 11 | 5 | 14 | 14 | - | 1 |
+| javascript-ecom-lab | 18 | 9 | 5 | 4 | 4 | - | 0 |
+| WSGoat | 9 | 3 | 0 | 1 | 1 | - | 0 |
+| Damn-Vulnerable-Ecommerce-API | 19 | 10 | 0 | 0 | 0 | - | 0 |
+| api-auth-lab | 1 | 0 | 0 | 0 | 0 | - | 0 |
+| vulnerable-nodejs-app | 4 | 1 | 1 | 0 | 0 | - | 0 |
+| flask-webgoat | 14 | 8 | 5 | 6 | 6 | 6 | - |
+| videvelopers-flask | 18 | 8 | 9 | 9 | 10 | 4 | - |
+| extremely-vulnerable-flask-app | 16 | 8 | 6 | 3 | 3 | 4 | - |
+| vuln_django_play | 10 | 6 | 6 | 1 | 1 | 0 | - |
+| karkabou-a-vulnerable-app | 4 | 2 | 1 | 0 | 0 | 1 | - |
+| vulnerable-fastapi-owasp-lab | 16 | 8 | 3 | 7 | 7 | 6 | - |
+| Vulnerable-FastAPI | 13 | 8 | 0 | 2 | 2 | 1 | - |
+| DVFaaS-Damn-Vulnerable-Functions-as-a-Service | 10 | 4 | 4 | 2 | 2 | 7 | - |
+| Damn-Vulnerable-Flask-Application | 6 | 4 | 2 | 3 | 3 | 2 | - |
+| Damn-Vulnerable-Blog | 23 | 14 | 9 | 8 | 10 | 7 | - |
+| express-locallibrary-tutorial | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| node-express-realworld-example-app | 1 | 1 | 0 | 0 | 0 | - | 0 |
+| examples | 2 | 0 | 2 | 0 | 0 | - | 0 |
+| chat-example | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| serve-static | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| demo | 1 | 1 | 0 | 0 | 0 | - | 0 |
+| aiohttp-demos | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| django-locallibrary-tutorial | 1 | 1 | 0 | 0 | 0 | 0 | - |
+| Flask-SocketIO | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| quart | 1 | 1 | 0 | 0 | 0 | 0 | - |
+| fastapi-users | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| REST-auth | 1 | 1 | 1 | 0 | 0 | 1 | - |
+
+Another tool found more than Sentinel on crazy-vulnerable-nodejs-application, videvelopers/Vulnerable-Flask-App, DVFaaS
+and koajs/examples.
+
+### Entries found per class
+
+| Class | Entries | Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|
+| sqli | 18 | 15 | 10 | 12 | 12 | 10 | 0 |
+| nosqli | 10 | 9 | 0 | 4 | 4 | 0 | 0 |
+| cmdi | 9 | 9 | 9 | 8 | 9 | 6 | 0 |
+| codei | 3 | 3 | 3 | 3 | 3 | 1 | 0 |
+| template | 5 | 4 | 4 | 5 | 5 | 0 | 0 |
+| deser | 6 | 5 | 6 | 4 | 4 | 5 | 0 |
+| xss | 24 | 11 | 10 | 6 | 6 | 0 | 1 |
+| path | 7 | 5 | 4 | 5 | 5 | 0 | 0 |
+| upload | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
+| ssrf | 6 | 3 | 2 | 3 | 3 | 1 | 0 |
+| redirect | 4 | 3 | 1 | 4 | 4 | 0 | 0 |
+| xxe | 3 | 2 | 0 | 1 | 1 | 1 | 0 |
+| headerinj | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| proto | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
+| massassign | 5 | 2 | 0 | 0 | 0 | 0 | 0 |
+| access | 34 | 12 | 0 | 1 | 1 | 0 | 0 |
+| authn | 6 | 0 | 0 | 0 | 0 | 1 | 0 |
+| jwt | 4 | 3 | 2 | 1 | 1 | 1 | 0 |
+| session | 4 | 3 | 0 | 0 | 0 | 0 | 0 |
+| secret | 33 | 23 | 5 | 0 | 0 | 9 | 0 |
+| crypto | 3 | 2 | 2 | 2 | 3 | 2 | 0 |
+| csrf | 7 | 1 | 4 | 2 | 2 | 0 | 0 |
+| cors | 3 | 1 | 1 | 0 | 0 | 0 | 0 |
+| cookie | 6 | 3 | 3 | 3 | 3 | 0 | 0 |
+| debug | 5 | 4 | 1 | 2 | 2 | 2 | 0 |
+| exposure | 13 | 3 | 0 | 3 | 3 | 0 | 0 |
+| logging | 7 | 4 | 0 | 1 | 2 | 0 | 0 |
+| cleartext | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| redos | 2 | 1 | 0 | 2 | 2 | 0 | 0 |
+| dos | 3 | 0 | 0 | 1 | 1 | 0 | 0 |
+| logic | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
+
+## Set 3: since used to change the rules
+
+The figures below are the first measurement, taken when set 3 was still unseen. False positives found on it were fixed
+afterwards (see `grid-python.md`).
 
 17 deliberately vulnerable applications and 6 maintained projects, none used in set 1, set 2,
 `docs/real-project-accuracy.md` or the evaluation datasets. The ground truth was committed (`5eedacc`) before any tool
@@ -255,7 +395,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
 
 ## Method
 
-- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/` and `set3/` below it. Fetched
+- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/`, `set3/` and `set4/` below it. Fetched
   at pinned commits and only read, never installed or run.
 - **Ground truth:** `ground-truth.json` beside each target list (file, line range, class), written from reading the
   source and the projects' own vulnerability notes, and committed before any tool was run on that set.
@@ -272,7 +412,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
   findings inside vendored third-party libraries or about CDN scripts without integrity. Seeded account passwords count
   as real.
 - **Run:** the `Held-out benchmark` job in `.github/workflows/clean-release-validation.yml` (manual dispatch).
-  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` or `set3` for the others).
+  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2`, `set3` or `set4` for the others).
 
 ### Changes to the matching rule after seeing output (set 1)
 
@@ -294,6 +434,14 @@ were credited through the entry's CWE list.
 
 ## Limits
 
+- Set 4: one AI assistant wrote the ground truth and did the triage; no second person reviewed either. Before writing it
+  had read this file, which lists the classes Sentinel was weak on (not rule code, `why-not-100.md` or the grid
+  documents). Source files were read with blank lines, brace-only lines and imports removed and long lines cut.
+- Set 4 triage was done on rows stripped of tool and rule names, but it was not fully blind: the assistant had already
+  seen the scoreboard from before triage and a few rows that named tools, and the class of a finding can hint at its
+  source. Triage added 11 entries, gave 24 entries more locations, and labelled 376 locations false and 176 debatable.
+- Set 4 judgements that move the numbers: hard-coded or fallback signing keys in maintained applications count as real,
+  the same keys in `examples/` folders are debatable.
 - Set 3: one AI assistant wrote the ground truth and did the triage. Before writing it had read this file, which lists
   the classes Sentinel was weak on, and recent commit titles (not rule code or `why-not-100.md`). Large source files
   were read with comments and blank lines removed and long lines cut.
@@ -312,4 +460,5 @@ were credited through the entry's CWE list.
 - CodeQL's high debatable count is mainly missing rate limiting. Counting debatable findings as false would lower its
   precision far more than Sentinel's.
 - CodeQL is free for public open-source code, not for every private repository.
-- Any rule written from the set-3 misses contaminates set 3 too. Measure the next change on new projects.
+- Any rule written from the set-4 misses or false positives contaminates set 4 too. Measure the next change on new
+  projects.
