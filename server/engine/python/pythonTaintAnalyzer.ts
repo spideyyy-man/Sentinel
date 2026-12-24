@@ -89,7 +89,9 @@ export type PySanitizerTag =
   | 'normalized'
   /** verified against an HMAC before use */
   | 'authenticated'
-  | 'scalar_coerced';
+  | 'scalar_coerced'
+  | 'no_dotdot'
+  | 'not_absolute';
 
 export interface PyTaintState {
   certainty: 'definite' | 'potential';
@@ -116,6 +118,9 @@ export interface PyTaintState {
 
 export interface PythonTaintAnalysisResult {
   detections: RawDetection[];
+  tracedPayloads: ReadonlyMap<PyCall, PyTaintState>;
+  /** `file::line` of SQL calls whose value was sanitised or allowlisted on the way. */
+  clearedSql: ReadonlySet<string>;
   crossFileFlowsFollowed: number;
   flowsSkippedDueToBudgets: number;
   findingsSuppressedBySanitizer: number;
@@ -303,8 +308,9 @@ interface GuardEffect {
   positiveBranchSafe: boolean;
 }
 
-function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
+function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyAstNode) => boolean = () => false): GuardEffect[] {
   const effects: GuardEffect[] = [];
+  const inspect = (node: PyAstNode) => inspectGuardCondition(node, isConstantCollection);
 
   if (test._type === 'Compare') {
     const cmp = test as PyCompare;
@@ -318,6 +324,7 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
         rightNode?._type === 'List' ||
         rightNode?._type === 'Tuple' ||
         rightNode?._type === 'Dict' ||
+        (rightNode !== undefined && isConstantCollection(rightNode)) ||
         /(?:ALLOW|VALID|SAFE|PERMIT|WHITELIST|SUPPORTED|COMMANDS|HOSTS|DOMAINS|EXT|ROLES|TYPES)/i.test(rightName);
       if (leftName && isAllowlistRight) {
         const tag: PySanitizerTag = /(?:HOST|DOMAIN|URL|ORIGIN)/i.test(rightName + '.' + leftName)
@@ -344,6 +351,7 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
       // Check `'\\' in url` / `'\\' not in url` backslash rejection guard
       const leftLit = extractConstString(cmp.left);
       const rightVarName = getDottedName(cmp.comparators?.[0]);
+      if (leftLit === '..' && rightVarName) effects.push({ varName: rightVarName, tag: 'no_dotdot', positiveBranchSafe: op0 === 'NotIn' });
       if (leftLit === '\\' && rightVarName) {
         effects.push({
           varName: rightVarName,
@@ -395,7 +403,7 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
       effects.push({ varName: base, tag: attr === 'netloc' ? 'partial_url_netloc_guard' : 'url_scheme_guard', positiveBranchSafe: false });
     }
   } else if (test._type === 'UnaryOp' && (test as PyUnaryOp).op === 'Not') {
-    const inner = inspectGuardCondition((test as PyUnaryOp).operand);
+    const inner = inspect((test as PyUnaryOp).operand);
     for (const eff of inner) {
       effects.push({ ...eff, positiveBranchSafe: !eff.positiveBranchSafe });
     }
@@ -413,22 +421,30 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
         // A bare `/` also admits `//evil.example`.
         if (argStr === '/') {
           effects.push({ varName: target, tag: 'url_leading_slash', positiveBranchSafe: true });
+          effects.push({ varName: target, tag: 'not_absolute', positiveBranchSafe: false });
           return effects;
         }
         if (argStr && argStr.startsWith('/') && !argStr.startsWith('//')) {
           effects.push({ varName: target, tag: 'url_allowlist', positiveBranchSafe: true });
+          // The same test confines a path that was normalised first.
+          effects.push({ varName: target, tag: 'path_confined', positiveBranchSafe: true });
         } else {
           effects.push({ varName: target, tag: 'path_confined', positiveBranchSafe: true });
         }
       }
+    }
+    if (dotted === 'os.path.isabs' && getDottedName(call.args[0])) {
+      effects.push({ varName: getDottedName(call.args[0])!, tag: 'not_absolute', positiveBranchSafe: false });
     }
     // `re.fullmatch(...)` / `re.match(r'^[...]+$', x)`
     if (dotted === 're.fullmatch' || dotted === 're.match' || short === 'fullmatch' || short === 'match') {
       const targetArg = call.args.length >= 2 ? call.args[1] : call.args[0];
       const patStr = call.args.length >= 2 ? extractConstString(call.args[0]) : null;
       const varName = getDottedName(targetArg);
+      // A pattern that admits any character validates nothing.
       const isStrictRegex =
-        short === 'fullmatch' || !patStr || (patStr.startsWith('^') && patStr.endsWith('$'));
+        !/(?:^|[^\\])\.[*+]|\[\^/.test(patStr || '') &&
+        (short === 'fullmatch' || !patStr || (patStr.startsWith('^') && patStr.endsWith('$')));
       if (varName && isStrictRegex) {
         effects.push({ varName, tag: 'strict_allowlist', positiveBranchSafe: true });
       }
@@ -456,14 +472,14 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
   } else if (test._type === 'BoolOp' && (test as PyBoolOp).op === 'And') {
     for (const v of (test as PyBoolOp).values || []) {
       // In `A and B`, positive-branch effects from all operands hold in the then-branch
-      for (const eff of inspectGuardCondition(v)) {
+      for (const eff of inspect(v)) {
         if (eff.positiveBranchSafe) effects.push(eff);
       }
     }
   } else if (test._type === 'BoolOp' && (test as PyBoolOp).op === 'Or') {
     // De Morgan: when `A or B` is FALSE (else branch), BOTH A and B are false
     for (const v of (test as PyBoolOp).values || []) {
-      for (const eff of inspectGuardCondition(v)) {
+      for (const eff of inspect(v)) {
         if (!eff.positiveBranchSafe) effects.push(eff);
       }
     }
@@ -483,7 +499,10 @@ function applyGuardEffects(
     // A prefix check on a path that still contains `..` or symlinks confines nothing.
     if (eff.tag === 'path_confined' && !existing?.sanitizers.has('normalized')) continue;
     if (existing) {
-      env.set(eff.varName, withSanitizer(existing, eff.tag));
+      let narrowed = withSanitizer(existing, eff.tag);
+      // No parent steps and not absolute: the name cannot leave the directory it is joined to.
+      if (narrowed.sanitizers.has('no_dotdot') && narrowed.sanitizers.has('not_absolute')) narrowed = withSanitizer(narrowed, 'path_confined');
+      env.set(eff.varName, narrowed);
     }
     // Also apply to aliased base variable if e.g. `parsed` was derived from `url`
     for (const [k, t] of env.entries()) {
@@ -507,6 +526,9 @@ class PythonTaintSession {
   /** Tracks local path variables that received uploaded file bytes via `<upload>.save(path_var)` */
   readonly uploadedContentPaths = new Set<string>();
 
+  /** Tainted first argument of every call seen, for analyzers with their own sink models. */
+  readonly tracedPayloads = new Map<PyCall, PyTaintState>();
+  readonly clearedSql = new Set<string>();
   crossFileFlowsFollowed = 0;
   requestSourcesSeen = 0;
   flowsSkippedDueToBudgets = 0;
@@ -723,6 +745,29 @@ class PythonTaintSession {
       }
     }
     return null;
+  }
+
+  /** A literal set, list, tuple or dict of constants, directly or through a local, module or imported name. */
+  private isConstantCollection(node: PyAstNode, mod: PyModuleInfo, env: Map<string, PyTaintState>, depth = 0): boolean {
+    if (depth > 4) return false;
+    if (node._type === 'Set' || node._type === 'List' || node._type === 'Tuple') {
+      return (node as PyListOrTuple).elts.every((e) => e._type === 'Constant');
+    }
+    if (node._type === 'Dict') return (node as PyDict).keys.every((k) => k?._type === 'Constant');
+    if (node._type === 'Call') {
+      const call = node as PyCall;
+      return /^(?:set|frozenset|tuple|list)$/.test(getDottedName(call.func) || '') && !!call.args[0] && this.isConstantCollection(call.args[0], mod, env, depth + 1);
+    }
+    const name = getDottedName(node);
+    if (!name || env.has(name)) return false;
+    const [head, attr] = name.split('.');
+    const own = attr ? undefined : mod.topLevelAssigns.get(head);
+    if (own) return this.isConstantCollection(own.value, mod, new Map(), depth + 1);
+    const imp = mod.imports.get(head);
+    const home = imp?.resolvedFile ? this.graph.modules.get(imp.resolvedFile) : undefined;
+    const symbol = attr ?? (imp?.resolvedSymbol || imp?.importedName);
+    const assign = home && symbol ? home.topLevelAssigns.get(symbol) : undefined;
+    return !!assign && this.isConstantCollection(assign.value, home!, new Map(), depth + 1);
   }
 
   /** `CHOICES.get(key)` / `CHOICES[key]` on a module dict of constants yields a constant. */
@@ -1017,7 +1062,7 @@ class PythonTaintSession {
         case 'If': {
           const ifNode = stmt as PyIf;
           this.evalExpr(ifNode.test, mod, fn, env, ctx);
-          const guardEffects = inspectGuardCondition(ifNode.test);
+          const guardEffects = inspectGuardCondition(ifNode.test, (node) => this.isConstantCollection(node, mod, env));
           // Expand guard effects to original URL vars aliased via urlparse(url)
           const expandedEffects: GuardEffect[] = [...guardEffects];
           for (const eff of guardEffects) {
@@ -1171,7 +1216,9 @@ class PythonTaintSession {
     if (not?._type !== 'Call' || !/compare_digest$/.test(getDottedName((not as PyCall).func) || '')) return;
     walkPyAst(fn.node, (n) => {
       if (n._type !== 'Call' || getDottedName((n as PyCall).func) !== 'hmac.new') return;
-      const message = (n as PyCall).args[1];
+      let message = (n as PyCall).args[1];
+      const inner = message?._type === 'Call' ? (message as PyCall).func : undefined;
+      if (inner?._type === 'Attribute' && (inner as unknown as { attr: string }).attr === 'encode') message = (inner as unknown as { value: PyAstNode }).value;
       const name = message ? getDottedName(message) : null;
       const taint = name ? env.get(name) : undefined;
       if (name && taint) env.set(name, withSanitizer(taint, 'authenticated'));
@@ -1438,6 +1485,21 @@ class PythonTaintSession {
       case 'Call':
         return this.evalCall(node as PyCall, mod, fn, env, ctx);
 
+      // `if (value := request.args.get("q")) is None:` binds inside the comparison.
+      case 'Compare': {
+        const cmp = node as PyCompare;
+        this.evalExpr(cmp.left, mod, fn, env, ctx);
+        for (const c of cmp.comparators || []) this.evalExpr(c, mod, fn, env, ctx);
+        return null;
+      }
+
+      case 'UnaryOp':
+        this.evalExpr((node as PyUnaryOp).operand, mod, fn, env, ctx);
+        return null;
+
+      case 'Starred':
+        return this.evalExpr((node as unknown as { value: PyAstNode }).value, mod, fn, env, ctx);
+
       default:
         return null;
     }
@@ -1455,7 +1517,7 @@ class PythonTaintSession {
       if (/^self\.(?:path|headers|requestline)$/.test(read)) return source(`HTTP request \`${read}\``);
       if (/^self\.rfile\.(?:read|readline|readlines)$/.test(read)) return source(`HTTP request body \`${read}()\``);
     }
-    if (/^self\.get_(?:query_|body_)?arguments?$/.test(read) || /^self\.request\.(?:body|uri|query|path)$/.test(read)) {
+    if (/^self\.get_(?:(?:query_|body_)?arguments?|cookie)$/.test(read) || /^self\.request\.(?:body|uri|query|path)$/.test(read)) {
       return source(`HTTP input \`${read}\``);
     }
     if (read === 'cgi.FieldStorage') return source('CGI form `cgi.FieldStorage()`');
@@ -1592,9 +1654,12 @@ class PythonTaintSession {
       if (container && added) env.set(container, mergeTaint(env.get(container) ?? null, added)!);
     }
 
+    const payload = argTaints[0] ?? kwTaints.get('source') ?? kwTaints.get('text') ?? null;
+    if (payload) this.tracedPayloads.set(call, payload);
+
     // ── Check All Vulnerability Sinks (Rules A–K) ───────────────────────────
     this.checkAllSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx);
-    this.checkProtocolSinks(call, rawDotted, resolvedDotted, shortName, argTaints, receiverTaint, mod, fn, ctx.framework);
+    this.checkProtocolSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx.framework);
     if (resolvedDotted === 're.escape') return null;
 
     if (shortName === 'get' && call.func._type === 'Attribute' && this.isConstantTable((call.func as { value: PyAstNode }).value, mod, env)) {
@@ -1710,7 +1775,21 @@ class PythonTaintSession {
           })
         : null;
     }
+    // `task.delay(x)` and `task.apply_async(args=[x])` run the project function with those arguments.
+    let queued: PyFunctionSymbol | undefined;
+    if (/^(?:delay|apply_async)$/.test(shortName) && rawDotted.includes('.')) {
+      const task = resolvePythonCallable(this.graph, mod.file, rawDotted.slice(0, rawDotted.lastIndexOf('.')), fn.className).fn;
+      if (task?.decorators.some((d) => /(?:^|\.)(?:shared_)?task$/.test(d.rawName))) {
+        queued = task;
+        if (shortName === 'apply_async') {
+          const list = (call.args[0] ?? getKeywordArg(call, 'args')) as PyListOrTuple | undefined;
+          argTaints.splice(0, argTaints.length, ...(list?.elts ?? []).map((e) => this.evalExpr(e, mod, fn, env, ctx)));
+          kwTaints.clear();
+        }
+      }
+    }
     const projectFn =
+      queued ??
       (rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).fn : undefined) ??
       this.resolveTypedMethod(call, mod, fn);
 
@@ -1933,6 +2012,7 @@ class PythonTaintSession {
     resolvedDotted: string,
     shortName: string,
     argTaints: (PyTaintState | null)[],
+    kwTaints: Map<string, PyTaintState | null>,
     receiverTaint: PyTaintState | null,
     mod: PyModuleInfo,
     fn: PyFunctionSymbol,
@@ -1955,9 +2035,11 @@ class PythonTaintSession {
       this.emitSink(ruleId, family, category, cwe, severity, `${rawDotted || shortName}()`, taint, mod, line, fw, fix);
     };
 
-    if (rawDotted === 'self.wfile.write' && argTaints[0] && isRequestHandlerClass(mod, fn.className)) {
+    // Tornado's `self.write(str)` is sent as HTML.
+    const tornadoWrite = rawDotted === 'self.write' && isRequestHandlerClass(mod, fn.className) && Array.from(mod.imports.values()).some((i) => /^tornado/.test(i.rawModule));
+    if ((rawDotted === 'self.wfile.write' || tornadoWrite) && argTaints[0] && isRequestHandlerClass(mod, fn.className)) {
       const t = argTaints[0];
-      if (t.sanitizers.has('html_escape')) this.findingsSuppressedBySanitizer++;
+      if (t.sanitizers.has('html_escape') || t.sanitizers.has('strict_allowlist') || t.sanitizers.has('int_cast')) this.findingsSuppressedBySanitizer++;
       else if (t.hasHtml || this.nodeContainsHtmlLiteral(call) || this.servesHtml(fn)) {
         sink('PY-XSS', 'xss', 'Cross-Site Scripting (XSS)', 'CWE-79', 'High', t, 'Escape values with html.escape() before writing them into HTML.');
       }
@@ -1981,10 +2063,22 @@ class PythonTaintSession {
     }
     if (
       /^(?:search|search_s|search_ext|search_ext_s)$/.test(shortName) &&
-      argTaints[2] &&
       Array.from(mod.imports.values()).some((i) => /^ldap/.test(i.rawModule))
     ) {
-      sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', argTaints[2], 'Escape filter values with ldap.filter.escape_filter_chars().');
+      // ldap3 takes the filter second, python-ldap third.
+      const filter = Array.from(mod.imports.values()).some((i) => /^ldap3/.test(i.rawModule))
+        ? argTaints[1] || kwTaints.get('search_filter')
+        : argTaints[2];
+      if (filter) sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', filter, 'Escape filter values with ldap.filter.escape_filter_chars().');
+    }
+    // ElementTree paths support predicates, so a value spliced into `[@name='...']` rewrites the query.
+    if (/^(?:findall|find|iterfind|findtext)$/.test(shortName) && argTaints[0] && call.args[0] &&
+        this.nodeContainsText(call.args[0], /\[@?[\w.-]*\s*=?\s*['"]?/) &&
+        Array.from(mod.imports.values()).some((i) => /^(?:xml|lxml|defusedxml)/.test(i.rawModule))) {
+      sink('PY-XPATH-INJECTION', 'xpath-injection', 'XPath Injection', 'CWE-643', 'High', argTaints[0], 'Compare attribute values in Python instead of splicing them into the path.');
+    }
+    if ((resolvedDotted === 'importlib.import_module' || rawDotted === '__import__') && argTaints[0]) {
+      sink('PY-CODE-EXEC', 'code-execution', 'Dynamic Module Import', 'CWE-94', 'High', argTaints[0], 'Map the input to a fixed set of module names.');
     }
     // `params["fmt"].format(obj=obj)`: the attacker writes the format string and can read object attributes.
     if ((shortName === 'format' || shortName === 'format_map') && receiverTaint && call.func._type === 'Attribute') {
@@ -2150,6 +2244,7 @@ class PythonTaintSession {
 
       if (activeTaint) {
         if (activeTaint.sanitizers.has('int_cast') || activeTaint.sanitizers.has('strict_allowlist')) {
+          this.clearedSql.add(`${mod.file}::${line}`);
           this.findingsSuppressedBySanitizer++;
           return;
         }
@@ -2524,6 +2619,7 @@ class PythonTaintSession {
       resolvedDotted === 'flask.render_template_string' ||
       shortName === 'render_template_string' ||
       resolvedDotted === 'jinja2.Template' ||
+      resolvedDotted === 'mako.template.Template' ||
       resolvedDotted === 'django.template.Template' ||
       shortName === 'from_string';
 
@@ -2585,7 +2681,7 @@ class PythonTaintSession {
     if (isUnsafeHtmlMark) {
       const htmlTaint = argTaints[0];
       if (htmlTaint) {
-        if (htmlTaint.sanitizers.has('html_escape') || htmlTaint.sanitizers.has('int_cast')) {
+        if (htmlTaint.sanitizers.has('html_escape') || htmlTaint.sanitizers.has('int_cast') || htmlTaint.sanitizers.has('strict_allowlist')) {
           this.findingsSuppressedBySanitizer++;
           return;
         }
@@ -2621,7 +2717,7 @@ class PythonTaintSession {
       const contentTypeLit = extractConstString(getKeywordArg(call, 'content_type')) || '';
       const isPlainOrJson = contentTypeLit && !contentTypeLit.includes('html');
       if (contentTaint && !isPlainOrJson) {
-        if (contentTaint.sanitizers.has('html_escape') || contentTaint.sanitizers.has('int_cast')) {
+        if (contentTaint.sanitizers.has('html_escape') || contentTaint.sanitizers.has('int_cast') || contentTaint.sanitizers.has('strict_allowlist')) {
           this.findingsSuppressedBySanitizer++;
           return;
         }
@@ -2690,6 +2786,7 @@ class PythonTaintSession {
 
     // ── Rule J: Open Redirect (`PY-OPEN-REDIRECT`) ──────────────────────────
     const isRedirectSink =
+      (rawDotted === 'self.redirect' && isRequestHandlerClass(mod, fn.className)) ||
       resolvedDotted === 'flask.redirect' ||
       resolvedDotted === 'django.shortcuts.redirect' ||
       resolvedDotted === 'django.http.HttpResponseRedirect' ||
@@ -2775,7 +2872,7 @@ class PythonTaintSession {
     fw: PythonFrameworkKind,
   ): void {
     if (fw !== 'Flask') return;
-    if (valTaint.sanitizers.has('html_escape') || valTaint.sanitizers.has('int_cast')) {
+    if (valTaint.sanitizers.has('html_escape') || valTaint.sanitizers.has('int_cast') || valTaint.sanitizers.has('strict_allowlist')) {
       this.findingsSuppressedBySanitizer++;
       return;
     }
@@ -3059,6 +3156,15 @@ class PythonTaintSession {
     });
   }
 
+  private nodeContainsText(node: PyAstNode, pattern: RegExp): boolean {
+    let found = false;
+    walkPyAst(node, (n) => {
+      if (pattern.test(extractConstString(n) ?? '')) found = true;
+      return !found;
+    });
+    return found;
+  }
+
   private nodeContainsSqlLiteral(node: PyAstNode): boolean {
     let found = false;
     walkPyAst(node, (n) => {
@@ -3256,6 +3362,8 @@ export function runPythonTaintAnalysis(graph: PythonProjectGraph): PythonTaintAn
   const session = new PythonTaintSession(graph);
   session.analyzeProject();
   return {
+    tracedPayloads: session.tracedPayloads,
+    clearedSql: session.clearedSql,
     detections: session.detections,
     crossFileFlowsFollowed: session.crossFileFlowsFollowed,
     flowsSkippedDueToBudgets: session.flowsSkippedDueToBudgets,

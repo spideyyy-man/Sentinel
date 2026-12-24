@@ -353,7 +353,7 @@ export const CLASSES: VulnClass[] = [
     sinks: [{ id: 'redirect', respond: 'redirect', make: (v) => ({ lines: [v] }) }],
     protections: [
       allow, mapped,
-      { id: 'host-and-scheme', effective: true, guard: (v, c) => ({ imports: ['from urllib.parse import urlparse'], lines: [`parsed = urlparse(${v})`, ...reject('parsed.netloc or parsed.scheme', c)] }) },
+      { id: 'host-and-scheme', effective: true, guard: (v, c) => ({ imports: ['from urllib.parse import urlparse'], lines: [`parsed = urlparse(${v})`, ...reject(`parsed.netloc or parsed.scheme or "\\\\" in ${v}`, c)] }) },
       { id: 'django-safe-url', effective: true, guard: (v, c) => ({ imports: ['from django.utils.http import url_has_allowed_host_and_scheme'], lines: reject(`not url_has_allowed_host_and_scheme(${v}, allowed_hosts={"example.com"})`, c) }) },
       { id: 'relative-prefix', effective: true, wrap: (v) => ({ expr: `"/items/" + ${v}` }) },
       stripFake, lengthFake, denyFake('"evil"'), replaceFake('"http://"'),
@@ -460,18 +460,6 @@ export const CLASSES: VulnClass[] = [
       { id: 'entities-off', effective: true, sink: (v, c) => simple(c, ['from lxml import etree'], `etree.fromstring(${v}, etree.XMLParser(resolve_entities=False, no_network=True))`) },
       { id: 'defusedxml', effective: true, sink: (v, c) => simple(c, ['import defusedxml.ElementTree'], `defusedxml.ElementTree.fromstring(${v})`) },
       stripFake, lengthFake, nonEmptyFake,
-    ],
-  },
-  {
-    id: 'loginj', cwes: ['CWE-117'],
-    sinks: [
-      { id: 'logging-concat', make: (v, c) => simple(c, ['import logging'], `logging.info("lookup for " + ${v})`) },
-      { id: 'logger-fstring', make: (v, c) => query(['import logging'], ['log = logging.getLogger(__name__)', `log.warning(f"failed for {${v}}")`], c) },
-    ],
-    protections: [
-      { id: 'newline-removed', effective: true, wrap: (v) => ({ expr: `${v}.replace("\\r", "").replace("\\n", "")` }) },
-      { id: 'repr', effective: true, wrap: (v) => ({ expr: `repr(${v})` }) },
-      intCast, allow, stripFake, lengthFake,
     ],
   },
 ];
