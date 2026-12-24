@@ -247,6 +247,11 @@ function secretHolders(p: Parsed) {
     x.type === 'ObjectProperty' && SENSITIVE_NAME.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator' && carries(n.init as AstNode)) names.add(paramName(n.id as AstNode));
+    // `update.password = req.body.password` fills the object one field at a time.
+    if (n.type === 'AssignmentExpression' && /MemberExpression|Identifier/.test((n.right as AstNode).type) && SENSITIVE_NAME.test(getMemberName(n.left as AstNode) ?? '')) {
+      const target = paramName((n.left as AstNode).object as AstNode);
+      if (target && !/^(?:req|request|process|config|module|exports)$/.test(target) && nodeText(p.code, n.right as AstNode) !== 'undefined') names.add(target);
+    }
     if (n.type === 'FunctionDeclaration' && ((n.body as AstNode).body as AstNode[]).some((s) => s.type === 'ReturnStatement' && carries(s.argument as AstNode))) {
       names.add(`${paramName(n.id as AstNode)}()`);
     }

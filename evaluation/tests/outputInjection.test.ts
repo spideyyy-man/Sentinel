@@ -51,6 +51,7 @@ test('secrets named by their suffix, whole sessions and account records are sens
     [`logger.debug(process.env.private_key);`, `logger.debug(process.env.NODE_ENV);`],
     [`console.log(JSON.stringify(req.headers['x-access-token']));`, `console.log(req.headers['user-agent']);`],
     [`console.log(req.session);`, `console.log(req.session.id !== undefined);`],
+    ['const u = {}; u.password = req.body.password; console.log(JSON.stringify(u));', 'const u = {}; u.name = req.body.name; console.log(JSON.stringify(u));'],
     ['db.user.findOne({}).then((user) => { console.log(user); });', 'const items = db.item.findAll().then((items) => { db.user.findOne({}).then(() => {}); console.log(items); });'],
     [`async function f() { const account = await User.findById(1); console.log(account); }`, `async function f() { const account = await Product.findById(1); console.log(account); }`],
     [`class A { run(password) { this.logger.debug(\`with \${password}\`); } }`, `class A { run(user) { this.logger.debug(\`with \${user.name}\`); } }`],
