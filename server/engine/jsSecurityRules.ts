@@ -301,7 +301,13 @@ function isRawError(p: Parsed, n: AstNode): boolean {
 
 /** Variables holding one full account record, with password hash and tokens still on it. */
 function fullUserRecords(p: Parsed) {
-  const names = new Set<string>();
+  // A name holds a record only inside the function that loaded it: `rows` in another handler is another value.
+  const names: { name: string; scope: AstNode }[] = [];
+  const functions: AstNode[] = [];
+  walkAst(p.ast, (n) => {
+    if (isFunction(n)) functions.push(n);
+  });
+  const enclosing = (n: AstNode) => functions.filter((f) => f.start! <= n.start! && f.end! >= n.end!).pop() ?? p.ast;
   if (/select\s*:\s*false|toJSON\s*[(:=]|delete\s+\w+(?:\.\w+)*\.password|\.password\s*=\s*undefined/.test(p.code)) return names;
   // Model calls, and the native MongoDB driver's `collection('users')`.
   const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findById|findByPk|findUnique|findFirst)\s*\(|\bcollection\(\s*['"]users['"]\s*\)\s*\.\s*(?:findOne|find\([^()]*\)(?:\s*\.\s*\w+\([^()]*\))*\s*\.\s*toArray)\s*\(/;
@@ -311,14 +317,14 @@ function fullUserRecords(p: Parsed) {
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator') {
       const text = uncommented(nodeText(p.code, n.init as AstNode));
-      if (paramName(n.id as AstNode) && loads.test(text) && !projected.test(text)) names.add(paramName(n.id as AstNode));
+      if (paramName(n.id as AstNode) && loads.test(text) && !projected.test(text)) names.push({ name: paramName(n.id as AstNode), scope: enclosing(n) });
     }
     if (n.type === 'CallExpression') {
       const text = uncommented(nodeText(p.code, n.callee as AstNode));
       const callback = args(n).find((a) => isFunction(a));
       if (callback && loads.test(`${text}(`) && !projected.test(nodeText(p.code, n))) {
         const record = paramName(((callback.params as AstNode[]) ?? [])[1]);
-        if (record) names.add(record);
+        if (record) names.push({ name: record, scope: callback });
       }
     }
   });
@@ -414,7 +420,7 @@ function exposure(p: Parsed, out: RawDetection[]) {
     if (values.some((v) => nodeText(p.code, v) === 'process.env')) report(p, 'BE-ENV-EXPOSURE', n, out);
     const leaksField = body.type === 'ObjectExpression' && ((body.properties as AstNode[]) ?? []).some((x) =>
       x.type === 'ObjectProperty' && /^(?:password|passwordHash|password_hash)$/i.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
-    if (leaksField || values.some((v) => v.type === 'Identifier' && records.has(String(v.name)))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+    if (leaksField || values.some((v) => v.type === 'Identifier' && records.some((r) => r.name === v.name && r.scope.start! <= n.start! && r.scope.end! >= n.end!))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
   });
 }
 
