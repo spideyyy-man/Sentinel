@@ -52,3 +52,8 @@ test('a project service named query is not a database, and a documentation key i
   assert.deepEqual(found('.env', `PORT=3000\nDB_PASSWORD=\n`, 'CFG-COMMITTED-ENV'), []);
   assert.deepEqual(found('.env', `PORT=3000\nJWT_SECRET=s3cretvalue\n`, 'CFG-COMMITTED-ENV'), [2]);
 });
+
+test('$where runs a string it is given', () => {
+  const head = `const mongoose = require('mongoose');\nconst Model = mongoose.model('T');`;
+  assert.equal(hits(app("const query = { $where: `this.a == '${req.query.a}'` };\n  Model.find(query);", head), /NOSQL/), 1);
+});

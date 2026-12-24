@@ -1165,6 +1165,8 @@ export function runLayer3SourceToSink(
               const valEval = evaluateExpr(p.value as AstNode, curEnv);
               // `{ $eq: x }` compares literally and `$search` accepts only a string.
               if (/^\$(?:eq|search)$/.test(keyName) && valEval.value) valEval.value.sanitizedFor.add('nosql');
+              // `$where` runs its text, so having been turned into a string protects nothing.
+              if (keyName === '$where' && valEval.value) (valEval.value = cloneTaint(valEval.value)).sanitizedFor.delete('nosql');
               if (keyName) {
                 if (valEval.value) {
                   propMap.set(
@@ -2027,7 +2029,7 @@ export function runLayer3SourceToSink(
         }
         const receiverName = receiver ? nodeText(sCode, receiver) : '';
         // Fastify sends a string as text/plain unless the handler says HTML.
-        const isResponseReceiver = /^(?:res|response)$/i.test(receiverName) || (/^reply$/i.test(receiverName) && /text\/html/i.test(sCode));
+        const isResponseReceiver = /^(?:res|response)$/i.test(receiverName) || (/^reply$/i.test(receiverName) && /text\/html/i.test(sCode.split('\n').slice(Math.max(0, line - 7), line + 1).join(' ')));
 
         // ── SINK 1: SQL Injection ──────────────────────────────────────────────
         if (
@@ -3042,7 +3044,7 @@ export function runLayer3SourceToSink(
         // Koa serves a string that starts with `<` as HTML.
         if (isBackendCtx && left.type === 'MemberExpression' && /^ctx\.(?:response\.)?body$/.test(nodeText(curCode, left)) && isUnsanitizedFor(rightEval.value, 'html')
           && right.type !== 'ObjectExpression' && right.type !== 'ArrayExpression' && !/^req\.body$/.test(rightEval.value.sourceLabel)
-          && !/ctx\.(?:response\.)?type\s*=\s*['"](?!html|text\/html)/.test(curCode)) {
+          && !/ctx\.(?:response\.)?type\s*=\s*['"](?!html|text\/html)/.test(curCode) && !/(?:^|[\\/])(?:tests?|__tests__|bench)[\\/]|\.(?:test|spec)\./.test(curFile.path)) {
           emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'Server-Side Reflected XSS via `ctx.body`', 'Escape the value for HTML, set a non-HTML content type, or answer with an object.', rightEval.value, curFile, line, col, snippet);
         }
 
