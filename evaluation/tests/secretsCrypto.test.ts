@@ -87,6 +87,7 @@ table('container and text configuration', SECRET, [
 table('weak password hashing and key sizes', CRYPTO, [
   ['app.py', "h = generate_password_hash(data['password'], method='md5')\n", [1]],
   ['ok.py', "h = generate_password_hash(data['password'])\ng = generate_password_hash(p, method='pbkdf2:sha256')\n", []],
+  ['lower.js', "let keypair = new nodeRSA({ b: 512 });\n", [1]],
   ['index.js', "const k = new NodeRSA({ b: 512, format: 'pkcs8' });\n", [1]],
   ['gen.js', "crypto.generateKeyPairSync('rsa', { modulusLength: 1024 });\n", [1]],
   ['gen_ok.js', "crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });\nconst k = new NodeRSA({ b: 4096 });\nchart({ b: 12 });\n", []],
@@ -97,6 +98,7 @@ table('weak password hashing and key sizes', CRYPTO, [
   ['i.py', 'def generate_token():\n    return str(uuid.uuid4())[0:6]\n', [2]],
   ['lib/auth.js', 'export function login(user, password) {\n  if (user.password === password) {\n    return user;\n  }\n}\n', [2]],
   ['lib/form.js', 'if (form.password === form.confirmPassword) ok();\nif (user.password === undefined) x();\n', []],
+  ['lib/commented.js', '// Vulnerability: no password hashing\nif (user.password === password) ok();\n', [2]],
   ['lib/hashed.js', "const bcrypt = require('bcrypt');\nif (user.password === password) legacy();\n", []],
 ]);
 
@@ -107,6 +109,8 @@ table('predictable values used for security', RANDOM, [
   ['d.ts', 'const name = faker.random.word();\n', []],
   ['e.py', 'def generate_referral_code():\n    return "".join(random.choice(chars) for _ in range(8))\n', [2]],
   ['f.py', 'def pick_colour():\n    return random.choice(colours)\n\ndef status_code_sample():\n    return random.choice([200, 404])\n', []],
+  ['code.py', 'def _generate_code():\n    return "".join(random.choice(chars) for _ in range(8))\n', [2]],
+  ['bar.py', 'def generate_barcode():\n    return "".join(random.choice(digits) for _ in range(8))\n', []],
   ['j.js', 'app.use(session({ genid: function (req) {\n  return req.session.uid + "_" + Date.now();\n} }));\n', [1]],
   ['k.js', 'app.use(session({ genid: () => crypto.randomUUID() }));\n', []],
 ]);

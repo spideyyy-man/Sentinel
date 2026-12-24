@@ -548,14 +548,16 @@ function cryptoLineHits(path: string, lines: string[], add: (ruleId: ExtendedRul
   if (!/\.(?:[cm]?[jt]sx?|py)$/.test(path) || /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks|examples?)\/|\.(?:test|spec)\.|(?:^|\/)test_/.test(path)) return;
   if (lines.some((l) => l.length > 2000)) return;
   const code = lines.join('\n');
-  const hashes = /bcrypt|argon2|scrypt|pbkdf|createHash|createHmac|hashlib|hash_?password|password_?hash|\.compare(?:Sync)?\(|verify_?password|check_?password/i.test(code);
+  const hashes = /bcrypt|argon2|scrypt|pbkdf|createHash|createHmac|hashlib|hash_?password|password_?hash|\.compare(?:Sync)?\(|verify_?password|check_?password/i
+    // A comment saying "no password hashing" is not hashing.
+    .test(lines.filter((l) => !/^\s*(?:#|\/\/|\*)/.test(l)).join('\n'));
   const digests = [...code.matchAll(/\b(\w+)\s*=\s*[^=\n;]*(?:createHmac\(|hmac\.new\()/g)].map((m) => m[1]);
   const compared = digests.length ? new RegExp(`(?:[!=]==?\\s*(?:${digests.join('|')})\\b(?![.\\[(])|\\b(?:${digests.join('|')})\\s*[!=]==?(?!\\s*(?:null|undefined|None)))`) : undefined;
   let fn = '';
   lines.forEach((l, i) => {
     if (/^\s*(?:#|\/\/|\*)/.test(l)) return;
     fn = /\b(?:def|function)\s+(\w+)/.exec(l)?.[1] ?? fn;
-    const size = /new\s+NodeRSA\(\s*\{\s*b\s*:\s*(\d+)|\bmodulusLength\s*:\s*(\d+)|\bRSA\.generate\(\s*(\d+)|\bgenerate_private_key\([^)]*\bkey_size\s*=\s*(\d+)/.exec(l);
+    const size = /new\s+[Nn]odeRSA\(\s*\{\s*b\s*:\s*(\d+)|\bmodulusLength\s*:\s*(\d+)|\bRSA\.generate\(\s*(\d+)|\bgenerate_private_key\([^)]*\bkey_size\s*=\s*(\d+)/.exec(l);
     if (size && Number(size.slice(1).find(Boolean)) < 2048) add('BE-WEAK-KEY-SIZE', i);
     if (/\bgenerate_password_hash\(.*\bmethod\s*=\s*["'](?:md5|sha1|plain)\b/.test(l)) add('PY-WEAK-HASH', i);
     if (

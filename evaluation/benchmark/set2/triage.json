@@ -1008,6 +1008,11 @@
    "cwes": [
     90
    ]
+  },
+  "pixi-012": {
+   "cwes": [
+    256
+   ]
   }
  },
  "verdicts": {
@@ -2618,6 +2623,10 @@
   "bakerydemo|bakerydemo/settings/production.py|236|secret": {
    "verdict": "debatable",
    "why": "fallback password for an opt-in staging basic-auth gate, in a demo project"
+  },
+  "vulnerable-graphql-api|seeders/20190514193954-seed_users.js|13|random": {
+   "verdict": "debatable",
+   "why": "Reset tokens for seeded accounts come from a fixed-seed faker; predictable, but only in a seed script."
   }
  }
 }

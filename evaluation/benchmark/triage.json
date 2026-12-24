@@ -380,6 +380,19 @@
      32
     ]
    ]
+  },
+  {
+   "id": "nodejs-goof-login-cleartext",
+   "project": "nodejs-goof",
+   "class": "cleartext",
+   "locations": [
+    [
+     "routes/index.js",
+     52,
+     52
+    ]
+   ],
+   "note": "login matches the request password directly against the stored column, so passwords are stored unhashed"
   }
  ],
  "aliases": {
