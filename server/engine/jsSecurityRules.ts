@@ -18,7 +18,7 @@ const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const AUTH_NAME = /auth|login|logged|signed|session|jwt|token|passport|protect|guard|verify|permission|role|admin|owner|acl|secure|credential|apikey|api_key/i;
 const PLUMBING_NAME = /^(?:express\.|bodyParser|cors|helmet|morgan|compression|cookieParser|rateLimit|limiter|multer|upload|validat|sanitiz|json\b|urlencoded|csrf|csurf|logger|asyncHandler|catchAsync)/i;
 const PUBLIC_PATH = /login|logout|sign-?in|sign-?up|register|auth|reset|forgot|verify|webhook|callback|contact|subscribe|newsletter|public|health|search/i;
-const SELF_CHECK = /\b(?:req|request|ctx)\??\.(?:user|session|auth)\b|\.authorization\b|['"]authorization['"]|\bjwt\b|isAuthenticated|verifyToken|checkAuth|api[_-]?key/i;
+const SELF_CHECK = /\b(?:req|request|ctx|ctx\.state)\??\.(?:user|session|auth)\b|\.authorization\b|['"]authorization['"]|\bjwt\b|isAuthenticated|verifyToken|checkAuth|api[_-]?key/i;
 const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|updateOne|updateMany|findByIdAndDelete|findByIdAndRemove|findByIdAndUpdate|findOneAndUpdate|findOneAndDelete|drop|truncate)\s*\(|\bDELETE\s+FROM\b|\bUPDATE\s+[\w"'`.]+\s+SET\b|\bDROP\s+TABLE\b/i;
 const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
 
@@ -149,6 +149,28 @@ function unguardedResolvers(p: Parsed, out: RawDetection[]) {
   });
 }
 
+/** NestJS: the project guards some handlers, and this state-changing one has no guard at all. */
+function unguardedControllers(files: Parsed[], out: RawDetection[]) {
+  if (!files.some((p) => p.code.includes('@UseGuards')) || files.some((p) => /\bAPP_GUARD\b|\.useGlobalGuards\(/.test(p.code))) return;
+  const names = (n: AstNode) => ((n.decorators as AstNode[] | undefined) ?? []).map((d) => {
+    const e = d.expression as AstNode;
+    return { name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), node: d };
+  });
+  for (const p of files) {
+    walkAst(p.ast, (n) => {
+      if (n.type !== 'ClassDeclaration') return;
+      const own = names(n);
+      if (!own.some((d) => d.name === 'Controller') || own.some((d) => d.name === 'UseGuards')) return;
+      for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
+        if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m))) continue;
+        const found = names(m);
+        const route = found.find((d) => /^(?:Post|Put|Patch|Delete)$/.test(d.name));
+        if (route && !found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name))) report(p, 'BE-MISSING-AUTHZ', route.node, out);
+      }
+    });
+  }
+}
+
 // --- Per-file rules ---
 
 /** Names bound directly to the request body: `const data = req.body`. */
@@ -210,6 +232,7 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
 function namesSensitiveValue(p: Parsed, n: AstNode): boolean {
   if (n.type === 'Identifier') return SENSITIVE_NAME.test(String(n.name));
   if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
+    if (/^process\.env\.\w*(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY|API_KEY)$/.test(nodeText(p.code, n))) return true;
     return SENSITIVE_NAME.test(getMemberName(n) ?? '') || /^(?:req|request)\.(?:body|headers)$/.test(nodeText(p.code, n));
   }
   if (n.type === 'TemplateLiteral') return ((n.expressions as AstNode[]) ?? []).some((e) => namesSensitiveValue(p, e));
@@ -299,6 +322,17 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
       objects.set(paramName(n.id as AstNode), nodeText(p.code, n.init as AstNode));
     }
   });
+  // `process.env.JWT_SECRET || 'changeme'` signs with a public value whenever the variable is unset.
+  const fallback = /^process\.env\.\w+\s*(?:\|\||\?\?)\s*(['"`])[^'"`$]+\1$/;
+  const weakKeys = new Set<string>();
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && n.init && fallback.test(nodeText(p.code, n.init as AstNode))) weakKeys.add(paramName(n.id as AstNode));
+  });
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'CallExpression' || !/^(?:jwt|jsonwebtoken)\.(?:sign|verify)$/i.test(nodeText(p.code, n.callee as AstNode))) return;
+    const key = args(n)[1];
+    if (key && (fallback.test(nodeText(p.code, key)) || (key.type === 'Identifier' && weakKeys.has(String(key.name))))) report(p, 'BE-JWT-FALLBACK-SECRET', n, out);
+  });
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !/^(?:jwt|jsonwebtoken)\.verify$/i.test(nodeText(p.code, n.callee as AstNode))) return;
     const options = args(n)[2];
@@ -338,10 +372,12 @@ const SANITIZED = /sanitiz|purify|escape|encodeURI/i;
 function templateDetections(file: IngestedFile, path: string): RawDetection[] {
   const out: RawDetection[] = [];
   const lineAt = (index: number) => file.content.slice(0, index).split('\n').length;
-  if (path.endsWith('.svelte')) {
-    for (const m of file.content.matchAll(/\{@html\s+([^}]+)\}/g)) {
+  if (path.endsWith('.svelte') || path.endsWith('.vue')) {
+    // Names the script assigns from a sanitizer: `$: safe = DOMPurify.sanitize(x)`.
+    const clean = new Set([...file.content.matchAll(/(?:\b(?:const|let|var)\s+|\$:\s*)(\w+)\s*=[^;\n]*(?:sanitiz|purify|escape)/gi)].map((m) => m[1]));
+    for (const m of file.content.matchAll(path.endsWith('.vue') ? /\bv-html\s*=\s*"([^"]+)"/g : /\{@html\s+([^}]+)\}/g)) {
       const expr = m[1].trim();
-      if (/^(?:'[^']*'|"[^"]*")$/.test(expr) || SANITIZED.test(expr)) continue;
+      if (/^(?:'[^']*'|"[^"]*")$/.test(expr) || SANITIZED.test(expr) || clean.has(expr.replace(/\.value$/, ''))) continue;
       report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
     }
     return out;
@@ -374,13 +410,14 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
     if (TEST_PATH.test(path)) continue;
-    if (checks.frontend && /\.(?:svelte|html?|ejs)$/i.test(path)) out.push(...templateDetections(file, path));
+    if (checks.frontend && /\.(?:svelte|vue|html?|ejs)$/i.test(path)) out.push(...templateDetections(file, path));
     if (!checks.backend || !JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (ast) parsed.push({ file, path, ast, code: file.content });
   }
   if (parsed.length === 0) return out;
   missingAuthorization(parsed, collectDeclarations(parsed), out);
+  unguardedControllers(parsed, out);
   for (const p of parsed) {
     unguardedResolvers(p, out);
     massAssignment(p, out);

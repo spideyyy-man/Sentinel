@@ -106,6 +106,16 @@ const RULES = {
     example: 'res.json({ id: user.id, name: user.name });',
     verify: 'Inspect the response for sensitive fields.',
   }), ...HEURISTIC },
+  'BE-JWT-FALLBACK-SECRET': rule({
+    family: 'weak-jwt-verification', title: 'JWT Key Falls Back to a Hardcoded Value',
+    description: 'The signing key uses a literal from the source code whenever the environment variable is unset.',
+    category: 'Broken Authentication', cwe: 'CWE-798', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'High',
+    attack: 'Anyone who reads the source signs their own token.',
+    impact: 'Full authentication bypass wherever the variable is not configured.',
+    fix: 'Fail at startup when the key is missing instead of supplying a default.',
+    example: "const key = process.env.JWT_SECRET; if (!key) throw new Error('JWT_SECRET is required');",
+    verify: 'Start without the variable and confirm the process refuses to run.',
+  }),
   'BE-JWT-WEAK-OPTIONS': rule({
     family: 'weak-jwt-verification', title: 'JWT Verification Weakened by Its Options',
     description: 'jwt.verify() ignores expiry or permits the "none" algorithm.',
@@ -275,6 +285,38 @@ const nameOf = (n: unknown): string => {
 
 const textOf = (code: string, n: AstNode) => code.slice(Number(n.start), Number(n.end));
 
+/** `cur = cur[part]` down a `path.split('.')` and then `cur[last] = value`: `__proto__.x` reaches Object.prototype. */
+function pathSetWrite(code: string, fn: AstNode): AstNode | undefined {
+  const source = textOf(code, fn);
+  if (!/\.split\(\s*['"`][.\[\/]/.test(source) || /__proto__|hasOwn|Object\.create\(null\)|new Map\b/.test(source)) return;
+  const cursors = new Set<string>();
+  let write: AstNode | undefined;
+  walkAst(fn, (n) => {
+    if (n.type !== 'AssignmentExpression') return;
+    const left = n.left as AstNode;
+    let right = n.right as AstNode;
+    // `cur = cur[p] ??= {}`
+    if (right.type === 'AssignmentExpression') right = right.left as AstNode;
+    if (right.type === 'LogicalExpression') right = right.left as AstNode;
+    if (left.type === 'Identifier' && right.type === 'MemberExpression' && right.computed && nameOf(right.object) === left.name) cursors.add(String(left.name));
+  });
+  walkAst(fn, (n) => {
+    const left = n.left as AstNode | undefined;
+    if (n.type === 'AssignmentExpression' && left?.type === 'MemberExpression' && left.computed && cursors.has(nameOf(left.object))) write = n;
+  });
+  return write;
+}
+
+/** The first computed write inside a merge, where the finding points. */
+function computedWrite(fn: AstNode): AstNode | undefined {
+  let write: AstNode | undefined;
+  walkAst(fn, (n) => {
+    const left = n.left as AstNode | undefined;
+    if (n.type === 'AssignmentExpression' && left?.type === 'MemberExpression' && left.computed && !(n.right as AstNode).type.startsWith('Object')) write = n;
+  });
+  return write;
+}
+
 function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): boolean {
   if (/__proto__|['"`](?:constructor|prototype)['"`]/.test(textOf(code, fn))) return false;
   const params = ((fn.params as AstNode[] | undefined) || []).map(nameOf);
@@ -328,8 +370,12 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
       const fn = (node.type === 'FunctionDeclaration' ? node : node.init) as AstNode | undefined;
       const fnName = nameOf(node.id);
       if (fn && fnName && /Function/.test(fn.type) && isUnguardedRecursiveMerge(code, fn, fnName)) {
-        hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node });
+        hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node: computedWrite(fn) ?? node });
       }
+    }
+    if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ClassMethod|ObjectMethod)$/.test(node.type)) {
+      const write = pathSetWrite(code, node);
+      if (write) hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node: write });
     }
 
     if (node.type === 'TemplateLiteral') {

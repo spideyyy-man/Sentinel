@@ -105,6 +105,7 @@ export interface ParsedModule {
   ast: AstNode;
   functionsByName: Map<string, IndexedFunction>;
   methodsByOwner: Map<string, Map<string, IndexedFunction>>;
+  constructorsByOwner: Map<string, { params: AstNode[]; body: AstNode }>;
   exportedFunctions: Map<string, IndexedFunction>;
   exportedOwners: Map<string, string>; // exportedName -> local ownerName (class/constructor/object)
   defaultExport?: IndexedFunction;
@@ -502,6 +503,16 @@ function indexClassMembers(
     if (member.type === 'ClassMethod' && (member.key as AstNode | undefined)?.name && member.body) {
       const mName = String((member.key as AstNode).name);
       if (mName === 'constructor') {
+        const params = (member.params as AstNode[] | undefined) || [];
+        mod.constructorsByOwner.set(className, { params, body: member.body as AstNode });
+        // NestJS-style injection: `constructor(private readonly orders: OrdersService)`
+        for (const p of params) {
+          const id = p.type === 'TSParameterProperty' ? (p.parameter as AstNode) : undefined;
+          const type = ((id?.typeAnnotation as AstNode | undefined)?.typeAnnotation as AstNode | undefined)?.typeName as AstNode | undefined;
+          if (id && type?.type === 'Identifier') {
+            mod.rawInstanceBindings.push({ varName: `this.${String(id.name)}`, ctorExpr: type, enclosingOwner: className });
+          }
+        }
         indexConstructorThisMethods(file, className, member.body as AstNode, exported, mod);
       } else {
         registerFunction(mod, {
@@ -999,6 +1010,7 @@ export function buildProjectTaintGraph(
       ast,
       functionsByName: new Map(),
       methodsByOwner: new Map(),
+      constructorsByOwner: new Map(),
       exportedFunctions: new Map(),
       exportedOwners: new Map(),
       imports: new Map(),
@@ -1684,6 +1696,14 @@ export function resolveStaticCallee(
         if (targetMod && method) return { targetMod, fn: method };
       }
       return null;
+    }
+
+    // Case 2b': `new Job(x).run()`
+    if (obj?.type === 'NewExpression') {
+      const owner = resolveConstructorExpr(graph, callerMod, obj.callee as AstNode);
+      const targetMod = owner ? graph.modulesByPath.get(owner.targetFilePath) : undefined;
+      const method = owner ? targetMod?.methodsByOwner.get(owner.ownerName)?.get(propName) : undefined;
+      return targetMod && method ? { targetMod, fn: method } : null;
     }
 
     if (obj?.type !== 'Identifier') return null;

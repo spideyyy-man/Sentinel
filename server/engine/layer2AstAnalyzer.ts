@@ -901,7 +901,9 @@ export function runLayer2AstAnalysis(
           if (
             callee?.type === 'MemberExpression' &&
             getMemberName(callee) === 'decode' &&
-            /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode))
+            /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode)) &&
+            // Reading only the header (to pick a key by `kid`) trusts no claim.
+            !/^\)?\??\.header\b/.test(file.content.slice(node.end ?? 0, (node.end ?? 0) + 10))
           ) {
             addDetection({
               node,
