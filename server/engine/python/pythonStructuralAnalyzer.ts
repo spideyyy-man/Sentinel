@@ -920,7 +920,9 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
 
         if (raw === 'print' || (LOG_METHOD.test(short) && /log/i.test(receiver))) {
           const logged = [...call.args, ...call.keywords.filter((k) => k.arg !== 'exc_info').map((k) => k.value)];
-          if (logged.some((a) => leaksSecret(a, scope))) emit(LOGGED_SECRET, line);
+          // The whole Flask session holds the identity and any token kept in it.
+          const session = (a: PyAstNode) => a._type === 'Name' && resolve(mod, getDottedName(a) || '') === 'flask.session';
+          if (logged.some((a) => session(a) || leaksSecret(a, scope))) emit(LOGGED_SECRET, line);
         }
         if (/^(?:pickle|dill|cPickle)\.loads?$/.test(d)) {
           const data = call.args[0];

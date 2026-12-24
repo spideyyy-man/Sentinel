@@ -23,9 +23,9 @@ function emitsVariable(expression: string): boolean {
   // A ternary's condition is never written to the page.
   if (expr.includes('?')) expr = expr.slice(expr.indexOf('?') + 1);
   return expr.split(/\+|\|\||&&|:/).some((raw) => {
-    let operand = raw.trim().replace(/^\(+/, '');
+    let operand = raw.trim().replace(/^\(+/, '').replace(/^(?:new\s+)?String\(\s*/, '');
     const markdown = /^(?:marked(?:\.parse)?|markdown(?:\.render|\.toHTML)?|md\.render)\s*\(\s*([\s\S]*?)\)*$/.exec(operand);
-    if (markdown) operand = markdown[1].trim();
+    if (markdown) operand = markdown[1].trim().replace(/^(?:new\s+)?String\(\s*/, '');
     // `user.bio.replace(...)` still emits `user.bio`.
     operand = operand.replace(/(?:\.(?:replace|toString|trim|join|slice|substring|toUpperCase|toLowerCase)\s*\([\s\S]*)$/, '').replace(/\)+$/, '');
     if (!/^[A-Za-z_$][\w$]*(?:\.[\w$]+|\[[^\][]*\])*$/.test(operand)) return false;
