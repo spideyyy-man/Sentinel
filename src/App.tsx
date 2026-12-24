@@ -25,6 +25,7 @@ import type {
 } from './three/SentinelSceneCanvas';
 import { deriveWorkspacePresentation } from './app/workspacePresentation';
 import { useVisualQuality } from './app/useVisualQuality';
+import { isScanCoverageIncomplete } from './utils/coverageTerminology';
 import { exportReport } from './app/reportActions';
 import { ClassificationDetailScreen, FindingDetailScreen, FindingRegistryScreen, SecurityOverviewScreen, LocalStatusPrivacyModal, SentinelSceneCanvas, ScanManagementPanel, FindingReviewPanel } from './app/lazyViews';
 import {
@@ -877,7 +878,7 @@ export default function App() {
     setHoveredPerspective(null);
     setFocusedSubcategoryIndex(null);
     navigateTo(buildOverviewUrl(id));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, [handleNewScan, navigateTo, route, scanResult?.scanId]);
 
   const handleNavigateFindings = useCallback(() => {
@@ -889,7 +890,7 @@ export default function App() {
     setHoveredPerspective(null);
     setFocusedSubcategoryIndex(null);
     navigateTo(buildFindingsUrl(id));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   }, [handleNewScan, navigateTo, route, scanResult?.scanId]);
 
   const handleSelectPerspective = useCallback(
@@ -900,7 +901,7 @@ export default function App() {
       setHoveredPerspective(null);
       setFocusedSubcategoryIndex(null);
       navigateTo(buildClassificationUrl(scanId, id));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
     },
     [navigateTo, route, scanResult?.scanId],
   );
@@ -915,7 +916,7 @@ export default function App() {
         scanResult?.scanId || (route.kind !== 'home' && route.kind !== 'not_found' ? route.scanId : null);
       if (!scanId) return;
       navigateTo(buildFindingUrl(scanId, finding.id, from));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
     },
     [navigateTo, route, scanResult?.scanId],
   );
@@ -1136,13 +1137,13 @@ export default function App() {
       />
 
       {activeScreen === 'findings' && isScanHydrated && scanResult && (
-        <Suspense fallback={<div role="status" className="relative z-10 mx-4 p-4 text-sm text-[#B3C0C6]">Loading reporting tools...</div>}>
+        <Suspense fallback={<div role="status" className="sentinel-delayed relative z-10 mx-4 p-4 text-sm text-[#B3C0C6]">Loading reporting tools...</div>}>
           <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} onReassess={handleNewScan} />
         </Suspense>
       )}
 
       {/* Active Sentinel Screen */}
-      <Suspense fallback={<main id="sentinel-main" className="relative z-10 p-8 text-[#B3C0C6]" role="status">Loading workspace...</main>}>
+      <Suspense fallback={<main id="sentinel-main" className="sentinel-delayed relative z-10 p-8 text-[#B3C0C6]" role="status">Loading workspace...</main>}>
       {activeScreen === 'home' && (
         <HomeIntakeScreen
           isSubmitting={isSubmitting}
@@ -1168,16 +1169,7 @@ export default function App() {
           status={scanStatus}
           startedAtMs={scanStartedAtMs}
           isTransitioning={isTransitioning}
-          isCoverageIncomplete={
-            Boolean(
-              scanResult &&
-                (scanResult.status === 'partial' ||
-                  scanResult.coverage.engineExecution.unavailableEngines > 0 ||
-                  scanResult.coverage.engineExecution.partialEngines > 0 ||
-                  scanResult.coverage.engineExecution.failedEngines > 0 ||
-                  scanResult.coverage.securityChecks.notTestedChecks > 0),
-            )
-          }
+          isCoverageIncomplete={scanResult !== null && isScanCoverageIncomplete(scanResult)}
           isCancelling={isCancelling}
           error={scanError}
           onCancel={handleCancelScan}
@@ -1290,7 +1282,7 @@ export default function App() {
       )}
 
       </Suspense>
-      {localStatusOpen && <Suspense fallback={<div role="status" className="fixed inset-x-4 top-20 z-50 rounded-lg bg-[#192630] p-4">Loading local status...</div>}>
+      {localStatusOpen && <Suspense fallback={<div role="status" className="sentinel-delayed fixed inset-x-4 top-20 z-50 rounded-lg bg-[#192630] p-4">Loading local status...</div>}>
       <LocalStatusPrivacyModal
         open={localStatusOpen}
         onClose={() => setLocalStatusOpen(false)}

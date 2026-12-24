@@ -63,7 +63,7 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
         <div
           role="alert"
           data-testid="sample-scan-error"
-          className="flex items-start gap-2.5 rounded-xl border border-[#F07178]/45 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
+          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/45 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
           <span>{submitError}</span>
@@ -78,7 +78,7 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
       ) : error ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-[#F07178]/40 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
+          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/40 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
           <span>{error}</span>

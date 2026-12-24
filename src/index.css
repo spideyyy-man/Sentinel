@@ -86,8 +86,10 @@
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 html,
@@ -226,7 +228,7 @@ body,
 }
 
 .animate-sentinel-panel {
-  animation: sentinel-fade-up 200ms var(--sn-ease) both;
+  animation: sentinel-fade-up 200ms var(--sn-ease) backwards;
 }
 
 /* Indeterminate real-activity scan progress bar (never fabricates fake percentages) */
@@ -242,6 +244,29 @@ body,
 .sentinel-indeterminate-bar {
   width: 34%;
   animation: sentinel-indeterminate 1.5s var(--sn-ease) infinite;
+}
+
+@keyframes sentinel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Opacity only: safe on full-screen dialogs, and kept short under reduced motion. */
+.animate-sentinel-fade {
+  animation: sentinel-fade 160ms ease-out backwards;
+}
+
+/* Loading fallbacks stay hidden briefly so fast loads do not flash. */
+.sentinel-delayed {
+  animation: sentinel-fade 160ms ease-out 180ms backwards;
+}
+
+/* Press feedback */
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled) {
+    scale: 0.98;
+  }
 }
 
 /* Sleek graphite scrollbars */
@@ -272,6 +297,11 @@ body,
   .animate-sentinel-panel,
   .sentinel-indeterminate-bar {
     animation: none !important;
+  }
+  /* A parked one-third bar would read as real progress: show a dim full track instead. */
+  .sentinel-indeterminate-bar {
+    width: 100%;
+    opacity: 0.4;
   }
   *,
   *::before,

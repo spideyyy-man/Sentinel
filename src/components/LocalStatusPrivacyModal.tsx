@@ -258,7 +258,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
       role="dialog"
       aria-modal="true"
       aria-labelledby="local-status-privacy-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060A0E]/80 p-4 backdrop-blur-sm"
+      className="animate-sentinel-fade fixed inset-0 z-50 flex items-center justify-center bg-[#060A0E]/80 p-4 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

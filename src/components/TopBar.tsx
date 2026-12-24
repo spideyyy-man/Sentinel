@@ -49,7 +49,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({ block: 'start' });
     }
   };
 
@@ -69,7 +69,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={
-            screen === 'home' ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : onNewScan
+            screen === 'home' ? () => window.scrollTo({ top: 0 }) : onNewScan
           }
           aria-label="Sentinel Home"
           className="flex items-center gap-2.5 text-left text-[#F1F5F5] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"

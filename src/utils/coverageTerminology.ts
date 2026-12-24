@@ -153,6 +153,18 @@ export function getEngineStatusPresentation(
   }
 }
 
+/** True when anything was skipped over, failed, partial or not tested, so no surface may read as a clean pass. */
+export function isScanCoverageIncomplete(scan: ScanResult): boolean {
+  const { engineExecution: engines, securityChecks } = scan.coverage;
+  return (
+    scan.status !== 'completed' ||
+    engines.unavailableEngines > 0 ||
+    engines.partialEngines > 0 ||
+    engines.failedEngines > 0 ||
+    securityChecks.notTestedChecks > 0
+  );
+}
+
 export function getScanCompletionPresentation(
   status: ScanStatus,
   isCoverageIncomplete = false,

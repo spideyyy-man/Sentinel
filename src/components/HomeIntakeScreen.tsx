@@ -723,7 +723,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
             {displayedError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-[#F07178]/45 bg-[#F07178]/10 px-3.5 py-2.5 text-xs text-[#F1F5F5]"
+                className="animate-sentinel-panel flex items-start gap-2.5 rounded-lg border border-[#F07178]/45 bg-[#F07178]/10 px-3.5 py-2.5 text-xs text-[#F1F5F5]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
                 <span>{displayedError}</span>
