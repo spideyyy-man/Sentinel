@@ -86,6 +86,9 @@ const UNSCOPED = rule('PY-IDOR-BOLA', 'idor-bola', 'Record fetched by client-sup
 const SECRET_RESPONSE = rule('PY-INFO-EXPOSURE', 'secret-response', 'Password or password hash returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Serialise an explicit list of public fields.', 'Needs Review');
 const PLAINTEXT = rule('PY-WEAK-HASH', 'plaintext-password', 'Password stored or compared without hashing', 'Cleartext Storage of Passwords', 'CWE-256', 'High', 'Store a scrypt, bcrypt or argon2 hash and verify against it.', 'Needs Review');
 const CORS = rule('PY-INSECURE-CONFIG', 'py-cors', 'Credentialed CORS accepts any origin ending', 'Permissive CORS', 'CWE-942', 'High', 'List the allowed origins, or anchor the pattern and escape its dots.');
+const CONSOLE = rule('PY-INSECURE-CONFIG', 'py-debug-enabled', 'Debug console or debug mode enabled', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Enable it only outside production.', 'Needs Review');
+const ENUMERATION = rule('PY-INFO-EXPOSURE', 'user-enumeration', 'Login failures reveal which accounts exist', 'Information Exposure', 'CWE-204', 'Low', 'Answer unknown accounts and wrong passwords identically.', 'Needs Review');
+const CARD = rule('PY-INFO-EXPOSURE', 'card-data-storage', 'Card security code stored', 'Cleartext Storage of Sensitive Data', 'CWE-312', 'High', 'Never keep the security code after authorisation.', 'Needs Review');
 const DEBUG = rule('PY-INSECURE-CONFIG', 'py-debug-default', 'Debug mode is on unless the environment turns it off', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Default debug to off.', 'Needs Review');
 
 type Emit = (r: Rule, line: number) => void;
@@ -463,8 +466,17 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
 
 /** Exception text or the environment reaching a response, in functions that answer requests. */
 function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit): void {
+  // `def post(self)` on a view or resource class answers requests without a route decorator.
+  const viewMethods = new Set<PyAstNode>();
+  walkPyAst(mod.parsed.ast!, (node) => {
+    if (node._type !== 'ClassDef') return;
+    const cls = node as unknown as { bases: PyAstNode[]; body: (PyAstNode & { name?: string })[] };
+    if (!cls.bases.some((b) => /(?:View|ViewSet|Resource|RequestHandler)$/.test(getDottedName(b) || ''))) return;
+    for (const item of cls.body) if (/^(?:get|post|put|patch|delete)$/.test(item.name || '')) viewMethods.add(item);
+    return;
+  });
   for (const fn of mod.allFunctions) {
-    const isHandler = graph.routes.some((r) => r.handlerFunction === fn) || contains(fn.node, (n) => getDottedName(n) === 'self.wfile') || fn.node.decorator_list?.some((dec) => {
+    const isHandler = viewMethods.has(fn.node) || graph.routes.some((r) => r.handlerFunction === fn) || contains(fn.node, (n) => getDottedName(n) === 'self.wfile') || fn.node.decorator_list?.some((dec) => {
       const name = getDottedName(dec._type === 'Call' ? (dec as PyCall).func : dec) || '';
       return /\.(?:route|get|post|put|patch|delete|api_route|errorhandler|exception_handler)$/.test(name) || /(?:^|\.)api_view$/.test(name);
     });
@@ -480,14 +492,20 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     });
 
     const tainted = new Set<string>();
+    const isError = (node: PyAstNode) => node?._type === 'Name' && errorNames.has(getDottedName(node) || '');
     const leaks = (node: PyAstNode): boolean =>
       contains(node, (n) => {
         if (n._type === 'Name') return tainted.has((n as unknown as { id: string }).id);
         if (n._type === 'FormattedValue') return errorNames.has(getDottedName((n as unknown as { value: PyAstNode }).value) || '');
+        // `"..." + e`, `"%s" % e`, `e.message` and `{"error": e}` all carry the exception out.
+        if (n._type === 'BinOp') return [(n as unknown as PyBinOp).left, (n as unknown as PyBinOp).right].some(isError);
+        if (n._type === 'Dict') return (n as PyDict).values.some(isError);
+        if (n._type === 'Attribute') return /^(?:message|args)$/.test((n as unknown as { attr: string }).attr) && isError((n as unknown as { value: PyAstNode }).value);
         if (n._type !== 'Call') return false;
         const call = n as PyCall;
         const d = resolve(mod, getDottedName(call.func) || '');
-        return d === 'traceback.format_exc' || ((d === 'str' || d === 'repr') && errorNames.has(getDottedName(call.args[0]) || ''));
+        if ((call.func as unknown as { attr?: string }).attr === 'format' && [...call.args, ...call.keywords.map((k) => k.value)].some(isError)) return true;
+        return /^traceback\.format_(?:exc|exception|tb|stack)$/.test(d) || ((d === 'str' || d === 'repr') && errorNames.has(getDottedName(call.args[0]) || ''));
       });
     const environNames = new Set<string>();
     const bareEnviron = (node: PyAstNode): boolean => {
@@ -501,7 +519,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
       return found;
     };
     const respond = (value: PyAstNode, line: number) => {
-      if (leaks(value)) emit(TRACE, line);
+      if (isError(value) || leaks(value)) emit(TRACE, line);
       if (bareEnviron(value)) emit(ENVIRON, line);
     };
 
@@ -546,11 +564,15 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
     if (!mod || depth > 4 || seen.has(fn.id) || TEST_FILE.test(mod.file.toLowerCase())) return;
     seen.add(fn.id);
     const assigned = new Map<string, PyAstNode>();
+    // `data["password"] = user.password` before `return jsonify(data)`.
+    const copied = new Map<string, number>();
     const visited = new Set<PyAstNode>();
     const visit = (node: PyAstNode) => {
       if (visited.has(node)) return;
       visited.add(node);
       if (node._type === 'Name') {
+        const line = copied.get(getDottedName(node)!);
+        if (line) emitIn(mod)(SECRET_RESPONSE, line);
         const value = assigned.get(getDottedName(node)!);
         if (value) visit(value);
         return;
@@ -576,7 +598,11 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
       else if (node._type === 'List' || node._type === 'Tuple') (node as unknown as { elts: PyAstNode[] }).elts.forEach(visit);
     };
     walkPyAst(fn.node, (n) => {
-      if (n._type === 'Assign') for (const t of (n as unknown as PyAssign).targets) if (t._type === 'Name') assigned.set(getDottedName(t)!, (n as unknown as PyAssign).value);
+      if (n._type === 'Assign') for (const t of (n as unknown as PyAssign).targets) {
+        if (t._type === 'Name') assigned.set(getDottedName(t)!, (n as unknown as PyAssign).value);
+        const item = t as unknown as { value?: PyAstNode; slice?: PyAstNode };
+        if (t._type === 'Subscript' && PASSWORD_FIELD.test(extractConstString(item.slice!) || '') && (n as unknown as PyAssign).value._type === 'Attribute') copied.set(getDottedName(item.value!) || '', n.lineno || fn.line);
+      }
       if (n._type === 'Return') {
         const value = (n as unknown as { value?: PyAstNode }).value;
         if (value) visit(value);
@@ -584,6 +610,54 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
     });
   };
   for (const route of graph.routes) if (route.handlerFunction) returns(route.handlerFunction, 0);
+}
+
+const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?n[o']t\s+exist|unknown)|\bno such (?:user|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
+const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b/i;
+const HASHING = /bcrypt|argon2|scrypt|pbkdf2|hashlib|passlib|generate_password_hash|make_password|set_password|hash_password|get_password_hash|password_hash/i;
+
+/** Debug consoles, enumerable login failures and columns that keep secrets in the clear. */
+function checkDataExposure(mod: PyModuleInfo, emit: Emit, hashes: boolean): void {
+  for (const fn of mod.allFunctions) {
+    let unknown = 0;
+    let wrong = false;
+    walkPyAst(fn.node, (n) => {
+      const text = extractConstString(n) || '';
+      if (UNKNOWN_ACCOUNT.test(text)) unknown = n.lineno || fn.line;
+      if (WRONG_PASSWORD.test(text)) wrong = true;
+    });
+    // A signed-in caller changing their own password learns nothing about other accounts.
+    if (unknown && wrong && !contains(fn.node, (n) => /^(?:request\.user|current_user)\b/.test(getDottedName(n) || ''))) emit(ENUMERATION, unknown);
+  }
+  const tornado = [...mod.imports.values()].some((i) => i.rawModule.startsWith('tornado'));
+  walkPyAst(mod.parsed.ast!, (node) => {
+    const line = node.lineno || 1;
+    if (node._type === 'Call') {
+      const graphiql = getKeywordArg(node as PyCall, 'graphiql');
+      if (graphiql && extractConstBool(graphiql) === true) emit(CONSOLE, line);
+    } else if (node._type === 'Dict' && tornado) {
+      const dict = node as PyDict;
+      dict.keys.forEach((k, i) => {
+        if (k && extractConstString(k) === 'debug' && extractConstBool(dict.values[i]) === true) emit(CONSOLE, dict.values[i].lineno || line);
+      });
+    } else if (node._type === 'ClassDef') {
+      const cls = node as unknown as { name: string; body: (PyAstNode & { targets?: PyAstNode[]; value?: PyAstNode })[] };
+      for (const item of cls.body) {
+        if (item._type !== 'Assign' || !item.value) continue;
+        const names = (item.targets || []).map((t) => getDottedName(t) || '');
+        // The base configuration is what runs when nobody picks a development one.
+        if (/^(?:Base|Production|Prod)?(?:Config|Settings)$/.test(cls.name) && names.includes('DEBUG') && extractConstBool(item.value) === true) emit(CONSOLE, item.lineno || line);
+        if (item.value._type !== 'Call' || !/(?:^|\.)Column$|^(?:models|me|mongoengine|db)\.\w*Field$/.test(getDottedName((item.value as PyCall).func) || '')) continue;
+        if (names.some((n) => /^(?:cvv2?|cvc2?|card_?(?:cvv|cvc))$/i.test(n))) emit(CARD, item.lineno || line);
+        if (!hashes && names.some((n) => /^(?:password|passwd|pwd)$/i.test(n))) emit(PLAINTEXT, item.lineno || line);
+      }
+    } else {
+      const text = extractConstString(node) || '';
+      if (/\b(?:INSERT\s+INTO|CREATE\s+TABLE)\b[\s\S]*\b(?:cvv2?|cvc2?)\b/i.test(text)) emit(CARD, line);
+      if (!hashes && /\bCREATE\s+TABLE\b[\s\S]*\b(?:password|passwd)\s+(?:TEXT|VARCHAR|CHAR)\b/i.test(text)) emit(PLAINTEXT, line);
+    }
+    return;
+  });
 }
 
 /** Request-body fields that decide privilege, and passwords that are never hashed. */
@@ -747,12 +821,14 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     return emit;
   };
   checkSecretResponses(graph, emitIn);
+  const hashes = [...graph.modules.values()].some((m) => HASHING.test(m.parsed.content));
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast || TEST_FILE.test(mod.file.toLowerCase())) continue;
     const emit = emitIn(mod);
     checkCredentialHandling(graph, mod, emit);
     checkModule(mod, emit);
     checkExposure(graph, mod, emit);
+    checkDataExposure(mod, emit, hashes);
     checkFunctions(graph, mod, emit, (from, to) =>
       alreadyFound.some((d) => d.file === mod.file && d.vulnFamily === 'idor-bola' && d.line >= from && d.line <= to),
     );

@@ -10,9 +10,14 @@
   {"id": "router-t01", "project": "router", "class": "secret", "note": "fallback JWT secret", "locations": [["recipes/authentication-authorization/authentication-authorization.ts", 55, 55]]},
   {"id": "shopease-security-training-t01", "project": "shopease-security-training", "class": "nosqli", "note": "userId query object used in filter", "locations": [["src/modules/cart/cart.controller.ts", 12, 12]]},
   {"id": "shopease-security-training-t02", "project": "shopease-security-training", "class": "nosqli", "note": "userId query object used in filter", "locations": [["src/modules/users/user.controller.ts", 15, 15], ["src/modules/users/user.controller.ts", 21, 21]]},
-  {"id": "vulnerable-app-t01", "project": "vulnerable-app", "class": "cleartext", "note": "auth token in web storage", "locations": [["src/client/app/layout/ht-top-nav.directive.js", 57, 57]]}
+  {"id": "vulnerable-app-t01", "project": "vulnerable-app", "class": "cleartext", "note": "auth token in web storage", "locations": [["src/client/app/layout/ht-top-nav.directive.js", 57, 57]]},
+  {"id": "brokencrystals-x01", "project": "brokencrystals", "class": "exposure", "note": "exception messages returned by controllers, resolvers and services", "locations": [["src/app.controller.ts",161,161], ["src/app.resolver.ts",21,21], ["src/auth/auth.controller.ts",689,689], ["src/auth/auth.controller.ts",701,701], ["src/products/products.controller.ts",143,143], ["src/products/products.controller.ts",172,172], ["src/products/products.resolver.ts",47,47], ["src/products/products.service.ts",81,81], ["src/users/users.controller.ts",236,236], ["src/users/users.controller.ts",313,313], ["src/users/users.controller.ts",623,623]]},
+  {"id": "brokencrystals-x02", "project": "brokencrystals", "class": "exposure", "note": "partner password accepted in the query string", "locations": [["src/partners/partners.controller.ts",81,81]]},
+  {"id": "HackMEAN-x01", "project": "HackMEAN", "class": "exposure", "note": "password change reveals whether the named account exists", "locations": [["api/hackmean_controller.js",120,120]]},
+  {"id": "vulnerable-app-nodejs-express-x01", "project": "vulnerable-app-nodejs-express", "class": "cleartext", "note": "user table stores passwords in clear text", "locations": [["index.js",16,16]]}
  ],
  "aliases": {
+  "HeadPage-023": {"locations": [["src/social/views.py", 170, 170]], "cwes": []},
   "brokencrystals-052": {"locations": [["client/src/pages/marketplace/Partners/Partners.tsx", 14, 14]], "cwes": []},
   "brokencrystals-034": {"locations": [], "cwes": [116]},
   "brokencrystals-041": {"locations": [], "cwes": [912, 434]},
