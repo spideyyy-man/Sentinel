@@ -1046,6 +1046,11 @@ export function runLayer3SourceToSink(
       let sawUnsanitizedReturn = false;
 
       const evaluateExpr = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
+        const result = evaluateExprRaw(expr, curEnv);
+        const contexts = result.value && expr && curEnv.checked?.size ? curEnv.checked.get(nodeText(currentMod.file.content, unwrapTsExpr(expr)!)) : undefined;
+        return contexts ? { ...result, value: seal(cloneTaint(result.value!), contexts) } : result;
+      };
+      const evaluateExprRaw = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
         if (!expr) return { value: null };
         budget.taintStepsEvaluated++;
         if (budget.taintStepsEvaluated % 128 === 0 && isBudgetExhausted(budget)) {
@@ -1068,8 +1073,7 @@ export function runLayer3SourceToSink(
         );
         if (directSource) {
           const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
-          const contexts = curEnv.checked?.get(nodeText(curCode, expr));
-          return { value: contexts ? seal(value, contexts) : value };
+          return { value };
         }
 
         // 3. Unwrap TypeScript type assertions / await / parens
@@ -1383,6 +1387,8 @@ export function runLayer3SourceToSink(
 
           // Evaluate sinks first (so `db.query(...)`, `User.find(...)`, etc. are checked even inside expressions)
           checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
+          const built = unwrapTsExpr(expr.callee as AstNode);
+          if (built?.type === 'NewExpression') evaluateExpr(built, curEnv);
 
           // Context-sensitive sanitizers
           if (
@@ -2092,7 +2098,13 @@ export function runLayer3SourceToSink(
 
         if (beCtx && calleeName === 'RegExp' && args.length >= 1 && !/escape/i.test(nodeText(sCode, args[0]))) {
           const tv = evaluateExpr(args[0], curEnv).value;
-          if (tv) emitFinding('BE-REGEXP-INJECTION', 'regexp-injection', 'CWE-1333', 'Medium', 'Regular Expression Built From Request Input', 'Escape the input before building the expression, or match it as plain text.', tv, sFile, line, col, fullSnippet);
+          if (isUnsanitizedFor(tv, 'code')) emitFinding('BE-REGEXP-INJECTION', 'regexp-injection', 'CWE-1333', 'Medium', 'Regular Expression Built From Request Input', 'Escape the input before building the expression, or match it as plain text.', tv, sFile, line, col, fullSnippet);
+        }
+
+        // `_.set(obj, req.body.path, v)` walks a path the caller chose, `__proto__.x` included.
+        if (beCtx && args.length >= 3 && /^(?:_|lodash)\.(?:set|setWith|update)$/.test(nodeText(sCode, node.callee as AstNode))) {
+          const tv = evaluateExpr(args[1], curEnv).value;
+          if (isUnsanitizedFor(tv, 'code')) emitPollution(tv, sFile, line, col, fullSnippet, mName!);
         }
 
         // TypeORM query-builder clauses are raw SQL.

@@ -500,7 +500,7 @@ export function buildGrid(seed = 1): GridCase[] {
           const guard = pool.length ? pool[(turn >> 1) % pool.length] : undefined;
           const stringified = !!flow.stringifies && !!vuln.needsObject;
           // Route params typed as strings aside, operator injection needs an object-valued source.
-          const scalar = !!vuln.needsObject && !source.untrusted;
+          const scalar = !!vuln.needsObject && (!source.untrusted || source.id === 'graphql'); // schema-typed arguments are scalars
           cases.push({
             id: `${vulnId}/${source.id}/${flowId}/${protection}`,
             vuln: vulnId, source: source.id, propagation: flowId, protection,

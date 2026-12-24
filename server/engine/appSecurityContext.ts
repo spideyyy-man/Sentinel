@@ -115,6 +115,7 @@ export function runAppSecurityContextAnalysis(
   let csrfTokenGeneratedAt: { file: IngestedFile; line: number } | null = null;
   let csrfImportedButUnwired = false;
   let hasSameSiteNoneCookie = false;
+  let hasSameSiteSession = false;
 
   let hasHelmetGlobal = false;
   const configuredHeadersGlobal = new Set<string>();
@@ -271,6 +272,9 @@ export function runAppSecurityContextAnalysis(
 
         routerGuards.set(targetObj, [...(routerGuards.get(targetObj) ?? []), ...args.map((a) => nodeText(src, a))]);
 
+        // A SameSite session cookie is not sent with a cross-site POST.
+        if (/\bsession\s*\(/i.test(callArgsText) && /sameSite\s*:\s*(?:['"](?:strict|lax)['"]|true)/i.test(callArgsText)) hasSameSiteSession = true;
+
         // Session middleware
         if (/\b(?:session|cookieSession|cookieParser)\s*\(/.test(callArgsText)) {
           if (/\bsession\s*\(|\bcookieSession\s*\(/i.test(callArgsText)) {
@@ -282,7 +286,7 @@ export function runAppSecurityContextAnalysis(
 
         // Global / router CSRF middleware
         if (
-          /\b(?:csurf|csrfProtection|csrfMiddleware|doubleCsrfProtection|verifyCsrf|csrfCheck|lusca\.csrf|csrf\s*\()\b/i.test(
+          /\b(?:csurf|csrfProtection|csrfMiddleware|doubleCsrfProtection|verifyCsrf|csrfCheck|lusca\.csrf|csrf(?=\s*\())\b/i.test(
             callArgsText,
           )
         ) {
@@ -708,7 +712,7 @@ export function runAppSecurityContextAnalysis(
     }
 
     // Check for cookie-authenticated mutation routes with NO global or local CSRF protection
-    if (!hasGlobalCsrfMiddleware && !hasGlobalOriginRefererCheck) {
+    if (!hasGlobalCsrfMiddleware && !hasGlobalOriginRefererCheck && !(hasSameSiteSession && !hasSameSiteNoneCookie)) {
       const unprotectedMutations = mutationRoutes.filter(
         (r) => !r.hasRouteCsrfMiddleware && !r.hasOriginCheckInHandler && !r.bearerOnly,
       );

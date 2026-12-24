@@ -436,13 +436,17 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
   // `process.env.JWT_SECRET || 'changeme'` signs with a public value whenever the variable is unset.
   const fallback = /^process\.env\.\w+\s*(?:\|\||\?\?)\s*(['"`])[^'"`$]+\1$/;
   const weakKeys = new Set<string>();
+  const literalKeys = new Set<string>();
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator' && n.init && fallback.test(nodeText(p.code, n.init as AstNode))) weakKeys.add(paramName(n.id as AstNode));
+    const init = n.init as AstNode | undefined;
+    if (n.type === 'VariableDeclarator' && init?.type === 'StringLiteral' && String(init.value).length >= 8) literalKeys.add(paramName(n.id as AstNode));
   });
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !/^(?:jwt|jsonwebtoken)\.(?:sign|verify)$/i.test(nodeText(p.code, n.callee as AstNode))) return;
     const key = args(n)[1];
     if (key && (fallback.test(nodeText(p.code, key)) || (key.type === 'Identifier' && weakKeys.has(String(key.name))))) report(p, 'BE-JWT-FALLBACK-SECRET', n, out);
+    else if (key?.type === 'Identifier' && literalKeys.has(String(key.name))) report(p, 'BE-JWT-HARDCODED-SECRET', n, out);
   });
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !/^(?:jwt|jsonwebtoken)\.verify$/i.test(nodeText(p.code, n.callee as AstNode))) return;

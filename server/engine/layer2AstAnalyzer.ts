@@ -847,9 +847,11 @@ export function runLayer2AstAnalysis(
           if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'createHash' && args.length >= 1) {
             const algo = (getStringValue(args[0]) || '').toLowerCase();
             if (algo === 'md5' || algo === 'sha1') {
-              const surrounding = (nodeText(file.content, parent) + ' ' + file.path).toLowerCase();
-              const isPasswordContext = /pass|pwd|secret|auth|cred/.test(surrounding);
-              addDetection({
+              // A digest of a file, a cache key or an ETag protects nothing: require a credential nearby.
+              const nearby = file.content.split('\n').slice(Math.max(0, nodeLine(node) - 4), nodeLine(node) + 2).join(' ');
+              const surrounding = (nearby + ' ' + file.path).toLowerCase();
+              const isPasswordContext = /pass|pwd|secret|auth(?!or\b)|cred/.test(surrounding);
+              if (isPasswordContext || /token|otp|signature|session.?id|reset/.test(surrounding)) addDetection({
                 node,
                 ruleId: 'BE-WEAK-HASH',
                 vulnFamily: 'weak-password-hash',
@@ -1206,7 +1208,8 @@ export function runLayer2AstAnalysis(
             callee?.type === 'MemberExpression' &&
             getMemberName(callee) === 'assign' &&
             nodeText(file.content, callee.object as AstNode) === 'Object' &&
-            args.some((a) => /req\.body\b/.test(nodeText(file.content, a)))
+            // The body itself merged in, not single fields picked out of it.
+            args.slice(1).some((a) => /(?:^|\.\.\.\s*)(?:req|ctx\.request)\.body\s*(?:[,}]|$)/.test(nodeText(file.content, a)))
           ) {
             addDetection({
               node,

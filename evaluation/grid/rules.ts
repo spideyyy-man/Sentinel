@@ -20,8 +20,8 @@ function specs(n: (k: string) => string): Spec[] {
   const session = "const session = require('express-session');\n";
   const jwt = "const jwt = require('jsonwebtoken');\n";
   const crypto = "const crypto = require('crypto');\n";
-  const nest = (guards: string, klass = '') => ({
-    [`src/${file}.controller.ts`]: `import { Controller, Delete, Get, Param, UseGuards } from '@nestjs/common';\nimport { AuthGuard } from './auth.guard';\n\n${klass}@Controller('${route}')\nexport class ${Item}Controller {\n  ${guards}\n  @Delete(':id')\n  async remove(@Param('id') id: string) {\n    await this.repo.delete(id);\n  }\n\n  @UseGuards(AuthGuard)\n  @Get('mine')\n  mine() {\n    return [];\n  }\n}\n`,
+  const nest = (guards: string, klass = '', req = '', where = 'id') => ({
+    [`src/${file}.controller.ts`]: `import { Controller, Delete, Get, Param, Req, UseGuards } from '@nestjs/common';\nimport { AuthGuard } from './auth.guard';\n\n${klass}@Controller('${route}')\nexport class ${Item}Controller {\n  ${guards}\n  @Delete(':id')\n  async remove(@Param('id') id: string${req ? `, ${req}` : ''}) {\n    await this.repo.delete(${where});\n  }\n\n  @UseGuards(AuthGuard)\n  @Get('mine')\n  mine() {\n    return [];\n  }\n}\n`,
   });
   const koa = (mw: string, check = '') => js(`const Koa = require('koa');\nconst Router = require('@koa/router');\nconst jwt = require('koa-jwt');\nconst app = new Koa();\nconst router = new Router();\nconst requireAuth = jwt({ secret: process.env.JWT_SECRET });\n\nrouter.get('/me', requireAuth, async (ctx) => { ctx.body = ctx.state.user; });\nrouter.delete('/${route}/:id', ${mw}async (ctx) => {\n  ${check}\n  await ${Item}.deleteOne({ _id: ctx.params.id });\n  ctx.status = 204;\n});\n\napp.use(router.routes());\napp.listen(3000);\n`);
   const protectedApp = (mw: string, check = '') => js(`${express}const passport = require('passport');\nconst requireAuth = passport.authenticate('jwt', { session: false });\n\napp.get('/me', requireAuth, (req, res) => res.json({ id: req.user.id }));\napp.delete('/${route}/:id', ${mw}async (req, res) => {\n  ${check}\n  await ${Item}.deleteOne({ _id: req.params.id });\n  res.sendStatus(204);\n});\n\napp.listen(3000);\n`);
@@ -44,7 +44,7 @@ function specs(n: (k: string) => string): Spec[] {
         express: protectedApp('requireAuth, ', `const found = await ${Item}.findOne({ _id: req.params.id, ownerId: req.user.id });\n  if (!found) return res.sendStatus(404);`),
         'express-owner': protectedApp('requireAuth, ', `if (req.params.id !== String(req.user.id)) return res.sendStatus(403);`),
         koa: koa('requireAuth, ', `if (ctx.params.id !== ctx.state.user.id) ctx.throw(403);`),
-        nest: nest('@UseGuards(AuthGuard)'),
+        nest: nest('@UseGuards(AuthGuard)', '', "@Req() req: any", '{ id, ownerId: req.user.id }'),
         'public-express': publicApp('express'),
         'public-koa': publicApp('koa'),
         'sibling-samples': sibling(),

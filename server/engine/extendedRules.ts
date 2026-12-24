@@ -216,6 +216,26 @@ const RULES = {
     example: 'const password = process.env.DB_PASSWORD;',
     verify: 'Confirm the literal is gone and the credential rotated.',
   }), ...HEURISTIC },
+  'BE-WEAK-CIPHER': rule({
+    family: 'weak-cipher', title: 'Broken or Deterministic Cipher',
+    description: 'Data is encrypted with DES, RC4, ECB mode, or the key-derivation-free createCipher() API.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-327', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
+    attack: 'An attacker who obtains the ciphertext brute-forces the key or reads repeated blocks.',
+    impact: 'Disclosure of the encrypted data.',
+    fix: 'Use AES-256-GCM through createCipheriv() with a random IV.',
+    example: "crypto.createCipheriv('aes-256-gcm', key, crypto.randomBytes(12));",
+    verify: 'Confirm every cipher is an authenticated mode with a fresh IV.',
+  }),
+  'BE-JWT-HARDCODED-SECRET': rule({
+    family: 'weak-jwt-verification', title: 'JWT Key Written Into the Source',
+    description: 'Tokens are signed or verified with a literal held in the source code.',
+    category: 'Broken Authentication', cwe: 'CWE-798', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'High',
+    attack: 'Anyone who reads the source signs their own token.',
+    impact: 'Full authentication bypass.',
+    fix: 'Read the key from the environment or a secret manager and rotate the exposed one.',
+    example: "const key = process.env.JWT_SECRET; if (!key) throw new Error('JWT_SECRET is required');",
+    verify: 'Confirm no signing key is present in the repository.',
+  }),
   'BE-INSECURE-RANDOM': rule({
     family: 'insecure-randomness', title: 'Security Token Generated With Math.random()',
     description: 'A token, secret or one-time code is derived from Math.random(), which is not cryptographically secure.',
@@ -422,7 +442,11 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
     if (named && named[1] && SECRET_NAME.test(nameOf(named[0]).replace(/_/g, ''))) {
       const value = named[1] as AstNode;
       // Objects and functions are skipped so only the value bound to this name is inspected.
-      if (!/Function|ObjectExpression/.test(value.type) && /\bMath\.random\(\)/.test(textOf(code, value))) {
+      // For a function, what it returns is what is bound to the name: `createResetToken = () => Math.random()`.
+      const bound = !/Function/.test(value.type) ? [value]
+        : (value.body as AstNode).type !== 'BlockStatement' ? [value.body as AstNode]
+          : ((value.body as AstNode).body as AstNode[]).filter((s) => s.type === 'ReturnStatement' && s.argument).map((s) => s.argument as AstNode);
+      if (value.type !== 'ObjectExpression' && bound.some((v) => /\bMath\.random\(\)/.test(textOf(code, v)))) {
         hits.push({ ruleId: 'BE-INSECURE-RANDOM', node });
       }
     }
@@ -454,6 +478,11 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
     if (node.type === 'CallExpression') {
       const callee = node.callee as AstNode;
       const args = node.arguments as AstNode[];
+      const api = nameOf(callee.type === 'MemberExpression' ? callee.property : callee);
+      if (/^create(?:Cipher|Decipher)(?:iv)?$/.test(api) && args[0]?.type === 'StringLiteral' &&
+        (!api.endsWith('iv') || /^(?:des(?!-ede3-(?:cbc|gcm))|rc[24]|bf)|-ecb$/i.test(String(args[0].value)))) {
+        hits.push({ ruleId: 'BE-WEAK-CIPHER', node });
+      }
       if (
         callee.type === 'MemberExpression' && nameOf(callee.property) === 'cookie' &&
         /^(?:res|response|reply)$/.test(nameOf(callee.object)) &&
