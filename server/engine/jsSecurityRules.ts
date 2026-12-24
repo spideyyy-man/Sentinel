@@ -572,7 +572,7 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
       // `register(fastifySession, { cookie: { secure: false } })`
       const options = args(n).find((a) => a.type === 'ObjectExpression' && property(a, 'cookie'));
       const cookie = options && property(options, 'cookie');
-      if (cookie?.type === 'ObjectExpression' && flagOff(cookie)) report(p, 'BE-INSECURE-COOKIE', n, out);
+      if (cookie?.type === 'ObjectExpression' && flagOff(cookie)) report(p, 'BE-INSECURE-COOKIE', cookie, out);
     }
     if (/\.(?:cookie|setCookie)$/.test(callee) && /^(?:res|response|reply|this\.getResponse\(\w*\))\./.test(callee) && first && second) {
       const name = getStringValue(first) ?? nodeText(p.code, first);

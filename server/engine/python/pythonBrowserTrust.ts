@@ -1,6 +1,6 @@
 /** What a Python server believes from a browser: cookies sent cross-site, sessions, tokens and cookie flags. */
 import { extractConstBool, extractConstString, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
-import type { PyFunctionSymbol, PyModuleInfo, PythonProjectGraph } from './pythonModuleGraph';
+import type { PyFunctionSymbol, PyModuleInfo } from './pythonModuleGraph';
 import { rule, type Emit } from './pythonStructuralAnalyzer';
 
 const csrfRule = (title: string) => rule('PY-CSRF', 'csrf-protection-missing', title, 'Cross-Site Request Forgery (CSRF)', 'CWE-352', 'High',
@@ -21,14 +21,14 @@ const SECRET_LINK = /token|code|key|signature|hash/i;
 
 const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n');
 
-function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string } | null {
+function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string; line: number } | null {
   for (const d of fn.decorators) {
     const verb = d.dottedName.split('.').pop()!;
     const path = extractConstString(d.callNode?.args[0]) ?? '';
-    if (/^(?:post|put|patch|delete|get)$/.test(verb) && path.startsWith('/')) return { methods: [verb.toUpperCase()], path };
+    if (/^(?:post|put|patch|delete|get)$/.test(verb) && path.startsWith('/')) return { methods: [verb.toUpperCase()], path, line: d.line };
     if (verb === 'route' && d.callNode) {
       const list = getKeywordArg(d.callNode, 'methods') as unknown as { elts?: PyAstNode[] } | undefined;
-      return { methods: list?.elts?.map((e) => String(extractConstString(e)).toUpperCase()) ?? ['GET'], path };
+      return { methods: list?.elts?.map((e) => String(extractConstString(e)).toUpperCase()) ?? ['GET'], path, line: d.line };
     }
   }
   return null;
@@ -39,15 +39,20 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): vo
     const route = routeMethods(fn);
     if (!route) continue;
     const body = lines(mod, fn);
-    if (TOKEN_IDENTITY.test(body) || SIGNED_REQUEST.test(body)) continue;
+    const decorators = fn.decorators.map((d) => d.dottedName).join(' ');
+    if (TOKEN_IDENTITY.test(`${decorators} ${body}`) || SIGNED_REQUEST.test(body)) continue;
     const writes = route.methods.some((m) => m !== 'GET');
     if (!writes) {
       // Routes that carry a secret in the link are not forgeable by another site.
-      if (WRITE.test(body) && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), fn.line);
+      if (WRITE.test(body) && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
     }
+    if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content)) continue;
     if (protectedProject || /validate_on_submit|csrf/i.test(body) || /log_?in|log_?out|sign_?(?:in|up)|register/i.test(route.path)) continue;
-    const cookie = COOKIE_IDENTITY.test(body) || fn.decorators.some((d) => COOKIE_LOGIN_DECORATOR.test(d.dottedName));
+    // FastAPI's `current_user` dependency is normally a bearer token; only an explicit cookie counts there.
+    const identity = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) ? /\brequest\.(?:cookies|session)\b|\bCookie\(/ : COOKIE_IDENTITY;
+    const read = body.replace(/\bsession\s*\[[^\]]*\]\s*=(?!=)|\bsession\.pop\([^)]*\)/g, '');
+    const cookie = identity.test(read) || fn.decorators.some((d) => COOKIE_LOGIN_DECORATOR.test(d.dottedName));
     // A JSON body needs a CORS preflight that a plain cross-site form cannot pass.
     const jsonOnly = /request\.(?:get_)?json\b/.test(body) && !/force\s*=\s*True|request\.(?:form|files|args|values|data|POST)/.test(body);
     if (cookie && !jsonOnly) emit(csrfRule('Cookie-authenticated write without a CSRF token'), fn.line);
@@ -129,7 +134,10 @@ function cookies(mod: PyModuleInfo, emit: Emit): void {
     if (n._type !== 'Call') return;
     const call = n as PyCall;
     if (!/(?:^|\.)(?:send_header|add_header|set_header)$/.test(getDottedName(call.func) || '') || !/^set-cookie$/i.test(extractConstString(call.args[0]) || '')) return;
-    const value = mod.parsed.content.split('\n').slice((call.lineno || 1) - 1, call.end_lineno || call.lineno || 1).join(' ');
+    let value = mod.parsed.content.split('\n').slice((call.lineno || 1) - 1, call.end_lineno || call.lineno || 1).join(' ');
+    // `send_header("Set-Cookie", cookie)`: the flags are wherever `cookie` was built.
+    const held = call.args[1]?._type === 'Name' ? getDottedName(call.args[1]) : null;
+    if (held) value = mod.parsed.content.split('\n').filter((l) => new RegExp(`\\b${held}\\s*=(?!=)`).test(l)).join(' ');
     if (/sess|sid|token|auth|jwt/i.test(value) && !/httponly/i.test(value)) emit(cookieRule('Session cookie header without HttpOnly'), call.lineno || 1);
   });
 }
@@ -144,7 +152,7 @@ function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): vo
   }
 }
 
-export function checkBrowserTrust(_graph: PythonProjectGraph, mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
+export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   const protectedProject = mods.some((m) => /\b(?:CSRFProtect|CsrfProtect|CSRFMiddleware|SeaSurf|CsrfProtector)\b|SESSION_COOKIE_SAMESITE['"\]]*\s*=\s*['"](?:Lax|Strict)|before_request[\s\S]{0,400}csrf/i.test(m.parsed.content));
   for (const mod of mods) {
     const emit = emitIn(mod);

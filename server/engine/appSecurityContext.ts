@@ -551,8 +551,9 @@ export function runAppSecurityContextAnalysis(
             const mutMatch = handlerText.match(
               /\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET|INSERT\s+INTO|\.deleteOne\s*\(|\.deleteMany\s*\(|\.updateOne\s*\(|\.findOneAndUpdate\s*\(|\.findOneAndDelete\s*\(|\.findByIdAndDelete\s*\(|\.destroy\s*\(|unlinkSync\s*\(|writeFileSync\s*\()/i,
             )
-              ?? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
-              ?? (/\bdb\.|findOne|findByPk/.test(handlerText) ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/) : null);
+              // Looser write verbs only count when the link chooses what is written; logging out is harmless to forge.
+              ?? (/req\.(?:query|params)\b/.test(handlerText) && !/log_?out|sign_?out/i.test(routePath) ? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
+                ?? (/\bdb\.|findOne|findByPk/.test(handlerText) ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/) : null) : null);
             if (mutMatch) {
               handlerMutatesState = true;
               mutationHint = mutMatch[0];

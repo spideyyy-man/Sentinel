@@ -27,6 +27,9 @@ const jsPairs: [string, string, Files, Files][] = [
   ['GET that writes through a collection', 'CWE-352',
     one(express + "app.get('/like/:id', (req, res) => { db.collection('likes').insert({ user: req.session.user, id: req.params.id }); res.end(); });"),
     one(express + "app.get('/item/:id', (req, res) => { const h = crypto.createHash('sha1').update(req.params.id); cache.remove(h); res.json(Object.create(null)); });")],
+  ['GET logout and get-or-create are not forgeries', 'CWE-352',
+    one(express + "app.get('/gift', (req, res) => { db.gifts.create({ to: req.query.to, from: req.session.user }); res.end(); });"),
+    one(express + "app.get('/logout', (req, res) => { db.sessions.remove(req.params); });\napp.get('/cart', async (req, res) => res.json(await db.cart.create({ user: req.session.user })));")],
   ['Next.js API route trusting a cookie', 'CWE-352',
     { 'pages/api/posts.js': "export default async function handler(req, res) {\n  if (req.method !== 'POST') return res.status(405).end();\n  const user = verify(req.cookies.token);\n  await runQuery(`INSERT INTO posts VALUES (${user.id})`);\n  res.end();\n}" },
     { 'pages/api/posts.js': "export default async function handler(req, res) {\n  if (req.method !== 'POST') return res.status(405).end();\n  const user = verify(req.headers.authorization);\n  await runQuery(`INSERT INTO posts VALUES (${user.id})`);\n  res.end();\n}" }],
@@ -80,8 +83,12 @@ const tornado = (settings: string): Files => ({ 'server.py': `import tornado.web
 
 const pyPairs: [string, string, Files, Files][] = [
   ['cookie-session POST without CSRF protection', 'CWE-352', post(write), post(write, 'from flask_wtf import CSRFProtect\nCSRFProtect(app)\n')],
+  ['registration only writes the session', 'CWE-352', post(write),
+    post("    db.execute('INSERT INTO u VALUES (?)', (request.form['name'],))\n    session['user'] = request.form['name']\n    return 'ok'\n")],
   ['token-header API needs no CSRF token', 'CWE-352', post(write),
     post("    user = verify(request.headers['Authorization'])\n    db.execute('UPDATE u SET e=?', (request.form['email'],))\n    return 'ok'\n")],
+  ['token decorator and FastAPI bearer dependency', 'CWE-352', post(write),
+    { 'app.py': "from flask import Flask\napp = Flask(__name__)\n@app.route('/o', methods=['POST'])\n@token_required\ndef o(current_user):\n    db.session.commit()\n", 'api.py': "from fastapi import APIRouter, Depends\nrouter = APIRouter()\n@router.post('/x')\ndef x(current_user=Depends(get_current_user)):\n    db.commit()\n" }],
   ['JSON body cannot be sent cross-site', 'CWE-352', post(write),
     post("    db.execute('UPDATE u SET e=? WHERE id=?', (request.get_json()['email'], session['user']))\n    return 'ok'\n")],
   ['GET route that writes', 'CWE-352',
@@ -105,11 +112,11 @@ const pyPairs: [string, string, Files, Files][] = [
   ['decode without an algorithm list', 'CWE-347',
     { 'a.py': "import jwt\ndef read(t):\n    return jwt.decode(t, KEY)\n" },
     { 'a.py': "import jwt\ndef read(t):\n    return jwt.decode(t, KEY, algorithms=['HS256'])\n" }],
-  ['cookie flag disabled in a config class', 'CWE-614',
+  ['cookie flag disabled in a config class', 'CWE-1004',
     { 'config.py': "class Config:\n    SESSION_COOKIE_HTTPONLY = False\n" },
     { 'config.py': "class Config:\n    SESSION_COOKIE_HTTPONLY = True\n" }],
-  ['hand-written session cookie header', 'CWE-614',
-    { 's.py': "def do_GET(self):\n    self.send_header('Set-Cookie', 'SESSIONID=%s; path=/' % sid)\n" },
+  ['hand-written session cookie header', 'CWE-1004',
+    { 's.py': "def do_GET(self):\n    cookie = 'SESSIONID=%s; path=/' % sid\n    self.send_header('Set-Cookie', cookie)\n" },
     { 's.py': "def do_GET(self):\n    self.send_header('Set-Cookie', 'SESSIONID=%s; HttpOnly; Secure' % sid)\n" }],
 ];
 

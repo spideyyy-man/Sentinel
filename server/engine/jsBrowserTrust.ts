@@ -42,11 +42,12 @@ function jwtTrust(p: Parsed, out: RawDetection[]) {
     const body = nodeText(p.code, n);
     // A verifying function that takes its key from the token, with no list of trusted keys or URLs.
     if (!/verify|importJWK|importX509|X509Certificate|createPublicKey/i.test(body) || /(?:includes|has|indexOf|test)\([^)]*\b(?:jku|x5u|x5c|jwk)\b|\.(?:jku|x5u)\s*[!=]==?\s*[\w'"`]/.test(body)) return;
+    // Point at the last read: earlier ones are presence checks, the last is where the key is used.
+    let used: AstNode | undefined;
     walkAst(n.body as AstNode, (m) => {
-      if (/MemberExpression$/.test(m.type) && HEADER_KEY.test(nodeText(p.code, m)) && /\.(?:jku|x5u|x5c|jwk)$/.test(nodeText(p.code, m))) {
-        report(p, 'BE-JWT-TOKEN-TRUSTED', m, out);
-      }
+      if (/MemberExpression$/.test(m.type) && HEADER_KEY.test(nodeText(p.code, m)) && /\.(?:jku|x5u|x5c|jwk)$/.test(nodeText(p.code, m))) used = m;
     });
+    if (used) report(p, 'BE-JWT-TOKEN-TRUSTED', used, out);
   });
 }
 
@@ -76,9 +77,10 @@ function cookieWriteHandler(p: Parsed, out: RawDetection[]) {
   if (!/(?:^|\/)pages\/api\//.test(p.path) || !/\breq\.cookies\b|getCookie\(|parse\(\s*req\.headers\.cookie/.test(p.code)) return;
   if (/csrf|xsrf|headers(?:\.origin|\.referer|\[\s*['"](?:origin|referer))|sameSite|getServerSession|next-auth/i.test(p.code)) return;
   if (!/\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b|\.(?:create|insert\w*|update\w*|delete\w*|destroy|save)\s*\(/i.test(p.code)) return;
+  if (!/\b(?:req|request)\.method\s*[!=]==?\s*['"](?:POST|PUT|PATCH|DELETE)['"]/.test(p.code)) return;
   let reported = false;
   walkAst(p.ast, (n) => {
-    if (reported || n.type !== 'BinaryExpression' || !/^(?:req|request)\.method\s*[!=]==?\s*['"](?:POST|PUT|PATCH|DELETE)['"]$/.test(nodeText(p.code, n))) return;
+    if (reported || !/^(?:Optional)?MemberExpression$/.test(n.type) || !/^(?:req|request)\.cookies\b|^(?:req|request)\.headers\.cookie$/.test(nodeText(p.code, n))) return;
     reported = true;
     report(p, 'BE-CSRF-COOKIE-HANDLER', n, out);
   });
