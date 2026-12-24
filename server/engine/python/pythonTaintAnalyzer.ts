@@ -1774,7 +1774,6 @@ class PythonTaintSession {
           constStrings: new Map(),
         });
         return ret;
-      }
     }
 
     return null;
