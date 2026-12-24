@@ -4,6 +4,7 @@ import { IncrementalParseCache, withIncrementalParseCache } from './incrementalP
 import { identifyMonitorContent } from '../storage/monitorContentIdentity';
 import { performance } from 'node:perf_hooks';
 import { ALL_PERSPECTIVES, THREAT_PERSPECTIVES } from '../../shared/taxonomy';
+import { SCANNER_VERSION } from '../../shared/verificationState';
 import type {
   AnalysisCompleteness,
   ClassificationCoverageEntry,
@@ -990,6 +991,7 @@ export async function runScanPipeline(
   };
 
   const coverage: CoverageSummary = {
+    scannerVersion: SCANNER_VERSION,
     mode,
     analyzableFilesScanned: Math.max(0, ingestion.files.length - excludedByLangCount),
     totalFilesIngested: ingestion.totalFilesSeen,
