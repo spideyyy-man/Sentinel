@@ -104,6 +104,18 @@ test('--base reads the earlier version with git', async () => {
   }
 });
 
+test('file names in the report cannot mention, link or inject HTML', async () => {
+  const p = project();
+  try {
+    fs.writeFileSync(path.join(p.dir, 'repo', 'src', '@octocat &#64;x www.e.test.js'), APP);
+    const out = await runReview(['repo'], p.dir);
+    assert.match(out.markdown, /octocat/);
+    assert.doesNotMatch(out.markdown, /@octocat|&#64;|www\./);
+  } finally {
+    p.cleanup();
+  }
+});
+
 test('comparison counts duplicates, and suppressions require a reason and valid expiry', () => {
   const k = (key: string) => ({ key });
   const diff = compareKeys([k('a'), k('a'), k('b')], [k('a'), k('c')]);
