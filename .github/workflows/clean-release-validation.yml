@@ -140,3 +140,83 @@ jobs:
           name: real-project-accuracy-${{ github.run_id }}-${{ github.run_attempt }}
           path: accuracy-reports/
           retention-days: 14
+
+  held-out-benchmark:
+    name: Held-out benchmark
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Install the other tools (pinned)
+        run: |
+          set -euo pipefail
+          for spec in semgrep==1.190.0 bandit==1.9.4 njsscan==1.0.2; do
+            name=${spec%%=*}
+            python -m venv "$RUNNER_TEMP/venv/$name"
+            "$RUNNER_TEMP/venv/$name/bin/pip" install -q "$spec"
+          done
+          curl -sSfL https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.7/codeql-bundle-linux64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+      - name: Scan pinned held-out projects (read only; nothing fetched is installed or run)
+        run: |
+          set -uo pipefail
+          out="$PWD/benchmark-reports"
+          sentinel="$PWD"
+          bin="$RUNNER_TEMP/venv"
+          codeql="$RUNNER_TEMP/codeql/codeql"
+          mkdir -p "$out"/{sentinel,sentinel-review,semgrep,codeql,codeql-extended,bandit,njsscan}
+          { "$bin/semgrep/bin/semgrep" --version; "$bin/bandit/bin/bandit" --version; "$bin/njsscan/bin/njsscan" --version; "$codeql" version; } > "$out/versions.txt" 2>&1
+          run() { # tool project allowed-exit-codes command...
+            local tool=$1 project=$2 allowed=$3 start code=0
+            shift 3
+            start=$(date +%s)
+            "$@" > "$out/$tool-$project.log" 2>&1 || code=$?
+            echo "$tool $project exit=$code seconds=$(( $(date +%s) - start ))" | tee -a "$out/summary.txt"
+            case " $allowed " in *" $code "*) ;; *) tail -40 "$out/$tool-$project.log"; echo "$tool $project failed" >> "$out/failures.txt" ;; esac
+          }
+          while read -r name repo sha language; do
+            case "$name" in ''|'#'*) continue ;; esac
+            dir="$RUNNER_TEMP/targets/$name"
+            git init -q "$dir"
+            git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha" || exit 1
+            git -C "$dir" -c core.symlinks=false checkout -q FETCH_HEAD || exit 1
+            run sentinel-review "$name" "0 2" npm run --silent sentinel -- review "$dir" --fail-on none --save "$out/sentinel-review/$name.json" --markdown "$out/sentinel-review/$name.md" --sarif "$out/sentinel-review/$name.sarif"
+            run sentinel "$name" "0" npx --no-install tsx evaluation/benchmark/sentinel-dump.ts "$dir" "$out/sentinel/$name.json"
+            (cd "$dir" && run semgrep "$name" "0" "$bin/semgrep/bin/semgrep" scan --config p/default --metrics=off --json -o "$out/semgrep/$name.json" .)
+            run codeql-db "$name" "0" "$codeql" database create "$RUNNER_TEMP/db/$name" --language="$language" --source-root="$dir"
+            run codeql "$name" "0" "$codeql" database analyze "$RUNNER_TEMP/db/$name" "$language-code-scanning.qls" --format=sarif-latest --output="$out/codeql/$name.json"
+            run codeql-extended "$name" "0" "$codeql" database analyze "$RUNNER_TEMP/db/$name" "$language-security-extended.qls" --format=sarif-latest --output="$out/codeql-extended/$name.json"
+            if [ "$language" = python ]; then
+              (cd "$dir" && run bandit "$name" "0 1" "$bin/bandit/bin/bandit" -r . -f json -o "$out/bandit/$name.json")
+            else
+              (cd "$dir" && run njsscan "$name" "0 1" "$bin/njsscan/bin/njsscan" --json -o "$out/njsscan/$name.json" .)
+            fi
+          done < "$sentinel/evaluation/benchmark/targets.txt"
+          # Raw output lists the runner's temp folder; reports are compared on paths inside each project.
+          node evaluation/benchmark/score.mjs "$out" --unlabelled > "$out/unlabelled.txt" || true
+          node evaluation/benchmark/score.mjs "$out" | tee "$out/scoreboard.md"
+          [ ! -f "$out/failures.txt" ] || { cat "$out/failures.txt"; exit 1; }
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: held-out-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: benchmark-reports/
+          retention-days: 90
