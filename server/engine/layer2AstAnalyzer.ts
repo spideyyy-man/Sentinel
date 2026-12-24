@@ -144,6 +144,28 @@ function classifyFileLayer(file: IngestedFile): 'frontend' | 'backend' | 'shared
   return 'shared';
 }
 
+/**
+ * Minified bundles and library distributions are third-party build output: code rules on them
+ * report the library, not the project. Secret and dependency scanning still read these files.
+ */
+function isThirdPartyBuild(content: string): boolean {
+  if (content.length / content.split('\n').length > 200) return true;
+  const banner = /^\s*(\/\*[\s\S]*?\*\/)/.exec(content.slice(0, 1000))?.[1] ?? '';
+  return /^\/\*!|@preserve|@license/.test(banner) && /\bv?\d+\.\d+(?:\.\d+)?\b/.test(banner);
+}
+
+/** Every interpolated part of a `$where` string is a number, so it cannot carry script. */
+function isNumericOnlyString(code: string, node: AstNode): boolean {
+  if (node.type === 'StringLiteral' || node.type === 'NumericLiteral') return true;
+  if (node.type === 'TemplateLiteral') return ((node.expressions as AstNode[]) || []).every((e) => isNumericOnlyString(code, e));
+  if (node.type === 'BinaryExpression') {
+    return isNumericOnlyString(code, node.left as AstNode) && isNumericOnlyString(code, node.right as AstNode);
+  }
+  if (node.type === 'CallExpression') return /^(?:parseInt|parseFloat|Number)$/.test(String((node.callee as AstNode).name));
+  return node.type === 'Identifier' &&
+    new RegExp(`\\b(?:const|let|var)\\s+${String(node.name).replace(/\$/g, '\\$')}\\s*=\\s*(?:parseInt|parseFloat|Number)\\s*\\(`).test(code);
+}
+
 export function runLayer2AstAnalysis(
   files: IngestedFile[],
   mode: ScanMode,
@@ -174,6 +196,7 @@ export function runLayer2AstAnalysis(
     const runBackendChecks = (mode === 'backend' || mode === 'fullstack') && layer !== 'frontend';
 
     if (!runFrontendChecks && !runBackendChecks) continue;
+    if (isThirdPartyBuild(file.content)) continue;
 
     const ast = parseSourceAst(file.content, file.path);
     if (!ast) {
@@ -187,6 +210,7 @@ export function runLayer2AstAnalysis(
 
     const lines = file.content.split(/\r?\n/);
 
+    const reportedWhere = new Set<AstNode>();
     const addDetection = (
       partial: Omit<RawDetection, 'engine' | 'file' | 'evidence'> & { node: AstNode; note?: string },
     ) => {
@@ -1282,6 +1306,41 @@ export function runLayer2AstAnalysis(
           }
         }
 
+        // `$where` built as a string away from the query call, e.g. returned by a criteria helper.
+        if (
+          node.type === 'ObjectProperty' &&
+          !reportedWhere.has(node) &&
+          ((node.key as AstNode).name === '$where' || getStringValue(node.key as AstNode) === '$where') &&
+          /^(?:TemplateLiteral|BinaryExpression)$/.test((node.value as AstNode).type) &&
+          !isNumericOnlyString(file.content, node.value as AstNode)
+        ) {
+          addDetection({
+            node,
+            ruleId: 'BE-NOSQL-INJECTION',
+            vulnFamily: 'nosql-injection',
+            sinkKey: `nosql:where:line:${nodeLine(node)}`,
+            title: 'MongoDB `$where` Clause Built From a Dynamic String',
+            description: 'A `$where` predicate is assembled from non-numeric values. MongoDB runs it as JavaScript.',
+            vulnerabilityCategory: 'NoSQL Injection',
+            cweId: 'CWE-943',
+            owaspCategory: 'A03:2021 Injection',
+            severity: 'High',
+            confidence: 'Medium',
+            verificationStatus: 'Needs Review',
+            verificationRationale: 'AST found a dynamically built `$where` string. Confirm no interpolated value is externally controlled.',
+            line: nodeLine(node),
+            perspectives: getRulePerspectives('BE-NOSQL-INJECTION'),
+            userFriendlyExplanation: 'Text placed inside `$where` runs as code in the database.',
+            technicalExplanation: 'String-built `$where` predicates allow JavaScript injection into the query evaluator.',
+            attackScenario: "An attacker supplies `' || true || '` to match every record.",
+            potentialImpact: 'Data exfiltration and denial of service.',
+            recommendedRemediation: 'Use standard query operators with type-checked scalar values instead of `$where`.',
+            verificationMethod: 'Replace `$where` with operator filters and test with a quoted payload.',
+            references: [{ standard: 'CWE', id: 'CWE-943', label: 'Improper Neutralization of Special Elements in Data Query Logic' }],
+            affectedComponents: ['NoSQL Database Query'],
+          });
+        }
+
         // 9b. Dynamic Code Execution (eval, new Function, vm.runInNewContext/ThisContext, dynamic require/import)
         if (node.type === 'CallExpression' || node.type === 'NewExpression') {
           const callee = node.callee as AstNode | undefined;
@@ -1425,8 +1484,8 @@ export function runLayer2AstAnalysis(
               vulnerabilityCategory: 'Unsafe Dynamic Module Loading',
               cweId: 'CWE-95',
               owaspCategory: 'A03:2021 Injection',
-              severity: directUntrusted ? 'High' : 'Medium',
-              confidence: directUntrusted ? 'High' : 'Medium',
+              severity: directUntrusted ? 'High' : 'Low',
+              confidence: directUntrusted ? 'High' : 'Low',
               verificationStatus: directUntrusted ? 'Strong Evidence' : 'Needs Review',
               verificationRationale: directUntrusted
                 ? `AST confirmed untrusted HTTP request input controlling dynamic \`${label}\` module path.`
@@ -1523,6 +1582,43 @@ export function runLayer2AstAnalysis(
             }
           }
 
+          // XML parsed with external entity substitution switched on (libxmljs).
+          if (
+            node.type === 'CallExpression' &&
+            /^parseXml(?:String)?$/.test(memberName || '') &&
+            args[0] && !isConstantLiteralExpr(args[0]) &&
+            args[1]?.type === 'ObjectExpression' &&
+            ((args[1].properties as AstNode[]) || []).some(
+              (p) => (p.key as AstNode | undefined)?.name === 'noent' && (p.value as AstNode).value === true,
+            )
+          ) {
+            addDetection({
+              node,
+              ruleId: 'BE-XXE',
+              vulnFamily: 'xml-external-entity',
+              sinkKey: `xxe:line:${line}`,
+              title: 'XML External Entity Expansion Enabled (`noent: true`)',
+              description: 'XML parsed with `noent: true`, which resolves external entities declared by the document.',
+              vulnerabilityCategory: 'XML External Entity (XXE)',
+              cweId: 'CWE-611',
+              owaspCategory: 'A05:2021 Security Misconfiguration',
+              severity: 'High',
+              confidence: 'Medium',
+              verificationStatus: 'Needs Review',
+              verificationRationale: 'AST confirmed `noent: true` on a non-constant XML document.',
+              line,
+              perspectives: getRulePerspectives('BE-XXE'),
+              userFriendlyExplanation: 'A crafted XML file can make the server read its own files and send them back.',
+              technicalExplanation: '`noent` substitutes entities, including `SYSTEM` entities pointing at files or URLs.',
+              attackScenario: 'An attacker uploads XML declaring an entity for `file:///etc/passwd`.',
+              potentialImpact: 'Local file disclosure and server-side request forgery.',
+              recommendedRemediation: 'Remove `noent: true` and reject documents that declare a DTD.',
+              verificationMethod: 'Submit an external entity payload and confirm it is not expanded.',
+              references: [{ standard: 'CWE', id: 'CWE-611', label: 'Improper Restriction of XML External Entity Reference' }],
+              affectedComponents: ['XML Parser'],
+            });
+          }
+
           // 9d. NoSQL Injection (MongoDB / Mongoose query filters & $where)
           if (node.type === 'CallExpression' && memberName && (NOSQL_QUERY_METHODS.has(memberName) || memberName === 'aggregate')) {
             const firstArg = args[0];
@@ -1554,6 +1650,7 @@ export function runLayer2AstAnalysis(
                   (p) => p.type === 'ObjectProperty' && ((p.key as AstNode | undefined)?.name === '$where' || getStringValue(p.key as AstNode) === '$where'),
                 );
                 if (whereProp && !isConstantLiteralExpr(whereProp.value as AstNode)) {
+                  reportedWhere.add(whereProp);
                   addDetection({
                     node,
                     ruleId: 'BE-NOSQL-INJECTION',

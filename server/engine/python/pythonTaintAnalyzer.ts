@@ -521,7 +521,7 @@ class PythonTaintSession {
       if (n._type === 'Attribute') {
         const d = getDottedName(n) || '';
         if (
-          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url)\b/.test(
+          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url)\b/.test(
             d,
           )
         ) {
@@ -1209,6 +1209,10 @@ class PythonTaintSession {
           isStructuredDict: true,
         });
       }
+      // aiohttp: `await request.post()` / `await request.multipart()`
+      if (/^request\.(?:post|multipart)$/.test(dotted)) {
+        return makeSourceTaint(`HTTP form body \`${dotted}()\``, mod.file, line, mod.parsed.lines);
+      }
       if (/^request\.(?:get_data|body)$/.test(dotted)) {
         return makeSourceTaint(`HTTP raw body \`${dotted}()\``, mod.file, line, mod.parsed.lines);
       }
@@ -1217,7 +1221,7 @@ class PythonTaintSession {
           isUploadFilename: true,
         });
       }
-      if (/^request\.(?:args|form|values|headers|cookies|GET|POST|META|COOKIES|query_params|data)\.(?:get|getlist|pop)$/.test(dotted)) {
+      if (/^request\.(?:args|form|values|headers|cookies|GET|POST|META|COOKIES|query_params|data|match_info|query|rel_url\.query)\.(?:get|getlist|pop)$/.test(dotted)) {
         const key = extractConstString(call.args[0]);
         const isDict = dotted.startsWith('request.data.');
         return makeSourceTaint(
@@ -1248,7 +1252,7 @@ class PythonTaintSession {
           isUploadFilename: true,
         });
       }
-      if (/^request\.(?:args|form|values|json|headers|cookies|GET|POST|META|COOKIES|query_params|data)$/.test(base)) {
+      if (/^request\.(?:args|form|values|json|headers|cookies|GET|POST|META|COOKIES|query_params|data|match_info|query|rel_url\.query)$/.test(base)) {
         return makeSourceTaint(`HTTP input \`${base}[${key ? `'${key}'` : ''}]\``, mod.file, line, mod.parsed.lines);
       }
     }

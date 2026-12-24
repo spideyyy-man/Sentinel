@@ -2224,7 +2224,14 @@ export function runLayer3SourceToSink(
         ) {
           const urlArg = args.length >= 2 && args[0].type === 'NumericLiteral' ? args[1] : args[0];
           const evalRes = evaluateExpr(urlArg, curEnv);
-          const tainted = isUnsanitizedFor(evalRes.value, 'redirect') ? evalRes.value : null;
+          // A literal `/segment...` prefix pins the destination to this origin.
+          let head = urlArg;
+          while (head.type === 'BinaryExpression' && head.operator === '+') head = head.left as typeof head;
+          const prefix = head.type === 'StringLiteral'
+            ? String(head.value)
+            : head.type === 'TemplateLiteral' ? String((head.quasis as { value: { raw: string } }[])[0]?.value.raw) : '';
+          const tainted =
+            !/^\/[^/\\]/.test(prefix) && isUnsanitizedFor(evalRes.value, 'redirect') ? evalRes.value : null;
           if (tainted) {
             emitOnce({
               ruleId: 'TAINT-OPEN-REDIRECT',

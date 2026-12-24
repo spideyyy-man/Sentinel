@@ -87,3 +87,56 @@ jobs:
           path: evaluation/results/clean-release/
           if-no-files-found: warn
           retention-days: 14
+
+  real-project-accuracy:
+    name: Real-project accuracy
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Review pinned public projects (read only; nothing fetched is installed or run)
+        run: |
+          set -uo pipefail
+          out="$PWD/accuracy-reports"
+          mkdir -p "$out"
+          while read -r name repo sha; do
+            dir="$RUNNER_TEMP/targets/$name"
+            git init -q "$dir"
+            git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha" || exit 1
+            git -C "$dir" -c core.symlinks=false checkout -q FETCH_HEAD || exit 1
+            start=$(date +%s)
+            code=0
+            npm run --silent sentinel -- review "$dir" --fail-on none --save "$out/$name.json" --markdown "$out/$name.md" --sarif "$out/$name.sarif" || code=$?
+            echo "$name $repo $sha exit=$code seconds=$(( $(date +%s) - start ))" | tee -a "$out/summary.txt"
+            # 0 = complete, 2 = incomplete scan; anything else is a scanner failure.
+            [ "$code" = 0 ] || [ "$code" = 2 ] || exit 1
+          done <<'TARGETS'
+          nodegoat OWASP/NodeGoat c5cb68a7084e4ae7dcc60e6a98768720a81841e8
+          dvna appsecco/dvna 9ba473add536f66ac9007966acb2a775dd31277a
+          flask-vuln we45/Vulnerable-Flask-App b6a4f97afd466e83e1f60781494252dec1c37039
+          django-nv nVisium/django.nV a48901f106da4888417339b7b44b8ed56b64c63f
+          dvpwa anxolerd/dvpwa 4a8f4a43fafcc1b304f1b97d0f0a8dea755a7756
+          express expressjs/express 43fca52d28a422c8be48fd489cbd4f2d6152bab6
+          requests psf/requests 76dfda3dbbe33933fa68700320ad889a3b97aa6a
+          TARGETS
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-project-accuracy-${{ github.run_id }}-${{ github.run_attempt }}
+          path: accuracy-reports/
+          retention-days: 14
