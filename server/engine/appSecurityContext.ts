@@ -632,7 +632,11 @@ export function runAppSecurityContextAnalysis(
   }
 
   // 4b. Unwired / misconfigured CSRF middleware (token generated or library imported, or registered after mutation routes)
-  const mutationRoutes = routes.filter((r) => r.method !== 'get');
+  // Routes mounted by test suites are not deployed, so CSRF rules do not apply to them.
+  const deployedRoutes = routes.filter(
+    (r) => !/(?:^|\/)(?:tests?|__tests__|specs?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(r.file.path),
+  );
+  const mutationRoutes = deployedRoutes.filter((r) => r.method !== 'get');
   if (usesCookieAuth && !isBearerOnlyApi && mutationRoutes.length > 0) {
     // Check for CSRF registered AFTER routes in the same file
     for (const route of mutationRoutes) {
