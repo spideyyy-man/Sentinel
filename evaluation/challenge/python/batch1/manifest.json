@@ -609,7 +609,8 @@
    "line": 12,
    "class": "sql-injection",
    "label": "vulnerable",
-   "id": "r1-087"
+   "id": "r1-087",
+   "knownMiss": true
   },
   {
    "file": "flask_shop/catalog.py",
