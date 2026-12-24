@@ -1,25 +1,29 @@
 /**
  * Sentinel Phase 12 — Central Visual Design Token System
- * Direction: Graphite + Deep Blue-Black + Mint + Restrained Semantic Accents
+ * Direction: ink blue surfaces, periwinkle actions; colour otherwise means evidence.
  */
 
 export const SENTINEL_COLORS = {
   surface: {
-    bg: '#0B1117',
-    base: '#111B23',
-    elevated: '#192630',
-    raised: '#22323D',
-    border: '#30404B',
-    borderSubtle: 'rgba(48, 64, 75, 0.55)',
-    code: '#080D12',
+    bg: '#0B0E17',
+    base: '#121726',
+    elevated: '#1A2133',
+    raised: '#252E44',
+    border: '#2C3650',
+    borderSubtle: 'rgba(44, 54, 80, 0.55)',
+    code: '#070A11',
   },
   text: {
-    primary: '#F1F5F5',
-    secondary: '#B3C0C6',
-    muted: '#82939C',
+    primary: '#EEF1F8',
+    secondary: '#B4BDD0',
+    muted: '#8792AB',
     disabled: '#64747D',
   },
   accent: {
+    // Actions and selection. Mint is reserved for verified success.
+    action: '#9DB0FF',
+    actionHover: '#BCC9FF',
+    actionSoft: '#1E2750',
     mint: '#75DDB1',
     mintHover: '#97EAC6',
     mintSoft: '#18382E',
@@ -39,7 +43,7 @@ export const SENTINEL_COLORS = {
     warning: '#E5C36D',
     error: '#F07178',
     processing: '#88BCE8',
-    unknown: '#82939C',
+    unknown: '#8792AB',
   },
 } as const;
 
@@ -55,3 +59,6 @@ export const SENTINEL_RADII = {
   panel: '12px',
   surface: '16px',
 } as const;
+
+export const SENTINEL_TYPE = { meta: '11px', body: '14px', title: '18px', display: '36px' } as const;
+export const SENTINEL_SPACE = { xs: '4px', sm: '8px', md: '16px', lg: '24px', xl: '32px' } as const;

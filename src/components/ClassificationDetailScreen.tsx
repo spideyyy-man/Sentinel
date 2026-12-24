@@ -197,7 +197,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
           <button
             type="button"
             onClick={onBackOverview}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#30404B] bg-[#111B23] px-3.5 py-2 text-xs font-medium text-[#F1F5F5] transition-colors hover:bg-[#192630] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#2C3650] bg-[#121726] px-3.5 py-2 text-xs font-medium text-[#EEF1F8] transition-colors hover:bg-[#1A2133] whitespace-nowrap cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Security Overview
@@ -205,7 +205,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
           <button
             type="button"
             onClick={onOpenFindingsRegistry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-2 text-xs font-medium text-[#B3C0C6] transition-colors hover:bg-[#192630] hover:text-[#75DDB1] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-3 py-2 text-xs font-medium text-[#B4BDD0] transition-colors hover:bg-[#1A2133] hover:text-[#9DB0FF] whitespace-nowrap cursor-pointer"
           >
             <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
             Full Registry
@@ -227,8 +227,8 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                 onClick={() => handleSwitchPerspective(id)}
                 className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
-                    : 'border-[#30404B] bg-[#111B23] text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5]'
+                    ? 'border-[#9DB0FF]/65 bg-[#1E2750] text-[#EEF1F8]'
+                    : 'border-[#2C3650] bg-[#121726] text-[#B4BDD0] hover:bg-[#1A2133] hover:text-[#EEF1F8]'
                 }`}
               >
                 <span>{pDef.shortName}</span>
@@ -246,29 +246,29 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
           <div
             ref={showcaseRef}
             data-testid="classification-3d-showcase"
-            className="relative h-[250px] sm:h-[290px] lg:h-[315px] w-full rounded-xl border border-[#30404B] bg-transparent overflow-hidden select-none"
+            className="relative h-[250px] sm:h-[290px] lg:h-[315px] w-full rounded-xl border border-[#2C3650] bg-transparent overflow-hidden select-none"
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 left-2.5 h-3 w-3 border-t border-l border-[#75DDB1]/50"
+              className="pointer-events-none absolute top-2.5 left-2.5 h-3 w-3 border-t border-l border-[#9DB0FF]/50"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-2.5 right-2.5 h-3 w-3 border-t border-r border-[#75DDB1]/50"
+              className="pointer-events-none absolute top-2.5 right-2.5 h-3 w-3 border-t border-r border-[#9DB0FF]/50"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l border-[#75DDB1]/50"
+              className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l border-[#9DB0FF]/50"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-[#75DDB1]/50"
+              className="pointer-events-none absolute bottom-2.5 right-2.5 h-3 w-3 border-b border-r border-[#9DB0FF]/50"
             />
 
-            <div className="pointer-events-none absolute top-3 left-4 right-4 flex items-center justify-between gap-2 font-mono text-xs text-[#C5D1D7]">
+            <div className="pointer-events-none absolute top-3 left-4 right-4 flex items-center justify-between gap-2 font-mono text-xs text-[#C9D1E2]">
               <span className="truncate">{def.geometryMotif}</span>
               <span
-                className="shrink-0 rounded bg-[#0B1117]/80 px-2 py-0.5 text-[11px] font-medium"
+                className="shrink-0 rounded bg-[#0B0E17]/80 px-2 py-0.5 text-[11px] font-medium"
                 style={{ color: coverageColor }}
                 title={coveragePresentation.tooltip}
               >
@@ -277,21 +277,21 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
             </div>
 
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-              <span className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-[#B3C0C6] whitespace-nowrap">
-                <Compass className="h-3.5 w-3.5 text-[#75DDB1] shrink-0" aria-hidden="true" />
+              <span className="pointer-events-none hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-[#B4BDD0] whitespace-nowrap">
+                <Compass className="h-3.5 w-3.5 text-[#9DB0FF] shrink-0" aria-hidden="true" />
                 Drag orbit · Scroll zoom
               </span>
               <div
                 role="toolbar"
                 aria-label="3D view controls"
-                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#30404B] bg-[#0B1117]/95 p-1"
+                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#2C3650] bg-[#0B0E17]/95 p-1"
               >
                 <button
                   type="button"
                   aria-label="Rotate left"
                   title="Rotate left"
                   onClick={() => onCameraControl('rotate-left')}
-                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C9D1E2] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -300,7 +300,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   aria-label="Rotate right"
                   title="Rotate right"
                   onClick={() => onCameraControl('rotate-right')}
-                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C9D1E2] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer"
                 >
                   <RotateCw className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -309,7 +309,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   aria-label="Zoom in"
                   title="Zoom in"
                   onClick={() => onCameraControl('zoom-in')}
-                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C9D1E2] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer"
                 >
                   <ZoomIn className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -318,7 +318,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   aria-label="Zoom out"
                   title="Zoom out"
                   onClick={() => onCameraControl('zoom-out')}
-                  className="rounded p-1.5 text-[#C5D1D7] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer"
+                  className="rounded p-1.5 text-[#C9D1E2] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer"
                 >
                   <ZoomOut className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -329,7 +329,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     onCameraControl('reset');
                     handleClearSubcategory();
                   }}
-                  className="rounded px-2.5 py-1.5 font-mono text-xs text-[#C5D1D7] hover:bg-[#192630] hover:text-[#75DDB1] cursor-pointer"
+                  className="rounded px-2.5 py-1.5 font-mono text-xs text-[#C9D1E2] hover:bg-[#1A2133] hover:text-[#9DB0FF] cursor-pointer"
                 >
                   Reset
                 </button>
@@ -340,35 +340,35 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
           {/* Classification Identity & Coverage Summary */}
           <div className="sentinel-panel rounded-xl p-5 space-y-4">
             <div className="space-y-2">
-              <p className="font-mono text-xs text-[#B3C0C6]">
+              <p className="font-mono text-xs text-[#B4BDD0]">
                 {def.tier === 'primary'
                   ? 'Primary Threat Perspective'
                   : 'Secondary Threat Perspective'}
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#F1F5F5]">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#EEF1F8]">
                 {def.name}
               </h1>
-              <p className="text-[14px] leading-relaxed text-[#C5D1D7]">{def.summary}</p>
+              <p className="text-[14px] leading-relaxed text-[#C9D1E2]">{def.summary}</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 border-y border-[#30404B] py-3.5">
+            <div className="grid grid-cols-3 gap-3 border-y border-[#2C3650] py-3.5">
               <div>
-                <p className="text-xs text-[#B3C0C6]">Mapped Findings</p>
-                <p className="font-display text-2xl font-bold text-[#F1F5F5] tabular-nums">
+                <p className="text-xs text-[#B4BDD0]">Mapped Findings</p>
+                <p className="font-display text-2xl font-bold text-[#EEF1F8] tabular-nums">
                   {summary.uniqueFindingCount}
                 </p>
-                <p className="font-mono text-[11px] text-[#82939C]">
+                <p className="font-mono text-[11px] text-[#8792AB]">
                   of {scan.findings.length} unique
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#B3C0C6]">Critical / High</p>
+                <p className="text-xs text-[#B4BDD0]">Critical / High</p>
                 <p className="font-display text-2xl font-bold text-[#F07178] tabular-nums">
                   {summary.severityCounts.Critical + summary.severityCounts.High}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#B3C0C6]">Confirmed</p>
+                <p className="text-xs text-[#B4BDD0]">Confirmed</p>
                 <p className="font-display text-2xl font-bold text-[#E5C36D] tabular-nums">
                   {summary.verificationCounts.Confirmed}
                 </p>
@@ -381,27 +381,27 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   <span
                     key={sev}
                     style={{
-                      color: summary.severityCounts[sev] > 0 ? SEVERITY_META[sev].color : '#82939C',
+                      color: summary.severityCounts[sev] > 0 ? SEVERITY_META[sev].color : '#8792AB',
                     }}
                   >
                     {SEVERITY_META[sev].marker}: {summary.severityCounts[sev]}
                   </span>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#C5D1D7] tabular-nums">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#C9D1E2] tabular-nums">
                 <span>
                   Confirmed:{' '}
-                  <strong className="text-[#F1F5F5]">{summary.verificationCounts.Confirmed}</strong>
+                  <strong className="text-[#EEF1F8]">{summary.verificationCounts.Confirmed}</strong>
                 </span>
                 <span>
                   Strong Evidence:{' '}
-                  <strong className="text-[#F1F5F5]">
+                  <strong className="text-[#EEF1F8]">
                     {summary.verificationCounts['Strong Evidence']}
                   </strong>
                 </span>
                 <span>
                   Needs Review:{' '}
-                  <strong className="text-[#F1F5F5]">
+                  <strong className="text-[#EEF1F8]">
                     {summary.verificationCounts['Needs Review']}
                   </strong>
                 </span>
@@ -409,7 +409,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
             </div>
 
             <div
-              className="border-t border-[#30404B] pt-3.5 text-[13px] text-[#C5D1D7] leading-relaxed space-y-1.5"
+              className="border-t border-[#2C3650] pt-3.5 text-[13px] text-[#C9D1E2] leading-relaxed space-y-1.5"
               title={coveragePresentation.tooltip}
             >
               <p className="font-mono text-xs font-medium" style={{ color: coverageColor }}>
@@ -421,17 +421,17 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
         </section>
 
         {/* Right column: Taxonomy & Findings Workspace */}
-        <section className="lg:col-span-7 xl:col-span-8 sentinel-panel rounded-xl divide-y divide-[#30404B]">
+        <section className="lg:col-span-7 xl:col-span-8 sentinel-panel rounded-xl divide-y divide-[#2C3650]">
           {/* Interactive Subcategory Navigation */}
           <div className="p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#F1F5F5]">
+                <h2 className="font-display text-lg font-semibold text-[#EEF1F8]">
                   {def.tier === 'primary'
                     ? `${def.shortName} Threat Subcategories`
                     : `Implemented V1 ${def.shortName} Checks`}
                 </h2>
-                <p className="text-[13px] text-[#C5D1D7] mt-0.5">
+                <p className="text-[13px] text-[#C9D1E2] mt-0.5">
                   Select a category to filter mapped findings and focus its 3D substructure.
                 </p>
               </div>
@@ -440,7 +440,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   <button
                     type="button"
                     onClick={handleClearSubcategory}
-                    className="rounded-md border border-[#75DDB1]/40 bg-[#18382E] px-2.5 py-1.5 font-mono text-xs text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
+                    className="rounded-md border border-[#9DB0FF]/40 bg-[#1E2750] px-2.5 py-1.5 font-mono text-xs text-[#9DB0FF] hover:bg-[#2A3670] cursor-pointer"
                   >
                     Clear category
                   </button>
@@ -450,15 +450,15 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     <div
                       role="group"
                       aria-label="Subcategory visibility"
-                      className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#0B1117] p-0.5 font-mono text-xs"
+                      className="inline-flex items-center rounded-lg border border-[#2C3650] bg-[#0B0E17] p-0.5 font-mono text-xs"
                     >
                       <button
                         type="button"
                         onClick={() => setShowAllCategories(false)}
                         className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
                           !showAllCategories
-                            ? 'bg-[#22323D] text-[#F1F5F5]'
-                            : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                            ? 'bg-[#252E44] text-[#EEF1F8]'
+                            : 'text-[#B4BDD0] hover:text-[#EEF1F8]'
                         }`}
                       >
                         Triggered ({triggeredSubcategories.length})
@@ -468,8 +468,8 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                         onClick={() => setShowAllCategories(true)}
                         className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
                           showAllCategories
-                            ? 'bg-[#22323D] text-[#F1F5F5]'
-                            : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                            ? 'bg-[#252E44] text-[#EEF1F8]'
+                            : 'text-[#B4BDD0] hover:text-[#EEF1F8]'
                         }`}
                       >
                         All ({def.subcategories.length})
@@ -493,20 +493,20 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     onClick={() => handleSelectSubcategory(sub.code, idx >= 0 ? idx : 0)}
                     className={`rounded-lg border px-4 py-3 text-left transition-colors ${
                       !sub.v1Implemented
-                        ? 'border-[#22323D] bg-[#0B1117]/60 opacity-65 cursor-not-allowed'
+                        ? 'border-[#252E44] bg-[#0B0E17]/60 opacity-65 cursor-not-allowed'
                         : active
-                          ? 'border-[#75DDB1]/70 bg-[#18382E] cursor-pointer'
+                          ? 'border-[#9DB0FF]/70 bg-[#1E2750] cursor-pointer'
                           : count > 0
-                            ? 'border-[#E99A68]/40 bg-[#0B1117] hover:border-[#E99A68]/70 hover:bg-[#152029] cursor-pointer'
-                            : 'border-[#30404B] bg-[#0B1117] hover:border-[#415665] hover:bg-[#152029] cursor-pointer'
+                            ? 'border-[#E99A68]/40 bg-[#0B0E17] hover:border-[#E99A68]/70 hover:bg-[#152029] cursor-pointer'
+                            : 'border-[#2C3650] bg-[#0B0E17] hover:border-[#46537A] hover:bg-[#152029] cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[13px] font-semibold text-[#F1F5F5] truncate">
+                      <span className="font-mono text-[13px] font-semibold text-[#EEF1F8] truncate">
                         {sub.code} · {sub.name}
                       </span>
                       {!sub.v1Implemented ? (
-                        <span className="font-mono text-xs text-[#82939C] whitespace-nowrap shrink-0">
+                        <span className="font-mono text-xs text-[#8792AB] whitespace-nowrap shrink-0">
                           Not tested
                         </span>
                       ) : (
@@ -518,7 +518,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#C5D1D7] line-clamp-2">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#C9D1E2] line-clamp-2">
                       {sub.description}
                     </p>
                   </button>
@@ -531,7 +531,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                 <button
                   type="button"
                   onClick={() => setExpandSubcategoryGrid((v) => !v)}
-                  className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-1.5 font-mono text-xs text-[#C5D1D7] hover:border-[#415665] hover:text-[#75DDB1] transition-colors cursor-pointer"
+                  className="rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3.5 py-1.5 font-mono text-xs text-[#C9D1E2] hover:border-[#46537A] hover:text-[#9DB0FF] transition-colors cursor-pointer"
                 >
                   {expandSubcategoryGrid
                     ? 'Show fewer subcategories'
@@ -546,10 +546,10 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
             <div className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2.5">
                 <div className="flex flex-wrap items-baseline gap-2.5">
-                  <h2 className="font-display text-lg font-semibold text-[#F1F5F5]">
+                  <h2 className="font-display text-lg font-semibold text-[#EEF1F8]">
                     Mapped Findings ({filteredFindings.length})
                   </h2>
-                  <span className="font-mono text-xs text-[#82939C]">
+                  <span className="font-mono text-xs text-[#8792AB]">
                     of {scan.findings.length} unique in scan
                   </span>
                 </div>
@@ -557,7 +557,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                   <button
                     type="button"
                     onClick={handleClearAllFilters}
-                    className="rounded-md border border-[#75DDB1]/40 bg-[#18382E] px-2.5 py-1 font-mono text-xs text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
+                    className="rounded-md border border-[#9DB0FF]/40 bg-[#1E2750] px-2.5 py-1 font-mono text-xs text-[#9DB0FF] hover:bg-[#2A3670] cursor-pointer"
                   >
                     Clear all filters
                   </button>
@@ -567,7 +567,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                 <div className="relative flex-1 min-w-0">
                   <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#82939C]"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8792AB]"
                     aria-hidden="true"
                   />
                   <input
@@ -576,14 +576,14 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter by file, CWE, title..."
                     aria-label="Filter findings"
-                    className="w-full min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] pl-9 pr-8 py-2 text-[13px] text-[#F1F5F5] placeholder:text-[#82939C] focus:border-[#75DDB1] focus:outline-none"
+                    className="w-full min-h-[38px] rounded-lg border border-[#2C3650] bg-[#0B0E17] pl-9 pr-8 py-2 text-[13px] text-[#EEF1F8] placeholder:text-[#8792AB] focus:border-[#9DB0FF] focus:outline-none"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#B3C0C6] hover:text-[#F1F5F5] cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#B4BDD0] hover:text-[#EEF1F8] cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -595,7 +595,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     aria-label="Filter by severity"
                     value={severityFilter}
                     onChange={(e) => setSeverityFilter(e.target.value as Severity | 'ALL')}
-                    className="min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2 text-[13px] text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
+                    className="min-h-[38px] rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3 py-2 text-[13px] text-[#EEF1F8] focus:border-[#9DB0FF] focus:outline-none cursor-pointer"
                   >
                     <option value="ALL">All severities</option>
                     {SEVERITY_ORDER.map((sev) => (
@@ -609,7 +609,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     aria-label="Sort findings"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as FindingSortOption)}
-                    className="min-h-[38px] rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2 text-[13px] text-[#F1F5F5] focus:border-[#75DDB1] focus:outline-none cursor-pointer"
+                    className="min-h-[38px] rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3 py-2 text-[13px] text-[#EEF1F8] focus:border-[#9DB0FF] focus:outline-none cursor-pointer"
                   >
                     <option value="severity_desc">Severity (Highest)</option>
                     <option value="confidence_desc">Confidence (Highest)</option>
@@ -621,7 +621,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
             </div>
 
             {filteredFindings.length === 0 ? (
-              <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-6 text-center space-y-2.5">
+              <div className="rounded-lg border border-[#2C3650] bg-[#0B0E17] p-6 text-center space-y-2.5">
                 {perspectiveFindings.length === 0 ? (
                   <>
                     {coveragePresentation.tone === 'supported' && !isScanCoverageIncomplete(scan) ? (
@@ -629,24 +629,24 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                     ) : (
                       <AlertCircle className="mx-auto h-5 w-5 text-[#E5C36D]" aria-hidden="true" />
                     )}
-                    <p className="text-sm font-medium text-[#F1F5F5]">
+                    <p className="text-sm font-medium text-[#EEF1F8]">
                       No findings mapped to {def.name} within the tested scope.
                     </p>
-                    <p className="text-[13px] text-[#C5D1D7] max-w-md mx-auto leading-relaxed">
+                    <p className="text-[13px] text-[#C9D1E2] max-w-md mx-auto leading-relaxed">
                       Coverage status: {coveragePresentation.fullLabel}. Zero mapped findings does
                       not guarantee complete immunity outside evaluated static checks.
                     </p>
                   </>
                 ) : (
                   <>
-                    <AlertCircle className="mx-auto h-5 w-5 text-[#82939C]" aria-hidden="true" />
-                    <p className="text-sm font-medium text-[#F1F5F5]">
+                    <AlertCircle className="mx-auto h-5 w-5 text-[#8792AB]" aria-hidden="true" />
+                    <p className="text-sm font-medium text-[#EEF1F8]">
                       No findings match your current category or search filter.
                     </p>
                     <button
                       type="button"
                       onClick={handleClearAllFilters}
-                      className="mt-1 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3.5 py-2 text-xs font-medium text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer"
+                      className="mt-1 rounded-lg border border-[#9DB0FF]/45 bg-[#1E2750] px-3.5 py-2 text-xs font-medium text-[#9DB0FF] hover:bg-[#2A3670] cursor-pointer"
                     >
                       Clear all filters
                     </button>
@@ -654,7 +654,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-[#22323D] rounded-lg border border-[#30404B] bg-[#0B1117] overflow-hidden">
+              <div className="divide-y divide-[#252E44] rounded-lg border border-[#2C3650] bg-[#0B0E17] overflow-hidden">
                 {filteredFindings.map((finding) => {
                   const sevMeta = SEVERITY_META[finding.severity];
                   const verMeta = VERIFICATION_STATUS_META[finding.verificationStatus];
@@ -673,7 +673,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                       type="button"
                       data-finding-card={finding.id}
                       onClick={() => onSelectFinding(finding)}
-                      className="group block w-full px-5 py-4 text-left transition-colors hover:bg-[#192630] cursor-pointer"
+                      className="group block w-full px-5 py-4 text-left transition-colors hover:bg-[#1A2133] cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="min-w-0 space-y-2">
@@ -690,7 +690,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                               {finding.severity}
                             </span>
 
-                            <span className="text-[#C5D1D7]">{finding.id}</span>
+                            <span className="text-[#C9D1E2]">{finding.id}</span>
 
                             <span
                               className="rounded border px-2 py-0.5 text-[11px]"
@@ -704,10 +704,10 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                             </span>
 
                             <span
-                              className="rounded border border-[#30404B] bg-[#111B23] px-2 py-0.5 text-[11px] text-[#C5D1D7]"
+                              className="rounded border border-[#2C3650] bg-[#121726] px-2 py-0.5 text-[11px] text-[#C9D1E2]"
                               title="Detection confidence (tracked separately from severity)"
                             >
-                              Confidence: <strong className="text-[#F1F5F5]">{finding.confidence}</strong>
+                              Confidence: <strong className="text-[#EEF1F8]">{finding.confidence}</strong>
                             </span>
 
                             {finding.language && (
@@ -721,16 +721,16 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                             )}
                           </div>
 
-                          <h3 className="font-display text-[15px] sm:text-base font-semibold text-[#F1F5F5] group-hover:text-[#75DDB1] transition-colors leading-snug">
+                          <h3 className="font-display text-[15px] sm:text-base font-semibold text-[#EEF1F8] group-hover:text-[#9DB0FF] transition-colors leading-snug">
                             {finding.title}
                           </h3>
 
-                          <p className="text-[13px] leading-relaxed text-[#C5D1D7] line-clamp-2">
+                          <p className="text-[13px] leading-relaxed text-[#C9D1E2] line-clamp-2">
                             {finding.userFriendlyExplanation}
                           </p>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 font-mono text-xs text-[#B3C0C6]">
-                            <span className="rounded bg-[#111B23] border border-[#30404B] px-2 py-0.5 text-[#75DDB1]">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 font-mono text-xs text-[#B4BDD0]">
+                            <span className="rounded bg-[#121726] border border-[#2C3650] px-2 py-0.5 text-[#75DDB1]">
                               {finding.primaryFile}:{finding.primaryLine}
                             </span>
                             <span>Categories: {mappedCodes.join(', ')}</span>
@@ -743,7 +743,7 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
                           </div>
                         </div>
                         <ArrowUpRight
-                          className="mt-1 h-4 w-4 text-[#B3C0C6] transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#75DDB1] shrink-0"
+                          className="mt-1 h-4 w-4 text-[#B4BDD0] transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#9DB0FF] shrink-0"
                           aria-hidden="true"
                         />
                       </div>

@@ -21,6 +21,8 @@ import {
   type ThreatNodeHandle,
 } from './threatGeometries';
 
+export interface SceneFrame { left: number; top: number; width: number; height: number }
+
 export type SceneMode = 'home' | 'scanning' | 'transition' | 'overview' | 'classification';
 export type { ProjectedThreatAnchor, ShowcaseRect } from './sceneLifecycle';
 
@@ -38,6 +40,8 @@ interface SentinelSceneCanvasProps {
   hoveredPerspective: ThreatPerspectiveId | null;
   perspectives?: Record<ThreatPerspectiveId, PerspectiveSummary>;
   classificationRect?: ShowcaseRect | null;
+  /** Document-space box the canvas is contained in; 'hidden' while that box is not mounted yet. */
+  frame?: SceneFrame | 'hidden' | null;
   cameraControl?: CameraControlSignal | null;
   onHoverPerspective?: (id: ThreatPerspectiveId | null) => void;
   onSelectPerspective?: (id: ThreatPerspectiveId) => void;
@@ -105,6 +109,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
   hoveredPerspective,
   perspectives,
   classificationRect = null,
+  frame = null,
   cameraControl = null,
   onHoverPerspective,
   onSelectPerspective,
@@ -456,6 +461,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       if (!mayRender() || propsRef.current.sceneMode !== 'overview') return null;
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return null;
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
       _pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       _pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       _raycaster.setFromCamera(_pointerNdc, camera);
@@ -515,6 +521,8 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         orbitStateRef.current.isDragging = false;
       }
       if (propsRef.current.sceneMode !== 'overview' || propsRef.current.paused) return;
+      // The canvas can sit under the header or chips; those clicks belong to the control.
+      if ((e.target as Element | null)?.closest?.('header, button, a, select, [role="dialog"]')) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > 8) return;
       const hitId = performRaycast(e.clientX, e.clientY);
@@ -651,14 +659,10 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       gridHelper.visible = mode !== 'classification';
 
       if (mode === 'home') {
-        const isNarrow = w < 1024;
-        heroHandle.root.position.set(isNarrow ? 0 : 2.1, isNarrow ? 1.5 : 0.12, 0);
-        _targetCamPos.set(
-          (isNarrow ? 0 : 0.28) + orbit.parallaxX * 0.22,
-          0.55 - orbit.parallaxY * 0.14,
-          isNarrow ? 11.4 : 10.1,
-        );
-        _targetLookAt.set(isNarrow ? 0 : 0.28, isNarrow ? 0.6 : 0.05, 0);
+        // Home renders inside its own framed column, so the model is simply centred.
+        heroHandle.root.position.set(0, 0.12, 0);
+        _targetCamPos.set(orbit.parallaxX * 0.22, 0.55 - orbit.parallaxY * 0.14, 11.4);
+        _targetLookAt.set(0, 0.05, 0);
         heroHandle.update(elapsed, 0, qualityRef.current);
       } else if (mode === 'scanning') {
         heroHandle.root.position.set(0, 0.15, 0);
@@ -950,7 +954,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       {webglUnavailable && <div
         data-testid="sentinel-3d-fallback"
         aria-hidden="true"
-        className="fixed inset-0 z-0 pointer-events-none bg-[#0B1015]"
+        className="fixed inset-0 z-0 pointer-events-none bg-[#0B0E17]"
         style={{
           backgroundImage:
             'radial-gradient(circle at 68% 45%, rgba(105, 221, 165, 0.09) 0%, rgba(17, 25, 32, 0.45) 38%, rgba(11, 16, 21, 1) 75%)',
@@ -962,14 +966,15 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         data-scene-mode={sceneMode}
         data-webgl-paused={paused ? 'true' : 'false'}
         className={`fixed inset-0 z-0 transition-opacity duration-200 ${
-          paused || webglUnavailable ? 'opacity-0 pointer-events-none' : 'opacity-100'
-        }`}
+          paused || webglUnavailable || frame === 'hidden' ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        } ${frame && frame !== 'hidden' ? 'overflow-hidden rounded-2xl pointer-events-none' : ''}`}
+        style={frame && frame !== 'hidden' ? { position: 'absolute', right: 'auto', bottom: 'auto', ...frame } : undefined}
       />
       {import.meta.env.DEV && devDiag && (
         <aside
           data-testid="sentinel-webgl-diag"
           aria-label="Development WebGL diagnostics"
-          className="fixed bottom-3 left-3 z-50 rounded-md border border-[#F4F7F6]/15 bg-[#0B1015]/92 px-3 py-2 font-mono text-[10px] leading-relaxed text-[#AAB6BC] shadow-lg backdrop-blur-sm pointer-events-none"
+          className="fixed bottom-3 left-3 z-50 rounded-md border border-[#F4F7F6]/15 bg-[#0B0E17]/92 px-3 py-2 font-mono text-[10px] leading-relaxed text-[#AAB6BC] shadow-lg backdrop-blur-sm pointer-events-none"
         >
           <div className="text-[#69DDA5] font-semibold">
             DEV WebGL Diag ({devDiag.isSoftwareGl ? 'Software' : 'Hardware'})

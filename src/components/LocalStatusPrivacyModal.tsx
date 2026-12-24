@@ -263,13 +263,13 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#30404B] bg-[#111B23] text-[#F1F5F5] shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#2C3650] bg-[#121726] text-[#EEF1F8] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#30404B] bg-[#16222B] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#2C3650] bg-[#16222B] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-[#75DDB1]" aria-hidden="true" />
             <div>
-              <h2 id="local-status-privacy-title" className="font-display text-base font-semibold text-[#F1F5F5]">
+              <h2 id="local-status-privacy-title" className="font-display text-base font-semibold text-[#EEF1F8]">
                 Sentinel Command Center
               </h2>
               <p className="text-xs text-[#9BB0BA]">
@@ -282,7 +282,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
               type="button"
               onClick={() => void loadDiagnostics()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-2.5 py-1.5 text-xs font-medium text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-2.5 py-1.5 text-xs font-medium text-[#B4BDD0] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
               Refresh
@@ -291,7 +291,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
               type="button"
               onClick={onClose}
               aria-label="Close Local Status and Privacy"
-              className="rounded-lg p-1.5 text-[#9BB0BA] hover:bg-[#22323D] hover:text-[#F1F5F5] cursor-pointer"
+              className="rounded-lg p-1.5 text-[#9BB0BA] hover:bg-[#252E44] hover:text-[#EEF1F8] cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -304,7 +304,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             <div
               className={`rounded-lg border px-3.5 py-2.5 text-xs ${
                 statusMessage.kind === 'ok'
-                  ? 'border-[#75DDB1]/40 bg-[#143027] text-[#97EAC6]'
+                  ? 'border-[#9DB0FF]/40 bg-[#143027] text-[#BCC9FF]'
                   : 'border-[#F07178]/40 bg-[#2C181C] text-[#F5A5AA]'
               }`}
             >
@@ -313,7 +313,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
           )}
 
           {diag ? <OperationalHealthPanel runtime={diag.runtime} storage={diag.storage} history={history} lastUpdated={lastUpdated} stale={stale}/> :
-            <p role="status" className="rounded-lg border border-[#30404B] p-3 text-xs text-[#9BB0BA]">{loading?'Loading operational health…':'No diagnostic snapshot available. Refresh to retry.'}</p>}
+            <p role="status" className="rounded-lg border border-[#2C3650] p-3 text-xs text-[#9BB0BA]">{loading?'Loading operational health…':'No diagnostic snapshot available. Refresh to retry.'}</p>}
 
           {diag && <StorageMaintenancePanel storage={diag.storage} backups={backups} inventory={inventory} stale={stale} loading={loading} lastUpdated={lastUpdated}/>}
 
@@ -327,18 +327,18 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
             </h3>
             {diag ? (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
-                  <div className="text-[11px] text-[#82939C]">Runtime & Mode</div>
-                  <div className="mt-1 font-mono text-xs text-[#F1F5F5]">
+                <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3">
+                  <div className="text-[11px] text-[#8792AB]">Runtime & Mode</div>
+                  <div className="mt-1 font-mono text-xs text-[#EEF1F8]">
                     Node {diag.runtime.nodeVersion} · {diag.runtime.platform}/{diag.runtime.arch}
                   </div>
                   <div className="mt-1 text-[11px] text-[#9BB0BA]">
                     v{diag.appVersion} ({diag.environment}) · Schema v{diag.schemaVersion}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
-                  <div className="text-[11px] text-[#82939C]">Python AST Engine</div>
-                  <div className="mt-1 font-mono text-xs text-[#F1F5F5]">
+                <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3">
+                  <div className="text-[11px] text-[#8792AB]">Python AST Engine</div>
+                  <div className="mt-1 font-mono text-xs text-[#EEF1F8]">
                     {diag.python.available
                       ? `Available — Python ${diag.python.version}`
                       : 'Unavailable (JS/TS still active)'}
@@ -349,8 +349,8 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                       : diag.python.reason || 'Install Python 3.8+ to enable .py analysis.'}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
-                  <div className="text-[11px] text-[#82939C]">SQLite Database Integrity</div>
+                <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3">
+                  <div className="text-[11px] text-[#8792AB]">SQLite Database Integrity</div>
                   <div className={`mt-1 flex items-center gap-1.5 font-mono text-xs ${diag.storage.ready && diag.storage.integrityOk && !stale ? 'text-[#75DDB1]' : 'text-[#F6C177]'}`}>
                     {diag.storage.ready && diag.storage.integrityOk && !stale && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                     <span>
@@ -358,13 +358,13 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                       {stale ? 'Last reading' : !diag.storage.ready ? 'Unavailable' : diag.storage.integrityOk ? 'Integrity OK' : 'Check Needed'}
                     </span>
                   </div>
-                  <div className="mt-1 truncate font-mono text-[11px] text-[#82939C]" title={diag.storage.databasePath}>
+                  <div className="mt-1 truncate font-mono text-[11px] text-[#8792AB]" title={diag.storage.databasePath}>
                     {diag.storage.databasePath}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
-                  <div className="text-[11px] text-[#82939C]">Network & Optional Tools</div>
-                  <div className="mt-1 flex items-center gap-1.5 font-mono text-xs text-[#F1F5F5]">
+                <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3">
+                  <div className="text-[11px] text-[#8792AB]">Network & Optional Tools</div>
+                  <div className="mt-1 flex items-center gap-1.5 font-mono text-xs text-[#EEF1F8]">
                     {diag.offlineMode && <WifiOff className="h-3.5 w-3.5 text-[#F6C177]" aria-hidden="true" />}
                     <span>{diag.offlineMode ? 'Strict Offline Mode Active' : 'Local-First (Optional Online)'}</span>
                   </div>
@@ -374,7 +374,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                 </div>
               </div>
             ) : (
-              <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3 text-xs text-[#82939C]">
+              <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3 text-xs text-[#8792AB]">
                 Loading local diagnostics…
               </div>
             )}
@@ -386,16 +386,16 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
               <Lock className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
               Local Privacy & Safety Guarantees
             </h3>
-            <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3.5 text-xs leading-relaxed text-[#C4D1D7] space-y-2">
+            <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3.5 text-xs leading-relaxed text-[#C4D1D7] space-y-2">
               <p>
-                <strong className="text-[#F1F5F5]">Strict local execution:</strong> Sentinel binds to{' '}
+                <strong className="text-[#EEF1F8]">Strict local execution:</strong> Sentinel binds to{' '}
                 <code className="font-mono text-[#75DDB1]">127.0.0.1</code> by default, analyzes only projects you explicitly select, never executes scanned project code, never installs scanned dependencies, and never modifies your project files on disk.
               </p>
               <p>
-                <strong className="text-[#F1F5F5]">Where data lives:</strong> Scan results, findings, and remediation verification history are stored locally in your SQLite database (with secret redaction on structured logs). Temporary scanner directories are confined to OS temp and cleaned automatically.
+                <strong className="text-[#EEF1F8]">Where data lives:</strong> Scan results, findings, and remediation verification history are stored locally in your SQLite database (with secret redaction on structured logs). Temporary scanner directories are confined to OS temp and cleaned automatically.
               </p>
               {diag?.privacy.optionalNetworkFeatures && (
-                <div className="border-t border-[#22323D] pt-2">
+                <div className="border-t border-[#252E44] pt-2">
                   <div className="mb-1.5 text-[11px] font-semibold text-[#9BB0BA]">
                     Optional Network Features (all disabled when Offline Mode is enabled):
                   </div>
@@ -407,7 +407,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                         </span>
                         <span
                           className={`shrink-0 font-mono ${
-                            item.enabled ? 'text-[#88BCE8]' : 'text-[#82939C]'
+                            item.enabled ? 'text-[#88BCE8]' : 'text-[#8792AB]'
                           }`}
                         >
                           {item.enabled ? 'Available' : 'Off'}
@@ -432,7 +432,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                   type="button"
                   onClick={() => void handleCreateBackup()}
                   disabled={busyAction !== null || loading || stale || !diag?.storage.ready}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3 py-1.5 text-xs font-semibold text-[#75DDB1] hover:bg-[#1F4A3D] cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#9DB0FF]/45 bg-[#1E2750] px-3 py-1.5 text-xs font-semibold text-[#9DB0FF] hover:bg-[#2A3670] cursor-pointer disabled:opacity-50"
                 >
                   <Database className="h-3.5 w-3.5" aria-hidden="true" />
                   {busyAction === 'backup' ? 'Creating…' : 'Create Verified Backup'}
@@ -440,13 +440,13 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
               )}
             </div>
 
-            <div className="rounded-lg border border-[#263540] bg-[#0B1117] p-3">
+            <div className="rounded-lg border border-[#263540] bg-[#0B0E17] p-3">
               {!backupsSupported ? (
-                <p className="text-xs text-[#82939C]">
+                <p className="text-xs text-[#8792AB]">
                   {inventory === 'unsupported' ? 'Local SQLite backup/restore requires file-backed SQLite storage.' : 'Backup inventory unavailable. Refresh to retry.'}
                 </p>
               ) : backups.length === 0 ? (
-                <p className="text-xs text-[#82939C]">
+                <p className="text-xs text-[#8792AB]">
                   No local backups created yet. Click &ldquo;Create Verified Backup&rdquo; to save a WAL-safe snapshot with SHA-256 verification.
                 </p>
               ) : (
@@ -454,10 +454,10 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                   {backups.slice(0, 6).map((b) => (
                     <li key={b.filename} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
                       <div className="min-w-0">
-                        <div className="truncate font-mono text-xs text-[#F1F5F5]" title={b.filename}>
+                        <div className="truncate font-mono text-xs text-[#EEF1F8]" title={b.filename}>
                           {b.filename}
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-[#82939C]">
+                        <div className="mt-0.5 font-mono text-[11px] text-[#8792AB]">
                           {formatBytes(b.sizeBytes)} · {b.counts.scans} scan(s) · {b.counts.findings} finding(s) · SHA {b.sha256.slice(0, 10)}
                         </div>
                       </div>
@@ -475,7 +475,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                             <button
                               type="button"
                               onClick={() => setConfirmRestoreFile(null)}
-                              className="rounded border border-[#30404B] px-2 py-1 text-[11px] text-[#9BB0BA] hover:text-[#F1F5F5] cursor-pointer"
+                              className="rounded border border-[#2C3650] px-2 py-1 text-[11px] text-[#9BB0BA] hover:text-[#EEF1F8] cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -485,7 +485,7 @@ export const LocalStatusPrivacyModal: React.FC<LocalStatusPrivacyModalProps> = (
                             type="button"
                             onClick={() => setConfirmRestoreFile(b.filename)}
                             disabled={busyAction !== null || loading || stale || !diag || diag.runtime.activeScans > 0}
-                            className="inline-flex items-center gap-1 rounded border border-[#30404B] bg-[#111B23] px-2.5 py-1 text-[11px] font-medium text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] cursor-pointer disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded border border-[#2C3650] bg-[#121726] px-2.5 py-1 text-[11px] font-medium text-[#B4BDD0] hover:bg-[#1A2133] hover:text-[#EEF1F8] cursor-pointer disabled:opacity-40"
                             title="Restore this verified SQLite backup (saves a recovery backup first)"
                           >
                             <RotateCcw className="h-3 w-3" aria-hidden="true" />

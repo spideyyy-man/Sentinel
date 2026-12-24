@@ -1,5 +1,4 @@
 import React from 'react';
-import { parseVisualQuality, type VisualQuality } from '../three/adaptiveResolution';
 import { evaluateReleaseGate } from '../utils/releaseGate';
 import { ArrowLeft, Download, HardDrive, ListFilter, RotateCcw, Shield } from 'lucide-react';
 import { THREAT_PERSPECTIVES } from '../../shared/taxonomy';
@@ -27,8 +26,6 @@ interface TopBarProps {
   onExportJson: () => void;
   onExportHtml: () => void;
   onOpenLocalStatus?: () => void;
-  visualQuality?: VisualQuality;
-  onVisualQualityChange?: (value: VisualQuality) => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -43,8 +40,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onExportJson,
   onExportHtml,
   onOpenLocalStatus,
-  visualQuality = 'balanced',
-  onVisualQualityChange,
 }) => {
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -63,7 +58,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const gate = scan ? evaluateReleaseGate(scan) : null;
 
   return (
-    <header className="sentinel-command-bar sticky top-0 z-30 w-full border-b border-[#30404B] bg-[#0B1117]/95 backdrop-blur-sm">
+    <header className="sentinel-command-bar sticky top-0 z-30 w-full border-b border-[#2C3650] bg-[#0B0E17]/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Brand Wordmark */}
         <button
@@ -72,9 +67,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             screen === 'home' ? () => window.scrollTo({ top: 0 }) : onNewScan
           }
           aria-label="Sentinel Home"
-          className="flex items-center gap-2.5 text-left text-[#F1F5F5] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center gap-2.5 text-left text-[#EEF1F8] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Shield className="h-5 w-5 text-[#75DDB1]" aria-hidden="true" />
+          <Shield className="h-5 w-5 text-[#9DB0FF]" aria-hidden="true" />
           <span className="font-display text-[17px] font-bold tracking-[0.12em]">
             SENTINEL
           </span>
@@ -83,21 +78,21 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* Zone 2: Navigation & Contextual Breadcrumb */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-5 text-sm text-[#B3C0C6] min-w-0"
+          className="hidden md:flex items-center gap-5 text-sm text-[#B4BDD0] min-w-0"
         >
           {screen === 'home' && (
             <>
               <button
                 type="button"
                 onClick={() => scrollToSection('intake-section')}
-                className="text-[13px] font-medium text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-[#B4BDD0] transition-colors hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Analyze Project
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('sample-projects')}
-                className="text-[13px] font-medium text-[#B3C0C6] transition-colors hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-[13px] font-medium text-[#B4BDD0] transition-colors hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Sample Library
               </button>
@@ -112,14 +107,14 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {inScanWorkspace && scan && (
             <div className="flex items-center gap-2 truncate text-[13px] min-w-0">
-              <div className="inline-flex items-center rounded-lg bg-[#111B23] border border-[#30404B] p-0.5 mr-1 shrink-0">
+              <div className="inline-flex h-14 items-stretch gap-1 mr-3 shrink-0">
                 <button
                   type="button"
                   onClick={onNavigateOverview}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 border-b-2 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     screen === 'overview'
-                      ? 'bg-[#18382E] text-[#75DDB1]'
-                      : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                      ? 'border-[#9DB0FF] text-[#EEF1F8]'
+                      : 'border-transparent text-[#B4BDD0] hover:text-[#EEF1F8]'
                   }`}
                 >
                   Overview
@@ -127,10 +122,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateFindings}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 border-b-2 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     screen === 'findings'
-                      ? 'bg-[#18382E] text-[#75DDB1]'
-                      : 'text-[#B3C0C6] hover:text-[#F1F5F5]'
+                      ? 'border-[#9DB0FF] text-[#EEF1F8]'
+                      : 'border-transparent text-[#B4BDD0] hover:text-[#EEF1F8]'
                   }`}
                 >
                   <ListFilter className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -141,25 +136,25 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </button>
               </div>
 
-              <span aria-hidden="true" className="text-[#30404B]">/</span>
-              <span className="font-mono text-xs text-[#F1F5F5] truncate max-w-[220px]">
+              <span aria-hidden="true" className="text-[#2C3650]">/</span>
+              <span className="font-mono text-xs text-[#EEF1F8] truncate max-w-[220px]">
                 {scan.project.projectName}
               </span>
-              <span aria-hidden="true" className="text-[#30404B]">·</span>
-              <span className="font-mono text-xs text-[#82939C] capitalize whitespace-nowrap shrink-0">
+              <span aria-hidden="true" className="text-[#2C3650]">·</span>
+              <span className="font-mono text-xs text-[#8792AB] capitalize whitespace-nowrap shrink-0">
                 {scan.mode === 'fullstack' ? 'Full Stack' : scan.mode}
               </span>
 
               {selectedPerspective && (screen === 'classification' || screen === 'finding') && (
                 <>
-                  <span aria-hidden="true" className="text-[#30404B]">/</span>
+                  <span aria-hidden="true" className="text-[#2C3650]">/</span>
                   <button
                     type="button"
                     onClick={() => onNavigateClassification(selectedPerspective)}
                     className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       screen === 'classification'
-                        ? 'text-[#F1F5F5] font-semibold'
-                        : 'text-[#B3C0C6] hover:text-[#75DDB1]'
+                        ? 'text-[#EEF1F8] font-semibold'
+                        : 'text-[#B4BDD0] hover:text-[#9DB0FF]'
                     }`}
                   >
                     {THREAT_PERSPECTIVES[selectedPerspective].name}
@@ -169,8 +164,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               {selectedFinding && screen === 'finding' && (
                 <>
-                  <span aria-hidden="true" className="text-[#30404B]">/</span>
-                  <span className="font-mono text-xs text-[#75DDB1] whitespace-nowrap shrink-0">
+                  <span aria-hidden="true" className="text-[#2C3650]">/</span>
+                  <span className="font-mono text-xs text-[#9DB0FF] whitespace-nowrap shrink-0">
                     {selectedFinding.id}
                   </span>
                 </>
@@ -191,7 +186,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       ? () => onNavigateClassification(selectedPerspective)
                       : onNavigateOverview
                   }
-                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#192630] px-2.5 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#1A2133] px-2.5 py-1.5 text-xs font-medium text-[#EEF1F8] hover:bg-[#252E44] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   Back
@@ -202,9 +197,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateFindings}
-                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-2.5 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#192630] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-2.5 py-1.5 text-xs font-medium text-[#EEF1F8] hover:bg-[#1A2133] whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <ListFilter className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
+                  <ListFilter className="h-3.5 w-3.5 text-[#9DB0FF]" aria-hidden="true" />
                   <span>Findings ({scan.findings.length})</span>
                 </button>
               )}
@@ -212,7 +207,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={onExportJson}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-3 py-1.5 text-xs font-medium text-[#B4BDD0] transition-colors hover:border-[#46537A] hover:bg-[#1A2133] hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
                 title="Download structured JSON security report"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -221,7 +216,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={onExportHtml}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3 py-1.5 text-xs font-semibold text-[#75DDB1] transition-colors hover:bg-[#1F4A3D] hover:text-[#97EAC6] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#9DB0FF]/45 bg-[#1E2750] px-3 py-1.5 text-xs font-semibold text-[#9DB0FF] transition-colors hover:bg-[#2A3670] hover:text-[#BCC9FF] whitespace-nowrap shrink-0 cursor-pointer"
                 title="Download readable HTML security report"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -231,7 +226,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={onNewScan}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#B4BDD0] transition-colors hover:bg-[#1A2133] hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">New Scan</span>
@@ -243,17 +238,17 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenLocalStatus}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:border-[#415665] hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-3 py-1.5 text-xs font-medium text-[#B4BDD0] transition-colors hover:border-[#46537A] hover:bg-[#1A2133] hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
                   title="Open Command Center: local runtime, privacy and maintenance"
                 >
-                  <HardDrive className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
+                  <HardDrive className="h-3.5 w-3.5 text-[#9DB0FF]" aria-hidden="true" />
                   <span className="hidden sm:inline">Command Center</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => scrollToSection('sample-projects')}
-                className="inline-flex items-center rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-1.5 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#75DDB1]/55 hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center rounded-lg border border-[#2C3650] bg-[#1A2133] px-3.5 py-1.5 text-xs font-medium text-[#EEF1F8] transition-colors hover:border-[#9DB0FF]/55 hover:bg-[#252E44] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Try a sample
               </button>
@@ -262,7 +257,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onNewScan}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#111B23] px-3.5 py-1.5 text-xs font-medium text-[#B3C0C6] transition-colors hover:bg-[#192630] hover:text-[#F1F5F5] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#121726] px-3.5 py-1.5 text-xs font-medium text-[#B4BDD0] transition-colors hover:bg-[#1A2133] hover:text-[#EEF1F8] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               New Scan
@@ -270,22 +265,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </div>
-      {onVisualQualityChange && ['home','overview','classification'].includes(screen) && (
-        <div className="sentinel-display-controls mx-auto flex max-w-[1440px] items-center justify-end gap-2 px-4 py-1.5 sm:px-6">
-          <label htmlFor="sentinel-visual-quality">3D detail</label>
-          <select id="sentinel-visual-quality" value={visualQuality} onChange={e => onVisualQualityChange(parseVisualQuality(e.target.value))} aria-describedby="sentinel-quality-note">
-            <option value="economy">Economy</option>
-            <option value="balanced">Balanced</option>
-            <option value="cinematic">Cinematic</option>
-          </select>
-          <span id="sentinel-quality-note" className="sr-only">Changes render resolution only. Software rendering and reduced motion retain their limits.</span>
-        </div>
-      )}
-      {inScanWorkspace && gate && (screen === 'overview' || screen === 'findings') && (
-        <div role="status" className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#30404B] px-4 py-1.5 text-xs text-[#B3C0C6]">
-          <span className="font-semibold text-[#F1F5F5]">Release review: {gate.status === 'blocked' ? 'Blocked' : gate.status === 'review-required' ? 'Review required' : 'No gate blockers detected'}</span>
+      {inScanWorkspace && gate && screen === 'findings' && (
+        <div role="status" className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#2C3650] px-4 py-1.5 text-xs text-[#B4BDD0]">
+          <span className="font-semibold text-[#EEF1F8]">Release review: {gate.status === 'blocked' ? 'Blocked' : gate.status === 'review-required' ? 'Review required' : 'No gate blockers detected'}</span>
           <span>{gate.blockers} high/critical evidence-backed findings · {gate.unresolved} require review{gate.incomplete ? ' · incomplete coverage' : ''}</span>
-          <span className="text-[#82939C]">Static checks only; not a security guarantee.</span>
+          <span className="text-[#8792AB]">Static checks only; not a security guarantee.</span>
         </div>
       )}
     </header>

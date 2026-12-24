@@ -116,7 +116,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
   return (
     <main
       id="sentinel-main"
-      className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-3xl flex-col items-center justify-center px-4 py-8 sm:py-10"
+      className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-4xl flex-col items-center justify-center px-4 py-8 sm:py-10"
     >
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {accessibleStatusMessage}
@@ -125,12 +125,12 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
       <div
         data-testid="scanning-overlay-card"
         data-scan-status={effectiveStatus}
-        className={`sentinel-panel w-full rounded-xl p-5 sm:p-7 transition-[border-color,opacity] duration-300 ${
-          isTransitioning ? 'opacity-95 border-[#75DDB1]/45' : 'opacity-100'
+        className={`sentinel-panel w-full rounded-2xl p-5 sm:p-7 transition-[border-color,opacity] duration-300 ${
+          isTransitioning ? 'opacity-95 border-[#9DB0FF]/45' : 'opacity-100'
         }`}
       >
         {/* Header & Live Status */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#30404B] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#2C3650] pb-4">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 font-mono text-xs">
               {isTransitioning ? (
@@ -163,29 +163,29 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               )}
             </div>
 
-            <h1 className="font-display text-2xl font-semibold text-[#F1F5F5] truncate">
+            <h1 className="sn-display text-2xl sm:text-4xl text-[#EEF1F8] truncate">
               {projectName}
             </h1>
 
-            <p className="font-mono text-xs text-[#C5D1D7]">
+            <p className="font-mono text-xs text-[#C9D1E2]">
               Scope:{' '}
-              <span className="text-[#F1F5F5]">
+              <span className="text-[#EEF1F8]">
                 {mode === 'fullstack' ? 'Full Stack' : mode === 'frontend' ? 'Frontend' : 'Backend'}
               </span>{' '}
               · Language:{' '}
-              <span className="text-[#F1F5F5]">{formatLanguageMode(languageMode)}</span> · Stages:{' '}
-              <span className="tabular-nums text-[#F1F5F5]">
+              <span className="text-[#EEF1F8]">{formatLanguageMode(languageMode)}</span> · Stages:{' '}
+              <span className="tabular-nums text-[#EEF1F8]">
                 {finishedApplicable}/{Math.max(1, applicableStages.length)}
               </span>
             </p>
             {isTransitioning && (
-              <p className="text-xs text-[#B3C0C6] pt-0.5">{completionPresentation.sublabel}</p>
+              <p className="text-xs text-[#B4BDD0] pt-0.5">{completionPresentation.sublabel}</p>
             )}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-1.5 font-mono text-xs text-[#F1F5F5] tabular-nums">
-              <Clock className="h-3.5 w-3.5 text-[#82939C]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3 py-1.5 font-mono text-xs text-[#EEF1F8] tabular-nums">
+              <Clock className="h-3.5 w-3.5 text-[#8792AB]" aria-hidden="true" />
               <span>{formatElapsed(elapsedMs)}</span>
             </div>
 
@@ -194,7 +194,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
                 type="button"
                 onClick={onSkipTransition}
                 data-testid="open-overview-now-button"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#75DDB1] px-3.5 py-1.5 text-xs font-semibold text-[#0B1117] hover:bg-[#97EAC6] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#9DB0FF] px-3.5 py-1.5 text-xs font-semibold text-[#0B0E17] hover:bg-[#BCC9FF] transition-colors cursor-pointer"
               >
                 <span>Open Overview</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -218,7 +218,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
 
         {/* Honest Non-Fabricated Activity Indicator */}
         <div
-          className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#192630]"
+          className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#1A2133]"
           aria-hidden="true"
         >
           {isTransitioning ? (
@@ -240,47 +240,47 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
           aria-label="Live scan telemetry"
           className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5"
         >
-          <div className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-2.5">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#82939C]">
+          <div className="rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#8792AB]">
               <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Files Processed</span>
             </div>
-            <p className="mt-1 font-mono text-sm font-semibold text-[#F1F5F5] tabular-nums">
+            <p className="mt-1 font-mono text-sm font-semibold text-[#EEF1F8] tabular-nums">
               {telemetry
                 ? `${telemetry.filesAnalyzed} analyzed / ${telemetry.filesDiscovered} seen`
                 : 'Discovering files...'}
             </p>
             {telemetry && telemetry.filesSkipped > 0 && (
-              <p className="mt-0.5 font-mono text-[11px] text-[#82939C] tabular-nums">
+              <p className="mt-0.5 font-mono text-[11px] text-[#8792AB] tabular-nums">
                 {telemetry.filesSkipped} skipped safely
               </p>
             )}
           </div>
 
-          <div className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-2.5">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#82939C]">
+          <div className="rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#8792AB]">
               <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Detected Languages</span>
             </div>
-            <p className="mt-1 text-xs font-medium text-[#F1F5F5] truncate">
+            <p className="mt-1 text-xs font-medium text-[#EEF1F8] truncate">
               {telemetry && telemetry.detectedLanguages.length > 0
                 ? telemetry.detectedLanguages.join(', ')
                 : 'Inspecting project manifests...'}
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-2.5">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#82939C]">
+          <div className="rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#8792AB]">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Active Engines</span>
             </div>
-            <p className="mt-1 text-xs font-medium text-[#F1F5F5] truncate">
+            <p className="mt-1 text-xs font-medium text-[#EEF1F8] truncate">
               {telemetry && telemetry.activeEngines.length > 0
                 ? `${telemetry.activeEngines.length} engine(s) active`
                 : 'Preparing deterministic engines'}
             </p>
             {telemetry && telemetry.activeEngines.length > 0 && (
-              <p className="mt-0.5 font-mono text-[11px] text-[#82939C] truncate">
+              <p className="mt-0.5 font-mono text-[11px] text-[#8792AB] truncate">
                 {telemetry.activeEngines.slice(0, 2).join(' · ')}
               </p>
             )}
@@ -289,11 +289,11 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
 
         {/* Live Telemetry Warnings (e.g. excluded language files or unsupported files) */}
         {telemetry && telemetry.warnings.length > 0 && (
-          <div className="mt-3 rounded-lg border border-[#E5C36D]/35 bg-[#E5C36D]/10 px-3.5 py-2.5 text-xs text-[#F1F5F5] flex items-start gap-2">
+          <div className="mt-3 rounded-lg border border-[#E5C36D]/35 bg-[#E5C36D]/10 px-3.5 py-2.5 text-xs text-[#EEF1F8] flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 text-[#E5C36D] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
               {telemetry.warnings.map((w, idx) => (
-                <p key={idx} className="text-[#F1F5F5]/90 leading-relaxed">
+                <p key={idx} className="text-[#EEF1F8]/90 leading-relaxed">
                   {w}
                 </p>
               ))}
@@ -302,11 +302,11 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
         )}
 
         {/* Stage Checklist */}
-        <ol className="mt-4 space-y-2" aria-label="Security scan stages">
+        <ol className="mt-4 divide-y divide-[#252E44] overflow-hidden rounded-xl border border-[#2C3650] bg-[#0B0E17]" aria-label="Security scan stages">
           {stages.map((stage) => {
             let icon = <Circle className="h-4 w-4 text-[#64747D] shrink-0" aria-hidden="true" />;
             let statusLabel = 'Pending';
-            let statusColor = 'text-[#82939C]';
+            let statusColor = 'text-[#8792AB]';
 
             if (stage.status === 'running' && isTerminal) {
               // A dead or finished scan must not keep spinning.
@@ -335,9 +335,9 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               statusLabel = 'Partial';
               statusColor = 'text-[#E5C36D]';
             } else if (stage.status === 'skipped') {
-              icon = <MinusCircle className="h-4 w-4 text-[#82939C] shrink-0" aria-hidden="true" />;
+              icon = <MinusCircle className="h-4 w-4 text-[#8792AB] shrink-0" aria-hidden="true" />;
               statusLabel = 'Skipped';
-              statusColor = 'text-[#82939C]';
+              statusColor = 'text-[#8792AB]';
             } else if (stage.status === 'cancelled') {
               icon = <Ban className="h-4 w-4 text-[#E5C36D] shrink-0" aria-hidden="true" />;
               statusLabel = 'Cancelled';
@@ -351,17 +351,17 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
             return (
               <li
                 key={stage.id}
-                className={`flex items-start justify-between gap-4 rounded-lg border px-3.5 py-2.5 transition-colors ${
+                className={`flex items-start justify-between gap-4 border-l-[3px] px-3.5 py-2 transition-colors ${
                   stage.status === 'running' && !isTerminal
-                    ? 'border-[#88BCE8]/45 bg-[#192630]'
-                    : 'border-[#30404B]/80 bg-[#0B1117]'
+                    ? 'border-l-[#88BCE8] bg-[#1A2133]'
+                    : 'border-l-transparent'
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <div key={statusLabel} className="mt-0.5 animate-sentinel-panel">{icon}</div>
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#F1F5F5]">{stage.label}</p>
-                    <p className="text-xs text-[#B3C0C6] leading-relaxed">{stage.detail}</p>
+                    <p className="text-sm font-medium text-[#EEF1F8]">{stage.label}</p>
+                    <p className="text-xs text-[#B4BDD0] leading-relaxed">{stage.detail}</p>
                   </div>
                 </div>
                 <span className={`font-mono text-[11px] whitespace-nowrap shrink-0 ${statusColor}`}>
@@ -382,11 +382,11 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
                 : 'border-[#F07178]/45 bg-[#F07178]/10'
             }`}
           >
-            <div className="text-xs text-[#F1F5F5]">
+            <div className="text-xs text-[#EEF1F8]">
               <p className={`font-semibold ${isCancelled ? 'text-[#E5C36D]' : 'text-[#F07178]'}`}>
                 {isCancelled ? 'Scan cancelled before completion' : 'Scan failed'}
               </p>
-              <p className="mt-1 text-[#B3C0C6]">
+              <p className="mt-1 text-[#B4BDD0]">
                 {error || 'Analysis was stopped before generating a security report.'}
               </p>
             </div>
@@ -394,7 +394,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               type="button"
               onClick={onRetry}
               autoFocus
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#192630] border border-[#30404B] px-3.5 py-2 text-xs font-medium text-[#F1F5F5] hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1A2133] border border-[#2C3650] px-3.5 py-2 text-xs font-medium text-[#EEF1F8] hover:bg-[#252E44] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Return to Project Intake
