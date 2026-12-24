@@ -833,6 +833,12 @@
    "line": 34,
    "class": "open-redirect",
    "label": "safe"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 10,
+   "class": "path-traversal",
+   "label": "vulnerable"
   }
  ]
 }
