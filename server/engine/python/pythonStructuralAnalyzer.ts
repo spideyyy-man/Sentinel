@@ -354,6 +354,15 @@ function isServerContext(mod: PyModuleInfo, scope: PyAstNode, name: string): boo
   });
 }
 
+function calledNames(node: PyAstNode): string[] {
+  const names: string[] = [];
+  walkPyAst(node, (n) => {
+    if (n._type === 'Call') names.push(getDottedName((n as PyCall).func) || '');
+    return;
+  });
+  return names;
+}
+
 function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
   return contains(node, (n) => {
     if (n._type !== 'Call') return false;
@@ -843,7 +852,13 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
     const cls = fn.className ? mod.classes.get(fn.className) : undefined;
     const loginRequired =
       decoratorNames(fn).includes('login_required') || !!cls?.bases.some((b) => /LoginRequiredMixin$/.test(b));
-    const unscoped = loginRequired && !contains(fn.node, (n) => USER_REFERENCE.test(getDottedName(n) || ''));
+    // A project helper or decorator that looks at the user and refuses is the owner check, moved out of line.
+    const checkedElsewhere = [...fn.decorators.map((d) => d.rawName), ...calledNames(fn.node)].some((name) => {
+      const helper = resolvePythonCallable(graph, mod.file, name).fn;
+      return !!helper && contains(helper.node, (n) => USER_REFERENCE.test(getDottedName(n) || '')) &&
+        contains(helper.node, (n) => n._type === 'Raise' || (n._type === 'Call' && /(?:^|\.)abort$/.test(getDottedName((n as PyCall).func) || '')));
+    });
+    const unscoped = loginRequired && !checkedElsewhere && !contains(fn.node, (n) => USER_REFERENCE.test(getDottedName(n) || ''));
     const openView = fn.decorators.some((d) => d.rawName === 'permission_classes' && isAllowAny(d.callNode));
     const isArgument = (n: PyAstNode | null | undefined) => contains(n, (x) => x._type === 'Name' && fn.params.includes(getDottedName(x)!) && getDottedName(x) !== 'self');
 
