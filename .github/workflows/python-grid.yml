@@ -40,10 +40,11 @@ jobs:
         env:
           SENTINEL_OFFLINE_MODE: 'true'
           GRID_OUT: grid-failures.json
-          GRID_FLOOR: '0'
+          GRID_FLOOR: '99.5'
         run: |
           set -o pipefail
-          npx --no-install tsx evaluation/grid/python/run.ts 1 | tee grid.txt
+          set -o pipefail
+          npx --no-install tsx evaluation/grid/python/run.ts 1 2 3 | tee grid.txt
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
