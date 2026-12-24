@@ -854,6 +854,16 @@
      23
     ]
    ]
+  },
+  "vulnerable-node-20": {
+   "locations": [
+    [
+     "routes/api/v1.js",
+     17,
+     17
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {

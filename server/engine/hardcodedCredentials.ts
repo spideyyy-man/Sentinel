@@ -24,8 +24,8 @@ const DIGEST = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*|[156])\$|^(?:pbkdf2
 const ADAPTIVE = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*)\$/i;
 
 function looksLikeValue(name: string, value: string): boolean {
-  // `'Password': 'Updated.'` is a message, `you_must_choose_a_long_random_value` an instruction.
-  if (/^[A-Z][a-z]+[.!]$|^[a-z]+(?:[_-][a-z]+){6,}$/.test(value)) return false;
+  // `'Password': 'Updated.'` is a message, `please_choose_a_long_value` an instruction.
+  if (/^[A-Z][a-z]+[.!]$|^(?:please|you_(?:must|should)|choose|replace|enter|insert|generate)[_-][a-z]+[_-]/i.test(value)) return false;
   if (value.length < 3 || /\s/.test(value) || PLACEHOLDER.test(value)) return false;
   // `password: 'Password'`, `apiKey: 'API_KEY'` and `secret: 'config.secret'` are labels or references.
   const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -68,6 +68,7 @@ const pairs: [string, string, string[], string[]][] = [
       route('const client = await db.clients.findOne({ mail }); if (await bcrypt.compare(req.body.password, client.password)) res.json({ id: client.id });'),
       route('const client = await db.clients.findOne({ mail }); const ok = await bcrypt.compare(req.body.password, client.password); res.json({ ...client, password: undefined });'),
       "export const people = pgTable('people', { id: serial('id'), passwordHash: text('password_hash') });\nexport async function GET() { const rows = await db.select({ id: people.id }).from(people); return Response.json(rows); }",
+      `personSchema.methods.toJSON = function () { const o = this.toObject(); delete o.password; return o; };\nconst guard = (req, res, next) => { User.findOne({ where: { id: 1 } }).then((account) => { req.user = account; next(); }); };\napp.get('/me', guard, (req, res) => { res.json(req.user); });`,
       `const guard = (req, res, next) => { req.user = jwt.verify(req.cookies.t, key); next(); };\napp.get('/me', guard, (req, res) => { res.json(req.user); });`,
       '@Entity()\nclass Person { @Column({ select: false }) password: string; }\n@Entity()\nclass Note { @ManyToOne(() => Person) writer: Person; }\nclass Notes { async all() { const rows = await repo.createQueryBuilder("n").leftJoinAndSelect("n.writer", "w").getMany(); return { rows }; } }']],
   ['secrets in the log', 'BE-SENSITIVE-LOG',

@@ -1112,7 +1112,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
   };
   const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
-  const requestUserIsRecord = parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
+  const requestUserIsRecord = !hidesPassword && parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
   const records = accountRecordLeaks(hidesPassword ? [] : parsed);
   for (const p of parsed) {
     accountRules(p, out, project);
