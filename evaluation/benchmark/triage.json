@@ -567,6 +567,47 @@
      76
     ]
    ]
+  },
+  "VAmPI-07": {
+   "locations": [
+    [
+     "api_views/books.py",
+     45,
+     45
+    ]
+   ]
+  },
+  "VAmPI-10": {
+   "locations": [
+    [
+     "api_views/users.py",
+     102,
+     108
+    ]
+   ]
+  },
+  "vulpy-21": {
+   "locations": [
+    [
+     "utils/skey.py",
+     16,
+     25
+    ]
+   ]
+  },
+  "vulpy-04": {
+   "locations": [
+    [
+     "bad/libuser.py",
+     12,
+     12
+    ],
+    [
+     "bad/libuser.py",
+     53,
+     53
+    ]
+   ]
   }
  },
  "verdicts": {
@@ -1537,6 +1578,14 @@
   "vulpy|good/libsession.py|60|cookie": {
    "verdict": "fp",
    "why": "clears the cookie: empty value, already expired"
+  },
+  "vulpy|bad/mod_api.py|48|massassign,access": {
+   "verdict": "debatable",
+   "why": "posts listed by username on a blog where posts are public"
+  },
+  "vulpy|good/mod_api.py|50|massassign,access": {
+   "verdict": "debatable",
+   "why": "posts listed by username on a blog where posts are public"
   }
  }
 }

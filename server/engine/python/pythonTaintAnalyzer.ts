@@ -287,6 +287,8 @@ function requestName(node: PyAstNode | null | undefined): string {
   return (getDottedName(node) || '').replace(/^self\.(?=request\.(?:GET|POST|COOKIES|META|FILES|data|query_params|query|match_info|args|form|json|headers|cookies)\b)/, '');
 }
 
+interface WrapperSink { index: number; ruleId: string; family: string; category: string; cwe: string; severity: Severity; fix: string }
+
 const RELATIVE_URL_PREFIX = /^\/[^/\\]/;
 const NUMERIC_ONLY_FORMAT = /^(?:[^%]|%%|%[-+ #0-9.]*[dif])*$/;
 const GRAPHQL_MODULES = /^(?:graphene|strawberry|ariadne)/;
@@ -501,6 +503,7 @@ class PythonTaintSession {
   readonly seenEmissionKeys = new Set<string>();
   readonly analyzedFunctions = new Set<string>();
   readonly budgetExhaustionReasons = new Set<string>();
+  private readonly wrappers = new Map<string, WrapperSink | null>();
   /** Tracks local path variables that received uploaded file bytes via `<upload>.save(path_var)` */
   readonly uploadedContentPaths = new Set<string>();
 
@@ -524,6 +527,52 @@ class PythonTaintSession {
       return parts.length > 1 ? `${fullBase}.${parts.slice(1).join('.')}` : fullBase;
     }
     return parts.length > 1 ? `${imp.rawModule}.${parts.slice(1).join('.')}` : imp.rawModule;
+  }
+
+  /** A function that hands one of its parameters, untouched, to a sink is itself a sink at every call. */
+  private sinkWrapper(fn: PyFunctionSymbol): WrapperSink | null {
+    let found = this.wrappers.get(fn.id);
+    if (found !== undefined) return found;
+    found = null;
+    const mod = this.graph.modules.get(fn.file);
+    const params = fn.params.filter((p) => p !== 'self' && p !== 'cls');
+    const rebound = new Set<string>();
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign') for (const t of (n as PyAssign).targets || []) for (const name of extractTargetIdentifiers(t)) rebound.add(name);
+    });
+    const at = (node: PyAstNode | undefined) => {
+      const name = node?._type === 'Name' ? (node as PyName).id : '';
+      return rebound.has(name) ? -1 : params.indexOf(name);
+    };
+    walkPyAst(fn.node, (n) => {
+      if (found || n._type !== 'Call' || !mod) return;
+      const call = n as PyCall;
+      const d = this.resolveImportedModuleName(mod, getDottedName(call.func) || '');
+      let arg = call.args[0];
+      if (/^os\.(?:system|popen)$/.test(d) || (/^subprocess\./.test(d) && extractConstBool(getKeywordArg(call, 'shell')) === true)) {
+        if (at(arg) >= 0) found = { index: at(arg), ruleId: 'PY-CMD-INJECTION', family: 'command-injection', category: 'Command Injection', cwe: 'CWE-78', severity: 'Critical', fix: 'Pass an argument list without a shell.' };
+      } else if (/\.(?:execute|executemany|executescript)$/.test(d)) {
+        if (arg?._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((arg as PyCall).func) || '')) arg = (arg as PyCall).args[0];
+        if (at(arg) >= 0) found = { index: at(arg), ruleId: 'PY-SQL-INJECTION', family: 'sql-injection', category: 'SQL Injection', cwe: 'CWE-89', severity: 'High', fix: 'Pass values as query parameters.' };
+      } else if (/^(?:requests\.(?:get|post|put|delete|head)|urllib\.request\.urlopen)$/.test(d)) {
+        if (arg?._type === 'Call' && /(?:^|\.)Request$/.test(getDottedName((arg as PyCall).func) || '')) arg = (arg as PyCall).args[0];
+        arg = arg || getKeywordArg(call, 'url') as PyAstNode;
+        if (at(arg) >= 0) found = { index: at(arg), ruleId: 'PY-SSRF', family: 'ssrf', category: 'Server-Side Request Forgery', cwe: 'CWE-918', severity: 'High', fix: 'Allowlist the destination hosts.' };
+      }
+    });
+    // `return jwt.decode(token, options={"verify_signature": False})`
+    walkPyAst(fn.node, (n) => {
+      if (found || n._type !== 'Return' || !mod) return;
+      walkPyAst((n as PyReturn).value, (c) => {
+        if (c._type !== 'Call' || this.resolveImportedModuleName(mod, getDottedName((c as PyCall).func) || '') !== 'jwt.decode') return;
+        const options = getKeywordArg(c as PyCall, 'options');
+        const unsigned = options?._type === 'Dict' && (options as PyDict).keys.some((k, i) => extractConstString(k) === 'verify_signature' && extractConstBool((options as PyDict).values[i]) === false);
+        const index = at((c as PyCall).args[0]);
+        if (unsigned && index >= 0) found = { index, ruleId: 'PY-JWT-UNVERIFIED', family: 'jwt-unverified', category: 'Broken Authentication', cwe: 'CWE-347', severity: 'Critical', fix: 'Verify the signature with a key and a fixed algorithm list.' };
+      });
+    });
+    this.wrappers.set(fn.id, found);
+    return found;
   }
 
   analyzeProject(): void {
@@ -706,14 +755,12 @@ class PythonTaintSession {
       // `x: Model = Depends()` builds the model from the query string.
       const classDependency = defShort === 'Depends' && model !== undefined && (defNode as PyCall).args.length === 0;
 
-      // Skip FastAPI Depends()/Security()/Response/BackgroundTasks/Session params
+      // Skip FastAPI Depends()/Security()/Response/BackgroundTasks/Session params. Match the framework's
+      // types only: a request body model called `DeserializeRequest` is attacker data.
       if (
         (defShort === 'Depends' && !classDependency) ||
         defShort === 'Security' ||
-        ann.includes('session') ||
-        ann.includes('backgroundtasks') ||
-        ann.includes('response') ||
-        ann.includes('request')
+        /(?:^|\.)(?:(?:async)?session|request|backgroundtasks|httpconnection|websocket|(?:json|html|plaintext|redirect|streaming|file)?response)$/.test(ann)
       ) {
         continue;
       }
@@ -728,7 +775,8 @@ class PythonTaintSession {
           ann.startsWith('dict') ||
           ann === 'any' ||
           defShort === 'Body' ||
-          (/^[A-Z]/.test(fn.paramAnnotations[param] || '') && !isSafeScalarType && !isUpload);
+          // Only the outer name of `Optional[str]` is kept: a typing wrapper says nothing about a dict.
+          (/^[A-Z]/.test(annName) && !/^(?:typing\.)?(?:Optional|Union|Annotated|List)$/.test(annName) && !isSafeScalarType && !isUpload);
 
         const taint = makeSourceTaint(
           `FastAPI parameter \`${param}\` (${route.methods[0]} ${route.path})`,
@@ -744,7 +792,7 @@ class PythonTaintSession {
           env.set(`${param}.filename`, makeSourceTaint(`FastAPI UploadFile \`${param}.filename\``, fn.file, fn.line, lines, { isUploadFilename: true }));
         }
         env.set(param, taint);
-      } else if (pathParamSet.has(param)) {
+      } else if (pathParamSet.has(param) || route.allParamsAreInput) {
         const isIntRouteParam =
           route.path.includes(`<int:${param}>`) || route.path.includes(`<uuid:${param}>`) || isSafeScalarType;
         const taint = makeSourceTaint(
@@ -1648,6 +1696,7 @@ class PythonTaintSession {
       resolvedDotted === 'io.StringIO' ||
       rawDotted === 'bytes' ||
       rawDotted === 'bytearray' ||
+      resolvedDotted === 'urllib.request.Request' ||
       shortName === 'b64decode' ||
       shortName === 'urlsafe_b64decode'
     ) {
@@ -1729,6 +1778,16 @@ class PythonTaintSession {
       let built: PyTaintState | null = null;
       for (const t of [...argTaints, ...kwTaints.values()]) built = mergeTaint(built, t);
       return built ? { ...cloneTaint(built), objectClass: resolved.cls } : null;
+    }
+
+    const wrapper = found && found.id !== fn.id ? this.sinkWrapper(found) : null;
+    if (wrapper) {
+      const name = found!.params.filter((p) => p !== 'self' && p !== 'cls')[wrapper.index];
+      const taint = argTaints[wrapper.index] ?? kwTaints.get(name) ?? null;
+      const safe = ['int_cast', 'strict_allowlist', ...(wrapper.family === 'command-injection' ? ['shell_quote'] : []), ...(wrapper.family === 'ssrf' ? ['url_allowlist'] : [])] as PySanitizerTag[];
+      if (taint && !safe.some((tag) => taint.sanitizers.has(tag)) && !(wrapper.family === 'ssrf' && taint.isFixedHostUrl)) {
+        this.emitSink(wrapper.ruleId, wrapper.family, wrapper.category, wrapper.cwe, wrapper.severity, `${rawDotted}()`, taint, mod, line, ctx.framework, wrapper.fix);
+      }
     }
 
     if (found && (anyArgTainted || receiverTaint || readsRequest)) {
@@ -1937,6 +1996,15 @@ class PythonTaintSession {
         sink('PY-FORMAT-STRING', 'format-string', 'Format String Injection', 'CWE-134', 'Medium', receiverTaint, 'Keep the format string constant and pass untrusted data only as arguments.');
       }
     }
+    // `([class]*[class])*`: a repeated group with no separator backtracks exponentially.
+    if (/^re\.(?:compile|search|match|fullmatch|findall|finditer)$/.test(resolvedDotted) && argTaints[1] &&
+        /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wd])[*+](?:\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || '')) {
+      sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[1], 'Remove the nested repetition, or bound the input length.');
+    }
+    if (resolvedDotted === 'json.loads' && argTaints[0] && /cookies/i.test(argTaints[0].sourceLabel) &&
+        argTaints[0].steps.some((s) => /b(?:ase)?64|b64decode/.test(s.label)) && !argTaints[0].sanitizers.has('authenticated')) {
+      sink('PY-UNSIGNED-COOKIE', 'unsigned-cookie', 'Unsigned Client-Side Session', 'CWE-565', 'High', argTaints[0], 'Sign the cookie (itsdangerous, Flask session) and verify it before use.');
+    }
     if (/^re\.(?:compile|search|match|fullmatch|findall|finditer|sub|split)$/.test(resolvedDotted) && argTaints[0]) {
       sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[0], 'Pass untrusted text through re.escape() before building a pattern.');
     }
@@ -2140,7 +2208,7 @@ class PythonTaintSession {
     if (isMongoSink && argTaints[0]) {
       const hasMongoContext =
         Array.from(mod.imports.values()).some((i) =>
-          /^(?:pymongo|motor|mongoengine|beanie|bson)/.test(i.rawModule),
+          /^(?:pymongo|motor|mongoengine|beanie|bson|montydb|mongomock|flask_pymongo)/.test(i.rawModule),
         ) || /(?:collection|coll|mongo|db\.\w+|users_col|orders_col|invoices_col)\./i.test(rawDotted);
 
       if (hasMongoContext) {

@@ -297,6 +297,7 @@ export function getRulePerspectives(
       return [tm('user', 'UT-01'), tm('hacker', 'HT-02'), tm('hacker', 'HT-11'), tm('data', 'DT-04')];
 
     case 'PY-JWT-UNVERIFIED':
+    case 'PY-UNSIGNED-COOKIE':
     case 'PY-SECRET-LOGGING':
       return [tm('user', 'UT-01'), tm('user', 'UT-03'), tm('hacker', 'HT-02'), tm('business', 'BT-07')];
 

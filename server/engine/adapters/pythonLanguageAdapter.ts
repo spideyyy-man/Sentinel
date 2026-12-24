@@ -317,7 +317,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     const parsedFailed = parseResult.parsedFiles.filter((f) => !f.ok);
 
     // Step 2: Project-level module graph, symbol index & framework discovery
-    const graph = buildPythonProjectGraph(parseResult.parsedFiles);
+    const graph = buildPythonProjectGraph(parseResult.parsedFiles, ctx.files);
 
     // Step 3: Cross-file taint engine + Rules A–L
     const taintResult = runPythonTaintAnalysis(graph);

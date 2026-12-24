@@ -209,7 +209,7 @@ function hasTemplateDelimiters(content: string): boolean {
 
 /** `obj.attr|safe`, leaving out framework-generated and already-cleaned values. */
 function isUntracedSafeAttribute(expr: ParsedTemplateExpr): boolean {
-  if (expr.macroCall || !expr.filters.includes('safe')) return false;
+  if (expr.macroCall || !(expr.filters.includes('safe') || expr.autoescapeOverride === 'off')) return false;
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
   const parts = expr.fullVarPath.split('.');
   if (parts.length < 2 || !/^[A-Za-z_]\w*$/.test(parts[0])) return false;

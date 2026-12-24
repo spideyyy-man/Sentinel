@@ -163,3 +163,73 @@ def application(environ, start_response):
     assert.ok(hits.has(`${cwe}:${lineOf(source, marker)}`), `${marker}; found: ${[...hits].join(' ')}`);
   }
 });
+
+// ── Engine root causes (docs/why-not-100.md): each pair is a vulnerable form and its safe twin ──
+
+const found = async (files: Record<string, string>, cwe: string) =>
+  (await analyze(files)).detections.filter((d) => d.cweId === cwe).map((d) => `${d.file}:${d.line}`);
+
+test('imports resolve from a source root below the repository root; a sink wrapper is reported at its call', async () => {
+  const route = 'from fastapi import APIRouter\nfrom tools.run import shell\nrouter = APIRouter()\n\n@router.get("/d")\ndef disk(flags: str = ""):\n    return shell("df " + flags)  # call\n';
+  const files = { 'app/api.py': route, 'app/tools/run.py': 'import os\n\ndef shell(cmd):\n    return os.popen(cmd).read()\n' };
+  assert.ok((await found(files, 'CWE-78')).includes(`app/api.py:${lineOf(route, '# call')}`));
+  const safe = { ...files, 'app/api.py': route.replace('flags: str = ""', 'flags: int = 0').replace('"df " + flags', '"df %d" % flags') };
+  assert.ok(!(await found(safe, 'CWE-78')).some((l) => l.startsWith('app/api.py')));
+});
+
+test('handlers named by an API description receive request data', async () => {
+  const spec = 'openapi: 3.0.0\npaths:\n  /file:\n    post:\n      operationId: "files.fetch"\n';
+  const code = 'def fetch(body):\n    return open(body.get("name")).read()\n';
+  assert.deepEqual(await found({ 'api.yml': spec, 'files.py': code }, 'CWE-22'), ['files.py:2']);
+  assert.deepEqual(await found({ 'files.py': code }, 'CWE-22'), []);
+});
+
+test('a request body model is attacker data even when its name contains "Request"', async () => {
+  const code = 'import pickle\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\napp = FastAPI()\n\nclass LoadRequest(BaseModel):\n    payload: str\n\n@app.post("/l")\ndef load(data: LoadRequest):\n    pickle.loads(bytes.fromhex(data.payload))\n';
+  assert.ok((await found({ 'main.py': code }, 'CWE-502')).length);
+});
+
+test('module lambdas carry data, and imports under try are seen', async () => {
+  const code = 'import urllib.request\nfrom flask import Flask, request\nFETCH, N = lambda url: urllib.request.urlopen(url), 1\napp = Flask(__name__)\n\n@app.route("/i")\ndef i():\n    return FETCH(request.args["u"]).read()  # call\n';
+  assert.ok((await found({ 'app.py': code }, 'CWE-918')).includes(`app.py:${lineOf(code, '# call')}`));
+});
+
+test('password hashes in responses and plaintext password checks', async () => {
+  const code = 'from flask import Flask, request, jsonify\napp = Flask(__name__)\n\ndef view(u):\n    return {"id": u.id, "password": u.hashed_password}  # leak\n\n@app.route("/u")\ndef u():\n    user = User.query.first()\n    if request.form.get("password") == user.password:  # plain\n        return jsonify(view(user))\n    return "no"\n';
+  assert.deepEqual(await found({ 'app.py': code }, 'CWE-200'), [`app.py:${lineOf(code, '# leak')}`]);
+  assert.deepEqual(await found({ 'app.py': code }, 'CWE-256'), [`app.py:${lineOf(code, '# plain')}`]);
+  const safe = code.replace('"password": u.hashed_password', '"name": u.name').replace('request.form.get("password") == user.password', 'check_password_hash(user.password, request.form.get("password"))');
+  assert.deepEqual([...await found({ 'app.py': safe }, 'CWE-200'), ...await found({ 'app.py': safe }, 'CWE-256')], []);
+});
+
+test('the client cannot choose its privilege or write any column', async () => {
+  const code = 'from fastapi import FastAPI\nfrom pydantic import BaseModel, Extra\napp = FastAPI()\n\nclass New(BaseModel):\n    name: str\n    is_admin: bool = False\n\nclass Patch(BaseModel, extra=Extra.allow):\n    name: str\n\n@app.post("/r")\ndef r(body: New):\n    User(name=body.name, is_admin=body.is_admin)\n\n@app.patch("/p")\ndef p(body: Patch):\n    row = User.query.first()\n    for key, value in body.dict().items():\n        if value:\n            setattr(row, key, value)\n';
+  assert.equal((await found({ 'main.py': code }, 'CWE-915')).length, 2);
+  assert.equal((await found({ 'main.py': code.replace(', extra=Extra.allow', '').replace(', is_admin=body.is_admin', '') }, 'CWE-915')).length, 0);
+});
+
+test('committed fallbacks and module constants', async () => {
+  const code = 'import os, jwt\nfrom cryptography.fernet import Fernet\nKEY = "MYSUPERSECRETKEY"\nVERIFY = False\nA = os.getenv("DB_PASSWORD", "password")\nB = os.environ.get("WEB_DEBUG", True)\nC = os.getenv("DB_USERNAME", "admin")\njwt.encode({}, KEY, algorithm="HS256")\njwt.decode(t, k, options={"verify_signature": VERIFY})\n';
+  assert.deepEqual((await found({ 'config.py': code }, 'CWE-798')).sort(), ['config.py:3', 'config.py:5']);
+  assert.deepEqual(await found({ 'config.py': code }, 'CWE-489'), ['config.py:6']);
+  assert.deepEqual(await found({ 'config.py': code }, 'CWE-347'), ['config.py:9']);
+});
+
+test('unsigned cookie sessions, operator injection and nested-repetition patterns', async () => {
+  const code = 'import base64, json, re\nimport pymongo\nfrom flask import Flask, request\napp = Flask(__name__)\n\n@app.route("/a", methods=["POST"])\ndef a():\n    session = json.loads(base64.b64decode(request.cookies.get("s")))\n    query = request.get_json()\n    users.find(query)\n    re.search(r"^([a-z]*[0-9])*@x$", request.args.get("e"))\n    return "ok"\n';
+  for (const cwe of ['CWE-565', 'CWE-943', 'CWE-1333']) assert.equal((await found({ 'app.py': code }, cwe)).length, 1, cwe);
+  const safe = code.replace('users.find(query)', 'users.find({"name": str(query.get("name"))})').replace('^([a-z]*[0-9])*@x$', '^([a-z]+\\\\.)*x$').replace('base64.b64decode(request.cookies.get("s"))', 'signer.loads(request.cookies.get("s"))');
+  for (const cwe of ['CWE-565', 'CWE-943', 'CWE-1333']) assert.equal((await found({ 'app.py': safe }, cwe)).length, 0, cwe);
+});
+
+test('GraphQL deletes without a caller check; read-once records are left alone', async () => {
+  const code = 'import graphene\n\nclass Drop(graphene.Mutation):\n    def mutate(self, info, id):\n        Paste.query.filter_by(id=id).delete()\n\nclass Query(graphene.ObjectType):\n    def resolve_burn(self, info, id):\n        row = Paste.query.filter_by(id=id).first()\n        Paste.query.filter_by(id=id).delete()\n        return row\n';
+  assert.deepEqual(await found({ 'schema.py': code }, 'CWE-862'), ['schema.py:5']);
+});
+
+test('optional scalar parameters are not operator dictionaries; SQL that embeds the password is plaintext', async () => {
+  const code = 'from typing import Optional\nimport pymongo\nfrom fastapi import FastAPI\napp = FastAPI()\n\n@app.delete("/u")\ndef u(username: Optional[str] = ""):\n    users.delete_one({"name": username})\n';
+  assert.deepEqual(await found({ 'main.py': code }, 'CWE-943'), []);
+  const sql = 'def login(c, name, password):\n    return c.execute("SELECT * FROM users WHERE password = \'{}\'".format(password))\n';
+  assert.deepEqual(await found({ 'db.py': sql }, 'CWE-256'), ['db.py:2']);
+});
