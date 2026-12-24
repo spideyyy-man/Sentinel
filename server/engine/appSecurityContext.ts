@@ -37,6 +37,8 @@ interface RouteRegistration {
   hasRouteCsrfMiddleware: boolean;
   hasOriginCheckInHandler: boolean;
   handlerMutatesState: boolean;
+  /** Looser write verbs on a route whose guard reads a token header: nothing for another site to ride on. */
+  tokenGuardedWrite: boolean;
   mutationHint: string;
 }
 
@@ -546,17 +548,20 @@ export function runAppSecurityContextAnalysis(
 
           // Check whether a GET handler mutates persistent state
           let handlerMutatesState = false;
+          let looseWrite = false;
           let mutationHint = '';
-          if (methodName === 'get') {
-            const mutMatch = handlerText.match(
+          if (methodName === 'get' && !/log_?out|sign_?out/i.test(routePath)) {
+            const strict = handlerText.match(
               /\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET|INSERT\s+INTO|\.deleteOne\s*\(|\.deleteMany\s*\(|\.updateOne\s*\(|\.findOneAndUpdate\s*\(|\.findOneAndDelete\s*\(|\.findByIdAndDelete\s*\(|\.destroy\s*\(|unlinkSync\s*\(|writeFileSync\s*\()/i,
-            )
-              // Looser write verbs only count when the link chooses what is written; logging out is harmless to forge.
-              ?? (/req\.(?:query|params)\b/.test(handlerText) && !/log_?out|sign_?out/i.test(routePath) ? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
+            );
+            // Looser write verbs only count when the link chooses what is written.
+            const mutMatch = strict
+              ?? (/req\.(?:query|params)\b/.test(handlerText) ? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
                 ?? (/\bdb\.|findOne|findByPk/.test(handlerText) ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/) : null) : null);
             if (mutMatch) {
               handlerMutatesState = true;
               mutationHint = mutMatch[0];
+              looseWrite = !strict;
             }
           }
 
@@ -578,6 +583,7 @@ export function runAppSecurityContextAnalysis(
             hasRouteCsrfMiddleware,
             hasOriginCheckInHandler,
             handlerMutatesState,
+            tokenGuardedWrite: looseWrite && guards.some((g) => bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)),
             mutationHint,
           });
         }
@@ -642,7 +648,7 @@ export function runAppSecurityContextAnalysis(
 
   // 4a. State-changing GET routes (dangerous even when standard CSRF middleware exists, since CSRF middleware skips GET)
   for (const route of routes) {
-    if (route.method === 'get' && route.handlerMutatesState) {
+    if (route.method === 'get' && route.handlerMutatesState && !route.tokenGuardedWrite) {
       detections.push({
         ruleId: 'BE-CSRF-STATE-CHANGING-GET',
         vulnFamily: 'csrf-state-changing-get',

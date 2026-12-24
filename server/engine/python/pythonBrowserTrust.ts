@@ -19,7 +19,8 @@ const SIGNED_REQUEST = /\bhmac\.|compare_digest|verify_signature|construct_event
 const WRITE = /\.(?:commit|delete|save)\(|execute\w*\(\s*f?["'](?:\s*)(?:INSERT|UPDATE|DELETE)\b|(?:^|[\s.=(])(?:\w+_)?(?:update|delete|remove|disable|reset)_\w+\(/im;
 const SECRET_LINK = /token|code|key|signature|hash/i;
 
-const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n');
+/** The function's code without comments: a commented-out session check is not a session check. */
+const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
 
 function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string; line: number } | null {
   for (const d of fn.decorators) {
@@ -44,7 +45,8 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): vo
     const writes = route.methods.some((m) => m !== 'GET');
     if (!writes) {
       // Routes that carry a secret in the link are not forgeable by another site.
-      if (WRITE.test(body) && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
+      const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && /\bcurrent_?user\b|get_current/i.test(body);
+      if (WRITE.test(body) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
     }
     if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content)) continue;
@@ -134,11 +136,16 @@ function cookies(mod: PyModuleInfo, emit: Emit): void {
     if (n._type !== 'Call') return;
     const call = n as PyCall;
     if (!/(?:^|\.)(?:send_header|add_header|set_header)$/.test(getDottedName(call.func) || '') || !/^set-cookie$/i.test(extractConstString(call.args[0]) || '')) return;
-    let value = mod.parsed.content.split('\n').slice((call.lineno || 1) - 1, call.end_lineno || call.lineno || 1).join(' ');
+    const source = mod.parsed.content.split('\n');
+    let line = call.lineno || 1;
+    let value = source.slice(line - 1, call.end_lineno || line).join(' ');
     // `send_header("Set-Cookie", cookie)`: the flags are wherever `cookie` was built.
     const held = call.args[1]?._type === 'Name' ? getDottedName(call.args[1]) : null;
-    if (held) value = mod.parsed.content.split('\n').filter((l) => new RegExp(`\\b${held}\\s*=(?!=)`).test(l)).join(' ');
-    if (/sess|sid|token|auth|jwt/i.test(value) && !/httponly/i.test(value)) emit(cookieRule('Session cookie header without HttpOnly'), call.lineno || 1);
+    if (held) {
+      const built = source.findIndex((l) => new RegExp(`\\b${held}\\s*=(?!=)`).test(l));
+      if (built >= 0) { line = built + 1; value = source[built]; }
+    }
+    if (/sess|sid|token|auth|jwt/i.test(value) && !/httponly/i.test(value)) emit(cookieRule('Session cookie header without HttpOnly'), line);
   });
 }
 

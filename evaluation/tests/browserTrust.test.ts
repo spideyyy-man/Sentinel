@@ -30,6 +30,9 @@ const jsPairs: [string, string, Files, Files][] = [
   ['GET logout and get-or-create are not forgeries', 'CWE-352',
     one(express + "app.get('/gift', (req, res) => { db.gifts.create({ to: req.query.to, from: req.session.user }); res.end(); });"),
     one(express + "app.get('/logout', (req, res) => { db.sessions.remove(req.params); });\napp.get('/cart', async (req, res) => res.json(await db.cart.create({ user: req.session.user })));")],
+  ['GET behind a token guard', 'CWE-352',
+    one(express + "app.get('/drop', (req, res) => { db.items.remove(req.query.id); res.end(req.session.user); });"),
+    one(express + "function apiToken(req, res, next) { check(req.headers['x-access-token'], next); }\napp.get('/drop', apiToken, (req, res) => { db.items.remove(req.query.id); res.end(); });")],
   ['Next.js API route trusting a cookie', 'CWE-352',
     { 'pages/api/posts.js': "export default async function handler(req, res) {\n  if (req.method !== 'POST') return res.status(405).end();\n  const user = verify(req.cookies.token);\n  await runQuery(`INSERT INTO posts VALUES (${user.id})`);\n  res.end();\n}" },
     { 'pages/api/posts.js': "export default async function handler(req, res) {\n  if (req.method !== 'POST') return res.status(405).end();\n  const user = verify(req.headers.authorization);\n  await runQuery(`INSERT INTO posts VALUES (${user.id})`);\n  res.end();\n}" }],
@@ -83,6 +86,8 @@ const tornado = (settings: string): Files => ({ 'server.py': `import tornado.web
 
 const pyPairs: [string, string, Files, Files][] = [
   ['cookie-session POST without CSRF protection', 'CWE-352', post(write), post(write, 'from flask_wtf import CSRFProtect\nCSRFProtect(app)\n')],
+  ['commented-out session check and FastAPI bearer GET', 'CWE-352', post(write),
+    { 'app.py': "from flask import Flask, request\napp = Flask(__name__)\n@app.route('/new', methods=['POST'])\ndef new():\n    #if session['user']:\n    db.commit()\n", 'api.py': "from fastapi import APIRouter, Depends\nrouter = APIRouter()\n@router.get('/status/{i}')\ndef status(i, current_user=Depends(get_current_user)):\n    db.commit()\n" }],
   ['registration only writes the session', 'CWE-352', post(write),
     post("    db.execute('INSERT INTO u VALUES (?)', (request.form['name'],))\n    session['user'] = request.form['name']\n    return 'ok'\n")],
   ['token-header API needs no CSRF token', 'CWE-352', post(write),
