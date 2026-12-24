@@ -1326,7 +1326,7 @@ export function runSecurityConfigAnalysis(
       const wtfCsrf = mod.assignments.get('WTF_CSRF_ENABLED');
       // Test clients post without tokens, so a testing config switches the check off on purpose.
       const testConfig = !!wtfCsrf && /^class\s+\w*test/i.test(mod.file.content.split('\n').slice(0, wtfCsrf.line).reverse().find((l) => /^\S/.test(l) && !/^[#)\]}]/.test(l)) ?? '');
-      if (wtfCsrf && wtfCsrf.boolValue === false && !testConfig && mod.environment !== 'testing') {
+      if (wtfCsrf && wtfCsrf.boolValue === false && !testConfig) {
         emitOnce(`CFG-CTX-CSRF:wtf:${np}:${wtfCsrf.line}`, {
           ruleId: 'CFG-CTX-CSRF',
           vulnFamily: 'ctx-flask-wtf-csrf-disabled',
