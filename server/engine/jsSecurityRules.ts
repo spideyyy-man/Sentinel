@@ -306,13 +306,15 @@ function fullUserRecords(p: Parsed) {
   // Model calls, and the native MongoDB driver's `collection('users')`.
   const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findById|findByPk|findUnique|findFirst)\s*\(|\bcollection\(\s*['"]users['"]\s*\)\s*\.\s*(?:findOne|find\([^()]*\)(?:\s*\.\s*\w+\([^()]*\))*\s*\.\s*toArray)\s*\(/;
   const projected = /\.select\s*\(|\battributes\b|\bprojection\b|\bselect\s*:|-password|password['"]?\s*:\s*(?:0|false)\b/;
+  // A commented-out query is not a query.
+  const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"\\])\/\/[^\n]*/g, '');
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator') {
-      const text = nodeText(p.code, n.init as AstNode);
+      const text = uncommented(nodeText(p.code, n.init as AstNode));
       if (paramName(n.id as AstNode) && loads.test(text) && !projected.test(text)) names.add(paramName(n.id as AstNode));
     }
     if (n.type === 'CallExpression') {
-      const text = nodeText(p.code, n.callee as AstNode);
+      const text = uncommented(nodeText(p.code, n.callee as AstNode));
       const callback = args(n).find((a) => isFunction(a));
       if (callback && loads.test(`${text}(`) && !projected.test(nodeText(p.code, n))) {
         const record = paramName(((callback.params as AstNode[]) ?? [])[1]);
