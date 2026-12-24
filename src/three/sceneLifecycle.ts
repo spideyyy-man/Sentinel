@@ -48,7 +48,7 @@ export interface ContextualPanelBox {
 }
 
 export const PHASE3_COLORS = {
-  bg: 0x0b1117,
+  bg: 0x0b0e17,
   metalDark: 0x192630,
   metalMid: 0x22323d,
   metalLight: 0x3b4f5e,
@@ -58,7 +58,7 @@ export const PHASE3_COLORS = {
   red: 0xf07178,
   amber: 0xe99a68,
   blue: 0x83b8e5,
-  muted: 0x82939c,
+  muted: 0x8792ab,
 } as const;
 
 export const MAX_FINDING_MARKERS_PER_SCENE = 12;

@@ -16,9 +16,9 @@ export function StorageMaintenancePanel({storage,backups,inventory,stale,loading
     ['Listed backup count',summary.count===null?'Unavailable':String(summary.count)],
     ['Listed backup size',formatStorageBytes(summary.totalBytes)],
   ];
-  return <section aria-label="Storage maintenance" className="space-y-3 rounded-xl border border-[#30404B] bg-[#0B1117] p-4">
+  return <section aria-label="Storage maintenance" className="space-y-3 rounded-xl border border-[#2C3650] bg-[#0B0E17] p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display text-sm font-semibold">Storage maintenance</h3><span className="text-xs text-[#9BB0BA]" role="status">{loading?'Refreshing…':stale?'Diagnostics are stale':storage.ready?'Storage snapshot available':'Storage unavailable'}</span></div>
-    <div className="grid grid-cols-2 gap-2">{cards.map(([label,value])=><div key={label} className="rounded-lg border border-[#263540] bg-[#111B23] p-3"><p className="text-[11px] text-[#9BB0BA]">{label}</p><p className="mt-1 break-words font-mono text-sm">{value}</p></div>)}</div>
+    <div className="grid grid-cols-2 gap-2">{cards.map(([label,value])=><div key={label} className="rounded-lg border border-[#263540] bg-[#121726] p-3"><p className="text-[11px] text-[#9BB0BA]">{label}</p><p className="mt-1 break-words font-mono text-sm">{value}</p></div>)}</div>
     <div className="rounded-lg border border-[#263540] p-3 text-xs space-y-1">
       <p>Backup inventory: {inventory==='ready'?'Available':inventory==='unsupported'?'Not supported by this storage provider':inventory==='unknown'?'Not loaded':'Refresh failed'}</p>
       <p>Latest listed backup: {latest}{summary.ageHours!==null?' ('+summary.ageHours.toFixed(1)+' hours old)':''}</p>

@@ -1,3 +1,5 @@
+import { parseVisualQuality } from './three/adaptiveResolution';
+import type { SceneFrame } from './three/SentinelSceneCanvas';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   Finding,
@@ -17,7 +19,6 @@ import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntake
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
 import { TopBar } from './components/TopBar';
-import { VerificationBadge } from './components/VerificationBadge';
 import type {
   CameraControlSignal,
   ProjectedThreatAnchor,
@@ -1072,11 +1073,35 @@ export default function App() {
     isTransitioning,
   });
 
+  // The home and overview screens mark where the 3D scene belongs with data-scene-frame.
+  const framedScene = activeScreen === 'home' || activeScreen === 'overview';
+  const [sceneFrame, setSceneFrame] = useState<SceneFrame | 'hidden'>('hidden');
+  useEffect(() => {
+    if (!framedScene) return;
+    setSceneFrame('hidden');
+    const measure = () => {
+      const rect = document.querySelector('[data-scene-frame]')?.getBoundingClientRect();
+      const next: SceneFrame | 'hidden' =
+        rect && rect.width > 0 && rect.height > 0
+          ? { left: rect.left + window.scrollX, top: rect.top + window.scrollY, width: rect.width, height: rect.height }
+          : 'hidden';
+      setSceneFrame((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    // shortcut: polls for lazy-loaded or shifted content; use a callback ref if more screens need a frame.
+    const timer = window.setInterval(measure, 250);
+    return () => {
+      observer.disconnect();
+      window.clearInterval(timer);
+    };
+  }, [activeScreen, framedScene]);
+
   return (
     <div
       data-sentinel-screen={activeScreen}
       data-webgl-paused={webglPaused ? 'true' : 'false'}
-      className="relative min-h-screen w-full overflow-x-hidden bg-[#0B1117] text-[#F1F5F5]"
+      className="relative min-h-screen w-full overflow-x-hidden bg-[#0B0E17] text-[#EEF1F8]"
     >
       {/* Decorative, non-blocking screen reveal. Keyed only by screen, never by progress updates. */}
       <div key={activeScreen} aria-hidden="true" className="sentinel-screen-reveal" />
@@ -1090,6 +1115,7 @@ export default function App() {
       <SentinelSceneCanvas
         sceneMode={sceneMode}
         paused={webglPaused}
+        frame={framedScene ? sceneFrame : null}
         visualQuality={visualQuality}
         focusedPerspective={selectedPerspective}
         focusedSubcategoryIndex={focusedSubcategoryIndex}
@@ -1107,7 +1133,7 @@ export default function App() {
       {activeScreen === 'classification' && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[5] pointer-events-none bg-gradient-to-r from-[#0B1117]/10 via-[#0B1117]/58 to-[#0B1117]/94"
+          className="fixed inset-0 z-[5] pointer-events-none bg-gradient-to-r from-[#0B0E17]/10 via-[#0B0E17]/58 to-[#0B0E17]/94"
         />
       )}
       {(activeScreen === 'findings' ||
@@ -1116,7 +1142,7 @@ export default function App() {
         activeScreen === 'recovery') && (
         <div
           aria-hidden="true"
-          className="fixed inset-0 z-[5] pointer-events-none bg-[#0B1117]/97"
+          className="fixed inset-0 z-[5] pointer-events-none bg-[#0B0E17]/97"
         />
       )}
 
@@ -1133,20 +1159,16 @@ export default function App() {
         onExportJson={() => void exportReport(scanResult, 'json')}
         onExportHtml={() => void exportReport(scanResult, 'html')}
         onOpenLocalStatus={() => setLocalStatusOpen(true)}
-        visualQuality={visualQuality}
-        onVisualQualityChange={setVisualQuality}
       />
 
       {activeScreen === 'findings' && isScanHydrated && scanResult && (
-        <Suspense fallback={<div role="status" className="sentinel-delayed relative z-10 mx-4 p-4 text-sm text-[#B3C0C6]">Loading reporting tools...</div>}>
+        <Suspense fallback={<div role="status" className="sentinel-delayed relative z-10 mx-4 p-4 text-sm text-[#B4BDD0]">Loading reporting tools...</div>}>
           <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} onReassess={handleNewScan} />
         </Suspense>
       )}
 
-      {activeScreen === 'overview' && isScanHydrated && scanResult && <VerificationBadge scan={scanResult} />}
-
       {/* Active Sentinel Screen */}
-      <Suspense fallback={<main id="sentinel-main" className="sentinel-delayed relative z-10 p-8 text-[#B3C0C6]" role="status">Loading workspace...</main>}>
+      <Suspense fallback={<main id="sentinel-main" className="sentinel-delayed relative z-10 p-8 text-[#B4BDD0]" role="status">Loading workspace...</main>}>
       {activeScreen === 'home' && (
         <HomeIntakeScreen
           isSubmitting={isSubmitting}
@@ -1285,7 +1307,18 @@ export default function App() {
       )}
 
       </Suspense>
-      {localStatusOpen && <Suspense fallback={<div role="status" className="sentinel-delayed fixed inset-x-4 top-20 z-50 rounded-lg bg-[#192630] p-4">Loading local status...</div>}>
+      {(activeScreen === 'home' || activeScreen === 'overview' || activeScreen === 'classification') && (
+        <div className="sentinel-display-controls relative z-10 flex items-center justify-end gap-2 px-4 py-3 sm:px-6">
+          <label htmlFor="sentinel-visual-quality">3D detail</label>
+          <select id="sentinel-visual-quality" value={visualQuality} onChange={(e) => setVisualQuality(parseVisualQuality(e.target.value))} aria-describedby="sentinel-quality-note">
+            <option value="economy">Economy</option>
+            <option value="balanced">Balanced</option>
+            <option value="cinematic">Cinematic</option>
+          </select>
+          <span id="sentinel-quality-note" className="sr-only">Changes render resolution only. Software rendering and reduced motion retain their limits.</span>
+        </div>
+      )}
+      {localStatusOpen && <Suspense fallback={<div role="status" className="sentinel-delayed fixed inset-x-4 top-20 z-50 rounded-lg bg-[#1A2133] p-4">Loading local status...</div>}>
       <LocalStatusPrivacyModal
         open={localStatusOpen}
         onClose={() => setLocalStatusOpen(false)}

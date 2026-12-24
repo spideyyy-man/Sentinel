@@ -78,14 +78,14 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#30404B] bg-[#111B23] shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2C3650] bg-[#121726] shadow-2xl">
         {/* Modal Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#30404B] px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#2C3650] px-5 py-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-baseline gap-3">
               <h2
                 id="sample-preview-modal-title"
-                className="font-display text-lg font-semibold text-[#F1F5F5]"
+                className="font-display text-lg font-semibold text-[#EEF1F8]"
               >
                 {sample.name}
               </h2>
@@ -102,7 +102,7 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
                 <span>{sample.typeLabel}</span>
               </span>
             </div>
-            <p className="font-mono text-xs text-[#B3C0C6]">
+            <p className="font-mono text-xs text-[#B4BDD0]">
               {sample.language} · {sample.framework} · {sample.fileCount} files ·{' '}
               {formatBytes(sample.totalBytes)} · Read-only preview
             </p>
@@ -113,7 +113,7 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
               type="button"
               disabled={isSubmitting}
               onClick={() => onScanSample(sample)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#75DDB1] px-3.5 py-2 text-xs font-semibold text-[#0B1117] transition-colors hover:bg-[#97EAC6] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#9DB0FF] px-3.5 py-2 text-xs font-semibold text-[#0B0E17] transition-colors hover:bg-[#BCC9FF] disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{isSubmitting ? 'Starting Scan...' : 'Scan this sample'}</span>
@@ -122,7 +122,7 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close sample project preview"
-              className="rounded-lg border border-[#30404B] bg-[#192630] p-2 text-[#B3C0C6] transition-colors hover:bg-[#22323D] hover:text-[#F1F5F5] cursor-pointer"
+              className="rounded-lg border border-[#2C3650] bg-[#1A2133] p-2 text-[#B4BDD0] transition-colors hover:bg-[#252E44] hover:text-[#EEF1F8] cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -132,15 +132,15 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
         {/* Modal Body */}
         <div className="flex min-h-[340px] flex-1 flex-col overflow-hidden md:flex-row">
           {loading ? (
-            <div className="flex flex-1 items-center justify-center gap-2.5 p-10 text-sm text-[#B3C0C6]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#75DDB1]" aria-hidden="true" />
+            <div className="flex flex-1 items-center justify-center gap-2.5 p-10 text-sm text-[#B4BDD0]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#9DB0FF]" aria-hidden="true" />
               <span>Loading sample source files...</span>
             </div>
           ) : error ? (
             <div className="flex flex-1 items-center justify-center p-10">
               <div
                 role="alert"
-                className="animate-sentinel-panel flex max-w-md items-start gap-2.5 rounded-lg border border-[#F07178]/40 bg-[#F07178]/10 p-4 text-xs text-[#F1F5F5]"
+                className="animate-sentinel-panel flex max-w-md items-start gap-2.5 rounded-lg border border-[#F07178]/40 bg-[#F07178]/10 p-4 text-xs text-[#EEF1F8]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
                 <span>{error}</span>
@@ -151,9 +151,9 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
               {/* File Tree Sidebar */}
               <aside
                 aria-label="Sample project files"
-                className="w-full shrink-0 border-b border-[#30404B] bg-[#0B1117] md:w-64 md:border-b-0 md:border-r overflow-y-auto max-h-44 md:max-h-none"
+                className="w-full shrink-0 border-b border-[#2C3650] bg-[#0B0E17] md:w-64 md:border-b-0 md:border-r overflow-y-auto max-h-44 md:max-h-none"
               >
-                <div className="border-b border-[#22323D] px-3.5 py-2.5 font-mono text-[11px] uppercase tracking-wider text-[#82939C]">
+                <div className="border-b border-[#252E44] px-3.5 py-2.5 font-mono text-[11px] uppercase tracking-wider text-[#8792AB]">
                   Project Files ({detail.files.length})
                 </div>
                 <ul className="p-1.5 space-y-0.5">
@@ -169,8 +169,8 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
                           onClick={() => setSelectedFilePath(file.path)}
                           className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#18382E] text-[#F1F5F5] border border-[#75DDB1]/45'
-                              : 'text-[#B3C0C6] hover:bg-[#192630] hover:text-[#F1F5F5] border border-transparent'
+                              ? 'bg-[#1E2750] text-[#EEF1F8] border border-[#9DB0FF]/45'
+                              : 'text-[#B4BDD0] hover:bg-[#1A2133] hover:text-[#EEF1F8] border border-transparent'
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -178,13 +178,13 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
                               <FileText className="h-3.5 w-3.5 shrink-0 text-[#83B8E5]" aria-hidden="true" />
                             ) : (
                               <FileCode2
-                                className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
+                                className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#75DDB1]' : 'text-[#8792AB]'}`}
                                 aria-hidden="true"
                               />
                             )}
                             <span className="font-mono text-xs truncate">{file.path}</span>
                           </span>
-                          <span className="font-mono text-[11px] text-[#82939C] shrink-0 tabular-nums">
+                          <span className="font-mono text-[11px] text-[#8792AB] shrink-0 tabular-nums">
                             {formatBytes(file.size)}
                           </span>
                         </button>
@@ -195,15 +195,15 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
               </aside>
 
               {/* Read-Only Code Viewer */}
-              <div className="flex flex-1 flex-col overflow-hidden bg-[#080D12]">
+              <div className="flex flex-1 flex-col overflow-hidden bg-[#070A11]">
                 {activeFile && (
                   <>
-                    <div className="flex items-center justify-between gap-3 border-b border-[#22323D] bg-[#111B23] px-4 py-2.5">
-                      <span className="inline-flex items-center gap-2 font-mono text-xs text-[#F1F5F5] truncate">
-                        <Code2 className="h-3.5 w-3.5 text-[#75DDB1] shrink-0" aria-hidden="true" />
+                    <div className="flex items-center justify-between gap-3 border-b border-[#252E44] bg-[#121726] px-4 py-2.5">
+                      <span className="inline-flex items-center gap-2 font-mono text-xs text-[#EEF1F8] truncate">
+                        <Code2 className="h-3.5 w-3.5 text-[#9DB0FF] shrink-0" aria-hidden="true" />
                         <span className="truncate">{activeFile.path}</span>
                       </span>
-                      <span className="font-mono text-[11px] text-[#82939C] shrink-0 tabular-nums">
+                      <span className="font-mono text-[11px] text-[#8792AB] shrink-0 tabular-nums">
                         {codeLines.length} lines · {formatBytes(activeFile.size)}
                       </span>
                     </div>
@@ -211,11 +211,11 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
                       <table className="w-full border-collapse">
                         <tbody>
                           {codeLines.map((line, idx) => (
-                            <tr key={idx} className="hover:bg-[#111B23]">
+                            <tr key={idx} className="hover:bg-[#121726]">
                               <td className="select-none pr-4 text-right align-top text-[11px] text-[#64747D] tabular-nums w-10">
                                 {idx + 1}
                               </td>
-                              <td className="whitespace-pre text-[#F1F5F5]/92">
+                              <td className="whitespace-pre text-[#EEF1F8]/92">
                                 <code>{line.length > 0 ? line : ' '}</code>
                               </td>
                             </tr>
@@ -228,16 +228,16 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
               </div>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center p-10 text-xs text-[#B3C0C6]">
+            <div className="flex flex-1 items-center justify-center p-10 text-xs text-[#B4BDD0]">
               No readable source files were found in this sample project.
             </div>
           )}
         </div>
 
         {/* Modal Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#30404B] bg-[#0B1117] px-5 py-3 text-xs text-[#B3C0C6]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2C3650] bg-[#0B0E17] px-5 py-3 text-xs text-[#B4BDD0]">
           <span className="truncate">{sample.demonstratesLabel}</span>
-          <span className="font-mono text-[11px] text-[#82939C]">
+          <span className="font-mono text-[11px] text-[#8792AB]">
             Static inspection only · Sample code is never executed
           </span>
         </div>

@@ -19,11 +19,11 @@ const TEST_SCAN_UUID = '11111111-2222-3333-4444-555555555555';
 
 describe('Phase 12 — Design Token System & Consistency', () => {
   it('aligns central design tokens with taxonomy severity colors and 3D scene palette', () => {
-    assert.equal(SENTINEL_COLORS.surface.bg, '#0B1117');
-    assert.equal(SENTINEL_COLORS.surface.base, '#111B23');
-    assert.equal(SENTINEL_COLORS.surface.elevated, '#192630');
-    assert.equal(SENTINEL_COLORS.surface.raised, '#22323D');
-    assert.equal(SENTINEL_COLORS.surface.border, '#30404B');
+    assert.equal(SENTINEL_COLORS.surface.bg, '#0B0E17');
+    assert.equal(SENTINEL_COLORS.surface.base, '#121726');
+    assert.equal(SENTINEL_COLORS.surface.elevated, '#1A2133');
+    assert.equal(SENTINEL_COLORS.surface.raised, '#252E44');
+    assert.equal(SENTINEL_COLORS.surface.border, '#2C3650');
 
     assert.equal(SENTINEL_COLORS.accent.mint, '#75DDB1');
     assert.equal(SENTINEL_COLORS.accent.mintHover, '#97EAC6');

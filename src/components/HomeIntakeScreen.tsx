@@ -402,7 +402,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
 
   // Explicit source readiness status for clear user feedback
   let sourceStatusLabel = 'No project selected';
-  let sourceStatusColor = 'text-[#82939C]';
+  let sourceStatusColor = 'text-[#8792AB]';
   if (isSubmitting && !lastSubmissionWasSample) {
     sourceStatusLabel = 'Uploading & validating...';
     sourceStatusColor = 'text-[#88BCE8]';
@@ -434,11 +434,10 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
       >
         {/* Left column: Hero statement + Integrated graphite intake panel */}
         <div className="lg:col-span-6 xl:col-span-6 flex flex-col gap-2.5 animate-sentinel-enter">
-          <div className="space-y-1.5 rounded-xl bg-[#0B1117]/80 p-3 backdrop-blur-[2px] lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-            <div className="sentinel-editorial-kicker"><span aria-hidden="true" className="sentinel-kicker-mark"/>SENTINEL / LOCAL WORKSPACE</div>
-            <h1 className="font-display sentinel-hero-heading text-3xl font-semibold leading-[1.05] tracking-[-0.028em] text-[#F1F5F5] sm:text-4xl xl:text-[44px] [text-wrap:balance]">
+          <div className="space-y-1.5 rounded-xl bg-[#0B0E17]/80 p-3 backdrop-blur-[2px] lg:rounded-none lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <h1 className="font-display sentinel-hero-heading sn-display text-4xl text-[#EEF1F8] sm:text-5xl xl:text-[56px] [text-wrap:balance]">
               <span className="block">You build.</span>
-              <span className="block text-[#F1F5F5]">
+              <span className="block text-[#EEF1F8]">
                 {typedText || SECOND_PHRASE}
                 <span
                   aria-hidden="true"
@@ -447,7 +446,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               </span>
             </h1>
 
-            <p className="max-w-xl text-sm leading-snug text-[#C5D1D7] sm:text-[15px]">
+            <p className="max-w-xl text-sm leading-snug text-[#C9D1E2] sm:text-[15px]">
               Discover vulnerabilities. Understand the risks. Secure your application before it reaches production.
             </p>
           </div>
@@ -462,7 +461,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
             {/* Step 1: Project Source */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#EEF1F8]">
                   Project Source
                 </span>
                 <span className={`font-mono text-[11px] ${sourceStatusColor}`}>
@@ -473,7 +472,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               <div
                 role="tablist"
                 aria-label="Project input method"
-                className="grid grid-cols-3 gap-1 rounded-lg bg-[#0B1117] p-1 border border-[#30404B]"
+                className="grid grid-cols-3 gap-1 rounded-lg bg-[#0B0E17] p-1 border border-[#2C3650]"
               >
                 {(
                   [
@@ -496,8 +495,8 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                       }}
                       className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-2 text-xs sm:text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'bg-[#22323D] text-[#F1F5F5] border border-[#30404B]'
-                          : 'text-[#B3C0C6] hover:text-[#F1F5F5] border border-transparent'
+                          ? 'bg-[#252E44] text-[#EEF1F8] border border-[#2C3650]'
+                          : 'text-[#B4BDD0] hover:text-[#EEF1F8] border border-transparent'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -532,30 +531,30 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   }}
                   className={`rounded-lg border border-dashed p-3.5 text-center transition-colors ${
                     isDragOver
-                      ? 'border-[#75DDB1] bg-[#18382E]/50'
+                      ? 'border-[#9DB0FF] bg-[#1E2750]/50'
                       : zipFile
-                        ? 'border-[#75DDB1]/55 bg-[#192630]'
-                        : 'border-[#30404B] bg-[#0B1117] hover:border-[#415665]'
+                        ? 'border-[#9DB0FF]/55 bg-[#1A2133]'
+                        : 'border-[#2C3650] bg-[#0B0E17] hover:border-[#46537A]'
                   }`}
                 >
                   {zipFile ? (
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#18382E] text-[#75DDB1] shrink-0">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1E2750] text-[#9DB0FF] shrink-0">
                           <Check className="h-4 w-4" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-[#F1F5F5] truncate">
+                          <p className="text-sm font-medium text-[#EEF1F8] truncate">
                             {zipFile.name}
                           </p>
-                          <p className="font-mono text-xs text-[#B3C0C6] tabular-nums">
+                          <p className="font-mono text-xs text-[#B4BDD0] tabular-nums">
                             {(zipFile.size / 1024).toFixed(1)} KB · Validated ZIP ready
                           </p>
                         </div>
                       </div>
                       <label
                         htmlFor="sentinel-zip-input"
-                        className="text-xs font-medium text-[#75DDB1] hover:text-[#97EAC6] underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="text-xs font-medium text-[#9DB0FF] hover:text-[#BCC9FF] underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Change file
                       </label>
@@ -563,16 +562,16 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   ) : (
                     <div className="flex flex-col items-center justify-between gap-2.5 sm:flex-row sm:text-left">
                       <div className="space-y-0.5">
-                        <p className="text-[13px] font-medium text-[#F1F5F5]">
-                          Drop a project <span className="font-mono text-[#75DDB1]">.zip</span> archive here
+                        <p className="text-[13px] font-medium text-[#EEF1F8]">
+                          Drop a project <span className="font-mono text-[#9DB0FF]">.zip</span> archive here
                         </p>
-                        <p className="text-xs text-[#82939C]">
+                        <p className="text-xs text-[#8792AB]">
                           Up to 25 MB · Path-traversal &amp; zip-bomb protected · Never executed
                         </p>
                       </div>
                       <label
                         htmlFor="sentinel-zip-input"
-                        className="inline-flex shrink-0 items-center justify-center rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-2 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#415665] hover:bg-[#22323D] whitespace-nowrap cursor-pointer"
+                        className="inline-flex shrink-0 items-center justify-center rounded-lg border border-[#2C3650] bg-[#1A2133] px-3.5 py-2 text-xs font-medium text-[#EEF1F8] transition-colors hover:border-[#46537A] hover:bg-[#252E44] whitespace-nowrap cursor-pointer"
                       >
                         Browse ZIP
                       </label>
@@ -604,24 +603,24 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   onDrop={handleFolderDrop}
                   className={`rounded-lg border border-dashed p-4 text-center space-y-2.5 transition-colors ${
                     isFolderDragOver
-                      ? 'border-[#75DDB1] bg-[#18382E]/50'
+                      ? 'border-[#9DB0FF] bg-[#1E2750]/50'
                       : folderSelection
-                        ? 'border-[#75DDB1]/55 bg-[#192630]'
-                        : 'border-[#30404B] bg-[#0B1117] hover:border-[#415665]'
+                        ? 'border-[#9DB0FF]/55 bg-[#1A2133]'
+                        : 'border-[#2C3650] bg-[#0B0E17] hover:border-[#46537A]'
                   }`}
                 >
                   {folderSelection ? (
                     <div className="space-y-2 text-left">
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#18382E] text-[#75DDB1] shrink-0">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#1E2750] text-[#9DB0FF] shrink-0">
                             <Check className="h-4 w-4" aria-hidden="true" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-[#F1F5F5] truncate">
+                            <p className="text-sm font-medium text-[#EEF1F8] truncate">
                               {folderSelection.folderName}
                             </p>
-                            <p className="font-mono text-xs text-[#B3C0C6] tabular-nums">
+                            <p className="font-mono text-xs text-[#B4BDD0] tabular-nums">
                               {folderSelection.files.length} source files ({(folderSelection.totalAcceptedBytes / 1024).toFixed(1)} KB) · {folderSelection.skippedCount} skipped
                             </p>
                           </div>
@@ -631,31 +630,31 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                             <button
                               type="button"
                               onClick={handleNativeDirectoryPick}
-                              className="text-xs font-medium text-[#75DDB1] hover:text-[#97EAC6] underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                              className="text-xs font-medium text-[#9DB0FF] hover:text-[#BCC9FF] underline underline-offset-4 whitespace-nowrap cursor-pointer"
                             >
                               Pick another
                             </button>
                           )}
                           <label
                             htmlFor="sentinel-folder-input"
-                            className="text-xs font-medium text-[#B3C0C6] hover:text-[#F1F5F5] underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                            className="text-xs font-medium text-[#B4BDD0] hover:text-[#EEF1F8] underline underline-offset-4 whitespace-nowrap cursor-pointer"
                           >
                             {nativePickerSupported ? 'Browse fallback' : 'Choose another'}
                           </label>
                         </div>
                       </div>
                       {folderSelection.skippedReasons.length > 0 && (
-                        <p className="font-mono text-[11px] text-[#82939C] truncate">
+                        <p className="font-mono text-[11px] text-[#8792AB] truncate">
                           Excluded: {folderSelection.skippedReasons.slice(0, 3).join(' · ')}
                         </p>
                       )}
                     </div>
                   ) : (
                     <>
-                      <p className="text-[13px] font-medium text-[#F1F5F5]">
+                      <p className="text-[13px] font-medium text-[#EEF1F8]">
                         Drag and drop a local folder here, or select a directory
                       </p>
-                      <p className="text-xs text-[#82939C]">
+                      <p className="text-xs text-[#8792AB]">
                         Binaries, <span className="font-mono">node_modules</span>, and <span className="font-mono">.git</span> are excluded · Up to {INGESTION_LIMITS.maxFiles} files / 60 MB
                       </p>
                       {isReadingFolder && folderProgress && (
@@ -670,14 +669,14 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                             type="button"
                             disabled={isReadingFolder}
                             onClick={handleNativeDirectoryPick}
-                            className="rounded-lg border border-[#75DDB1]/45 bg-[#18382E] px-3.5 py-2 text-xs font-medium text-[#75DDB1] transition-colors hover:bg-[#1F4A3D] disabled:opacity-50 cursor-pointer"
+                            className="rounded-lg border border-[#9DB0FF]/45 bg-[#1E2750] px-3.5 py-2 text-xs font-medium text-[#9DB0FF] transition-colors hover:bg-[#2A3670] disabled:opacity-50 cursor-pointer"
                           >
                             {isReadingFolder ? 'Reading folder...' : 'Select Local Folder'}
                           </button>
                         )}
                         <label
                           htmlFor="sentinel-folder-input"
-                          className={`inline-block rounded-lg border border-[#30404B] bg-[#192630] px-3.5 py-2 text-xs font-medium text-[#F1F5F5] transition-colors hover:bg-[#22323D] cursor-pointer ${
+                          className={`inline-block rounded-lg border border-[#2C3650] bg-[#1A2133] px-3.5 py-2 text-xs font-medium text-[#EEF1F8] transition-colors hover:bg-[#252E44] cursor-pointer ${
                             isReadingFolder ? 'opacity-50 pointer-events-none' : ''
                           }`}
                         >
@@ -698,7 +697,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="sentinel-github-url"
-                  className="block text-xs font-medium text-[#B3C0C6]"
+                  className="block text-xs font-medium text-[#B4BDD0]"
                 >
                   Public GitHub Repository URL
                 </label>
@@ -711,9 +710,9 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                     clearErrors();
                   }}
                   placeholder="https://github.com/owner/repository"
-                  className="w-full rounded-lg border border-[#30404B] bg-[#0B1117] px-3.5 py-2 font-mono text-sm text-[#F1F5F5] placeholder:text-[#64747D] focus:border-[#75DDB1] focus:outline-none transition-colors"
+                  className="w-full rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3.5 py-2 font-mono text-sm text-[#EEF1F8] placeholder:text-[#64747D] focus:border-[#9DB0FF] focus:outline-none transition-colors"
                 />
-                <p className="text-xs text-[#82939C]">
+                <p className="text-xs text-[#8792AB]">
                   Fetched securely on the server without running git hooks. Private repositories require server-side <span className="font-mono">GITHUB_TOKEN</span>.
                 </p>
               </div>
@@ -723,7 +722,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
             {displayedError && (
               <div
                 role="alert"
-                className="animate-sentinel-panel flex items-start gap-2.5 rounded-lg border border-[#F07178]/45 bg-[#F07178]/10 px-3.5 py-2.5 text-xs text-[#F1F5F5]"
+                className="animate-sentinel-panel flex items-start gap-2.5 rounded-lg border border-[#F07178]/45 bg-[#F07178]/10 px-3.5 py-2.5 text-xs text-[#EEF1F8]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
                 <span>{displayedError}</span>
@@ -732,17 +731,17 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
 
             {/* Compact Grouped Scan Configuration: Language + Scope + Collapsible Details */}
             <div
-              className="space-y-2.5 border-t border-[#30404B]/70 pt-2.5"
+              className="space-y-2.5 border-t border-[#2C3650]/70 pt-2.5"
               data-testid="scan-configuration-section"
             >
               {/* Project Language */}
               <div className="space-y-1.5" data-testid="project-language-selector">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#EEF1F8]">
                     <Cpu className="h-3.5 w-3.5 text-[#83B8E5]" aria-hidden="true" />
                     Project Language
                   </span>
-                  <span className="font-mono text-[11px] text-[#82939C]">
+                  <span className="font-mono text-[11px] text-[#8792AB]">
                     JS/TS &amp; Python engines
                   </span>
                 </div>
@@ -762,12 +761,12 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                         onClick={() => setLanguageMode(opt.id)}
                         className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                           selected
-                            ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
-                            : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
+                            ? 'border-[#9DB0FF]/65 bg-[#1E2750] text-[#EEF1F8]'
+                            : 'border-[#2C3650] bg-[#0B0E17] text-[#B4BDD0] hover:border-[#46537A] hover:text-[#EEF1F8]'
                         }`}
                       >
                         <Code2
-                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#9DB0FF]' : 'text-[#8792AB]'}`}
                           aria-hidden="true"
                         />
                         <span>{opt.label}</span>
@@ -780,7 +779,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               {/* Scan Scope */}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F5]">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#EEF1F8]">
                     Scan Scope
                   </span>
                   <button
@@ -788,7 +787,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                     aria-expanded={showConfigDetails}
                     onClick={() => setShowConfigDetails((v) => !v)}
                     data-testid="toggle-scan-config-details"
-                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[#75DDB1] hover:text-[#97EAC6] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] text-[#9DB0FF] hover:text-[#BCC9FF] transition-colors cursor-pointer"
                   >
                     <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
                     <span>{showConfigDetails ? 'Hide scan configuration details' : 'Scan configuration details'}</span>
@@ -812,12 +811,12 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                         onClick={() => setScanMode(opt.id)}
                         className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                           selected
-                            ? 'border-[#75DDB1]/65 bg-[#18382E] text-[#F1F5F5]'
-                            : 'border-[#30404B] bg-[#0B1117] text-[#B3C0C6] hover:border-[#415665] hover:text-[#F1F5F5]'
+                            ? 'border-[#9DB0FF]/65 bg-[#1E2750] text-[#EEF1F8]'
+                            : 'border-[#2C3650] bg-[#0B0E17] text-[#B4BDD0] hover:border-[#46537A] hover:text-[#EEF1F8]'
                         }`}
                       >
                         <Icon
-                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#75DDB1]' : 'text-[#82939C]'}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${selected ? 'text-[#9DB0FF]' : 'text-[#8792AB]'}`}
                           aria-hidden="true"
                         />
                         <span>{opt.label}</span>
@@ -830,13 +829,13 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                 {showConfigDetails && (
                   <div
                     data-testid="scan-config-details-panel"
-                    className="rounded-lg border border-[#30404B] bg-[#0B1117] px-3 py-2.5 text-xs space-y-1.5"
+                    className="rounded-lg border border-[#2C3650] bg-[#0B0E17] px-3 py-2.5 text-xs space-y-1.5"
                   >
-                    <p className="text-[#C5D1D7] leading-relaxed">
-                      <span className="font-semibold text-[#F1F5F5]">{activeScopeMeta.label} scope:</span>{' '}
+                    <p className="text-[#C9D1E2] leading-relaxed">
+                      <span className="font-semibold text-[#EEF1F8]">{activeScopeMeta.label} scope:</span>{' '}
                       {activeScopeMeta.description}
                     </p>
-                    <p className="font-mono text-[11px] text-[#82939C]">
+                    <p className="font-mono text-[11px] text-[#8792AB]">
                       Static AST, taint tracing, secrets, dependency advisories &amp; contextual config · Project code is never executed.
                     </p>
                   </div>
@@ -847,13 +846,13 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
             {/* Sticky Primary Action Bar inside Intake Panel */}
             <div
               data-testid="intake-action-bar"
-              className="sticky bottom-0 z-10 -mx-3.5 -mb-3.5 sm:-mx-4 sm:-mb-4 mt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-b-xl border-t border-[#30404B]/80 bg-[#111B23]/95 px-3.5 py-3 sm:px-4 backdrop-blur-sm"
+              className="sticky bottom-0 z-10 -mx-3.5 -mb-3.5 sm:-mx-4 sm:-mb-4 mt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-b-xl border-t border-[#2C3650]/80 bg-[#121726]/95 px-3.5 py-3 sm:px-4 backdrop-blur-sm"
             >
               <button
                 type="submit"
                 disabled={isSubmitting}
                 data-testid="primary-analyze-cta"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#75DDB1] px-5 py-2.5 text-sm font-semibold text-[#0B1117] transition-colors hover:bg-[#97EAC6] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#9DB0FF] px-5 py-2.5 text-sm font-semibold text-[#0B0E17] transition-colors hover:bg-[#BCC9FF] disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 <span>{isSubmitting ? 'Starting Analysis...' : 'Analyse my project'}</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -867,7 +866,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                   setLastSubmissionWasSample(false);
                   onSubmit({ type: 'fixture', mode: scanMode, languageMode });
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#30404B] bg-[#192630] px-4 py-2.5 text-[13px] font-medium text-[#C5D1D7] transition-colors hover:border-[#415665] hover:bg-[#22323D] hover:text-[#F1F5F5] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2C3650] bg-[#1A2133] px-4 py-2.5 text-[13px] font-medium text-[#C9D1E2] transition-colors hover:border-[#46537A] hover:bg-[#252E44] hover:text-[#EEF1F8] disabled:opacity-50 whitespace-nowrap cursor-pointer"
                 title="Runs Sentinel's real deterministic engines against the built-in TypeScript/React/Express test fixture"
               >
                 <FlaskConical className="h-3.5 w-3.5 text-[#83B8E5] shrink-0" aria-hidden="true" />
@@ -884,15 +883,15 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               className="sentinel-panel rounded-xl px-4 py-3.5 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#B3C0C6]">
-                  <History className="h-3.5 w-3.5 text-[#75DDB1]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#B4BDD0]">
+                  <History className="h-3.5 w-3.5 text-[#9DB0FF]" aria-hidden="true" />
                   Saved Workspace Scans
                 </span>
-                <span className="font-mono text-[11px] text-[#82939C]">
+                <span className="font-mono text-[11px] text-[#8792AB]">
                   Persisted locally
                 </span>
               </div>
-              <ul className="divide-y divide-[#22323D]">
+              <ul className="divide-y divide-[#252E44]">
                 {recentScans.slice(0, 4).map((item) => (
                   <li
                     key={item.scanId}
@@ -904,15 +903,15 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                       className="flex flex-1 items-center justify-between gap-3 text-left min-w-0 group cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#F1F5F5] group-hover:text-[#75DDB1] truncate transition-colors">
+                        <p className="text-xs font-medium text-[#EEF1F8] group-hover:text-[#9DB0FF] truncate transition-colors">
                           {item.projectName}
                         </p>
-                        <p className="font-mono text-[11px] text-[#82939C] truncate">
+                        <p className="font-mono text-[11px] text-[#8792AB] truncate">
                           {item.mode === 'fullstack' ? 'Full Stack' : item.mode} · {item.status} ·{' '}
                           {item.uniqueFindingCount} finding{item.uniqueFindingCount === 1 ? '' : 's'}
                         </p>
                       </div>
-                      <span className="font-mono text-[11px] text-[#83B8E5] group-hover:text-[#75DDB1] shrink-0">
+                      <span className="font-mono text-[11px] text-[#83B8E5] group-hover:text-[#9DB0FF] shrink-0">
                         Open →
                       </span>
                     </button>
@@ -925,7 +924,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
                         type="button"
                         aria-label={`Delete scan ${item.projectName}`}
                         onClick={() => onDeleteScan(item.scanId)}
-                        className="rounded p-1 text-[#82939C] hover:bg-[#192630] hover:text-[#F07178] cursor-pointer shrink-0 transition-colors"
+                        className="rounded p-1 text-[#8792AB] hover:bg-[#1A2133] hover:text-[#F07178] cursor-pointer shrink-0 transition-colors"
                         title="Remove saved scan"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -936,7 +935,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
               </ul>
               <p
                 data-testid="workspace-session-disclosure"
-                className="border-t border-[#22323D] pt-2 text-[11px] leading-relaxed text-[#82939C]"
+                className="border-t border-[#252E44] pt-2 text-[11px] leading-relaxed text-[#8792AB]"
               >
                 Scan history is scoped to this browser workspace cookie. Clearing browser cookies removes access to saved scans; export important reports as JSON or HTML.
               </p>
@@ -945,7 +944,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
           {recentScans.length === 0 && (
             <p
               data-testid="workspace-session-disclosure"
-              className="px-1 text-[11px] leading-relaxed text-[#82939C]"
+              className="px-1 text-[11px] leading-relaxed text-[#8792AB]"
             >
               Anonymous workspace session: scan history belongs to this browser workspace. Clearing cookies removes access to prior scans; export important reports as JSON or HTML.
             </p>
@@ -953,12 +952,13 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
         </div>
 
         {/* Right column: Open space showcasing the 3D application-protection model */}
-        <div className="hidden lg:flex lg:col-span-6 xl:col-span-6 flex-col justify-end min-h-[420px] xl:min-h-[470px] pointer-events-none">
+        <div data-scene-frame
+          className="hidden lg:flex lg:col-span-6 flex-col justify-end self-stretch my-2 min-h-[520px] rounded-2xl border border-[#2C3650] p-3 pointer-events-none">
           <div className="ml-auto max-w-[310px] sentinel-glass-subtle sentinel-model-caption rounded-xl px-3.5 py-2.5 space-y-1">
             <p className="font-mono text-[11px] font-medium text-[#75DDB1]">
               Application Architecture Model
             </p>
-            <p className="text-xs leading-relaxed text-[#C5D1D7]">
+            <p className="text-xs leading-relaxed text-[#C9D1E2]">
               Conceptual view of frontend, backend, API conduits, and database boundaries under static inspection. Sentinel inspects source code before release and does not act as a runtime firewall.
             </p>
           </div>
@@ -967,7 +967,7 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
 
       {/* Built-in Sample Project Library on solid graphite canvas */}
       <div className="sentinel-section-backdrop -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-12 pb-16 mt-4">
-        <div className="border-t border-[#30404B] pt-10">
+        <div className="border-t border-[#2C3650] pt-10">
           <SampleProjectLibrary
             samples={sampleProjects}
             loading={samplesLoading}

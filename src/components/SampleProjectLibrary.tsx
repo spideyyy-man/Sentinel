@@ -46,15 +46,15 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
         <div className="space-y-1">
           <h2
             id="sample-library-heading"
-            className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#F1F5F5]"
+            className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#EEF1F8]"
           >
             Try Sentinel with sample projects
           </h2>
-          <p className="text-sm text-[#B3C0C6]">
+          <p className="text-sm text-[#B4BDD0]">
             Explore what Sentinel detects across intentionally vulnerable and hardened reference APIs before scanning your own repository.
           </p>
         </div>
-        <span className="font-mono text-xs text-[#82939C] whitespace-nowrap shrink-0">
+        <span className="font-mono text-xs text-[#8792AB] whitespace-nowrap shrink-0">
           Direct server-side static analysis · No upload required
         </span>
       </div>
@@ -63,7 +63,7 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
         <div
           role="alert"
           data-testid="sample-scan-error"
-          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/45 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
+          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/45 bg-[#F07178]/10 px-4 py-3 text-xs text-[#EEF1F8]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
           <span>{submitError}</span>
@@ -71,14 +71,14 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
       )}
 
       {loading ? (
-        <div className="sentinel-panel flex items-center gap-2.5 rounded-xl px-5 py-7 text-xs text-[#B3C0C6]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#75DDB1]" aria-hidden="true" />
+        <div className="sentinel-panel flex items-center gap-2.5 rounded-xl px-5 py-7 text-xs text-[#B4BDD0]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#9DB0FF]" aria-hidden="true" />
           <span>Loading built-in sample projects...</span>
         </div>
       ) : error ? (
         <div
           role="alert"
-          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/40 bg-[#F07178]/10 px-4 py-3 text-xs text-[#F1F5F5]"
+          className="animate-sentinel-panel flex items-start gap-2.5 rounded-xl border border-[#F07178]/40 bg-[#F07178]/10 px-4 py-3 text-xs text-[#EEF1F8]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
           <span>{error}</span>
@@ -92,12 +92,12 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
               <article
                 key={sample.id}
                 data-testid={`sample-card-${sample.id}`}
-                className="sentinel-panel group flex flex-col justify-between rounded-xl p-5 sm:p-6 transition-colors duration-150 hover:border-[#415665]"
+                className="sentinel-panel group flex flex-col justify-between rounded-xl p-5 sm:p-6 transition-colors duration-150 hover:border-[#46537A]"
               >
                 <div className="space-y-3.5">
                   {/* Top Row: Clean Title + Unboxed Semantic Classification */}
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h3 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#F1F5F5]">
+                    <h3 className="font-display text-lg font-semibold tracking-[-0.015em] text-[#EEF1F8]">
                       {sample.name}
                     </h3>
                     <span
@@ -115,23 +115,23 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
                   </div>
 
                   {/* Clean Unboxed Metadata Line */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-[#B3C0C6] tabular-nums">
-                    <span className="text-[#F1F5F5]">{sample.language}</span>
-                    <span aria-hidden="true" className="text-[#30404B]">·</span>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-[#B4BDD0] tabular-nums">
+                    <span className="text-[#EEF1F8]">{sample.language}</span>
+                    <span aria-hidden="true" className="text-[#2C3650]">·</span>
                     <span>{sample.framework}</span>
-                    <span aria-hidden="true" className="text-[#30404B]">·</span>
+                    <span aria-hidden="true" className="text-[#2C3650]">·</span>
                     <span>
                       {sample.fileCount} files ({formatApproxSize(sample.totalBytes)})
                     </span>
                   </div>
 
                   {/* Description */}
-                  <p className="text-[13px] leading-relaxed text-[#B3C0C6]">
+                  <p className="text-[13px] leading-relaxed text-[#B4BDD0]">
                     {sample.shortDescription}
                   </p>
 
                   {/* Hairline-Separated Coverage Signal */}
-                  <p className="border-t border-[#30404B]/70 pt-3 font-mono text-xs leading-relaxed text-[#B3C0C6]">
+                  <p className="border-t border-[#2C3650]/70 pt-3 font-mono text-xs leading-relaxed text-[#B4BDD0]">
                     {sample.demonstratesLabel}
                   </p>
                 </div>
@@ -142,7 +142,7 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
                     type="button"
                     onClick={() => onViewProject(sample)}
                     aria-label={`View project ${sample.name}`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#30404B] bg-[#192630] px-4 py-2 text-xs font-medium text-[#F1F5F5] transition-colors hover:border-[#415665] hover:bg-[#22323D] whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2C3650] bg-[#1A2133] px-4 py-2 text-xs font-medium text-[#EEF1F8] transition-colors hover:border-[#46537A] hover:bg-[#252E44] whitespace-nowrap cursor-pointer"
                   >
                     <Eye className="h-3.5 w-3.5 text-[#83B8E5] shrink-0" aria-hidden="true" />
                     <span>View project</span>
@@ -155,8 +155,8 @@ export const SampleProjectLibrary: React.FC<SampleProjectLibraryProps> = ({
                     aria-label={`Scan this sample ${sample.name}`}
                     className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer ${
                       isVulnerable
-                        ? 'bg-[#75DDB1] text-[#0B1117] hover:bg-[#97EAC6]'
-                        : 'border border-[#75DDB1]/45 bg-[#18382E] text-[#75DDB1] hover:bg-[#1F4A3D] hover:text-[#97EAC6]'
+                        ? 'bg-[#9DB0FF] text-[#0B0E17] hover:bg-[#BCC9FF]'
+                        : 'border border-[#9DB0FF]/45 bg-[#1E2750] text-[#9DB0FF] hover:bg-[#2A3670] hover:text-[#BCC9FF]'
                     }`}
                   >
                     {isThisSampleSubmitting ? (
