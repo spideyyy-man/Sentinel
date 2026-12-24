@@ -12,5 +12,6 @@ const { ingestion } = ingest(folderSources(root).sources, path.basename(root));
 const scan = await runScanPipeline(ingestion, 'fullstack', { fastMode: true, osvOptions: { offlineMode: true }, onlinePyPiOsvLookup: false });
 fs.writeFileSync(out, JSON.stringify(scan.findings.map((f) => ({
   file: f.primaryFile, line: f.primaryLine, cwe: f.cweId ?? '', rule: f.ruleId ?? '', title: f.title, severity: f.severity,
+  status: f.verificationStatus, confidence: f.confidence, traced: (f.taintPath?.length ?? 0) > 1, methods: f.detectionMethods,
 })), null, 1));
 process.exit(0);
