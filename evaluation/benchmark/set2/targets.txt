@@ -1,0 +1,18 @@
+# name repo commit language [maintained]
+vuln-node.js-express.js-app SirAppSec/vuln-node.js-express.js-app b977c7407f328da929577745ad509639e26c428a javascript
+vulnerable-graphql-api CarveSystems/vulnerable-graphql-api aeee29720645399e926ea92ccb0b6eb5ad5402c8 javascript
+Pixi DevSlop/Pixi cb716a94fa368acade96e9bdb8b25c1a68703e60 javascript
+damn-vulnerable-nestjs kbzowski/damn-vulnerable-nestjs baf9e98921f51ca22d8fe756268bda0c4d20c1c1 javascript
+vulnerable-nextjs-app jharper-sec/vulnerable-nextjs-app 0b0eb4afcde6376faa8cffc2508cad20be0ffcda javascript
+node.nV nVisium-ken-johnson/node.nV e72d7409c3b7f79731c9cff1fccc1b5f3be06fac javascript
+Damn-Vulnerable-GraphQL-Application dolevf/Damn-Vulnerable-GraphQL-Application a961308c02d1fb462b192681c336b0739e432da7 python
+Damn-Vulnerable-RESTaurant-API-Game theowni/Damn-Vulnerable-RESTaurant-API-Game d32d09972aec7830f5f1d4a5d274cac7aae7eb82 python
+DjangoGoat red-and-black/DjangoGoat b5123eba8c002adb4f5513197e7e69a724385d29 python
+vfapi naryal2580/vfapi f36f177e1a32aa49272f4eb52f8be0af3e8f6bc3 python
+InsecureGram Osama2012/InsecureGram e61786fa2d8ddc2ed364809d52f566f459c29b19 python
+Vulnerable-API michealkeines/Vulnerable-API f7797964e1cd63a1cbcc8ced721fa41db674c8e0 python
+fastify fastify/fastify 683453c4734ec0e15e11de66d1ce659a232a9776 javascript maintained
+hackathon-starter sahat/hackathon-starter 23512af14bfea441a479b56b602167aebf6e9944 javascript maintained
+node-express-boilerplate hagopj13/node-express-boilerplate 179ae84efec61b14206d0305d941daed6c6d07f9 javascript maintained
+bottle bottlepy/bottle 4bf4816ab20852a333c72a535b8b8579b4043522 python maintained
+bakerydemo wagtail/bakerydemo 2d39302082d517e133d565db0272f2616c32e123 python maintained

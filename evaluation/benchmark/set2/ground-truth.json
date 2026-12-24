@@ -1,0 +1,8356 @@
+{
+ "entries": [
+  {
+   "id": "vuln-express-001",
+   "project": "vuln-node.js-express.js-app",
+   "class": "cookie",
+   "note": "session cookie without secure/httpOnly",
+   "locations": [
+    [
+     "src/server.js",
+     37,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-002",
+   "project": "vuln-node.js-express.js-app",
+   "class": "random",
+   "note": "predictable session id from uid or timestamp",
+   "locations": [
+    [
+     "src/server.js",
+     44,
+     50
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-003",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded session secret",
+   "locations": [
+    [
+     "src/server.js",
+     57,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-004",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "production secret left in a comment",
+   "locations": [
+    [
+     "src/server.js",
+     53,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-005",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded fallback JWT secret",
+   "locations": [
+    [
+     "src/config/index.js",
+     12,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-006",
+   "project": "vuln-node.js-express.js-app",
+   "class": "jwt",
+   "note": "token decoded without verification",
+   "locations": [
+    [
+     "src/middleware/authJwt.js",
+     13,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-007",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "beer list returns associated users without auth",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     12,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-008",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "user records with password hashes returned with beers",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     13,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-009",
+   "project": "vuln-node.js-express.js-app",
+   "class": "path",
+   "note": "file read path built from query parameter",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     26,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-010",
+   "project": "vuln-node.js-express.js-app",
+   "class": "sqli",
+   "note": "filter and query concatenated into SQL",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     63,
+     67
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-011",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "database error returned to client",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     71,
+     71
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-012",
+   "project": "vuln-node.js-express.js-app",
+   "class": "xss",
+   "note": "error containing request input sent as HTML",
+   "locations": [
+    [
+     "src/router/routes/order.js",
+     71,
+     71
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-013",
+   "project": "vuln-node.js-express.js-app",
+   "class": "cmdi",
+   "note": "execSync with request parameter",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-014",
+   "project": "vuln-node.js-express.js-app",
+   "class": "redirect",
+   "note": "redirect to url query parameter",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     34,
+     37
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-015",
+   "project": "vuln-node.js-express.js-app",
+   "class": "deser",
+   "note": "node-serialize unserialize of request body",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     63,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-016",
+   "project": "vuln-node.js-express.js-app",
+   "class": "ssrf",
+   "note": "server request to user url",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     77,
+     81
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-017",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "request error object returned to client",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     89,
+     89
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-018",
+   "project": "vuln-node.js-express.js-app",
+   "class": "template",
+   "note": "message query rendered by nunjucks renderString",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     16,
+     19
+    ],
+    [
+     "src/templates/user.html",
+     139,
+     139
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    96,
+    116,
+    917
+   ]
+  },
+  {
+   "id": "vuln-express-019",
+   "project": "vuln-node.js-express.js-app",
+   "class": "template",
+   "note": "register page renderString of message query",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     39,
+     42
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    96,
+    116,
+    917
+   ]
+  },
+  {
+   "id": "vuln-express-020",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "session object logged",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-021",
+   "project": "vuln-node.js-express.js-app",
+   "class": "cleartext",
+   "note": "password sent in GET query string",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     68,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-022",
+   "project": "vuln-node.js-express.js-app",
+   "class": "crypto",
+   "note": "password hashed with md5",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     86,
+     86
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-023",
+   "project": "vuln-node.js-express.js-app",
+   "class": "csrf",
+   "note": "state-changing GET registration",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     63,
+     88
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-024",
+   "project": "vuln-node.js-express.js-app",
+   "class": "redos",
+   "note": "backtracking email regex on query input",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     71,
+     75
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-025",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "request email logged unsanitised",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     73,
+     73
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-026",
+   "project": "vuln-node.js-express.js-app",
+   "class": "cleartext",
+   "note": "login password in GET query",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     112,
+     112
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-027",
+   "project": "vuln-node.js-express.js-app",
+   "class": "authn",
+   "note": "stored hash accepted as password (pass-the-hash)",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     125,
+     125
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-028",
+   "project": "vuln-node.js-express.js-app",
+   "class": "crypto",
+   "note": "md5 password check",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     125,
+     125
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-029",
+   "project": "vuln-node.js-express.js-app",
+   "class": "session",
+   "note": "session not regenerated at login",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     126,
+     126
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-030",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "any profile readable by id without login",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     144,
+     165
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-031",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "beer page acts for any user id",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     180,
+     219
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-032",
+   "project": "vuln-node.js-express.js-app",
+   "class": "xss",
+   "note": "relationship query parameter reflected into page",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     209,
+     219
+    ],
+    [
+     "src/templates/beer.html",
+     190,
+     190
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-033",
+   "project": "vuln-node.js-express.js-app",
+   "class": "xss",
+   "note": "stored address rendered with safe filter",
+   "locations": [
+    [
+     "src/templates/beer.html",
+     136,
+     136
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-034",
+   "project": "vuln-node.js-express.js-app",
+   "class": "xss",
+   "note": "stored address rendered with safe filter",
+   "locations": [
+    [
+     "src/templates/profile.html",
+     136,
+     136
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-035",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "admin user list trusts token role; data fetched before check",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     15,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-036",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded JWT verification secret",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     18,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-037",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "database error returned to client",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     31,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-038",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "any user record readable without auth",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     51,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-039",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "password field returned with user",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     52,
+     54
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-040",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "delete any user without auth",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     64,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-041",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "error object returned",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     70,
+     70
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-042",
+   "project": "vuln-node.js-express.js-app",
+   "class": "massassign",
+   "note": "role taken from request body at sign up",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     85,
+     102
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-043",
+   "project": "vuln-node.js-express.js-app",
+   "class": "cleartext",
+   "note": "password stored in clear text",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     102,
+     102
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-044",
+   "project": "vuln-node.js-express.js-app",
+   "class": "redos",
+   "note": "backtracking email regex on body input",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     89,
+     92
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-045",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "result of request email logged",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     91,
+     91
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-046",
+   "project": "vuln-node.js-express.js-app",
+   "class": "csrf",
+   "note": "state-changing GET love endpoint",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     118,
+     141
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-047",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "love beer on behalf of any user id",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     119,
+     141
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-048",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "whole user record returned",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     148,
+     148
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-049",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "user id from query trusted",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     169,
+     199
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-050",
+   "project": "vuln-node.js-express.js-app",
+   "class": "jwt",
+   "note": "token decoded without verification",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     182,
+     182
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-051",
+   "project": "vuln-node.js-express.js-app",
+   "class": "csrf",
+   "note": "session-authenticated POST without CSRF token",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     169,
+     199
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-052",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded JWT signing secret",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     251,
+     251
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-053",
+   "project": "vuln-node.js-express.js-app",
+   "class": "crypto",
+   "note": "md5 / hash-equality password check",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     248,
+     248
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-054",
+   "project": "vuln-node.js-express.js-app",
+   "class": "authn",
+   "note": "stored hash accepted as password",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     248,
+     248
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-055",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "user enumeration and full user returned with token",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     244,
+     258
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-056",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "full user with password returned on login",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     302,
+     302
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-057",
+   "project": "vuln-node.js-express.js-app",
+   "class": "authn",
+   "note": "hash accepted as password at session login",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     299,
+     299
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-058",
+   "project": "vuln-node.js-express.js-app",
+   "class": "massassign",
+   "note": "whole body applied to user update",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     328,
+     328
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-059",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "update any user without auth",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     321,
+     331
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-060",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "promote to admin without auth",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     353,
+     359
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-061",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded OTP seed",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     395,
+     395
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-062",
+   "project": "vuln-node.js-express.js-app",
+   "class": "authn",
+   "note": "OTP validated against caller-supplied seed",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     395,
+     403
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-063",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "generated OTP returned to client",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     421,
+     421
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-064",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "hard-coded JWT signing secret after OTP",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     404,
+     404
+    ]
+   ]
+  },
+  {
+   "id": "graphql-001",
+   "project": "vulnerable-graphql-api",
+   "class": "secret",
+   "note": "hard-coded session secret",
+   "locations": [
+    [
+     "app.ts",
+     44,
+     44
+    ]
+   ]
+  },
+  {
+   "id": "graphql-002",
+   "project": "vulnerable-graphql-api",
+   "class": "cors",
+   "note": "cors() allows every origin on a session-authenticated API",
+   "locations": [
+    [
+     "app.ts",
+     18,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "graphql-003",
+   "project": "vulnerable-graphql-api",
+   "class": "authn",
+   "note": "session auto-assigned to a user without login",
+   "locations": [
+    [
+     "app.ts",
+     22,
+     39
+    ]
+   ]
+  },
+  {
+   "id": "graphql-004",
+   "project": "vulnerable-graphql-api",
+   "class": "logging",
+   "note": "user id assigned logged",
+   "locations": [
+    [
+     "app.ts",
+     28,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "graphql-005",
+   "project": "vulnerable-graphql-api",
+   "class": "debug",
+   "note": "GraphiQL enabled",
+   "locations": [
+    [
+     "app.ts",
+     66,
+     66
+    ]
+   ]
+  },
+  {
+   "id": "graphql-006",
+   "project": "vulnerable-graphql-api",
+   "class": "cookie",
+   "note": "session cookie without secure flag",
+   "locations": [
+    [
+     "app.ts",
+     42,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "graphql-007",
+   "project": "vulnerable-graphql-api",
+   "class": "random",
+   "note": "password reset token from Math-random faker, five digits",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "graphql-008",
+   "project": "vulnerable-graphql-api",
+   "class": "crypto",
+   "note": "reset token space only 100000 values",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "graphql-009",
+   "project": "vulnerable-graphql-api",
+   "class": "logging",
+   "note": "password reset arguments with new password logged",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     76,
+     76
+    ]
+   ]
+  },
+  {
+   "id": "graphql-010",
+   "project": "vulnerable-graphql-api",
+   "class": "nosqli",
+   "note": "JSON reset_token may be an operator object matched by sequelize aliases",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     77,
+     80
+    ],
+    [
+     "models/index.ts",
+     11,
+     26
+    ]
+   ],
+   "cwes": [
+    287,
+    290,
+    306,
+    345,
+    347,
+    384,
+    565,
+    807
+   ]
+  },
+  {
+   "id": "graphql-011",
+   "project": "vulnerable-graphql-api",
+   "class": "authn",
+   "note": "reset token never expires or rotates",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     80,
+     89
+    ]
+   ]
+  },
+  {
+   "id": "graphql-012",
+   "project": "vulnerable-graphql-api",
+   "class": "session",
+   "note": "session not regenerated at login",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     62,
+     62
+    ],
+    [
+     "lib/gql/mutations/authentication.ts",
+     88,
+     88
+    ]
+   ]
+  },
+  {
+   "id": "graphql-013",
+   "project": "vulnerable-graphql-api",
+   "class": "exposure",
+   "note": "username enumeration message",
+   "locations": [
+    [
+     "lib/gql/mutations/authentication.ts",
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "graphql-014",
+   "project": "vulnerable-graphql-api",
+   "class": "massassign",
+   "note": "args spread after UserId into create",
+   "locations": [
+    [
+     "lib/gql/mutations/create_post.ts",
+     23,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "graphql-015",
+   "project": "vulnerable-graphql-api",
+   "class": "access",
+   "note": "post creation without authorization check",
+   "locations": [
+    [
+     "lib/gql/mutations/create_post.ts",
+     21,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "graphql-016",
+   "project": "vulnerable-graphql-api",
+   "class": "cmdi",
+   "note": "exec of GraphQL argument",
+   "locations": [
+    [
+     "lib/gql/mutations/secret_mutation.ts",
+     28,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "graphql-017",
+   "project": "vulnerable-graphql-api",
+   "class": "access",
+   "note": "private post readable by id",
+   "locations": [
+    [
+     "lib/gql/types/post.ts",
+     41,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "graphql-018",
+   "project": "vulnerable-graphql-api",
+   "class": "sqli",
+   "note": "search term interpolated into SQL",
+   "locations": [
+    [
+     "lib/gql/types/post.ts",
+     55,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "graphql-019",
+   "project": "vulnerable-graphql-api",
+   "class": "access",
+   "note": "all users listed without authorization",
+   "locations": [
+    [
+     "lib/gql/types/user.ts",
+     47,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "graphql-020",
+   "project": "vulnerable-graphql-api",
+   "class": "access",
+   "note": "any user by id without authorization",
+   "locations": [
+    [
+     "lib/gql/types/user.ts",
+     60,
+     62
+    ]
+   ]
+  },
+  {
+   "id": "graphql-021",
+   "project": "vulnerable-graphql-api",
+   "class": "ssrf",
+   "note": "asset name placed into internal request path",
+   "locations": [
+    [
+     "lib/gql/types/query.ts",
+     31,
+     33
+    ]
+   ],
+   "cwes": [
+    22,
+    23,
+    36,
+    73,
+    99
+   ]
+  },
+  {
+   "id": "graphql-022",
+   "project": "vulnerable-graphql-api",
+   "class": "logging",
+   "note": "seeded users with tokens logged",
+   "locations": [
+    [
+     "seeders/20190514193954-seed_users.js",
+     26,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "pixi-001",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "hard-coded admin credentials",
+   "locations": [
+    [
+     "api/server.conf",
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "pixi-002",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "hard-coded token secret",
+   "locations": [
+    [
+     "api/server.conf",
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "pixi-003",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "hard-coded session secret",
+   "locations": [
+    [
+     "app/server.conf",
+     2,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "pixi-004",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "email and password logged",
+   "locations": [
+    [
+     "api/api.js",
+     69,
+     69
+    ],
+    [
+     "app/server.js",
+     68,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "pixi-005",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "password logged at registration",
+   "locations": [
+    [
+     "api/api.js",
+     100,
+     100
+    ],
+    [
+     "app/server.js",
+     99,
+     99
+    ],
+    [
+     "app/server.js",
+     1036,
+     1036
+    ]
+   ]
+  },
+  {
+   "id": "pixi-006",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "whole user record including password inside JWT",
+   "locations": [
+    [
+     "api/api.js",
+     77,
+     81
+    ],
+    [
+     "app/server.js",
+     76,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "pixi-007",
+   "project": "Pixi",
+   "class": "jwt",
+   "note": "token without expiry",
+   "locations": [
+    [
+     "api/api.js",
+     80,
+     80
+    ],
+    [
+     "app/server.js",
+     79,
+     79
+    ]
+   ]
+  },
+  {
+   "id": "pixi-008",
+   "project": "Pixi",
+   "class": "jwt",
+   "note": "registration token carries password, no expiry",
+   "locations": [
+    [
+     "api/api.js",
+     140,
+     140
+    ],
+    [
+     "app/server.js",
+     139,
+     139
+    ]
+   ]
+  },
+  {
+   "id": "pixi-009",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "login query accepts operator objects",
+   "locations": [
+    [
+     "api/api.js",
+     70,
+     70
+    ],
+    [
+     "app/server.js",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "pixi-010",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "user record logged or returned from login",
+   "locations": [
+    [
+     "api/api.js",
+     77,
+     77
+    ],
+    [
+     "app/server.js",
+     76,
+     76
+    ]
+   ]
+  },
+  {
+   "id": "pixi-011",
+   "project": "Pixi",
+   "class": "cleartext",
+   "note": "password stored in clear text",
+   "locations": [
+    [
+     "api/api.js",
+     125,
+     128
+    ],
+    [
+     "app/server.js",
+     124,
+     127
+    ],
+    [
+     "app/server.js",
+     1055,
+     1058
+    ]
+   ]
+  },
+  {
+   "id": "pixi-012",
+   "project": "Pixi",
+   "class": "crypto",
+   "note": "clear-text password comparison",
+   "locations": [
+    [
+     "api/api.js",
+     70,
+     70
+    ],
+    [
+     "app/server.js",
+     69,
+     69
+    ],
+    [
+     "app/server.js",
+     859,
+     859
+    ]
+   ]
+  },
+  {
+   "id": "pixi-013",
+   "project": "Pixi",
+   "class": "massassign",
+   "note": "is_admin taken from registration body",
+   "locations": [
+    [
+     "api/api.js",
+     110,
+     132
+    ],
+    [
+     "app/server.js",
+     109,
+     131
+    ]
+   ]
+  },
+  {
+   "id": "pixi-014",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "request token logged",
+   "locations": [
+    [
+     "api/api.js",
+     157,
+     157
+    ],
+    [
+     "app/server.js",
+     156,
+     156
+    ]
+   ]
+  },
+  {
+   "id": "pixi-015",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "server signing secret logged",
+   "locations": [
+    [
+     "api/api.js",
+     164,
+     164
+    ],
+    [
+     "app/server.js",
+     163,
+     163
+    ]
+   ]
+  },
+  {
+   "id": "pixi-016",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "picture documents returned to any user",
+   "locations": [
+    [
+     "api/api.js",
+     229,
+     229
+    ],
+    [
+     "api/api.js",
+     215,
+     215
+    ]
+   ]
+  },
+  {
+   "id": "pixi-017",
+   "project": "Pixi",
+   "class": "access",
+   "note": "delete any picture by id",
+   "locations": [
+    [
+     "api/api.js",
+     237,
+     252
+    ],
+    [
+     "app/server.js",
+     258,
+     273
+    ]
+   ]
+  },
+  {
+   "id": "pixi-018",
+   "project": "Pixi",
+   "class": "access",
+   "note": "delete picture without authentication by GET",
+   "locations": [
+    [
+     "api/api.js",
+     260,
+     275
+    ]
+   ]
+  },
+  {
+   "id": "pixi-019",
+   "project": "Pixi",
+   "class": "csrf",
+   "note": "state-changing GET without token",
+   "locations": [
+    [
+     "api/api.js",
+     260,
+     267
+    ],
+    [
+     "api/api.js",
+     700,
+     707
+    ]
+   ]
+  },
+  {
+   "id": "pixi-020",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "request value echoed",
+   "locations": [
+    [
+     "api/api.js",
+     271,
+     274
+    ],
+    [
+     "api/api.js",
+     714,
+     714
+    ]
+   ]
+  },
+  {
+   "id": "pixi-021",
+   "project": "Pixi",
+   "class": "access",
+   "note": "owner check on one id, delete uses another",
+   "locations": [
+    [
+     "app/server.js",
+     281,
+     295
+    ]
+   ]
+  },
+  {
+   "id": "pixi-022",
+   "project": "Pixi",
+   "class": "logic",
+   "note": "love spends balance without atomic check or picture validation",
+   "locations": [
+    [
+     "api/api.js",
+     315,
+     333
+    ],
+    [
+     "app/server.js",
+     359,
+     380
+    ],
+    [
+     "app/server.js",
+     1493,
+     1512
+    ]
+   ]
+  },
+  {
+   "id": "pixi-023",
+   "project": "Pixi",
+   "class": "csrf",
+   "note": "state-changing GET love and like",
+   "locations": [
+    [
+     "api/api.js",
+     315,
+     315
+    ],
+    [
+     "api/api.js",
+     372,
+     372
+    ],
+    [
+     "app/server.js",
+     359,
+     359
+    ],
+    [
+     "app/server.js",
+     416,
+     416
+    ]
+   ]
+  },
+  {
+   "id": "pixi-024",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "uploaded file name logged",
+   "locations": [
+    [
+     "api/api.js",
+     443,
+     444
+    ],
+    [
+     "app/server.js",
+     487,
+     488
+    ]
+   ]
+  },
+  {
+   "id": "pixi-025",
+   "project": "Pixi",
+   "class": "upload",
+   "note": "upload without type or size restriction",
+   "locations": [
+    [
+     "api/api.js",
+     436,
+     436
+    ],
+    [
+     "app/server.js",
+     480,
+     480
+    ],
+    [
+     "app/server.js",
+     1094,
+     1094
+    ]
+   ]
+  },
+  {
+   "id": "pixi-026",
+   "project": "Pixi",
+   "class": "upload",
+   "note": "uploads served statically from application origin",
+   "locations": [
+    [
+     "api/api.js",
+     42,
+     42
+    ],
+    [
+     "app/server.js",
+     41,
+     41
+    ],
+    [
+     "app/server.js",
+     824,
+     824
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    116
+   ]
+  },
+  {
+   "id": "pixi-027",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "user record with password returned",
+   "locations": [
+    [
+     "api/api.js",
+     512,
+     515
+    ],
+    [
+     "app/server.js",
+     556,
+     559
+    ],
+    [
+     "app/server.js",
+     1169,
+     1172
+    ]
+   ]
+  },
+  {
+   "id": "pixi-028",
+   "project": "Pixi",
+   "class": "massassign",
+   "note": "is_admin settable in profile update",
+   "locations": [
+    [
+     "api/api.js",
+     531,
+     531
+    ],
+    [
+     "app/server.js",
+     575,
+     575
+    ]
+   ]
+  },
+  {
+   "id": "pixi-029",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "update result printed with sensitive fields",
+   "locations": [
+    [
+     "api/api.js",
+     546,
+     546
+    ],
+    [
+     "app/server.js",
+     589,
+     589
+    ]
+   ]
+  },
+  {
+   "id": "pixi-030",
+   "project": "Pixi",
+   "class": "access",
+   "note": "any user info by id",
+   "locations": [
+    [
+     "api/api.js",
+     553,
+     565
+    ],
+    [
+     "app/server.js",
+     597,
+     609
+    ]
+   ]
+  },
+  {
+   "id": "pixi-031",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin user list without admin check",
+   "locations": [
+    [
+     "api/api.js",
+     631,
+     638
+    ],
+    [
+     "app/server.js",
+     675,
+     682
+    ]
+   ]
+  },
+  {
+   "id": "pixi-032",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "all users with passwords returned",
+   "locations": [
+    [
+     "api/api.js",
+     638,
+     638
+    ],
+    [
+     "app/server.js",
+     682,
+     682
+    ],
+    [
+     "app/server.js",
+     1361,
+     1361
+    ]
+   ]
+  },
+  {
+   "id": "pixi-033",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin totals without admin check",
+   "locations": [
+    [
+     "api/api.js",
+     643,
+     649
+    ],
+    [
+     "app/server.js",
+     687,
+     693
+    ]
+   ]
+  },
+  {
+   "id": "pixi-034",
+   "project": "Pixi",
+   "class": "access",
+   "note": "delete any photo by id",
+   "locations": [
+    [
+     "api/api.js",
+     678,
+     692
+    ],
+    [
+     "app/server.js",
+     727,
+     741
+    ]
+   ]
+  },
+  {
+   "id": "pixi-035",
+   "project": "Pixi",
+   "class": "access",
+   "note": "delete any photo by GET",
+   "locations": [
+    [
+     "api/api.js",
+     700,
+     714
+    ],
+    [
+     "app/server.js",
+     749,
+     763
+    ]
+   ]
+  },
+  {
+   "id": "pixi-036",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "query id may be an operator object",
+   "locations": [
+    [
+     "api/api.js",
+     684,
+     684
+    ],
+    [
+     "app/server.js",
+     733,
+     733
+    ]
+   ]
+  },
+  {
+   "id": "pixi-037",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "text search value unchecked",
+   "locations": [
+    [
+     "app/server.js",
+     253,
+     253
+    ],
+    [
+     "app/server.js",
+     209,
+     209
+    ]
+   ]
+  },
+  {
+   "id": "pixi-038",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "search query reflected in HTML response",
+   "locations": [
+    [
+     "app/server.js",
+     218,
+     218
+    ]
+   ]
+  },
+  {
+   "id": "pixi-039",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "search query reflected in HTML response",
+   "locations": [
+    [
+     "app/server.js",
+     1160,
+     1160
+    ],
+    [
+     "app/server.js",
+     1162,
+     1162
+    ]
+   ]
+  },
+  {
+   "id": "pixi-040",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "server response bound as HTML",
+   "locations": [
+    [
+     "app/pixi.html",
+     149,
+     149
+    ]
+   ]
+  },
+  {
+   "id": "pixi-041",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "unauthenticated search returns records",
+   "locations": [
+    [
+     "app/server.js",
+     206,
+     214
+    ]
+   ]
+  },
+  {
+   "id": "pixi-042",
+   "project": "Pixi",
+   "class": "cookie",
+   "note": "session cookie httpOnly false and not secure",
+   "locations": [
+    [
+     "app/server.js",
+     829,
+     836
+    ]
+   ]
+  },
+  {
+   "id": "pixi-043",
+   "project": "Pixi",
+   "class": "session",
+   "note": "logout does not invalidate the signed session cookie",
+   "locations": [
+    [
+     "app/server.js",
+     1315,
+     1315
+    ],
+    [
+     "app/server.js",
+     864,
+     864
+    ]
+   ]
+  },
+  {
+   "id": "pixi-044",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "login identifier logged unsanitised",
+   "locations": [
+    [
+     "app/server.js",
+     854,
+     854
+    ],
+    [
+     "app/server.js",
+     860,
+     860
+    ]
+   ]
+  },
+  {
+   "id": "pixi-045",
+   "project": "Pixi",
+   "class": "redirect",
+   "note": "login parameter placed in redirect URL",
+   "locations": [
+    [
+     "app/server.js",
+     871,
+     871
+    ]
+   ]
+  },
+  {
+   "id": "pixi-046",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "session with user record logged",
+   "locations": [
+    [
+     "app/server.js",
+     909,
+     909
+    ]
+   ]
+  },
+  {
+   "id": "pixi-047",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin guard only covers lowercase prefix pattern",
+   "locations": [
+    [
+     "app/server.js",
+     908,
+     922
+    ]
+   ]
+  },
+  {
+   "id": "pixi-048",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin page without authentication",
+   "locations": [
+    [
+     "app/server.js",
+     931,
+     932
+    ]
+   ]
+  },
+  {
+   "id": "pixi-049",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin user search without login",
+   "locations": [
+    [
+     "app/server.js",
+     935,
+     946
+    ]
+   ]
+  },
+  {
+   "id": "pixi-050",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "operator objects in admin search",
+   "locations": [
+    [
+     "app/server.js",
+     939,
+     939
+    ]
+   ]
+  },
+  {
+   "id": "pixi-051",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "search returns user records",
+   "locations": [
+    [
+     "app/server.js",
+     945,
+     945
+    ]
+   ]
+  },
+  {
+   "id": "pixi-052",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "search term reflected in HTML",
+   "locations": [
+    [
+     "app/server.js",
+     949,
+     949
+    ],
+    [
+     "app/server.js",
+     971,
+     971
+    ],
+    [
+     "app/server.js",
+     993,
+     993
+    ]
+   ]
+  },
+  {
+   "id": "pixi-053",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "operator objects in likes search",
+   "locations": [
+    [
+     "app/server.js",
+     961,
+     961
+    ],
+    [
+     "app/server.js",
+     983,
+     983
+    ]
+   ]
+  },
+  {
+   "id": "pixi-054",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin likes search without login",
+   "locations": [
+    [
+     "app/server.js",
+     957,
+     989
+    ]
+   ]
+  },
+  {
+   "id": "pixi-055",
+   "project": "Pixi",
+   "class": "access",
+   "note": "anyone can add money to any account",
+   "locations": [
+    [
+     "app/server.js",
+     1002,
+     1016
+    ]
+   ]
+  },
+  {
+   "id": "pixi-056",
+   "project": "Pixi",
+   "class": "csrf",
+   "note": "money route before csurf middleware",
+   "locations": [
+    [
+     "app/server.js",
+     1002,
+     1010
+    ],
+    [
+     "app/server.js",
+     922,
+     922
+    ]
+   ]
+  },
+  {
+   "id": "pixi-057",
+   "project": "Pixi",
+   "class": "logic",
+   "note": "unlimited balance top-up",
+   "locations": [
+    [
+     "app/server.js",
+     1010,
+     1010
+    ]
+   ]
+  },
+  {
+   "id": "pixi-058",
+   "project": "Pixi",
+   "class": "csrf",
+   "note": "session routes registered before csurf",
+   "locations": [
+    [
+     "app/server.js",
+     1028,
+     1028
+    ],
+    [
+     "app/server.js",
+     1094,
+     1094
+    ],
+    [
+     "app/server.js",
+     1229,
+     1229
+    ],
+    [
+     "app/server.js",
+     1324,
+     1324
+    ],
+    [
+     "app/server.js",
+     1553,
+     1553
+    ]
+   ]
+  },
+  {
+   "id": "pixi-059",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin flag of any user disclosed",
+   "locations": [
+    [
+     "app/server.js",
+     1193,
+     1206
+    ]
+   ]
+  },
+  {
+   "id": "pixi-060",
+   "project": "Pixi",
+   "class": "access",
+   "note": "any user's pictures",
+   "locations": [
+    [
+     "app/server.js",
+     1213,
+     1220
+    ]
+   ]
+  },
+  {
+   "id": "pixi-061",
+   "project": "Pixi",
+   "class": "massassign",
+   "note": "update any user's email or password by id",
+   "locations": [
+    [
+     "app/server.js",
+     1229,
+     1247
+    ]
+   ],
+   "cwes": [
+    285,
+    306,
+    425,
+    566,
+    732
+   ]
+  },
+  {
+   "id": "pixi-062",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "user document with password returned",
+   "locations": [
+    [
+     "app/server.js",
+     1247,
+     1247
+    ],
+    [
+     "app/server.js",
+     1175,
+     1175
+    ]
+   ]
+  },
+  {
+   "id": "pixi-063",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "secret route errors expose internals",
+   "locations": [
+    [
+     "app/server.js",
+     1308,
+     1310
+    ]
+   ]
+  },
+  {
+   "id": "pixi-064",
+   "project": "Pixi",
+   "class": "access",
+   "note": "admin list guarded by login only",
+   "locations": [
+    [
+     "app/server.js",
+     1354,
+     1361
+    ]
+   ]
+  },
+  {
+   "id": "pixi-065",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "all pictures without login",
+   "locations": [
+    [
+     "app/server.js",
+     1336,
+     1345
+    ]
+   ]
+  },
+  {
+   "id": "pixi-066",
+   "project": "Pixi",
+   "class": "access",
+   "note": "delete any photo by id",
+   "locations": [
+    [
+     "app/server.js",
+     1553,
+     1567
+    ]
+   ]
+  },
+  {
+   "id": "pixi-067",
+   "project": "Pixi",
+   "class": "csrf",
+   "note": "state-changing GET routes",
+   "locations": [
+    [
+     "app/server.js",
+     1576,
+     1590
+    ],
+    [
+     "app/server.js",
+     1427,
+     1427
+    ],
+    [
+     "app/server.js",
+     1493,
+     1493
+    ]
+   ]
+  },
+  {
+   "id": "pixi-068",
+   "project": "Pixi",
+   "class": "session",
+   "note": "session fixation not addressed at login",
+   "locations": [
+    [
+     "app/server.js",
+     866,
+     870
+    ]
+   ]
+  },
+  {
+   "id": "pixi-069",
+   "project": "Pixi",
+   "class": "debug",
+   "note": "development mode by default",
+   "locations": [
+    [
+     "api/api.js",
+     49,
+     49
+    ],
+    [
+     "app/server.js",
+     842,
+     842
+    ]
+   ]
+  },
+  {
+   "id": "pixi-070",
+   "project": "Pixi",
+   "class": "cleartext",
+   "note": "database ports published",
+   "locations": [
+    [
+     "docker-compose.yaml",
+     8,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "nest-001",
+   "project": "damn-vulnerable-nestjs",
+   "class": "cors",
+   "note": "origin * with credentials",
+   "locations": [
+    [
+     "src/main.ts",
+     10,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "nest-002",
+   "project": "damn-vulnerable-nestjs",
+   "class": "debug",
+   "note": "API documentation exposed",
+   "locations": [
+    [
+     "src/main.ts",
+     26,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "nest-003",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "fallback JWT secret",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     11,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "nest-004",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password inside JWT payload",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     26,
+     32
+    ]
+   ]
+  },
+  {
+   "id": "nest-005",
+   "project": "damn-vulnerable-nestjs",
+   "class": "jwt",
+   "note": "30 day tokens without revocation",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     34,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "nest-006",
+   "project": "damn-vulnerable-nestjs",
+   "class": "cleartext",
+   "note": "password stored in clear text",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     16,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "nest-007",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "login query concatenation",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     51,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "nest-008",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "login query with password logged",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "nest-009",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "email concatenated",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     93,
+     94
+    ]
+   ]
+  },
+  {
+   "id": "nest-010",
+   "project": "damn-vulnerable-nestjs",
+   "class": "random",
+   "note": "password from Math.random",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     103,
+     103
+    ]
+   ]
+  },
+  {
+   "id": "nest-011",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "reset password concatenation",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     115,
+     116
+    ]
+   ]
+  },
+  {
+   "id": "nest-012",
+   "project": "damn-vulnerable-nestjs",
+   "class": "authn",
+   "note": "anyone can reset any account password",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     100,
+     109
+    ]
+   ],
+   "cwes": [
+    284,
+    285,
+    425,
+    566,
+    639,
+    732,
+    862,
+    863
+   ]
+  },
+  {
+   "id": "nest-013",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "new password logged",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     118,
+     118
+    ]
+   ]
+  },
+  {
+   "id": "nest-014",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password column selected for all users",
+   "locations": [
+    [
+     "src/auth/auth.service.ts",
+     130,
+     143
+    ]
+   ]
+  },
+  {
+   "id": "nest-015",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "database url returned on register",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     24,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "nest-016",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "error details returned (register)",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     33,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nest-017",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "user enumeration on login",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     50,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "nest-018",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "JWT secret returned on login",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     65,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "nest-019",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "error and database path returned",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     73,
+     75
+    ]
+   ]
+  },
+  {
+   "id": "nest-020",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password returned in profile",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     88,
+     95
+    ]
+   ]
+  },
+  {
+   "id": "nest-021",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "new password returned",
+   "locations": [
+    [
+     "src/auth/auth.controller.ts",
+     109,
+     109
+    ]
+   ]
+  },
+  {
+   "id": "nest-022",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "JWT secret and token returned on failure",
+   "locations": [
+    [
+     "src/auth/jwt-auth.guard.ts",
+     37,
+     39
+    ]
+   ]
+  },
+  {
+   "id": "nest-023",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "user data logged on each request",
+   "locations": [
+    [
+     "src/auth/jwt-auth.guard.ts",
+     24,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "nest-024",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "admin bypass by header or username",
+   "locations": [
+    [
+     "src/auth/jwt-auth.guard.ts",
+     61,
+     65
+    ]
+   ],
+   "cwes": [
+    287,
+    290,
+    345,
+    347,
+    384,
+    565,
+    807
+   ]
+  },
+  {
+   "id": "nest-025",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "request headers including token logged",
+   "locations": [
+    [
+     "src/auth/jwt-auth.guard.ts",
+     67,
+     73
+    ]
+   ]
+  },
+  {
+   "id": "nest-026",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "list all users without auth",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     11,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "nest-027",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "users and database url returned",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     20,
+     20
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     26,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "nest-028",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors and stacks returned",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     37,
+     38
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     69,
+     69
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     105,
+     105
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     136,
+     138
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     169,
+     169
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     205,
+     206
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     231,
+     231
+    ]
+   ]
+  },
+  {
+   "id": "nest-029",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded admin keys",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     47,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "nest-030",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "orders returned even when key check fails",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     43,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "nest-031",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "admin keys logged",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     48,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "nest-032",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "admin key echoed",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "nest-033",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "any user by id without auth",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     75,
+     83
+    ]
+   ]
+  },
+  {
+   "id": "nest-034",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "ids and password hash returned",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     89,
+     89
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     95,
+     99
+    ]
+   ]
+  },
+  {
+   "id": "nest-035",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "any authenticated user updates any user",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     111,
+     117
+    ]
+   ]
+  },
+  {
+   "id": "nest-036",
+   "project": "damn-vulnerable-nestjs",
+   "class": "massassign",
+   "note": "arbitrary columns from body",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     115,
+     117
+    ],
+    [
+     "src/admin/admin.service.ts",
+     81,
+     96
+    ]
+   ]
+  },
+  {
+   "id": "nest-037",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "update data with password logged",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     119,
+     124
+    ],
+    [
+     "src/admin/admin.service.ts",
+     98,
+     99
+    ]
+   ]
+  },
+  {
+   "id": "nest-038",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "delete any user without auth",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     143,
+     156
+    ]
+   ],
+   "cwes": [
+    346,
+    352,
+    1385
+   ]
+  },
+  {
+   "id": "nest-039",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded export secret",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     178,
+     178
+    ]
+   ]
+  },
+  {
+   "id": "nest-040",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "provided secret logged",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     179,
+     179
+    ]
+   ]
+  },
+  {
+   "id": "nest-041",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "full user export guarded by URL secret",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     175,
+     183
+    ]
+   ]
+  },
+  {
+   "id": "nest-042",
+   "project": "damn-vulnerable-nestjs",
+   "class": "cleartext",
+   "note": "secret in query string",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     177,
+     177
+    ]
+   ]
+  },
+  {
+   "id": "nest-043",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "export returns passwords and database url",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     187,
+     187
+    ],
+    [
+     "src/admin/admin.controller.ts",
+     197,
+     197
+    ],
+    [
+     "src/admin/admin.service.ts",
+     136,
+     136
+    ]
+   ]
+  },
+  {
+   "id": "nest-044",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "promote any user to admin without auth",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     211,
+     215
+    ]
+   ]
+  },
+  {
+   "id": "nest-045",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "promoted user row with password returned",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     226,
+     226
+    ]
+   ]
+  },
+  {
+   "id": "nest-046",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "system info without auth",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     237,
+     239
+    ]
+   ]
+  },
+  {
+   "id": "nest-047",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "environment and secrets returned",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     243,
+     266
+    ]
+   ]
+  },
+  {
+   "id": "nest-048",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "userId concatenated",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     39,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "nest-049",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "id concatenated",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     56,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "nest-050",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "update columns and values concatenated",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     81,
+     102
+    ],
+    [
+     "src/admin/admin.service.ts",
+     105,
+     106
+    ]
+   ]
+  },
+  {
+   "id": "nest-051",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "delete queries concatenated",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     114,
+     127
+    ]
+   ]
+  },
+  {
+   "id": "nest-052",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "promote query concatenated",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     168,
+     181
+    ]
+   ]
+  },
+  {
+   "id": "nest-053",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "raw query executor",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     199,
+     202
+    ]
+   ]
+  },
+  {
+   "id": "nest-054",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "new password logged",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     155,
+     160
+    ]
+   ]
+  },
+  {
+   "id": "nest-055",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "update query with data logged",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     121,
+     125
+    ]
+   ]
+  },
+  {
+   "id": "nest-056",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "password change query and password logged",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     140,
+     145
+    ],
+    [
+     "src/users/users.service.ts",
+     148,
+     148
+    ]
+   ]
+  },
+  {
+   "id": "nest-057",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "any user readable, password with admin_access flag",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     41,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "nest-058",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password returned",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     25,
+     25
+    ],
+    [
+     "src/users/users.controller.ts",
+     30,
+     30
+    ],
+    [
+     "src/users/users.service.ts",
+     38,
+     38
+    ]
+   ]
+  },
+  {
+   "id": "nest-059",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "ids and target user info disclosed",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     55,
+     55
+    ],
+    [
+     "src/users/users.controller.ts",
+     97,
+     97
+    ]
+   ]
+  },
+  {
+   "id": "nest-060",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "force parameter bypasses ownership",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     87,
+     110
+    ]
+   ]
+  },
+  {
+   "id": "nest-061",
+   "project": "damn-vulnerable-nestjs",
+   "class": "massassign",
+   "note": "isAdmin settable by user",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     82,
+     82
+    ],
+    [
+     "src/users/users.service.ts",
+     109,
+     111
+    ]
+   ]
+  },
+  {
+   "id": "nest-062",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "id concatenated",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     30,
+     51
+    ]
+   ]
+  },
+  {
+   "id": "nest-063",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "email concatenated in lookup",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     60,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "nest-064",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "email concatenated in exists",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     77,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "nest-065",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "update query concatenated",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     91,
+     128
+    ]
+   ]
+  },
+  {
+   "id": "nest-066",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "password concatenated",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     138,
+     148
+    ]
+   ]
+  },
+  {
+   "id": "nest-067",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "raw query executor",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     185,
+     191
+    ]
+   ]
+  },
+  {
+   "id": "nest-068",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "admin claim from token without current password check",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     131,
+     153
+    ]
+   ]
+  },
+  {
+   "id": "nest-069",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password echoed",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     166,
+     166
+    ],
+    [
+     "src/users/users.controller.ts",
+     175,
+     175
+    ]
+   ]
+  },
+  {
+   "id": "nest-070",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "list all users without auth",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     180,
+     184
+    ]
+   ]
+  },
+  {
+   "id": "nest-071",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "all passwords returned",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     12,
+     12
+    ],
+    [
+     "src/users/users.controller.ts",
+     192,
+     192
+    ]
+   ]
+  },
+  {
+   "id": "nest-072",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "email lookup without auth",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     215,
+     220
+    ]
+   ]
+  },
+  {
+   "id": "nest-073",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "user details by email",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     225,
+     234
+    ]
+   ]
+  },
+  {
+   "id": "nest-074",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors and stacks returned",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     35,
+     36
+    ],
+    [
+     "src/users/users.controller.ts",
+     68,
+     70
+    ],
+    [
+     "src/users/users.controller.ts",
+     123,
+     123
+    ],
+    [
+     "src/users/users.controller.ts",
+     173,
+     173
+    ],
+    [
+     "src/users/users.controller.ts",
+     209,
+     210
+    ],
+    [
+     "src/users/users.controller.ts",
+     239,
+     239
+    ]
+   ]
+  },
+  {
+   "id": "nest-075",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors and stacks returned",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     31,
+     33
+    ],
+    [
+     "src/products/products.controller.ts",
+     69,
+     73
+    ],
+    [
+     "src/products/products.controller.ts",
+     107,
+     109
+    ],
+    [
+     "src/products/products.controller.ts",
+     144,
+     146
+    ]
+   ]
+  },
+  {
+   "id": "nest-076",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "SQL text returned",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     58,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "nest-077",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "unsanitised query logged",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     33,
+     33
+    ],
+    [
+     "src/products/products.service.ts",
+     39,
+     44
+    ],
+    [
+     "src/products/products.service.ts",
+     51,
+     51
+    ]
+   ]
+  },
+  {
+   "id": "nest-078",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "search parameters concatenated",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     17,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nest-079",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "product id concatenated",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     50,
+     54
+    ]
+   ]
+  },
+  {
+   "id": "nest-080",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "insert concatenated",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     64,
+     76
+    ]
+   ]
+  },
+  {
+   "id": "nest-081",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "product update concatenated",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     87,
+     115
+    ]
+   ]
+  },
+  {
+   "id": "nest-082",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "delete concatenated",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     123,
+     127
+    ]
+   ]
+  },
+  {
+   "id": "nest-083",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "raw query executor",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     155,
+     158
+    ]
+   ]
+  },
+  {
+   "id": "nest-084",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "internal dump without auth",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     210,
+     213
+    ]
+   ]
+  },
+  {
+   "id": "nest-085",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "database url and cost data returned",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     222,
+     222
+    ],
+    [
+     "src/products/products.service.ts",
+     145,
+     147
+    ]
+   ]
+  },
+  {
+   "id": "nest-086",
+   "project": "damn-vulnerable-nestjs",
+   "class": "xss",
+   "note": "stored product fields unsanitised",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     62,
+     66
+    ]
+   ]
+  },
+  {
+   "id": "nest-087",
+   "project": "damn-vulnerable-nestjs",
+   "class": "massassign",
+   "note": "userId from body creates order for others",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     19,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "nest-088",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logic",
+   "note": "client supplied totals and prices",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     10,
+     14
+    ],
+    [
+     "src/orders/orders.service.ts",
+     30,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "nest-089",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "order insert concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     12,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "nest-090",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "any order without auth, password with admin_view",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     55,
+     62
+    ]
+   ]
+  },
+  {
+   "id": "nest-091",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "password and ids returned",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     65,
+     65
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "nest-092",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "order id concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     59,
+     93
+    ]
+   ]
+  },
+  {
+   "id": "nest-093",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "user id concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     113,
+     124
+    ]
+   ]
+  },
+  {
+   "id": "nest-094",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "orders of any user or all",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     105,
+     123
+    ]
+   ]
+  },
+  {
+   "id": "nest-095",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "passwords joined into order results",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     137,
+     137
+    ],
+    [
+     "src/orders/orders.service.ts",
+     159,
+     159
+    ],
+    [
+     "src/orders/orders.service.ts",
+     228,
+     228
+    ]
+   ]
+  },
+  {
+   "id": "nest-096",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded export secret",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     151,
+     151
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     179,
+     179
+    ]
+   ]
+  },
+  {
+   "id": "nest-097",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "secrets logged",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     152,
+     156
+    ]
+   ]
+  },
+  {
+   "id": "nest-098",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "all orders export without auth",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     148,
+     160
+    ]
+   ]
+  },
+  {
+   "id": "nest-099",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "database url and secret returned",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     176,
+     180
+    ]
+   ]
+  },
+  {
+   "id": "nest-100",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "status concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     180,
+     194
+    ]
+   ]
+  },
+  {
+   "id": "nest-101",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "any user changes any order status",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     191,
+     203
+    ]
+   ]
+  },
+  {
+   "id": "nest-102",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "cancel query concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     203,
+     217
+    ]
+   ]
+  },
+  {
+   "id": "nest-103",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "cancel any order without auth",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     238,
+     244
+    ]
+   ],
+   "cwes": [
+    346,
+    352,
+    1385
+   ]
+  },
+  {
+   "id": "nest-104",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "search customer orders without auth",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     275,
+     279
+    ]
+   ]
+  },
+  {
+   "id": "nest-105",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "email and phone concatenated",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     226,
+     249
+    ]
+   ]
+  },
+  {
+   "id": "nest-106",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "SQL text returned",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     290,
+     290
+    ]
+   ]
+  },
+  {
+   "id": "nest-107",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors and stacks returned",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     47,
+     50
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     89,
+     89
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     141,
+     141
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     186,
+     186
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     230,
+     230
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     268,
+     268
+    ],
+    [
+     "src/orders/orders.controller.ts",
+     298,
+     301
+    ]
+   ]
+  },
+  {
+   "id": "nest-108",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "raw query executor",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     287,
+     294
+    ]
+   ]
+  },
+  {
+   "id": "nest-109",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "queries with personal data logged",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     17,
+     21
+    ],
+    [
+     "src/orders/orders.service.ts",
+     242,
+     246
+    ]
+   ]
+  },
+  {
+   "id": "nest-110",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "configuration with secrets without auth",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     10,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "nest-111",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "secrets returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     24,
+     25
+    ],
+    [
+     "src/config/config.service.ts",
+     55,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "nest-112",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "detailed health without auth",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     44,
+     49
+    ]
+   ]
+  },
+  {
+   "id": "nest-113",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "internal details in health",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     66,
+     70
+    ],
+    [
+     "src/config/config.service.ts",
+     87,
+     128
+    ]
+   ]
+  },
+  {
+   "id": "nest-114",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded admin key",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     97,
+     97
+    ]
+   ]
+  },
+  {
+   "id": "nest-115",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "force parameter bypasses key on config update",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     89,
+     114
+    ]
+   ]
+  },
+  {
+   "id": "nest-116",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logic",
+   "note": "request body rewrites JWT secret and paths",
+   "locations": [
+    [
+     "src/config/config.service.ts",
+     139,
+     163
+    ]
+   ],
+   "cwes": [
+    269,
+    284,
+    639,
+    862,
+    863,
+    915
+   ]
+  },
+  {
+   "id": "nest-117",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "upload path set from request",
+   "locations": [
+    [
+     "src/config/config.service.ts",
+     148,
+     151
+    ]
+   ]
+  },
+  {
+   "id": "nest-118",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "new config with secrets returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     121,
+     121
+    ]
+   ]
+  },
+  {
+   "id": "nest-119",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "config updates with secrets logged",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     107,
+     111
+    ],
+    [
+     "src/config/config.service.ts",
+     131,
+     134
+    ]
+   ]
+  },
+  {
+   "id": "nest-120",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "environment without auth",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     134,
+     140
+    ]
+   ]
+  },
+  {
+   "id": "nest-121",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "environment variables returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     152,
+     152
+    ],
+    [
+     "src/config/config.controller.ts",
+     158,
+     161
+    ]
+   ]
+  },
+  {
+   "id": "nest-122",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "system info without auth",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     179,
+     183
+    ]
+   ]
+  },
+  {
+   "id": "nest-123",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "process and env returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     188,
+     207
+    ],
+    [
+     "src/config/config.service.ts",
+     192,
+     216
+    ]
+   ]
+  },
+  {
+   "id": "nest-124",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "debug endpoint without auth",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     219,
+     231
+    ]
+   ]
+  },
+  {
+   "id": "nest-125",
+   "project": "damn-vulnerable-nestjs",
+   "class": "debug",
+   "note": "debug command endpoint left enabled",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     219,
+     231
+    ]
+   ]
+  },
+  {
+   "id": "nest-126",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "debug command returns env",
+   "locations": [
+    [
+     "src/config/config.service.ts",
+     236,
+     259
+    ]
+   ]
+  },
+  {
+   "id": "nest-127",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded secrets key",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     259,
+     259
+    ]
+   ]
+  },
+  {
+   "id": "nest-128",
+   "project": "damn-vulnerable-nestjs",
+   "class": "cleartext",
+   "note": "secret in query string",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     257,
+     257
+    ]
+   ]
+  },
+  {
+   "id": "nest-129",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "all secrets returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     263,
+     267
+    ],
+    [
+     "src/config/config.controller.ts",
+     276,
+     291
+    ],
+    [
+     "src/config/config.service.ts",
+     269,
+     303
+    ]
+   ]
+  },
+  {
+   "id": "nest-130",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors and stacks returned",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     37,
+     39
+    ],
+    [
+     "src/config/config.controller.ts",
+     83,
+     84
+    ],
+    [
+     "src/config/config.controller.ts",
+     127,
+     129
+    ],
+    [
+     "src/config/config.controller.ts",
+     212,
+     214
+    ],
+    [
+     "src/config/config.controller.ts",
+     248,
+     250
+    ]
+   ]
+  },
+  {
+   "id": "nest-131",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "upload without auth",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     28,
+     47
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     98,
+     109
+    ]
+   ]
+  },
+  {
+   "id": "nest-132",
+   "project": "damn-vulnerable-nestjs",
+   "class": "upload",
+   "note": "any type, original filename, large size",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     30,
+     41
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     99,
+     106
+    ]
+   ]
+  },
+  {
+   "id": "nest-133",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "client filename used on disk",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     32,
+     34
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     102,
+     103
+    ]
+   ]
+  },
+  {
+   "id": "nest-134",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "upload body logged",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     49,
+     58
+    ]
+   ]
+  },
+  {
+   "id": "nest-135",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "paths, stack and disk details returned",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     71,
+     71
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     76,
+     81
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     88,
+     88
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     132,
+     132
+    ]
+   ]
+  },
+  {
+   "id": "nest-136",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "filename joined into served path",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     147,
+     169
+    ]
+   ]
+  },
+  {
+   "id": "nest-137",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "file listing and stack returned",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     164,
+     164
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     173,
+     176
+    ]
+   ]
+  },
+  {
+   "id": "nest-138",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "download path from query",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     183,
+     194
+    ]
+   ]
+  },
+  {
+   "id": "nest-139",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "error details returned",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     201,
+     206
+    ]
+   ]
+  },
+  {
+   "id": "nest-140",
+   "project": "damn-vulnerable-nestjs",
+   "class": "ssrf",
+   "note": "server downloads any URL",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     213,
+     223
+    ],
+    [
+     "src/upload/upload.service.ts",
+     57,
+     65
+    ]
+   ]
+  },
+  {
+   "id": "nest-141",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "filename from request used for write",
+   "locations": [
+    [
+     "src/upload/upload.service.ts",
+     68,
+     72
+    ]
+   ]
+  },
+  {
+   "id": "nest-142",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "internal response returned",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     233,
+     233
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     241,
+     245
+    ]
+   ]
+  },
+  {
+   "id": "nest-143",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "directory listing without auth",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     250,
+     262
+    ]
+   ]
+  },
+  {
+   "id": "nest-144",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "arbitrary directory listed",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     254,
+     262
+    ],
+    [
+     "src/upload/upload.service.ts",
+     103,
+     107
+    ]
+   ]
+  },
+  {
+   "id": "nest-145",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "environment and file metadata returned",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     273,
+     273
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     282,
+     282
+    ],
+    [
+     "src/upload/upload.service.ts",
+     109,
+     122
+    ]
+   ]
+  },
+  {
+   "id": "nest-146",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "delete files without auth",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     287,
+     300
+    ]
+   ],
+   "cwes": [
+    346,
+    352,
+    1385
+   ]
+  },
+  {
+   "id": "nest-147",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "delete path from request",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     291,
+     300
+    ]
+   ]
+  },
+  {
+   "id": "nest-148",
+   "project": "damn-vulnerable-nestjs",
+   "class": "path",
+   "note": "processFile joins filename",
+   "locations": [
+    [
+     "src/upload/upload.service.ts",
+     175,
+     201
+    ]
+   ]
+  },
+  {
+   "id": "nest-149",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "payment webhook without signature verification",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     10,
+     19
+    ],
+    [
+     "src/webhook/webhook.service.ts",
+     18,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "nest-150",
+   "project": "damn-vulnerable-nestjs",
+   "class": "authn",
+   "note": "signature ignored",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     16,
+     16
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     30,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "nest-151",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "webhook body and signature logged",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     21,
+     28
+    ],
+    [
+     "src/webhook/webhook.service.ts",
+     10,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "nest-152",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "webhook secret returned",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     43,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "nest-153",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "errors, data and stacks returned",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     52,
+     56
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     89,
+     90
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     131,
+     131
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     194,
+     194
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     228,
+     228
+    ]
+   ]
+  },
+  {
+   "id": "nest-154",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "webhook order update concatenated",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     20,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "nest-155",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "generic webhook performs privileged actions unauthenticated",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     61,
+     73
+    ],
+    [
+     "src/webhook/webhook.service.ts",
+     71,
+     78
+    ]
+   ]
+  },
+  {
+   "id": "nest-156",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "headers logged",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     65,
+     71
+    ],
+    [
+     "src/webhook/webhook.service.ts",
+     65,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "nest-157",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded test secret",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     106,
+     106
+    ]
+   ]
+  },
+  {
+   "id": "nest-158",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "test action runs even with wrong secret",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     95,
+     115
+    ]
+   ]
+  },
+  {
+   "id": "nest-159",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "secrets logged",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     107,
+     112
+    ]
+   ]
+  },
+  {
+   "id": "nest-160",
+   "project": "damn-vulnerable-nestjs",
+   "class": "massassign",
+   "note": "arbitrary user columns",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     126,
+     132
+    ]
+   ]
+  },
+  {
+   "id": "nest-161",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "user update concatenated",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     127,
+     140
+    ]
+   ]
+  },
+  {
+   "id": "nest-162",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "cancel concatenated",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     145,
+     152
+    ]
+   ]
+  },
+  {
+   "id": "nest-163",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "delete concatenated",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     157,
+     164
+    ]
+   ]
+  },
+  {
+   "id": "nest-164",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "promote concatenated",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     169,
+     176
+    ]
+   ]
+  },
+  {
+   "id": "nest-165",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "env and secrets returned",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     181,
+     193
+    ]
+   ]
+  },
+  {
+   "id": "nest-166",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "raw SQL from webhook body",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     197,
+     205
+    ]
+   ]
+  },
+  {
+   "id": "nest-167",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "hard-coded logs secret",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     140,
+     140
+    ]
+   ]
+  },
+  {
+   "id": "nest-168",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "logs with secrets returned",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     148,
+     153
+    ]
+   ]
+  },
+  {
+   "id": "nest-169",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "webhook secret returned by status",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     208,
+     215
+    ]
+   ]
+  },
+  {
+   "id": "nest-170",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "replay without auth",
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     169,
+     173
+    ]
+   ]
+  },
+  {
+   "id": "nest-171",
+   "project": "damn-vulnerable-nestjs",
+   "class": "proto",
+   "note": "modifications merged over stored data",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     265,
+     265
+    ]
+   ],
+   "cwes": [
+    269,
+    284,
+    639,
+    862,
+    863
+   ]
+  },
+  {
+   "id": "nest-172",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "secrets and keys in compose",
+   "locations": [
+    [
+     "docker-compose.yml",
+     20,
+     23
+    ],
+    [
+     "docker-compose.yml",
+     26,
+     27
+    ],
+    [
+     "docker-compose.yml",
+     32,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "nest-173",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "database password",
+   "locations": [
+    [
+     "docker-compose.yml",
+     66,
+     66
+    ]
+   ]
+  },
+  {
+   "id": "nest-174",
+   "project": "damn-vulnerable-nestjs",
+   "class": "cleartext",
+   "note": "redis without password",
+   "locations": [
+    [
+     "docker-compose.yml",
+     79,
+     79
+    ]
+   ]
+  },
+  {
+   "id": "nest-175",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "secrets and root password in image",
+   "locations": [
+    [
+     "Dockerfile",
+     6,
+     7
+    ],
+    [
+     "Dockerfile",
+     36,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nest-176",
+   "project": "damn-vulnerable-nestjs",
+   "class": "debug",
+   "note": "autoindex and dotfiles served",
+   "locations": [
+    [
+     "nginx.conf",
+     15,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "nest-177",
+   "project": "damn-vulnerable-nestjs",
+   "class": "secret",
+   "note": "seeded weak passwords",
+   "locations": [
+    [
+     "prisma/seed.ts",
+     15,
+     15
+    ],
+    [
+     "prisma/seed.ts",
+     28,
+     28
+    ],
+    [
+     "prisma/seed.ts",
+     42,
+     42
+    ],
+    [
+     "prisma/seed.ts",
+     51,
+     51
+    ]
+   ]
+  },
+  {
+   "id": "next-001",
+   "project": "vulnerable-nextjs-app",
+   "class": "secret",
+   "note": "hard-coded JWT secret",
+   "locations": [
+    [
+     "lib/auth.js",
+     6,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "next-002",
+   "project": "vulnerable-nextjs-app",
+   "class": "jwt",
+   "note": "token without expiry",
+   "locations": [
+    [
+     "lib/auth.js",
+     11,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "next-003",
+   "project": "vulnerable-nextjs-app",
+   "class": "cleartext",
+   "note": "passwords stored and compared in clear text",
+   "locations": [
+    [
+     "lib/auth.js",
+     32,
+     32
+    ],
+    [
+     "lib/db.js",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "next-004",
+   "project": "vulnerable-nextjs-app",
+   "class": "crypto",
+   "note": "no password hashing",
+   "locations": [
+    [
+     "lib/auth.js",
+     32,
+     32
+    ]
+   ]
+  },
+  {
+   "id": "next-005",
+   "project": "vulnerable-nextjs-app",
+   "class": "secret",
+   "note": "seeded default passwords",
+   "locations": [
+    [
+     "lib/db.js",
+     96,
+     97
+    ],
+    [
+     "lib/db.js",
+     113,
+     114
+    ]
+   ]
+  },
+  {
+   "id": "next-006",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "post id concatenated",
+   "locations": [
+    [
+     "lib/db.js",
+     182,
+     183
+    ]
+   ]
+  },
+  {
+   "id": "next-007",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "search term concatenated",
+   "locations": [
+    [
+     "lib/db.js",
+     189,
+     190
+    ]
+   ]
+  },
+  {
+   "id": "next-008",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "username concatenated",
+   "locations": [
+    [
+     "lib/db.js",
+     195,
+     196
+    ]
+   ]
+  },
+  {
+   "id": "next-009",
+   "project": "vulnerable-nextjs-app",
+   "class": "debug",
+   "note": "X-Powered-By header",
+   "locations": [
+    [
+     "next.config.js",
+     28,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "next-010",
+   "project": "vulnerable-nextjs-app",
+   "class": "path",
+   "note": "file path joined from input",
+   "locations": [
+    [
+     "lib/utils.js",
+     21,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "next-011",
+   "project": "vulnerable-nextjs-app",
+   "class": "ssrf",
+   "note": "fetches arbitrary URL",
+   "locations": [
+    [
+     "lib/utils.js",
+     39,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "next-012",
+   "project": "vulnerable-nextjs-app",
+   "class": "deser",
+   "note": "yaml load of request input",
+   "locations": [
+    [
+     "lib/utils.js",
+     63,
+     63
+    ]
+   ]
+  },
+  {
+   "id": "next-013",
+   "project": "vulnerable-nextjs-app",
+   "class": "proto",
+   "note": "recursive merge without key filter",
+   "locations": [
+    [
+     "lib/utils.js",
+     73,
+     78
+    ]
+   ]
+  },
+  {
+   "id": "next-014",
+   "project": "vulnerable-nextjs-app",
+   "class": "cookie",
+   "note": "token cookie without HttpOnly/Secure/SameSite",
+   "locations": [
+    [
+     "pages/api/auth/login.js",
+     20,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "next-015",
+   "project": "vulnerable-nextjs-app",
+   "class": "exposure",
+   "note": "error reveals whether user exists",
+   "locations": [
+    [
+     "pages/api/auth/login.js",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "next-016",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "username concatenated",
+   "locations": [
+    [
+     "pages/api/auth/register.js",
+     18,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "next-017",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "insert concatenated",
+   "locations": [
+    [
+     "pages/api/auth/register.js",
+     26,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "next-018",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "username concatenated",
+   "locations": [
+    [
+     "pages/api/auth/register.js",
+     34,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "next-019",
+   "project": "vulnerable-nextjs-app",
+   "class": "cookie",
+   "note": "token cookie without flags",
+   "locations": [
+    [
+     "pages/api/auth/register.js",
+     43,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "next-020",
+   "project": "vulnerable-nextjs-app",
+   "class": "logging",
+   "note": "error with query data logged",
+   "locations": [
+    [
+     "pages/api/auth/register.js",
+     56,
+     56
+    ]
+   ]
+  },
+  {
+   "id": "next-021",
+   "project": "vulnerable-nextjs-app",
+   "class": "access",
+   "note": "database initialisation without auth",
+   "locations": [
+    [
+     "pages/api/init/db.js",
+     7,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "next-022",
+   "project": "vulnerable-nextjs-app",
+   "class": "exposure",
+   "note": "error message returned",
+   "locations": [
+    [
+     "pages/api/init/db.js",
+     23,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "next-023",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "comment insert concatenated",
+   "locations": [
+    [
+     "pages/api/comments/index.js",
+     35,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "next-024",
+   "project": "vulnerable-nextjs-app",
+   "class": "xss",
+   "note": "stored comment rendered as HTML",
+   "locations": [
+    [
+     "pages/api/comments/index.js",
+     35,
+     38
+    ],
+    [
+     "pages/posts/[id].js",
+     219,
+     219
+    ]
+   ]
+  },
+  {
+   "id": "next-025",
+   "project": "vulnerable-nextjs-app",
+   "class": "csrf",
+   "note": "cookie-authenticated writes without CSRF protection",
+   "locations": [
+    [
+     "pages/api/comments/index.js",
+     11,
+     23
+    ],
+    [
+     "pages/api/posts/index.js",
+     30,
+     45
+    ],
+    [
+     "pages/api/profile/[id].js",
+     28,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "next-026",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "id concatenated into comments query",
+   "locations": [
+    [
+     "pages/api/posts/[id].js",
+     19,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "next-027",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "id concatenated into delete",
+   "locations": [
+    [
+     "pages/api/posts/[id].js",
+     59,
+     61
+    ]
+   ]
+  },
+  {
+   "id": "next-028",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "search concatenated",
+   "locations": [
+    [
+     "pages/api/posts/index.js",
+     17,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "next-029",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "post insert concatenated",
+   "locations": [
+    [
+     "pages/api/posts/index.js",
+     51,
+     56
+    ]
+   ]
+  },
+  {
+   "id": "next-030",
+   "project": "vulnerable-nextjs-app",
+   "class": "xss",
+   "note": "post title rendered as HTML",
+   "locations": [
+    [
+     "pages/index.js",
+     190,
+     190
+    ]
+   ]
+  },
+  {
+   "id": "next-031",
+   "project": "vulnerable-nextjs-app",
+   "class": "xss",
+   "note": "post title rendered as HTML",
+   "locations": [
+    [
+     "pages/posts/[id].js",
+     182,
+     182
+    ]
+   ]
+  },
+  {
+   "id": "next-032",
+   "project": "vulnerable-nextjs-app",
+   "class": "xss",
+   "note": "post content rendered as HTML",
+   "locations": [
+    [
+     "pages/posts/[id].js",
+     187,
+     187
+    ]
+   ]
+  },
+  {
+   "id": "next-033",
+   "project": "vulnerable-nextjs-app",
+   "class": "access",
+   "note": "any profile readable",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     9,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "next-034",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "id concatenated",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     13,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "next-035",
+   "project": "vulnerable-nextjs-app",
+   "class": "access",
+   "note": "update any user's profile",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     34,
+     50
+    ]
+   ]
+  },
+  {
+   "id": "next-036",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "id concatenated",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "next-037",
+   "project": "vulnerable-nextjs-app",
+   "class": "proto",
+   "note": "profile data merged recursively",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     67,
+     67
+    ]
+   ],
+   "cwes": [
+    269,
+    284,
+    639,
+    862,
+    863
+   ]
+  },
+  {
+   "id": "next-038",
+   "project": "vulnerable-nextjs-app",
+   "class": "sqli",
+   "note": "update concatenated",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     71,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "next-039",
+   "project": "vulnerable-nextjs-app",
+   "class": "path",
+   "note": "readFile with request parameter",
+   "locations": [
+    [
+     "pages/api/utils/index.js",
+     34,
+     37
+    ]
+   ]
+  },
+  {
+   "id": "next-040",
+   "project": "vulnerable-nextjs-app",
+   "class": "ssrf",
+   "note": "fetch with request parameter",
+   "locations": [
+    [
+     "pages/api/utils/index.js",
+     39,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "next-041",
+   "project": "vulnerable-nextjs-app",
+   "class": "exposure",
+   "note": "error message returned",
+   "locations": [
+    [
+     "pages/api/utils/index.js",
+     48,
+     48
+    ],
+    [
+     "pages/api/utils/index.js",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "next-042",
+   "project": "vulnerable-nextjs-app",
+   "class": "deser",
+   "note": "parse yaml from body",
+   "locations": [
+    [
+     "pages/api/utils/index.js",
+     60,
+     63
+    ]
+   ]
+  },
+  {
+   "id": "next-043",
+   "project": "vulnerable-nextjs-app",
+   "class": "cleartext",
+   "note": "JWT kept in localStorage",
+   "locations": [
+    [
+     "pages/login.js",
+     35,
+     36
+    ],
+    [
+     "pages/register.js",
+     36,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-001",
+   "project": "node.nV",
+   "class": "secret",
+   "note": "hard-coded token secret",
+   "locations": [
+    [
+     "config.js",
+     3,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-002",
+   "project": "node.nV",
+   "class": "secret",
+   "note": "hard-coded session secret",
+   "locations": [
+    [
+     "server.js",
+     36,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-003",
+   "project": "node.nV",
+   "class": "cookie",
+   "note": "session without secure cookie settings",
+   "locations": [
+    [
+     "server.js",
+     35,
+     38
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-004",
+   "project": "node.nV",
+   "class": "redirect",
+   "note": "next_url redirect after login",
+   "locations": [
+    [
+     "server.js",
+     59,
+     61
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-005",
+   "project": "node.nV",
+   "class": "csrf",
+   "note": "cookie session without CSRF protection",
+   "locations": [
+    [
+     "server.js",
+     45,
+     48
+    ],
+    [
+     "server.js",
+     59,
+     59
+    ],
+    [
+     "server.js",
+     109,
+     109
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-006",
+   "project": "node.nV",
+   "class": "session",
+   "note": "session not regenerated at login",
+   "locations": [
+    [
+     "server.js",
+     59,
+     59
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-007",
+   "project": "node.nV",
+   "class": "access",
+   "note": "unauthenticated setup route creates accounts",
+   "locations": [
+    [
+     "server.js",
+     83,
+     83
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-008",
+   "project": "node.nV",
+   "class": "access",
+   "note": "admin tools route without auth",
+   "locations": [
+    [
+     "server.js",
+     120,
+     120
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-009",
+   "project": "node.nV",
+   "class": "access",
+   "note": "ping route without auth",
+   "locations": [
+    [
+     "server.js",
+     119,
+     119
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-010",
+   "project": "node.nV",
+   "class": "codei",
+   "note": "eval of query parameter",
+   "locations": [
+    [
+     "app/routes/adminRoutes.js",
+     29,
+     32
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-011",
+   "project": "node.nV",
+   "class": "cleartext",
+   "note": "password assigned unhashed",
+   "locations": [
+    [
+     "app/routes/adminRoutes.js",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-012",
+   "project": "node.nV",
+   "class": "massassign",
+   "note": "role from body",
+   "locations": [
+    [
+     "app/routes/adminRoutes.js",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-013",
+   "project": "node.nV",
+   "class": "massassign",
+   "note": "role chosen by registrant",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     19,
+     25
+    ],
+    [
+     "app/services/userService.js",
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-014",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "error text shown to user",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     28,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-015",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "error sent to client",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     158,
+     158
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-016",
+   "project": "node.nV",
+   "class": "access",
+   "note": "review any listing by id",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     154,
+     160
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-017",
+   "project": "node.nV",
+   "class": "cmdi",
+   "note": "ping command concatenation",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     191,
+     194
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-018",
+   "project": "node.nV",
+   "class": "massassign",
+   "note": "whole body used to update user",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     68,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-019",
+   "project": "node.nV",
+   "class": "redos",
+   "note": "regex from query",
+   "locations": [
+    [
+     "app/services/userService.js",
+     119,
+     119
+    ],
+    [
+     "app/services/userService.js",
+     127,
+     127
+    ]
+   ],
+   "cwes": [
+    89,
+    943
+   ]
+  },
+  {
+   "id": "nodenv-020",
+   "project": "node.nV",
+   "class": "redos",
+   "note": "regex from query",
+   "locations": [
+    [
+     "app/services/listingService.js",
+     49,
+     49
+    ],
+    [
+     "app/services/listingService.js",
+     58,
+     58
+    ]
+   ],
+   "cwes": [
+    89,
+    943
+   ]
+  },
+  {
+   "id": "nodenv-021",
+   "project": "node.nV",
+   "class": "codei",
+   "note": "eval of amount",
+   "locations": [
+    [
+     "app/services/userService.js",
+     216,
+     216
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-022",
+   "project": "node.nV",
+   "class": "logic",
+   "note": "payment validated only client values",
+   "locations": [
+    [
+     "app/services/userService.js",
+     209,
+     216
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-023",
+   "project": "node.nV",
+   "class": "cleartext",
+   "note": "card number and cvc stored clear",
+   "locations": [
+    [
+     "app/services/userService.js",
+     177,
+     177
+    ],
+    [
+     "app/models/user.js",
+     13,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-024",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "card data logged",
+   "locations": [
+    [
+     "app/routes/userRoutes.js",
+     77,
+     77
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-025",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "request body logged",
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     53,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-026",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "user record logged",
+   "locations": [
+    [
+     "app/services/userService.js",
+     26,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-027",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "request amount logged",
+   "locations": [
+    [
+     "app/services/userService.js",
+     215,
+     215
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-028",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "employee record logged",
+   "locations": [
+    [
+     "app/services/employerService.js",
+     124,
+     124
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-029",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "request value logged",
+   "locations": [
+    [
+     "app/routes/adminRoutes.js",
+     15,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-030",
+   "project": "node.nV",
+   "class": "nosqli",
+   "note": "JSON query from request used as filter",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     44,
+     45
+    ],
+    [
+     "app/services/applicationService.js",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-031",
+   "project": "node.nV",
+   "class": "access",
+   "note": "applications of any user",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     44,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-032",
+   "project": "node.nV",
+   "class": "access",
+   "note": "application and creator by id without ownership",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     51,
+     51
+    ],
+    [
+     "app/services/applicationService.js",
+     26,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-033",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "creator user document populated",
+   "locations": [
+    [
+     "app/services/applicationService.js",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-034",
+   "project": "node.nV",
+   "class": "access",
+   "note": "edit any application",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     58,
+     58
+    ],
+    [
+     "app/services/applicationService.js",
+     42,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-035",
+   "project": "node.nV",
+   "class": "access",
+   "note": "edit any listing",
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     27,
+     27
+    ],
+    [
+     "app/services/listingService.js",
+     118,
+     124
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-036",
+   "project": "node.nV",
+   "class": "access",
+   "note": "edit view without ownership check",
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     131,
+     137
+    ],
+    [
+     "server.js",
+     125,
+     125
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-037",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "errors sent to client",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     15,
+     15
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     29,
+     29
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     135,
+     135
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-038",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "all user documents returned",
+   "locations": [
+    [
+     "app/services/userService.js",
+     80,
+     84
+    ],
+    [
+     "app/routes/userRoutes.js",
+     41,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-039",
+   "project": "node.nV",
+   "class": "access",
+   "note": "accept or reject any employee without ownership",
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     79,
+     96
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-040",
+   "project": "node.nV",
+   "class": "csrf",
+   "note": "state-changing GET",
+   "locations": [
+    [
+     "server.js",
+     133,
+     135
+    ],
+    [
+     "server.js",
+     152,
+     152
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-041",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "listing name unescaped",
+   "locations": [
+    [
+     "views/index.ejs",
+     30,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-042",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "owner name",
+   "locations": [
+    [
+     "views/index.ejs",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-043",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "listing description unescaped",
+   "locations": [
+    [
+     "views/index.ejs",
+     40,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-044",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "deadline unescaped",
+   "locations": [
+    [
+     "views/index.ejs",
+     43,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-045",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "next_url unescaped unquoted attribute",
+   "locations": [
+    [
+     "views/login.ejs",
+     91,
+     91
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-046",
+   "project": "node.nV",
+   "class": "secret",
+   "note": "seeded account passwords",
+   "locations": [
+    [
+     "mockdata.js",
+     8,
+     8
+    ],
+    [
+     "mockdata.js",
+     29,
+     29
+    ],
+    [
+     "mockdata.js",
+     51,
+     51
+    ],
+    [
+     "mockdata.js",
+     73,
+     73
+    ],
+    [
+     "mockdata.js",
+     95,
+     95
+    ]
+   ]
+  },
+  {
+   "id": "dvga-001",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "secret",
+   "note": "hard-coded Flask and JWT secrets",
+   "locations": [
+    [
+     "app.py",
+     14,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "dvga-002",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "debug",
+   "note": "debug default true",
+   "locations": [
+    [
+     "config.py",
+     11,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "dvga-003",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "jwt",
+   "note": "token decoded without signature or expiry",
+   "locations": [
+    [
+     "core/helpers.py",
+     21,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "dvga-004",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "authn",
+   "note": "identity taken from unverified token",
+   "locations": [
+    [
+     "core/views.py",
+     283,
+     296
+    ]
+   ]
+  },
+  {
+   "id": "dvga-005",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "path",
+   "note": "upload filename written without sanitising",
+   "locations": [
+    [
+     "core/helpers.py",
+     25,
+     25
+    ],
+    [
+     "core/views.py",
+     185,
+     186
+    ]
+   ]
+  },
+  {
+   "id": "dvga-006",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cmdi",
+   "note": "import paste builds curl command",
+   "locations": [
+    [
+     "core/helpers.py",
+     9,
+     9
+    ],
+    [
+     "core/views.py",
+     210,
+     211
+    ]
+   ]
+  },
+  {
+   "id": "dvga-007",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "ssrf",
+   "note": "server fetches user supplied host",
+   "locations": [
+    [
+     "core/views.py",
+     210,
+     211
+    ]
+   ]
+  },
+  {
+   "id": "dvga-008",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cmdi",
+   "note": "diagnostics runs supplied command",
+   "locations": [
+    [
+     "core/views.py",
+     337,
+     345
+    ]
+   ]
+  },
+  {
+   "id": "dvga-009",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cmdi",
+   "note": "ps arguments concatenated",
+   "locations": [
+    [
+     "core/views.py",
+     352,
+     352
+    ]
+   ]
+  },
+  {
+   "id": "dvga-010",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "sqli",
+   "note": "filter interpolated into SQL text",
+   "locations": [
+    [
+     "core/views.py",
+     319,
+     320
+    ]
+   ]
+  },
+  {
+   "id": "dvga-011",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "exposure",
+   "note": "stack traces returned in errors",
+   "locations": [
+    [
+     "core/view_override.py",
+     50,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "dvga-012",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "authn",
+   "note": "cookie controls GraphiQL access",
+   "locations": [
+    [
+     "core/middleware.py",
+     122,
+     124
+    ]
+   ]
+  },
+  {
+   "id": "dvga-013",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "dos",
+   "note": "artificial load on request",
+   "locations": [
+    [
+     "core/security.py",
+     8,
+     16
+    ],
+    [
+     "core/views.py",
+     333,
+     333
+    ]
+   ]
+  },
+  {
+   "id": "dvga-014",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "authn",
+   "note": "clear-text password comparison, admin only",
+   "locations": [
+    [
+     "core/security.py",
+     48,
+     55
+    ],
+    [
+     "core/views.py",
+     234,
+     234
+    ]
+   ]
+  },
+  {
+   "id": "dvga-015",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cleartext",
+   "note": "passwords stored in clear text",
+   "locations": [
+    [
+     "core/models.py",
+     14,
+     14
+    ],
+    [
+     "core/views.py",
+     99,
+     103
+    ]
+   ]
+  },
+  {
+   "id": "dvga-016",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "logging",
+   "note": "audit stores queries with secrets",
+   "locations": [
+    [
+     "core/models.py",
+     25,
+     28
+    ],
+    [
+     "core/models.py",
+     57,
+     58
+    ],
+    [
+     "core/views.py",
+     175,
+     175
+    ]
+   ]
+  },
+  {
+   "id": "dvga-017",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "edit any paste without auth",
+   "locations": [
+    [
+     "core/views.py",
+     140,
+     155
+    ]
+   ]
+  },
+  {
+   "id": "dvga-018",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "delete any paste without auth",
+   "locations": [
+    [
+     "core/views.py",
+     164,
+     173
+    ]
+   ]
+  },
+  {
+   "id": "dvga-019",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "private paste readable by id",
+   "locations": [
+    [
+     "core/views.py",
+     324,
+     330
+    ]
+   ]
+  },
+  {
+   "id": "dvga-020",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "public flag chosen by caller",
+   "locations": [
+    [
+     "core/views.py",
+     314,
+     322
+    ]
+   ]
+  },
+  {
+   "id": "dvga-021",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "users listed without auth",
+   "locations": [
+    [
+     "core/views.py",
+     370,
+     378
+    ]
+   ]
+  },
+  {
+   "id": "dvga-022",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "audit log readable without auth",
+   "locations": [
+    [
+     "core/views.py",
+     380,
+     383
+    ]
+   ]
+  },
+  {
+   "id": "dvga-023",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "delete all pastes without auth",
+   "locations": [
+    [
+     "core/views.py",
+     385,
+     389
+    ]
+   ]
+  },
+  {
+   "id": "dvga-024",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "search returns private pastes and users",
+   "locations": [
+    [
+     "core/views.py",
+     298,
+     312
+    ]
+   ]
+  },
+  {
+   "id": "dvga-025",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "access",
+   "note": "security mode changed by anyone",
+   "locations": [
+    [
+     "core/views.py",
+     441,
+     449
+    ],
+    [
+     "core/views.py",
+     468,
+     475
+    ]
+   ]
+  },
+  {
+   "id": "dvga-026",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "csrf",
+   "note": "state-changing GET",
+   "locations": [
+    [
+     "core/views.py",
+     441,
+     449
+    ],
+    [
+     "core/views.py",
+     431,
+     434
+    ]
+   ]
+  },
+  {
+   "id": "dvga-027",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "csrf",
+   "note": "websocket without origin check",
+   "locations": [
+    [
+     "core/views.py",
+     483,
+     486
+    ]
+   ]
+  },
+  {
+   "id": "dvga-028",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "jwt",
+   "note": "long refresh token expiry",
+   "locations": [
+    [
+     "app.py",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "dvga-029",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "crypto",
+   "note": "short truncated uuid",
+   "locations": [
+    [
+     "core/helpers.py",
+     15,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "dvga-030",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "exposure",
+   "note": "password resolver trusts client identity",
+   "locations": [
+    [
+     "core/views.py",
+     242,
+     243
+    ],
+    [
+     "core/views.py",
+     61,
+     63
+    ]
+   ]
+  },
+  {
+   "id": "dvga-031",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "dos",
+   "note": "query batching enabled",
+   "locations": [
+    [
+     "core/views.py",
+     513,
+     513
+    ]
+   ]
+  },
+  {
+   "id": "dvga-032",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "debug",
+   "note": "GraphiQL exposed",
+   "locations": [
+    [
+     "core/views.py",
+     516,
+     522
+    ]
+   ]
+  },
+  {
+   "id": "dvga-033",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "xss",
+   "note": "public paste fields appended as HTML",
+   "locations": [
+    [
+     "templates/paste.html",
+     132,
+     141
+    ]
+   ]
+  },
+  {
+   "id": "dvga-034",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "xss",
+   "note": "private paste fields appended as HTML",
+   "locations": [
+    [
+     "templates/paste.html",
+     145,
+     154
+    ]
+   ]
+  },
+  {
+   "id": "dvga-035",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "xss",
+   "note": "result appended as HTML",
+   "locations": [
+    [
+     "templates/paste.html",
+     204,
+     212
+    ]
+   ]
+  },
+  {
+   "id": "dvga-036",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "xss",
+   "note": "import result appended as HTML",
+   "locations": [
+    [
+     "templates/paste.html",
+     265,
+     272
+    ]
+   ]
+  },
+  {
+   "id": "dvga-037",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "xss",
+   "note": "upload result appended as HTML",
+   "locations": [
+    [
+     "templates/paste.html",
+     315,
+     322
+    ]
+   ]
+  },
+  {
+   "id": "dvga-038",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "dos",
+   "note": "unbounded limit",
+   "locations": [
+    [
+     "core/views.py",
+     314,
+     322
+    ]
+   ]
+  },
+  {
+   "id": "dvga-039",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "secret",
+   "note": "weak seeded passwords",
+   "locations": [
+    [
+     "setup.py",
+     49,
+     49
+    ],
+    [
+     "setup.py",
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-001",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "random",
+   "note": "JWT secret is six random digits",
+   "locations": [
+    [
+     "app/config.py",
+     24,
+     29
+    ]
+   ],
+   "cwes": [
+    259,
+    321,
+    540,
+    547,
+    798
+   ]
+  },
+  {
+   "id": "restaurant-002",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "secret",
+   "note": "default database password",
+   "locations": [
+    [
+     "app/config.py",
+     36,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-003",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "jwt",
+   "note": "signature verification disabled",
+   "locations": [
+    [
+     "app/config.py",
+     33,
+     33
+    ],
+    [
+     "app/apis/auth/utils/jwt_auth.py",
+     13,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-004",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "cors",
+   "note": "loose origin regex with credentials",
+   "locations": [
+    [
+     "app/init_app.py",
+     20,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-005",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "debug endpoint without auth",
+   "locations": [
+    [
+     "app/apis/debug/services/get_debug_info_service.py",
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-006",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "exposure",
+   "note": "environment and system data returned",
+   "locations": [
+    [
+     "app/apis/debug/services/get_debug_info_service.py",
+     22,
+     54
+    ]
+   ],
+   "cwes": [
+    11,
+    215,
+    489
+   ]
+  },
+  {
+   "id": "restaurant-007",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "cmdi",
+   "note": "shell command from query parameters",
+   "locations": [
+    [
+     "app/apis/admin/utils.py",
+     5,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-008",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "authn",
+   "note": "localhost check only protects chef reset (reachable via SSRF)",
+   "locations": [
+    [
+     "app/apis/admin/services/reset_chef_password_service.py",
+     24,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-009",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "exposure",
+   "note": "new chef password returned",
+   "locations": [
+    [
+     "app/apis/admin/services/reset_chef_password_service.py",
+     40,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-010",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "csrf",
+   "note": "password reset on GET",
+   "locations": [
+    [
+     "app/apis/admin/services/reset_chef_password_service.py",
+     15,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-011",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "ssrf",
+   "note": "image_url fetched server side",
+   "locations": [
+    [
+     "app/apis/menu/utils.py",
+     10,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-012",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "massassign",
+   "note": "extra fields set on user including role",
+   "locations": [
+    [
+     "app/apis/auth/services/patch_profile_service.py",
+     22,
+     23
+    ],
+    [
+     "app/apis/auth/services/patch_profile_service.py",
+     41,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-013",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "update any user's profile by username",
+   "locations": [
+    [
+     "app/apis/auth/services/update_profile_service.py",
+     27,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-014",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "delete menu without role check",
+   "locations": [
+    [
+     "app/apis/menu/services/delete_menu_item_service.py",
+     12,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-015",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "any user can grant Employee role",
+   "locations": [
+    [
+     "app/apis/users/services/update_user_role_service.py",
+     13,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-016",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "sqli",
+   "note": "third-party status interpolated into SQL",
+   "locations": [
+    [
+     "app/apis/orders/services/get_order_status.py",
+     36,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-017",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "any order by id without auth",
+   "locations": [
+    [
+     "app/apis/orders/services/get_order_service.py",
+     11,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-018",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "access",
+   "note": "all orders without auth",
+   "locations": [
+    [
+     "app/apis/orders/services/get_orders_for_delivery_service.py",
+     12,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-019",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "dos",
+   "note": "unbounded limit",
+   "locations": [
+    [
+     "app/apis/orders/services/get_orders_for_delivery_service.py",
+     20,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-020",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "crypto",
+   "note": "four digit reset code",
+   "locations": [
+    [
+     "app/apis/auth/utils/text_code_utils.py",
+     13,
+     13
+    ]
+   ],
+   "cwes": [
+    330,
+    335,
+    337,
+    338,
+    340,
+    1241
+   ]
+  },
+  {
+   "id": "restaurant-021",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "logging",
+   "note": "reset code and phone number printed",
+   "locations": [
+    [
+     "app/apis/auth/utils/utils.py",
+     131,
+     131
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-022",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "exposure",
+   "note": "enumeration of usernames and phones",
+   "locations": [
+    [
+     "app/apis/auth/services/register_user_service.py",
+     41,
+     44
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-023",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "exposure",
+   "note": "username and role enumeration",
+   "locations": [
+    [
+     "app/apis/auth/services/reset_password_service.py",
+     25,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-024",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "logic",
+   "note": "referral applied repeatedly or to oneself",
+   "locations": [
+    [
+     "app/apis/referrals/service.py",
+     54,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-025",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "random",
+   "note": "referral code from random",
+   "locations": [
+    [
+     "app/apis/referrals/utils.py",
+     11,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-026",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "logic",
+   "note": "coupon marked used non-atomically",
+   "locations": [
+    [
+     "app/apis/orders/services/create_order_service.py",
+     38,
+     88
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-027",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "secret",
+   "note": "seeded passwords",
+   "locations": [
+    [
+     "app/init.py",
+     33,
+     33
+    ],
+    [
+     "app/init.py",
+     42,
+     42
+    ],
+    [
+     "app/init.py",
+     51,
+     51
+    ],
+    [
+     "app/init.py",
+     60,
+     60
+    ],
+    [
+     "app/init.py",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-001",
+   "project": "DjangoGoat",
+   "class": "secret",
+   "note": "hard-coded Django secret key",
+   "locations": [
+    [
+     "djangogoat/settings.py",
+     24,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-002",
+   "project": "DjangoGoat",
+   "class": "debug",
+   "note": "DEBUG enabled",
+   "locations": [
+    [
+     "djangogoat/settings.py",
+     27,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-003",
+   "project": "DjangoGoat",
+   "class": "authn",
+   "note": "no password validators",
+   "locations": [
+    [
+     "djangogoat/settings.py",
+     98,
+     98
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-004",
+   "project": "DjangoGoat",
+   "class": "cookie",
+   "note": "session cookie not httponly, secure flags removed",
+   "locations": [
+    [
+     "djangogoat/settings.py",
+     140,
+     140
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-005",
+   "project": "DjangoGoat",
+   "class": "cleartext",
+   "note": "password stored in clear text",
+   "locations": [
+    [
+     "authentication/models.py",
+     15,
+     15
+    ],
+    [
+     "authentication/views.py",
+     27,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-006",
+   "project": "DjangoGoat",
+   "class": "sqli",
+   "note": "login query formatted with user input",
+   "locations": [
+    [
+     "authentication/views.py",
+     46,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-007",
+   "project": "DjangoGoat",
+   "class": "authn",
+   "note": "authentication compares clear text passwords",
+   "locations": [
+    [
+     "authentication/views.py",
+     46,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-008",
+   "project": "DjangoGoat",
+   "class": "crypto",
+   "note": "no password hashing on login",
+   "locations": [
+    [
+     "authentication/views.py",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-009",
+   "project": "DjangoGoat",
+   "class": "access",
+   "note": "profile without login_required",
+   "locations": [
+    [
+     "authentication/views.py",
+     92,
+     95
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-010",
+   "project": "DjangoGoat",
+   "class": "access",
+   "note": "note readable by any user",
+   "locations": [
+    [
+     "notes/views.py",
+     56,
+     61
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-011",
+   "project": "DjangoGoat",
+   "class": "xss",
+   "note": "note content with autoescape off",
+   "locations": [
+    [
+     "notes/templates/conversation.html",
+     46,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-012",
+   "project": "DjangoGoat",
+   "class": "xss",
+   "note": "note content with safe filter",
+   "locations": [
+    [
+     "notes/templates/dash.html",
+     60,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-013",
+   "project": "DjangoGoat",
+   "class": "secret",
+   "note": "private TLS key committed",
+   "locations": [
+    [
+     "dg-server.key",
+     1,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-001",
+   "project": "vfapi",
+   "class": "sqli",
+   "note": "username in SELECT",
+   "locations": [
+    [
+     "main.py",
+     181,
+     182
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-002",
+   "project": "vfapi",
+   "class": "sqli",
+   "note": "user fields in INSERT",
+   "locations": [
+    [
+     "main.py",
+     186,
+     205
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-003",
+   "project": "vfapi",
+   "class": "sqli",
+   "note": "username in DELETE",
+   "locations": [
+    [
+     "main.py",
+     231,
+     231
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-004",
+   "project": "vfapi",
+   "class": "sqli",
+   "note": "address in DELETE",
+   "locations": [
+    [
+     "main.py",
+     235,
+     235
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-005",
+   "project": "vfapi",
+   "class": "nosqli",
+   "note": "request body used as query filter",
+   "locations": [
+    [
+     "main.py",
+     223,
+     225
+    ],
+    [
+     "main.py",
+     171,
+     171
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-006",
+   "project": "vfapi",
+   "class": "access",
+   "note": "delete any user without auth",
+   "locations": [
+    [
+     "main.py",
+     227,
+     236
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-007",
+   "project": "vfapi",
+   "class": "access",
+   "note": "database reset without auth",
+   "locations": [
+    [
+     "main.py",
+     242,
+     247
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-008",
+   "project": "vfapi",
+   "class": "exposure",
+   "note": "user records returned without auth",
+   "locations": [
+    [
+     "main.py",
+     218,
+     225
+    ]
+   ]
+  },
+  {
+   "id": "vfapi-009",
+   "project": "vfapi",
+   "class": "crypto",
+   "note": "md5 password hashing",
+   "locations": [
+    [
+     "main.py",
+     187,
+     187
+    ],
+    [
+     "main.py",
+     113,
+     113
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-001",
+   "project": "InsecureGram",
+   "class": "secret",
+   "note": "hard-coded JWT secret",
+   "locations": [
+    [
+     "app/config.py",
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-002",
+   "project": "InsecureGram",
+   "class": "secret",
+   "note": "hard-coded admin API key",
+   "locations": [
+    [
+     "app/config.py",
+     6,
+     6
+    ],
+    [
+     "app/admin.py",
+     20,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-003",
+   "project": "InsecureGram",
+   "class": "debug",
+   "note": "debug enabled",
+   "locations": [
+    [
+     "app/config.py",
+     5,
+     5
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-004",
+   "project": "InsecureGram",
+   "class": "massassign",
+   "note": "client chooses is_admin",
+   "locations": [
+    [
+     "app/auth.py",
+     17,
+     17
+    ],
+    [
+     "app/auth.py",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-005",
+   "project": "InsecureGram",
+   "class": "authn",
+   "note": "admin flag trusted from token",
+   "locations": [
+    [
+     "app/dependencies.py",
+     20,
+     20
+    ],
+    [
+     "app/dependencies.py",
+     30,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-006",
+   "project": "InsecureGram",
+   "class": "sqli",
+   "note": "keyword in raw SQL",
+   "locations": [
+    [
+     "app/users.py",
+     35,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-007",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "database error returned",
+   "locations": [
+    [
+     "app/users.py",
+     39,
+     39
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-008",
+   "project": "InsecureGram",
+   "class": "upload",
+   "note": "client filename used when unsafe",
+   "locations": [
+    [
+     "app/upload.py",
+     29,
+     37
+    ]
+   ],
+   "cwes": [
+    23,
+    36,
+    99
+   ]
+  },
+  {
+   "id": "insecuregram-009",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "exception text returned",
+   "locations": [
+    [
+     "app/upload.py",
+     47,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-010",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "password hashes returned",
+   "locations": [
+    [
+     "app/admin.py",
+     27,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-011",
+   "project": "InsecureGram",
+   "class": "deser",
+   "note": "pickle of request data",
+   "locations": [
+    [
+     "app/admin.py",
+     45,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-012",
+   "project": "InsecureGram",
+   "class": "cmdi",
+   "note": "command from query",
+   "locations": [
+    [
+     "app/command.py",
+     10,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-013",
+   "project": "InsecureGram",
+   "class": "redirect",
+   "note": "open redirect",
+   "locations": [
+    [
+     "app/redirect.py",
+     10,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-014",
+   "project": "InsecureGram",
+   "class": "ssrf",
+   "note": "fetch of any URL",
+   "locations": [
+    [
+     "app/ssrf.py",
+     12,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-015",
+   "project": "InsecureGram",
+   "class": "path",
+   "note": "read any file without auth",
+   "locations": [
+    [
+     "app/ssrf_server.py",
+     8,
+     25
+    ]
+   ],
+   "cwes": [
+    284,
+    285,
+    306,
+    425,
+    566,
+    639,
+    732,
+    862,
+    863
+   ]
+  },
+  {
+   "id": "insecuregram-016",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "password hash returned",
+   "locations": [
+    [
+     "app/deprecated.py",
+     24,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-017",
+   "project": "InsecureGram",
+   "class": "cors",
+   "note": "any origin with credentials",
+   "locations": [
+    [
+     "app/main.py",
+     20,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-001",
+   "project": "Vulnerable-API",
+   "class": "xss",
+   "note": "reflected username (JSON response)",
+   "locations": [
+    [
+     "xss.py",
+     6,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-002",
+   "project": "Vulnerable-API",
+   "class": "path",
+   "note": "open of requested filename",
+   "locations": [
+    [
+     "lfi.py",
+     2,
+     3
+    ],
+    [
+     "lfi.py",
+     13,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-003",
+   "project": "Vulnerable-API",
+   "class": "ssrf",
+   "note": "fetch of requested URL",
+   "locations": [
+    [
+     "rfi.py",
+     5,
+     5
+    ],
+    [
+     "rfi.py",
+     15,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-004",
+   "project": "Vulnerable-API",
+   "class": "crypto",
+   "note": "TLS verification disabled",
+   "locations": [
+    [
+     "rfi.py",
+     5,
+     5
+    ]
+   ],
+   "cwes": [
+    295
+   ]
+  },
+  {
+   "id": "vulnapi-005",
+   "project": "Vulnerable-API",
+   "class": "headerinj",
+   "note": "Host header reflected into link",
+   "locations": [
+    [
+     "hhi.py",
+     12,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-006",
+   "project": "Vulnerable-API",
+   "class": "sqli",
+   "note": "username in SQL",
+   "locations": [
+    [
+     "sqli.py",
+     16,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-007",
+   "project": "Vulnerable-API",
+   "class": "template",
+   "note": "template built from input",
+   "locations": [
+    [
+     "ssti.py",
+     9,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-008",
+   "project": "Vulnerable-API",
+   "class": "exposure",
+   "note": "database error returned",
+   "locations": [
+    [
+     "sqli.py",
+     18,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-009",
+   "project": "Vulnerable-API",
+   "class": "debug",
+   "note": "debug server on all interfaces",
+   "locations": [
+    [
+     "app.py",
+     24,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-010",
+   "project": "Vulnerable-API",
+   "class": "logging",
+   "note": "all request headers printed",
+   "locations": [
+    [
+     "hhi.py",
+     9,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "vulnapi-011",
+   "project": "Vulnerable-API",
+   "class": "secret",
+   "note": "seeded admin password",
+   "locations": [
+    [
+     "custom_db.py",
+     28,
+     29
+    ]
+   ]
+  }
+ ],
+ "neutral": [
+  {
+   "id": "vuln-express-065",
+   "project": "vuln-node.js-express.js-app",
+   "class": "debug",
+   "note": "error printed to console",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     21,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "vuln-express-066",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "credentials from environment with null default",
+   "locations": [
+    [
+     "src/config/index.js",
+     15,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "graphql-023",
+   "project": "vulnerable-graphql-api",
+   "class": "secret",
+   "note": "empty database password",
+   "locations": [
+    [
+     "config/config.json",
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "pixi-071",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "records written to the log",
+   "locations": [
+    [
+     "api/api.js",
+     214,
+     214
+    ],
+    [
+     "app/server.js",
+     213,
+     213
+    ]
+   ]
+  },
+  {
+   "id": "nest-178",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "query logging",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     22,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "nest-179",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "query logging",
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     74,
+     240
+    ]
+   ]
+  },
+  {
+   "id": "nest-180",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "webhook logging",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     80,
+     275
+    ]
+   ]
+  },
+  {
+   "id": "nest-181",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "query logging",
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     18,
+     200
+    ]
+   ]
+  },
+  {
+   "id": "nest-182",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "file operation logging",
+   "locations": [
+    [
+     "src/upload/upload.service.ts",
+     23,
+     227
+    ]
+   ]
+  },
+  {
+   "id": "nest-183",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "audit logging",
+   "locations": [
+    [
+     "src/admin/admin.controller.ts",
+     80,
+     220
+    ]
+   ]
+  },
+  {
+   "id": "nest-184",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "audit logging",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     123,
+     190
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-047",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "error objects in JSON",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     72,
+     118
+    ]
+   ]
+  },
+  {
+   "id": "nodenv-048",
+   "project": "node.nV",
+   "class": "logging",
+   "note": "error logged",
+   "locations": [
+    [
+     "app/routes/UIRoutes.js",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "dvga-040",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "exposure",
+   "note": "paste IP address exposed",
+   "locations": [
+    [
+     "core/views.py",
+     71,
+     77
+    ]
+   ]
+  },
+  {
+   "id": "dvga-041",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "random",
+   "note": "non-security random",
+   "locations": [
+    [
+     "core/security.py",
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "restaurant-028",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "exposure",
+   "note": "API documentation public",
+   "locations": [
+    [
+     "app/main.py",
+     16,
+     37
+    ]
+   ]
+  },
+  {
+   "id": "djangogoat-014",
+   "project": "DjangoGoat",
+   "class": "csrf",
+   "note": "no rate limiting on login",
+   "locations": [
+    [
+     "authentication/views.py",
+     19,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "insecuregram-018",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "exception text returned",
+   "locations": [
+    [
+     "app/ssrf_server.py",
+     40,
+     40
+    ]
+   ]
+  }
+ ]
+}

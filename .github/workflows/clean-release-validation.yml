@@ -142,10 +142,18 @@ jobs:
           retention-days: 14
 
   held-out-benchmark:
-    name: Held-out benchmark
+    name: Held-out benchmark (${{ matrix.id }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: set1, set: '.' }
+          - { id: set2, set: set2 }
+    env:
+      BENCH_SET: ${{ matrix.set }}
     steps:
       - name: Check out source without persisting credentials
         uses: actions/checkout@v4
@@ -191,7 +199,7 @@ jobs:
             echo "$tool $project exit=$code seconds=$(( $(date +%s) - start ))" | tee -a "$out/summary.txt"
             case " $allowed " in *" $code "*) ;; *) tail -40 "$out/$tool-$project.log"; echo "$tool $project failed" >> "$out/failures.txt" ;; esac
           }
-          while read -r name repo sha language; do
+          while read -r name repo sha language _; do
             case "$name" in ''|'#'*) continue ;; esac
             dir="$RUNNER_TEMP/targets/$name"
             git init -q "$dir"
@@ -208,7 +216,7 @@ jobs:
             else
               (cd "$dir" && run njsscan "$name" "0 1" "$bin/njsscan/bin/njsscan" --json -o "$out/njsscan/$name.json" .)
             fi
-          done < "$sentinel/evaluation/benchmark/targets.txt"
+          done < "$sentinel/evaluation/benchmark/$BENCH_SET/targets.txt"
           # Raw output lists the runner's temp folder; reports are compared on paths inside each project.
           node evaluation/benchmark/score.mjs "$out" --unlabelled > "$out/unlabelled.txt" || true
           node evaluation/benchmark/score.mjs "$out" | tee "$out/scoreboard.md"
@@ -217,6 +225,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: held-out-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          name: held-out-benchmark-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: benchmark-reports/
           retention-days: 90

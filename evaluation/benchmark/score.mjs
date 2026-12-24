@@ -1,5 +1,5 @@
 // Scores every tool with one matching rule. Usage:
-//   node evaluation/benchmark/score.mjs <reports-dir> [--unlabelled]
+//   node evaluation/benchmark/score.mjs <reports-dir> [--unlabelled]     (BENCH_SET=set2 scores the second set)
 //   node evaluation/benchmark/score.mjs --self-test
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,8 @@ import assert from 'node:assert';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const load = (name, fallback) => fs.existsSync(path.join(HERE, name)) ? JSON.parse(fs.readFileSync(path.join(HERE, name), 'utf8')) : fallback;
+const DATA = path.join(HERE, process.env.BENCH_SET ?? '.');
+const load = (name, fallback) => fs.existsSync(path.join(DATA, name)) ? JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')) : fallback;
 
 // A finding can match a ground-truth entry only if one of its CWEs is listed for the entry's class.
 const CLASS_CWES = {
@@ -95,8 +96,8 @@ function collect(reports, targets) {
 }
 
 function main(reports, listUnlabelled) {
-  const targets = fs.readFileSync(path.join(HERE, 'targets.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'))
-    .map((l) => { const [name, repo, commit, language] = l.split(/\s+/); return { name, repo, commit, language }; });
+  const targets = fs.readFileSync(path.join(DATA, 'targets.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'))
+    .map((l) => { const [name, repo, commit, language, maintained] = l.trim().split(/\s+/); return { name, repo, commit, language, maintained: !!maintained }; });
   const truth = load('ground-truth.json');
   // triage.json: additions = real issues the ground truth missed; aliases = more places or CWEs for an existing
   // entry; verdicts = { key: { verdict: 'fp' | 'debatable', why } }. A key is shared by every tool that reports it.
@@ -145,8 +146,10 @@ function main(reports, listUnlabelled) {
     console.log(`\n### ${title}\n\n| Tool | Recall, pre-registered | Recall, with additions | Precision | False positives | Debatable | F1 |\n|---|---|---|---|---|---|---|`);
     for (const tool of tools) console.log(score(tool, filter));
   };
-  table('JavaScript / TypeScript (3 vulnerable apps, koa)', (p) => language[p] === 'javascript', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'njsscan']);
-  table('Python (3 vulnerable apps, flask)', (p) => language[p] === 'python', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'bandit']);
+  const maintained = new Set(targets.filter((t) => t.maintained).map((t) => t.name));
+  const counts = (lang) => `${targets.filter((t) => t.language === lang && !t.maintained).length} vulnerable apps, ${targets.filter((t) => t.language === lang && t.maintained).length} maintained`;
+  table(`JavaScript / TypeScript (${counts('javascript')})`, (p) => language[p] === 'javascript', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'njsscan']);
+  table(`Python (${counts('python')})`, (p) => language[p] === 'python', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'bandit']);
   table('Both languages', () => true, ['sentinel', 'semgrep', 'codeql', 'codeql-extended']);
 
   console.log('\n### Recall on entries located in .js, .ts or .py files\n\n| Tool | JavaScript / TypeScript | Python |\n|---|---|---|');
@@ -156,8 +159,8 @@ function main(reports, listUnlabelled) {
     return pct(mine.filter((e) => r.findings.some((f) => matches(f, e))).length, mine.length);
   }).join(' | ')} |`);
 
-  console.log('\n### False alarms on fixed or maintained code (koa, flask, vulpy/good, clean seeds)\n\n| Tool | False positives |\n|---|---|');
-  const fixed = (f) => f.project === 'koa' || f.project === 'flask' || f.file.startsWith('good/') || f.file.startsWith('sast/seeds/clean-');
+  console.log(`\n### False alarms on fixed or maintained code (${[...maintained].join(', ')}, any good/ folder and clean seeds)\n\n| Tool | False positives |\n|---|---|`);
+  const fixed = (f) => maintained.has(f.project) || f.file.startsWith('good/') || f.file.startsWith('sast/seeds/clean-');
   for (const [tool, r] of Object.entries(results)) console.log(`| ${tool} | ${r.findings.filter((f) => fixed(f) && label(f) === 'fp').length} |`);
 
   console.log('\n### Recall per project (with additions)\n');
