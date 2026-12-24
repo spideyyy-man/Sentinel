@@ -1753,7 +1753,9 @@ export function runLayer3SourceToSink(
           }
 
           // A match whose pattern takes anything (`.*`, `[^...]`) hands the input on; `\d+` does not.
-          if (mName === 'match' && args[0]?.type === 'RegExpLiteral' && /(?<!\\)(?:\.|\[\^[^\]]*\])[*+]/.test(String(args[0].pattern))) {
+          const matched = mName !== 'match' ? '' : args[0]?.type === 'RegExpLiteral' ? String(args[0].pattern)
+            : args[0]?.type === 'Identifier' ? curEnv.localRegexes.get(String(args[0].name)) ?? getModRegexes(currentMod).get(String(args[0].name)) ?? '' : '';
+          if (/(?<!\\)(?:\.|\[\^[^\]]*\])[*+]/.test(matched)) {
             const value = evaluateExpr((callee as AstNode).object as AstNode, curEnv).value;
             if (value) return { value: cloneTaint(value) };
           }

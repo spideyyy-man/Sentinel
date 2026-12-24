@@ -95,7 +95,7 @@ test('Python: Tornado URL groups, flask-restx payload and a redirect target kept
 });
 
 test('a match that takes anything keeps the input; a digit match does not', () => {
-  const app = (pattern: string) => route(`const m = req.body.text.match(${pattern});\n  exec('identify ' + m[1]);`, "const { exec } = require('child_process');");
+  const app = (pattern: string) => route(`const item = req.body.text;\n  const m = item.match(${pattern});\n  exec('identify ' + m[1]);`, "const { exec } = require('child_process');");
   assert.equal(flows(app('/img (http.*)/'), 'CWE-78'), 1);
   assert.equal(flows(app('/img (\\d+)/'), 'CWE-78'), 0);
 });
