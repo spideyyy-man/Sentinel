@@ -12,13 +12,13 @@ const load = (name, fallback) => fs.existsSync(path.join(HERE, name)) ? JSON.par
 // A finding can match a ground-truth entry only if one of its CWEs is listed for the entry's class.
 const CLASS_CWES = {
   sqli: [89, 564], nosqli: [943, 89], cmdi: [78, 77, 88], codei: [94, 95, 96, 917, 1336], template: [1336, 94, 95, 134, 73, 22],
-  deser: [502], xss: [79, 80, 83, 87, 116], path: [22, 23, 36, 73, 99], upload: [434, 22, 73], ssrf: [918], redirect: [601],
+  deser: [502, 94, 95], xss: [79, 80, 83, 87, 116], path: [22, 23, 36, 73, 99], upload: [434, 22, 73], ssrf: [918], redirect: [601],
   xxe: [611, 776, 827], xpath: [643], ldapi: [90], xmlinj: [91, 116, 79], headerinj: [113, 93], proto: [1321, 915],
   massassign: [915, 269, 284, 639, 862, 863], access: [284, 285, 306, 425, 566, 639, 732, 862, 863],
   authn: [287, 290, 306, 345, 347, 384, 565, 807], jwt: [287, 327, 345, 347, 613, 757], session: [384, 613],
   secret: [259, 321, 540, 547, 798], crypto: [326, 327, 328, 759, 760, 780, 916], random: [330, 335, 337, 338, 340, 1241],
   csrf: [352, 346, 1385], cors: [346, 942], cookie: [315, 614, 1004, 1275], debug: [11, 209, 215, 489, 497],
-  exposure: [200, 201, 203, 204, 209, 359, 497, 522, 524, 525, 532, 538, 540], logging: [93, 117, 312, 532],
+  exposure: [200, 201, 203, 204, 209, 213, 359, 497, 522, 524, 525, 532, 538, 540, 598], logging: [93, 117, 312, 532],
   cleartext: [256, 257, 312, 313, 315, 316, 319, 522, 922], redos: [185, 400, 730, 1333], dos: [400, 770, 834, 1333],
   timing: [208], logic: [20, 472, 602, 840], postmessage: [201, 345, 346, 359, 942],
 };
@@ -32,12 +32,18 @@ const SLACK = 2;
 const cweNumbers = (value) => [...[value].flat().join(' ').matchAll(/CWE[-_/ ]?0*(\d+)/gi)].map((m) => Number(m[1]));
 const near = (finding, location) => finding.file === location[0] && finding.line >= location[1] - SLACK && finding.line <= location[2] + SLACK;
 const matches = (finding, entry) => finding.project === entry.project
-  && finding.cwes.some((c) => CLASS_CWES[entry.class].includes(c))
+  && finding.cwes.some((c) => CLASS_CWES[entry.class].includes(c) || entry.cwes?.includes(c))
   && entry.locations.some((l) => near(finding, l));
 const classesOf = (cwes) => Object.keys(CLASS_CWES).filter((k) => cwes.some((c) => CLASS_CWES[k].includes(c)));
 const keyOf = (f) => `${f.project}|${f.file}|${f.line}|${classesOf(f.cwes).join(',') || 'cwe' + f.cwes.join(',')}`;
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+// Rules whose own CWE tag names a different weakness than the one the rule reports (added after the first run).
+const CWE_OVERRIDES = {
+  'node-postgres-sqli': [89], avoid_hardcoded_config_SECRET_KEY: [798], 'js/clear-text-cookie': [614],
+  B102: [94], B307: [94], B313: [611], B314: [611], B315: [611], B316: [611], B317: [611], B318: [611], B319: [611], B320: [611],
+};
+
 const PARSERS = {
   sentinel: (d) => d.map((f) => ({ file: f.file, line: f.line, cwes: cweNumbers(f.cwe), rule: f.rule || f.title })),
   semgrep: (d) => d.results.map((r) => ({ file: r.path, line: r.start.line, cwes: cweNumbers(r.extra.metadata?.cwe ?? ''), rule: r.check_id })),
@@ -78,7 +84,7 @@ function collect(reports, targets) {
       out[tool].projects.add(target.name);
       const seen = new Set();
       for (const f of PARSERS[parser](readJson(file))) {
-        const finding = { ...f, file: f.file.replace(/\\/g, '/'), project: target.name };
+        const finding = { ...f, cwes: CWE_OVERRIDES[f.rule.split('.').pop()] ?? f.cwes, file: f.file.replace(/\\/g, '/'), project: target.name };
         if (EXCLUDED.test(finding.file) || finding.cwes.some((c) => DEPENDENCY_CWES.includes(c))) continue;
         const key = keyOf(finding);
         if (!seen.has(key)) { seen.add(key); out[tool].findings.push({ ...finding, key }); }
@@ -92,9 +98,14 @@ function main(reports, listUnlabelled) {
   const targets = fs.readFileSync(path.join(HERE, 'targets.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'))
     .map((l) => { const [name, repo, commit, language] = l.split(/\s+/); return { name, repo, commit, language }; });
   const truth = load('ground-truth.json');
-  // triage.json: { additions: [entries], verdicts: { key: { verdict: 'fp' | 'debatable', why } } }
-  const triage = load('triage.json', { additions: [], verdicts: {} });
-  const entries = [...truth.entries, ...triage.additions];
+  // triage.json: additions = real issues the ground truth missed; aliases = more places or CWEs for an existing
+  // entry; verdicts = { key: { verdict: 'fp' | 'debatable', why } }. A key is shared by every tool that reports it.
+  const triage = load('triage.json', { additions: [], aliases: {}, verdicts: {} });
+  const widened = truth.entries.map((e) => {
+    const extra = triage.aliases[e.id];
+    return extra ? { ...e, locations: [...e.locations, ...(extra.locations ?? [])], cwes: extra.cwes ?? [] } : e;
+  });
+  const entries = [...widened, ...triage.additions];
   const results = collect(reports, targets);
   const language = Object.fromEntries(targets.map((t) => [t.name, t.language]));
 
@@ -137,6 +148,13 @@ function main(reports, listUnlabelled) {
   table('JavaScript / TypeScript (3 vulnerable apps, koa)', (p) => language[p] === 'javascript', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'njsscan']);
   table('Python (3 vulnerable apps, flask)', (p) => language[p] === 'python', ['sentinel', 'semgrep', 'codeql', 'codeql-extended', 'bandit']);
   table('Both languages', () => true, ['sentinel', 'semgrep', 'codeql', 'codeql-extended']);
+
+  console.log('\n### Recall on entries located in .js, .ts or .py files\n\n| Tool | JavaScript / TypeScript | Python |\n|---|---|---|');
+  const inSource = entries.filter((e) => e.locations.some((l) => /\.(js|ts|py)$/.test(l[0])));
+  for (const [tool, r] of Object.entries(results)) console.log(`| ${tool} | ${['javascript', 'python'].map((lang) => {
+    const mine = inSource.filter((e) => language[e.project] === lang && r.projects.has(e.project));
+    return pct(mine.filter((e) => r.findings.some((f) => matches(f, e))).length, mine.length);
+  }).join(' | ')} |`);
 
   console.log('\n### False alarms on fixed or maintained code (koa, flask, vulpy/good, clean seeds)\n\n| Tool | False positives |\n|---|---|');
   const fixed = (f) => f.project === 'koa' || f.project === 'flask' || f.file.startsWith('good/') || f.file.startsWith('sast/seeds/clean-');
