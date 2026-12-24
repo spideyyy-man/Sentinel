@@ -226,3 +226,10 @@ test('GraphQL deletes without a caller check; read-once records are left alone',
   const code = 'import graphene\n\nclass Drop(graphene.Mutation):\n    def mutate(self, info, id):\n        Paste.query.filter_by(id=id).delete()\n\nclass Query(graphene.ObjectType):\n    def resolve_burn(self, info, id):\n        row = Paste.query.filter_by(id=id).first()\n        Paste.query.filter_by(id=id).delete()\n        return row\n';
   assert.deepEqual(await found({ 'schema.py': code }, 'CWE-862'), ['schema.py:5']);
 });
+
+test('optional scalar parameters are not operator dictionaries; SQL that embeds the password is plaintext', async () => {
+  const code = 'from typing import Optional\nimport pymongo\nfrom fastapi import FastAPI\napp = FastAPI()\n\n@app.delete("/u")\ndef u(username: Optional[str] = ""):\n    users.delete_one({"name": username})\n';
+  assert.deepEqual(await found({ 'main.py': code }, 'CWE-943'), []);
+  const sql = 'def login(c, name, password):\n    return c.execute("SELECT * FROM users WHERE password = \'{}\'".format(password))\n';
+  assert.deepEqual(await found({ 'db.py': sql }, 'CWE-256'), ['db.py:2']);
+});

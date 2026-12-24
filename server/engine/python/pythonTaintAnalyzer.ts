@@ -775,7 +775,8 @@ class PythonTaintSession {
           ann.startsWith('dict') ||
           ann === 'any' ||
           defShort === 'Body' ||
-          (/^[A-Z]/.test(fn.paramAnnotations[param] || '') && !isSafeScalarType && !isUpload);
+          // Only the outer name of `Optional[str]` is kept: a typing wrapper says nothing about a dict.
+          (/^[A-Z]/.test(annName) && !/^(?:typing\.)?(?:Optional|Union|Annotated|List)$/.test(annName) && !isSafeScalarType && !isUpload);
 
         const taint = makeSourceTaint(
           `FastAPI parameter \`${param}\` (${route.methods[0]} ${route.path})`,

@@ -525,7 +525,7 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
       const query = (node as PyCall).args[0];
       const text = query && contains(query, (n) => /\bpassword\s*=\s*['"]?(?:%s|\{)/i.test(extractConstString(n) || ''));
       // The placeholder is quoted, so the value is interpolated rather than bound.
-      if (text && (query._type === 'BinOp' || query._type === 'JoinedStr' || (query._type === 'Call' && /\.format$|format$/.test(getDottedName((query as PyCall).func) || '')))) emit(PLAINTEXT, node.lineno || 1);
+      if (text && (query._type === 'BinOp' || query._type === 'JoinedStr' || (query._type === 'Call' && ((query as PyCall).func as unknown as { attr?: string }).attr === 'format'))) emit(PLAINTEXT, node.lineno || 1);
     }
     return;
   });
