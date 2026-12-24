@@ -650,25 +650,27 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
   }
   for (const m of file.content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
     if (!DOM_SOURCE.test(m[1]) && !/innerHTML|outerHTML|\.(?:append|prepend|html|after|before)\s*\(|document\.write/.test(m[1])) continue;
-    const ast = parseSourceAst(m[1], `${path}.js`);
+    // Server template tags inside the script are not JavaScript; keep the line numbers.
+    const script = m[1].replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|<%[\s\S]*?%>/g, (tag) => `0${'\n'.repeat(tag.split('\n').length - 1)}`);
+    const ast = parseSourceAst(script, `${path}.js`);
     if (!ast) continue;
     const offset = lineAt(m.index + m[0].indexOf(m[1])) - 1;
     const tainted = new Set<string>();
     const isTainted = (text: string) => !SANITIZED.test(text) && (DOM_SOURCE.test(text) || [...tainted].some((v) => new RegExp(`(?<![\\w.$])${v}(?![\\w$])`).test(text)));
     walkAst(ast, (n) => {
-      if (n.type === 'VariableDeclarator' && /^\w+$/.test(paramName(n.id as AstNode)) && isTainted(nodeText(m[1], n.init as AstNode))) {
+      if (n.type === 'VariableDeclarator' && /^\w+$/.test(paramName(n.id as AstNode)) && isTainted(nodeText(script, n.init as AstNode))) {
         tainted.add(paramName(n.id as AstNode));
       }
       const inner = n.type === 'AssignmentExpression' && /^(?:innerHTML|outerHTML)$/.test(getMemberName(n.left as AstNode) ?? '') ? [n.right as AstNode]
-        : n.type === 'CallExpression' && /^document\.write(?:ln)?$/.test(nodeText(m[1], n.callee as AstNode)) ? args(n)
+        : n.type === 'CallExpression' && /^document\.write(?:ln)?$/.test(nodeText(script, n.callee as AstNode)) ? args(n)
           : null;
       // jQuery parses a string given to these as HTML.
       const inserted = n.type === 'CallExpression' && /^(?:append|prepend|html|after|before)$/.test(getMemberName(n.callee as AstNode) ?? '') ? args(n) : [];
       // Navigating to a URL taken whole from the page address runs a `javascript:` URL.
-      const navigates = n.type === 'AssignmentExpression' && /^(?:(?:window|document|self|top)\.)?location(?:\.href)?$/.test(nodeText(m[1], n.left as AstNode))
-        && !/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test((n.right as AstNode).type) && isTainted(nodeText(m[1], n.right as AstNode))
-        && !/\blocation\.(?:href|pathname)\b/.test(nodeText(m[1], n.right as AstNode));
-      if (navigates || (inner && isTainted(inner.map((a) => nodeText(m[1], a)).join(' '))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(m[1], a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
+      const navigates = n.type === 'AssignmentExpression' && /^(?:(?:window|document|self|top)\.)?location(?:\.href)?$/.test(nodeText(script, n.left as AstNode))
+        && !/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test((n.right as AstNode).type) && isTainted(nodeText(script, n.right as AstNode))
+        && !/\blocation\.(?:href|pathname)\b/.test(nodeText(script, n.right as AstNode));
+      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' '))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
     });
   }
   return out;

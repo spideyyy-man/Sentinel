@@ -1696,7 +1696,7 @@ export function runLayer3SourceToSink(
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
             if (
               mName &&
-              ['trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
+              ['match', 'trim', 'toLowerCase', 'toUpperCase', 'slice', 'substring', 'substr', 'concat', 'replace', 'split', 'join', 'replaceAll', 'trimStart', 'trimEnd', 'padStart', 'normalize', 'filter', 'reverse', 'sort', 'flat', 'valueOf'].includes(mName) &&
               objEval.value
             ) {
               // These throw unless the value is a string, so it cannot be a query-operator object afterwards.

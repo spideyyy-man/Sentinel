@@ -32,6 +32,12 @@ test('request text reaching a logger through a variable or property is log injec
   ]);
 });
 
+test('an express-ws message and a regular-expression capture stay request text', () => {
+  const ws = "const enableWs = require('express-ws')(app);\napp.ws('/w', (ws, req) => ws.on('message', (msg) => { const e = JSON.parse(msg); console.log(e.id); }));";
+  assert.equal(count(taint('res.end();', ws), /LOG-INJECTION/), 1);
+  assert.equal(count(taint(`const url = req.body.content.match(/(http.*)/)[1];\n  console.log('found ' + url);`), /LOG-INJECTION/), 1);
+});
+
 test('a helper that logs what it is handed carries the request into the log', () => {
   const head = `function audit(name) { console.log('User logged in: ' + name); }`;
   assert.equal(count(taint(`audit(req.body.username);`, head), /LOG-INJECTION/), 1);
@@ -74,6 +80,7 @@ test('markup built around a value and inserted into the DOM', () => {
     [`var c = $('#in').val();\n$list.append('<li>' + c + '</li>');`, `var c = $('#in').val();\n$list.append('<li>' + escapeHtml(c) + '</li>');`],
     [`$.get('/a', function (d) { document.getElementById('x').innerHTML = '<b>' + d.name + '</b>'; });`, `$.get('/a', function (d) { document.getElementById('x').innerHTML = '<b>saved</b>'; });`],
     [`var u = new URLSearchParams(location.search).get('next');\nif (u) window.location = u;`, `var u = '/home';\nif (u) window.location = u;`],
+    [`var id = {{ user.id }};\n{% if x %}\n$('#l').append('<li>' + $('#c').val() + '</li>');\n{% endif %}`, `var id = {{ user.id }};\n$('#l').append('<li></li>');`],
     [`var u = location.hash.slice(1);\nwindow.location = u;`, `window.location = '/login?from=' + location.pathname;`],
   ]);
 });
