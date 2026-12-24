@@ -129,6 +129,7 @@ export function getRulePerspectives(
 
     // ── Layer 2 & 3: Frontend / Browser Execution ──────────────────────────
     case 'FE-DANGEROUS-HTML':
+    case 'FE-EJS-UNESCAPED':
     case 'FE-DOM-XSS':
     case 'FE-POSTMESSAGE-ORIGIN':
     case 'TAINT-DOM-XSS':

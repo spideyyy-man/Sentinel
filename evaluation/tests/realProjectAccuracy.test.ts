@@ -60,3 +60,28 @@ test('aiohttp form data reaching a %-formatted query is SQL injection', async ()
   });
   assert.ok(found.includes('PY-SQL-INJECTION'), found.join(','));
 });
+
+test('EJS unescaped output of a variable is reported; escaped, include, literal and layout body are not', async () => {
+  const found = await ids({
+    'views/a.ejs': "<p><%- user.bio %></p>\n<p><%- 'Hi ' + q %></p>\n",
+  });
+  assert.equal(found.filter((id) => id === 'FE-EJS-UNESCAPED').length, 2);
+  const clean = await ids({
+    'views/b.ejs': "<%= user.bio %>\n<%- include('nav', { user: user }) %>\n<%- include(partial) %>\n<%- body %>\n<%- '<br>' %>\n<%- JSON.stringify(data) %>\n<%- item.id %>\n<%- ok ? 'a' : 'b' %>\n",
+  });
+  assert.ok(!clean.includes('FE-EJS-UNESCAPED'));
+});
+
+test('Django |safe: model attributes, loop pairs and URL attributes are reported; framework values are not', async () => {
+  const views = "from django.shortcuts import render\nfrom .models import Task\ndef page(request):\n    q = request.GET.get('q', '')\n    return render(request, 'app/page.html', {'q': q, 'task': Task.objects.get(pk=1)})\n";
+  const lines = async (template: string) =>
+    (await scan({ 'app/views.py': views, 'app/templates/app/page.html': template }))
+      .filter((f) => f.ruleId === 'PY-TEMPLATE-XSS')
+      .map((f) => f.primaryLine)
+      .sort();
+  assert.deepEqual(await lines('<h1>{{ task.title|safe }}</h1>\n<a href="/s?q={{ q|safe }}">again</a>\n'), [1, 2]);
+  assert.deepEqual(
+    await lines('<a href="/s?q={{ q }}">again</a>\n{{ form.name.help_text|safe }}\n{{ task.title }}\n{{ task.title|escape|safe }}\n{{ "<br>"|safe }}\n{% include "app/nav.html" %}\n'),
+    [],
+  );
+});

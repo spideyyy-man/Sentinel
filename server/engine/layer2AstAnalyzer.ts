@@ -12,6 +12,7 @@ import {
 import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
+import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { extendedFinding, findExtendedAstHits } from './extendedRules';
 
 const JS_TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
@@ -189,6 +190,12 @@ export function runLayer2AstAnalysis(
 
   for (const file of files) {
     const ext = getExt(file.path);
+    if (ext === '.ejs') {
+      detections.push(...findEjsUnescapedOutput(file));
+      frontendFilesAnalyzed++;
+      filesParsedSuccessfully++;
+      continue;
+    }
     if (!JS_TS_EXTENSIONS.includes(ext)) continue;
 
     const layer = classifyFileLayer(file);

@@ -62,7 +62,7 @@ export const TEXT_EXTENSIONS = new Set([
   '.yaml', '.yml', '.toml', '.ini', '.conf', '.cfg', '.properties', '.xml',
   '.lock',
   '.env', '.example', '.sample', '.local', '.development', '.production', '.staging', '.test',
-  '.html', '.htm', '.j2', '.jinja', '.jinja2', '.css', '.scss', '.sass', '.less',
+  '.html', '.htm', '.ejs', '.j2', '.jinja', '.jinja2', '.css', '.scss', '.sass', '.less',
   '.vue', '.svelte', '.astro',
   '.sql', '.graphql', '.gql', '.prisma',
   '.py', '.rb', '.go', '.java', '.kt', '.kts', '.php', '.rs', '.cs', '.swift',
@@ -295,7 +295,7 @@ export function computeIngestionPriority(normalizedPath: string): number {
   const isJsTs = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(basename);
   const isPython = basename.endsWith('.py');
   const isTemplate =
-    /\.(?:j2|jinja|jinja2)$/.test(basename) ||
+    /\.(?:ejs|j2|jinja|jinja2)$/.test(basename) ||
     ((basename.endsWith('.html') || basename.endsWith('.htm')) &&
       parts.some((p) => p === 'templates' || p === 'template'));
 
@@ -331,7 +331,7 @@ export function computeIngestionPriority(normalizedPath: string): number {
     return 20;
   }
 
-  // 2.5. Server-side templates (Jinja2 / Django Templates)
+  // 2.5. Server-side templates (EJS / Jinja2 / Django Templates)
   if (isTemplate) {
     return 25;
   }

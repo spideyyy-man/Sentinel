@@ -207,6 +207,16 @@ function hasTemplateDelimiters(content: string): boolean {
   return content.includes('{{') || content.includes('{%');
 }
 
+/** `obj.attr|safe`, leaving out framework-generated and already-cleaned values. */
+function isUntracedSafeAttribute(expr: ParsedTemplateExpr): boolean {
+  if (expr.macroCall || !expr.filters.includes('safe')) return false;
+  if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
+  const parts = expr.fullVarPath.split('.');
+  if (parts.length < 2 || !/^[A-Za-z_]\w*$/.test(parts[0])) return false;
+  if (/^(?:form|formset|csrf_token|static|settings|config|block|forloop|loop|messages)$/.test(parts[0])) return false;
+  return !/^(?:id|pk|help_text|label|label_tag|as_p|as_table|as_ul)$/.test(parts[parts.length - 1]);
+}
+
 // ── Template Parser (Bounded & Malformed-Resilient) ──────────────────────────
 
 function computeLineAndCol(content: string, offset: number): { line: number; column: number } {
@@ -659,7 +669,7 @@ export function parseTemplateFile(file: IngestedFile): ParsedTemplateFile {
         }
 
         // `{% for item in items %}` / `{% endfor %}`
-        const forMatch = inner.match(/^for\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\s+([A-Za-z_][A-Za-z0-9_.]*)/);
+        const forMatch = inner.match(/^for\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s+in\s+([A-Za-z_][A-Za-z0-9_.]*)/);
         if (forMatch) {
           loopStack.push({
             itemVar: forMatch[1],
@@ -668,13 +678,9 @@ export function parseTemplateFile(file: IngestedFile): ParsedTemplateFile {
           });
         } else if (/^endfor\b/.test(inner)) {
           const popped = loopStack.pop();
-          if (popped) {
-            loopBindings.push({
-              itemVar: popped.itemVar,
-              iterVar: popped.iterVar,
-              startLine: popped.startLine,
-              endLine: pos.line,
-            });
+          // `{% for k, v in d.items %}` binds every name.
+          for (const itemVar of popped ? popped.itemVar.split(/\s*,\s*/) : []) {
+            loopBindings.push({ itemVar, iterVar: popped!.iterVar, startLine: popped!.startLine, endLine: pos.line });
           }
         }
       }
@@ -1957,6 +1963,8 @@ export function runPythonTemplateAnalysis(
   let unresolvedDynamicTemplates = 0;
   let findingsSuppressedBySanitizer = 0;
   let flowsEvaluated = 0;
+  // Expressions whose value was traced from Python (reported or sanitized).
+  const tracedExprs = new Set<string>();
 
   const evalTemplate = (
     tmpl: ParsedTemplateFile,
@@ -2064,6 +2072,7 @@ export function runPythonTemplateAnalysis(
         const taint = localVarMap ? localVarMap.get(expr.baseVar) || null : resolveExprTaint(expr);
         if (!taint) continue;
         flowsEvaluated++;
+        tracedExprs.add(`${targetTmpl.file}:${expr.line}:${expr.fullVarPath}`);
 
         // Universal numeric / allowlist / explicit filter sanitization checks
         if (
@@ -2116,7 +2125,11 @@ export function runPythonTemplateAnalysis(
             ? `Untrusted input from ${taint.sourceLabel} is interpolated into inline JavaScript event-handler attribute \`${expr.attributeName}\` at \`${targetTmpl.file}:${expr.line}\`. Ordinary HTML auto-escaping is decoded by the browser HTML parser before JavaScript execution and does not prevent JS string/statement breakout.`
             : `Untrusted input from ${taint.sourceLabel} is rendered directly into a JavaScript context (\`<script>\` block or JS template) at \`${targetTmpl.file}:${expr.line}\` without safe JSON serialization (\`|tojson\` / \`|json_script\`). Standard HTML auto-escaping does not prevent JavaScript breakout.`;
           autoescapeState = hasSafeFilter || expr.autoescapeOverride === 'off' ? 'bypassed' : autoInfo.state;
-        } else if (expr.context === 'url_attribute') {
+        } else if (
+          expr.context === 'url_attribute' &&
+          // A fixed URL prefix only fixes the scheme; unescaped output can still close the quote.
+          !(expr.hasSafeUrlPrefix && (hasSafeFilter || expr.autoescapeOverride === 'off' || taint.isMarkedSafe))
+        ) {
           if (
             taint.sanitizers.has('url_allowlist') ||
             expr.hasSafeUrlPrefix ||
@@ -2437,6 +2450,57 @@ export function runPythonTemplateAnalysis(
 
     const autoInfo = getEffectiveAutoescape(inv, resolvedTmpl.file, envConfig);
     evalTemplate(resolvedTmpl, inv, inv.contextVars, autoInfo, new Set(), [], 0);
+  }
+
+  // 4. `|safe` on an object attribute with no traceable Python value: typically a stored model field
+  // (`{{ task.title|safe }}`) or a context-processor `user`. Flagged for review, not as confirmed.
+  for (const tmpl of parsedByPath.values()) {
+    if (!isInTemplatesDir(tmpl.file) && !tmpl.lines.some((l) => l.includes('{%'))) continue;
+    for (const expr of tmpl.expressions) {
+      if (!isUntracedSafeAttribute(expr) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
+      const key = `${tmpl.file}:${expr.line}:raw_html:${expr.baseVar}`;
+      if (emittedKeys.has(key)) continue;
+      emittedKeys.add(key);
+      const engine: TemplateEngineKind = invocations.some((i) => i.framework === 'Django') ? 'Django Templates' : 'Jinja2';
+      const content = tmpl.lines.join('\n');
+      const rem = buildContextSpecificRemediation('raw_html', engine, expr.attributeName);
+      const evidence = `\`|safe\` disables auto-escaping at ${tmpl.file}:${expr.line}.`;
+      detections.push({
+        ruleId: 'PY-TEMPLATE-XSS',
+        vulnFamily: 'xss',
+        sinkKey: `template-xss:${tmpl.file}@${expr.line}:${expr.baseVar}`,
+        title: `${engine} Unescaped Object Attribute via \`|safe\` Filter`,
+        description: `\`{{ ${expr.rawExpr} }}\` in \`${tmpl.file}:${expr.line}\` renders an object attribute without HTML escaping. If users can write that attribute, this is stored XSS.`,
+        vulnerabilityCategory: 'Cross-Site Scripting (XSS)',
+        cweId: 'CWE-79',
+        owaspCategory: 'A03:2021 - Injection',
+        severity: 'Medium',
+        confidence: 'Medium',
+        verificationStatus: 'Needs Review',
+        verificationRationale: `${evidence} The origin of the value was not traced.`,
+        engine: 'Python Template Security Analyzer',
+        file: tmpl.file,
+        line: expr.line,
+        evidence: buildCodeEvidence(
+          { path: tmpl.file, content, size: Buffer.byteLength(content, 'utf8') },
+          expr.line,
+          'Python Template Security Analyzer',
+          { note: evidence },
+        ),
+        perspectives: getRulePerspectives('PY-TEMPLATE-XSS'),
+        userFriendlyExplanation: 'Text stored in the application is put into the page as raw HTML, so anyone who can edit it can run script in other visitors’ browsers.',
+        technicalExplanation: evidence,
+        attackScenario: 'An attacker saves markup containing a script handler in the field; it executes for everyone who views the page.',
+        potentialImpact: 'Session hijacking and actions performed as the victim.',
+        recommendedRemediation: rem.guidance,
+        remediationExample: { beforeLabel: `${engine} — raw_html`, afterCode: rem.afterCode },
+        verificationMethod: 'Store an HTML probe in the field and confirm the rendered page shows it as text.',
+        references: [{ standard: 'CWE', id: 'CWE-79', label: 'Cross-Site Scripting', url: 'https://cwe.mitre.org/data/definitions/79.html' }],
+        affectedComponents: [tmpl.file],
+        language: 'python',
+        analysisLimitations: ['The value was not traced to its origin; confirm whether users can write it.'],
+      });
+    }
   }
 
   const inheritanceAndTaintMs = Date.now() - tFlow;

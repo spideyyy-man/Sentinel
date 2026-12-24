@@ -67,7 +67,7 @@ export function normalizeFindingLanguage(finding: Finding): string {
   const file = finding.primaryFile.toLowerCase();
   if (/\.(tsx?|jsx?|mjs|cjs)$/.test(file)) return 'JavaScript / TypeScript';
   if (/\.py$/.test(file)) return 'Python';
-  if (/\.(html?|jinja2?|j2)$/.test(file)) return 'Template';
+  if (/\.(html?|ejs|jinja2?|j2)$/.test(file)) return 'Template';
   if (/(dockerfile|\.env|package\.json|requirements\.txt|pyproject\.toml|\.(ya?ml|json|toml|ini|conf))$/.test(file)) {
     return 'Configuration';
   }

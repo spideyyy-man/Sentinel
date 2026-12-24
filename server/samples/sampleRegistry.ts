@@ -255,7 +255,7 @@ function inferPreviewLanguage(filePath: string): string {
     return 'javascript';
   }
   if (lower.endsWith('.py')) return 'python';
-  if (lower.endsWith('.html') || lower.endsWith('.htm') || lower.endsWith('.j2') || lower.endsWith('.jinja') || lower.endsWith('.jinja2')) {
+  if (lower.endsWith('.html') || lower.endsWith('.htm') || lower.endsWith('.ejs') || lower.endsWith('.j2') || lower.endsWith('.jinja') || lower.endsWith('.jinja2')) {
     return 'html';
   }
   if (lower.endsWith('.json')) return 'json';
