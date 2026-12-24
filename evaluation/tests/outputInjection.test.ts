@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
+import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
 import { runJsSecurityRules } from '../../server/engine/jsSecurityRules';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
 import type { IngestedFile } from '../../shared/types';
@@ -137,4 +138,125 @@ test('python: an escaping helper with a raw branch does not escape', async () =>
 test('python: printing the whole flask session is sensitive', async () => {
   assert.ok((await py(flask('/p', 'def p():\n    print(session)\n    return "ok"'))).includes('CWE-532'));
   assert.ok(!(await py('session = make_db()\nprint(session)\n')).includes('CWE-532'));
+});
+
+test('stored rows in hand-built pages need encoding, whichever way the row arrives', () => {
+  const app = (body: string) => ({ 'server.js': `import Fastify from 'fastify';\nconst app = Fastify();\n${body}` });
+  pairs((body) => count(rules(app(body)), /STORED-HTML/), [
+    ["app.get('/', async (q, reply) => { const posts = await pool.query('select * from posts'); const items = posts.rows.map((p) => `<li>${p.title}</li>`).join(''); reply.type('text/html').send(layout(items)); });",
+      "app.get('/', async (q, reply) => { const posts = await pool.query('select * from posts'); const items = posts.rows.map((p) => `<li>${esc(p.title)} ${p.id}</li>`).join(''); reply.type('text/html').send(layout(items)); });"],
+    ["app.get('/n', (req, res) => { Note.findAll().then((notes) => { let out = ''; for (const { text } of notes) out += '<p>' + text + '</p>'; res.send(out); }); });",
+      "app.get('/n', (req, res) => { Note.findAll().then((notes) => { res.json(notes.map((n) => n.text)); res.send('<p>ok</p>'); }); });"],
+    ["function me(req) { return db.prepare('select * from users where id = ?').get(req.id); }\napp.get('/me', (req, res) => { const user = me(req); res.send(`<h1>${user.nickname}</h1>`); });",
+      "function me(req) { return { nickname: 'demo' }; }\napp.get('/me', (req, res) => { const user = me(req); res.send(`<h1>${user.nickname}</h1>`); });"],
+    ["db.all('select * from t', (err, rows) => { res.end(`<td>${rows[0].comment}</td>`); });", "db.all('select * from t', (err, rows) => { res.end(`<td>${rows[0].createdAt}</td>`); });"],
+    ["const page = fs.readFileSync('page.html', 'utf8').replace(/{{(\\w+)}}/g, (m, name) => data[name]);", "const page = fs.readFileSync('page.html', 'utf8').replace(/{{(\\w+)}}/g, (m, name) => escapeHtml(data[name]));"],
+  ]);
+});
+
+test('responses whose type or content is decided away from the send call', () => {
+  pairs((body) => count(taint(body), /XSS/), [
+    ["const body = `${req.query.cb}(${JSON.stringify(list)})`;\n  res.type('application/javascript').send(body);", "res.type('application/javascript').send(`handle(${JSON.stringify(req.query.cb)})`);"],
+    ["const file = req.files.photo;\n  res.send(`<p>Saved ${file.name}</p>`);", "const file = req.files.photo;\n  res.send(`<p>Saved ${file.size}</p>`);"],
+    ["res.send(req.body.title);", "res.send({ title: req.body.title });"],
+    ["const page = ejs.render('<p>' + req.query.p + '</p>');\n  res.send(page);", "const page = ejs.render('<p><%= p %></p>', { p: req.query.p });\n  res.send(page);"],
+    ["mailer.sendMail({ to: 'a@b.c', html: req.body.note });", "mailer.sendMail({ to: 'a@b.c', text: req.body.note });"],
+  ]);
+  const site = (type: string) => count(runLayer3SourceToSink(files({
+    'src/types.js': `const common = { 'Content-Type': '${type}' };\nmodule.exports = { common };`,
+    'src/app.js': `const express = require('express');\nconst url = require('url');\nconst { common } = require('./types');\nconst app = express();\napp.get('/x', (req, res) => { const q = url.parse(req.url, true).query; res.writeHead(404, common); res.end('no page ' + q.name); });`,
+  }), 'fullstack').detections, /XSS/);
+  assert.equal(site('text/html'), 1);
+  assert.equal(site('text/plain'), 0);
+});
+
+test('HTML sinks fed only by the code itself, and thin DOM setters', () => {
+  const dom = (code: string) => count(runLayer2AstAnalysis(files({ 'public/a.js': code }), 'fullstack').detections, /DOM-XSS/);
+  pairs(dom, [
+    ["let note = ''; if (x) note = '<b>done</b>'; else note = window.name; el.innerHTML = note;", "let note = ''; if (x) note = '<b>done</b>'; else note = '<i>no</i>'; el.innerHTML = note;"],
+    ["function show(note) { note = '<b>x</b>' + note; el.innerHTML = note; }", "class View { setHtml(html) { this.node.innerHTML = html; } }"],
+  ]);
+  const setter = `class View { setHtml(html) { this.node.innerHTML = html; } }\n`;
+  pairs((call) => count(rules({ 'public/a.js': setter + call }), /RAW-HTML/), [["view.setHtml('<b>' + user.name + '</b>');", "view.setHtml(template.render('row', user));"]]);
+});
+
+test('window messages: any sender, any receiver', () => {
+  const both = (path: string) => (code: string) => count([...rules({ [path]: code }), ...(path.endsWith('.js') ? runLayer2AstAnalysis(files({ [path]: code }), 'fullstack').detections : [])], /POSTMESSAGE/);
+  pairs(both('src/popup.js'), [
+    ["function onNote(ev) { save(ev.data); }\nwindow.addEventListener('message', onNote);", "function onNote(ev) { if (ev.origin !== HOME) return; save(ev.data); }\nwindow.addEventListener('message', onNote);"],
+    ["window.opener.postMessage({ accessToken }, '*');", "window.opener.postMessage({ accessToken }, HOME);"],
+    ["window.addEventListener('message', (e) => save(e.data));", "socket.addEventListener('message', (e) => save(e.data));"],
+    ["parent.postMessage(session.jwt, '*');", "parent.postMessage({ type: 'resize', height }, '*');"],
+  ]);
+  assert.equal(both('src/sw.js')("self.addEventListener('message', (event) => { if (event.data === 'go') self.skipWaiting(); });"), 0);
+  pairs(both('src/Frame.svelte'), [
+    ["<script lang=\"ts\">\n  const read = (ev: MessageEvent) => { value = ev.data; };\n  window.addEventListener('message', read);\n</script>", "<script lang=\"ts\">\n  const read = (ev: MessageEvent) => { if (ev.origin === home) value = ev.data; };\n  window.addEventListener('message', read);\n</script>"],
+  ]);
+});
+
+test('JSON printed raw in a script block, traced to what the handler passes', () => {
+  const page = (locals: string, tag = '<%- JSON.stringify(list) %>') => count(rules({
+    'views/board.ejs': `<script>\nvar list = ${tag};\n</script>`, 'routes/a.js': `app.get('/', async (req, res) => { const rows = await Item.findAll(); res.render('board', { list: ${locals} }); });`,
+  }), /RAW-HTML/);
+  assert.equal(page('rows'), 1);
+  assert.equal(page('req.query.list'), 1);
+  assert.equal(page("['a', 'b']"), 0);
+  assert.equal(page('rows', "<%- JSON.stringify(list).replace(/</g, '\\\\u003c') %>"), 0);
+});
+
+test('raw output in Handlebars, Marko and Pug helpers', () => {
+  const one = (path: string) => (content: string) => count(rules({ [path]: content }), /RAW-HTML/);
+  pairs(one('views/a.hbs'), [['<p>{{{comment.text}}}</p>', '<p>{{comment.text}}</p>{{{body}}}']]);
+  pairs(one('views/a.marko'), [['<p>$!{input.text}</p>', '<p>${input.text}</p>']]);
+  pairs(one('views/a.pug'), [['p!= marked(note)', 'p!= pager(pages, page)']]);
+});
+
+test('python: rows, callbacks and model text formatted into HTML', async () => {
+  const xss = async (code: string) => (await py(code)).includes('CWE-79');
+  const rowsPage = (cell: string) => flask('/l', `def l():\n    cur = db.cursor()\n    cur.execute("SELECT id, note FROM notes")\n    out = ""\n    for ident, note in cur.fetchall():\n        out += "<li>%s</li>" % ${cell}\n    return "<ul>" + out + "</ul>"`);
+  assert.ok(await xss(rowsPage('note')));
+  assert.ok(!await xss(rowsPage('html.escape(note)')));
+  const jsonp = (check: string) => flask('/j', `def j():\n    callback = request.args.get("callback")\n${check}    return app.response_class(callback + "(" + json.dumps(items) + ")", mimetype="application/javascript")`);
+  assert.ok(await xss(jsonp('')));
+  assert.ok(!await xss(jsonp('    if not callback.isidentifier():\n        abort(400)\n')));
+  const model = (body: string) => `from django.db import models\nfrom django.utils.safestring import mark_safe\nclass P(models.Model):\n    nick = models.CharField(max_length=9)\n    n = models.IntegerField()\n    def show(self):\n        return mark_safe(${body})\n`;
+  assert.ok(await xss(model('self.nick')));
+  assert.ok(!await xss(model('self.n')));
+});
+
+test('python: which responses are HTML', async () => {
+  const xss = async (code: string) => (await py(code)).includes('CWE-79');
+  assert.ok(await xss(flask('/w/<string:n>', 'def w(n):\n    return "Welcome " + n')));
+  assert.ok(!await xss(flask('/w/<string:n>', 'def w(n):\n    return jsonify("Welcome " + n)')));
+  const made = (type: string) => `from flask import Flask, request, make_response, Response\napp = Flask(__name__)\n@app.route("/m")\ndef m():\n    v = request.args.get("v")\n    return ${type}\n`;
+  assert.ok(await xss(made('make_response("<b>" + v + "</b>")')));
+  assert.ok(await xss(made('Response(v, mimetype="text/html")')));
+  assert.ok(!await xss(made('Response("<b>" + v + "</b>", mimetype="text/plain")')));
+  const fast = (cls: string) => `from fastapi import FastAPI\nfrom fastapi.responses import HTMLResponse\napp = FastAPI()\n@app.get("/g"${cls})\ndef g(name: str):\n    return f"<p>{name}</p>"\n`;
+  assert.ok(await xss(fast(', response_class=HTMLResponse')));
+  assert.ok(!await xss(fast('')));
+  const mail = (field: string) => `from fastapi import FastAPI\nfrom fastapi.responses import HTMLResponse\napp = FastAPI()\nclass Mail:\n    def __init__(self, page, title):\n        self.page = page\n        self.title = title\n@app.get("/g")\ndef g(name: str):\n    m = Mail(page="<p>hi</p>", title=name)\n    return HTMLResponse(m.${field})\n`;
+  assert.ok(await xss(mail('title')));
+  assert.ok(!await xss(mail('page')));
+});
+
+test('python templates: stored loop columns, serialised data and filters after safe', async () => {
+  const page = async (template: string, view = 'rows = db.execute("select 1").fetchall()\n    return render_template("a.html", rows=rows)') => {
+    const sources = { 'app.py': flask('/t', `def t():\n    ${view}`).replace('jsonify,', 'jsonify, render_template,').replace('import html', 'import html, re'), 'templates/a.html': template };
+    const found = await new PythonLanguageAdapter().analyze({ files: files(sources) as never, mode: 'fullstack' });
+    return found.detections.filter((d) => d.cweId === 'CWE-79').length;
+  };
+  assert.equal(await page('{% for ident, text in rows %}<p>{{ text|safe }}</p>{% endfor %}'), 1);
+  assert.equal(await page('{% for row in rows %}<p>{{ row[1]|safe }}</p>{% endfor %}'), 1);
+  assert.equal(await page('{% for row in rows %}<p>{{ row[1] }}</p>{% endfor %}'), 0);
+  assert.equal(await page('<script>var o = { d: {{ stats.hits|safe }} };</script>'), 0);
+  assert.equal(await page('<script>var o = "{{ stats.hits|safe }}";</script>'), 1);
+  assert.equal(await page('<p>{{ place.name|safe|slug_id }}</p>'), 0);
+  assert.equal(await page('<p>{{ place.name|safe }}</p>'), 1);
+  assert.equal(await page("{{ render_table(rows, safe_columns=['text']) }}"), 1);
+  assert.equal(await page('{{ render_table(rows) }}'), 0);
+  assert.equal(await page('<form action="{{ list.target|safe }}">'), 0);
+  const query = (pattern: string) => `q = re.sub(${pattern}, "", request.args.get("q"))\n    return render_template("a.html", q=q)`;
+  assert.ok(await page('<p>{{ q|safe }}</p>', query('r"</?script[^>]*>"')) > 0);
+  assert.equal(await page('<p>{{ q|safe }}</p>', query('r"[^a-z]"')), 0);
 });

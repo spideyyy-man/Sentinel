@@ -300,13 +300,40 @@ export function runLayer2AstAnalysis(
       });
     }
 
+    // `let msg = ''; if (x) msg = '<b>a</b>';`: every value the name ever holds is written in the code.
+    const constantOnly = new Map<string, boolean>();
+    const assigned = (target: AstNode | undefined, value: AstNode | undefined) => {
+      if (target?.type === 'Identifier') constantOnly.set(String(target.name), constantOnly.get(String(target.name)) !== false && (!value || isConstantLiteralExpr(value)));
+      else if (target) walkAst(target, (t) => { if (t.type === 'Identifier') constantOnly.set(String(t.name), false); });
+    };
+    if (runFrontendChecks && /(?:inner|outer|Adjacent)HTML|document\.write/.test(file.content)) {
+      walkAst(ast, (n) => {
+        if (n.type === 'VariableDeclarator') assigned(n.id as AstNode, n.init as AstNode | undefined);
+        else if (n.type === 'AssignmentExpression') { if ((n.left as AstNode).type !== 'MemberExpression') assigned(n.left as AstNode, n.right as AstNode); }
+        else if (/^For(?:Of|In)Statement$/.test(n.type)) assigned((((n.left as AstNode).declarations as AstNode[] | undefined)?.[0].id ?? n.left) as AstNode, n);
+        for (const param of (n.params as AstNode[] | undefined) ?? []) assigned(param, param);
+      });
+    }
+
+    /** `this.setHtml = function (html) { node.innerHTML = html; }` only names the DOM property; its callers are judged. */
+    const domSetters = new Set<AstNode>();
+    if (runFrontendChecks && /innerHTML/.test(file.content)) {
+      walkAst(ast, (n, parent) => {
+        const member = n.type === 'FunctionExpression' && parent?.type === 'AssignmentExpression' ? getMemberName(parent.left as AstNode)
+          : /^(?:ObjectMethod|ClassMethod)$/.test(n.type) ? String((n.key as AstNode).name ?? '')
+            : n.type === 'FunctionExpression' && parent?.type === 'ObjectProperty' ? String((parent.key as AstNode).name ?? '') : null;
+        const params = (n.params as AstNode[] | undefined)?.map((x) => String(x.name ?? '')) ?? [];
+        if (member === null || !params.some((x) => x && (/html/i.test(member) || /html$/i.test(x)))) return;
+        walkAst(n.body as AstNode, (a) => {
+          if (a.type === 'AssignmentExpression' && (a.right as AstNode).type === 'Identifier' && params.includes(String((a.right as AstNode).name))) domSetters.add(a);
+        });
+      });
+    }
+
     const isSanitizedHtmlExpr = (expr: AstNode | null | undefined): boolean => {
       if (!expr) return false;
       if (containsHtmlSanitizer(file.content, expr)) return true;
-      if (expr.type === 'Identifier' && typeof expr.name === 'string' && htmlSanitizedVars.has(expr.name)) {
-        return true;
-      }
-      return false;
+      return expr.type === 'Identifier' && (htmlSanitizedVars.has(String(expr.name)) || constantOnly.get(String(expr.name)) === true);
     };
 
     walkAst(ast, (node, parent) => {
@@ -390,7 +417,7 @@ export function runLayer2AstAnalysis(
           const right = node.right as AstNode | undefined;
           if (left?.type === 'MemberExpression') {
             const prop = getMemberName(left);
-            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)) {
+            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !domSetters.has(node) && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)) {
               const isDirectDom = hasDirectDomSourceRef(file.content, right);
               const line = nodeLine(node);
               addDetection({
@@ -640,9 +667,13 @@ export function runLayer2AstAnalysis(
             getStringValue(args[0]) === 'message'
           ) {
             const handlerNode = args[1];
+            // Sockets, ports and workers only talk to the script that opened them; a service worker only to its own pages.
+            const target = callee?.type === 'Identifier' ? 'window' : nodeText(file.content, callee!.object as AstNode);
+            const fromAnySite = /^(?:window|globalThis|top|parent)$/.test(target)
+              || (target === 'self' && !/worker/i.test(file.path) && !/\b(?:skipWaiting|importScripts|WorkerGlobalScope)\b/.test(file.content));
             if (
-              handlerNode.type === 'ArrowFunctionExpression' ||
-              handlerNode.type === 'FunctionExpression'
+              fromAnySite &&
+              (handlerNode.type === 'ArrowFunctionExpression' || handlerNode.type === 'FunctionExpression')
             ) {
               const handlerText = nodeText(file.content, handlerNode);
               const firstParam = ((handlerNode.params as AstNode[] | undefined) || [])[0];
