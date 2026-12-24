@@ -81,6 +81,26 @@
      "src/controllers/users.js",
      259,
      259
+    ],
+    [
+     "src/controllers/users.js",
+     100,
+     100
+    ],
+    [
+     "src/controllers/users.js",
+     213,
+     213
+    ],
+    [
+     "src/controllers/users.js",
+     225,
+     225
+    ],
+    [
+     "src/controllers/users.js",
+     276,
+     276
     ]
    ]
   },
@@ -763,30 +783,6 @@
      "bad/libuser.py",
      53,
      53
-    ]
-   ]
-  },
-  "add-03": {
-   "locations": [
-    [
-     "src/controllers/users.js",
-     100,
-     100
-    ],
-    [
-     "src/controllers/users.js",
-     213,
-     213
-    ],
-    [
-     "src/controllers/users.js",
-     225,
-     225
-    ],
-    [
-     "src/controllers/users.js",
-     276,
-     276
     ]
    ]
   },

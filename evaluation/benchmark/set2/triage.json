@@ -845,6 +845,24 @@
      15
     ]
    ]
+  },
+  {
+   "id": "add-x09",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "full user records returned by the listing and favourite routes",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     23,
+     23
+    ],
+    [
+     "src/router/routes/user.js",
+     205,
+     205
+    ]
+   ]
   }
  ],
  "aliases": {
