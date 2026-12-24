@@ -16,6 +16,8 @@ const JS_TS_SOURCE_EXTENSIONS = new Set([
   '.tsx',
   '.mts',
   '.cts',
+  // Server templates of a Node project; checked by the Layer 2 EJS rule.
+  '.ejs',
 ]);
 
 const JS_TS_MANIFEST_BASENAMES = new Set([

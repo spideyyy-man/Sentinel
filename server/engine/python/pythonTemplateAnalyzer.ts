@@ -1539,7 +1539,8 @@ class PythonRenderContextExtractor {
         line,
         callSnippet: getPySnippet(mod.parsed.lines, line),
         contextVars,
-        contextDictTaint: ctxRes?.taint || null,
+        // Only an opaque context (`request.POST`) taints every name; a literal dict taints its own keys.
+        contextDictTaint: ctxRes?.dictFields ? null : ctxRes?.taint || null,
         functionName: fn.qualifiedName,
       });
       return { taint: null };
@@ -1600,7 +1601,7 @@ class PythonRenderContextExtractor {
           line,
           callSnippet: getPySnippet(mod.parsed.lines, line),
           contextVars,
-          contextDictTaint: argResults[0]?.taint || spreadDictTaint,
+          contextDictTaint: argResults[0]?.dictFields ? null : argResults[0]?.taint || spreadDictTaint,
           functionName: fn.qualifiedName,
         });
         return { taint: null };
@@ -2198,7 +2199,8 @@ export function runPythonTemplateAnalysis(
               continue;
             }
           } else {
-            if (taint.sanitizers.has('html_escape') || (hasEscapeFilter && !bypassViaSafe)) {
+            const escapedFirst = expr.filters.findIndex((f) => f === 'escape' || f === 'e' || f === 'force_escape') < expr.filters.indexOf('safe');
+            if (taint.sanitizers.has('html_escape') || (hasEscapeFilter && (!bypassViaSafe || escapedFirst))) {
               findingsSuppressedBySanitizer++;
               continue;
             }
