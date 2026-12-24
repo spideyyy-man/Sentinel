@@ -26,7 +26,7 @@ export function findOpenAppFiles(files: { path: string; content: string }[]): Se
         if (next) closure.add(next);
       }
     }
-    const into = [...closure].some((p) => AUTH.test(byPath.get(p)!.content)) ? guarded : open;
+    const into = [...closure].some((p) => AUTH.test(byPath.get(p)!.content.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''))) ? guarded : open;
     for (const p of closure) into.add(byPath.get(p)!.path);
   }
   for (const p of guarded) open.delete(p);
