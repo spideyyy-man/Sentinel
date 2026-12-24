@@ -70,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="flex items-center gap-2.5 text-left text-[#EEF1F8] transition-opacity hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Shield className="h-5 w-5 text-[#9DB0FF]" aria-hidden="true" />
-          <span className="font-display text-[17px] font-bold tracking-[0.12em]">
+          <span className={`font-display text-[17px] font-bold tracking-[0.12em] ${inScanWorkspace ? 'hidden sm:inline' : ''}`}>
             SENTINEL
           </span>
         </button>

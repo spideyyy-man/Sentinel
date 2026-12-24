@@ -601,7 +601,7 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
                     >
                       <span className="w-16 shrink-0 text-xs font-semibold" style={{ color: meta.color }}>{finding.severity}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-[#EEF1F8]">{finding.title}</span>
+                        <span className="block sm:truncate text-sm font-medium text-[#EEF1F8] break-words">{finding.title}</span>
                         <span className="block truncate font-mono text-[11px] text-[#8792AB]">
                           {finding.primaryFile}:{finding.primaryLine} · {finding.verificationStatus}
                         </span>

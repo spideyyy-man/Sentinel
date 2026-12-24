@@ -140,7 +140,7 @@ export const FindingRegistryScreen: React.FC<FindingRegistryScreenProps> = ({
                 className="inline-flex items-center gap-1.5 text-[#B4BDD0] hover:text-[#9DB0FF] transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                3D Overview
+                Overview
               </button>
               <span aria-hidden="true" className="text-[#2C3650]">/</span>
               <span className="font-mono text-[#75DDB1]">Finding Registry</span>
