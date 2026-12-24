@@ -324,7 +324,8 @@ function fullUserRecords(p: Parsed) {
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator') {
       const text = uncommented(nodeText(p.code, n.init as AstNode));
-      if (paramName(n.id as AstNode) && loads.test(text) && !projected.test(text)) names.push({ name: paramName(n.id as AstNode), scope: enclosing(n) });
+      // Only the query itself: a load inside the `.then` chain belongs to another name.
+      if (paramName(n.id as AstNode) && loads.test(text.split(/=>|\bfunction\b/)[0]) && !projected.test(text)) names.push({ name: paramName(n.id as AstNode), scope: enclosing(n) });
     }
     if (n.type === 'CallExpression') {
       const text = uncommented(nodeText(p.code, n.callee as AstNode));

@@ -1404,7 +1404,8 @@ export function runLayer3SourceToSink(
           // Evaluate sinks first (so `db.query(...)`, `User.find(...)`, etc. are checked even inside expressions)
           checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
           const built = unwrapTsExpr(expr.callee as AstNode);
-          if (built?.type === 'NewExpression') evaluateExpr(built, curEnv);
+          // `dot.compile(source)()` runs the compiler inside the callee.
+          if (built?.type === 'NewExpression' || built?.type === 'CallExpression') evaluateExpr(built, curEnv);
 
           // Context-sensitive sanitizers
           if (
@@ -2160,8 +2161,10 @@ export function runLayer3SourceToSink(
             else if ((a.type === 'BinaryExpression' && a.operator === '+') || a.type === 'LogicalExpression') { spread(a.left as AstNode); spread(a.right as AstNode); }
           };
           args.forEach(spread);
+          // A parameter declared `: string` is one field, however the framework handed it over.
+          const oneString = (t: AstNode) => t.type === 'Identifier' && new RegExp(`\\b${String(t.name)}\\??\\s*:\\s*string\\b`).test(sCode);
           const forged = texts.map((t) => ({ t, tv: evaluateExpr(t, curEnv).value })).find(({ t, tv }) => isUnsanitizedFor(tv, 'log') && getMemberName(t) !== 'length'
-            && /^req\./.test(tv.sourceLabel) && !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label))));
+            && /^req\./.test(tv.sourceLabel) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
           if (forged?.tv) emitFinding('TAINT-LOG-INJECTION', 'log-injection', 'CWE-117', 'Medium', 'Request Text Written to a Log Line', 'Strip line breaks, or log the value as a structured field.', forged.tv, sFile, line, col, fullSnippet);
 
           const logged: AstNode[] = [];
@@ -2177,7 +2180,7 @@ export function runLayer3SourceToSink(
             const tv = evaluateExpr(id, curEnv).value;
             if (!isUnsanitizedFor(tv, 'log')) continue;
             const picked = tv.steps.map((s) => /^Destructured property "(.+)"$/.exec(s.label)?.[1]).filter(Boolean).pop();
-            const whole = /^req\.(?:body|headers)$/.test(tv.sourceLabel);
+            const whole = /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !oneString(id);
             if (picked ? SENSITIVE_KEY.test(picked) : whole) {
               emitFinding('TAINT-SENSITIVE-LOG', 'sensitive-data-logging', 'CWE-532', 'Medium', 'Credential or Secret Written to Logs', 'Log identifiers only; drop passwords, tokens and authorization headers before logging.', tv, sFile, line, col, fullSnippet);
               break;

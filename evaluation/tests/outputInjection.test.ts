@@ -22,6 +22,7 @@ const pairs = (find: (source: string) => number, cases: [string, string][]) => {
 };
 
 test('request text reaching a logger through a variable or property is log injection', () => {
+  assert.equal(count(taint(`const email: string = req.body;\n  this.log.debug('find ' + email);`), /SENSITIVE-LOG/), 0);
   pairs((body) => count(taint(body), /LOG-INJECTION/), [
     [`const name = req.body.name;\n  console.log('login ' + name);`, `const name = req.body.name.replace(/[\\r\\n]/g, '');\n  console.log('login ' + name);`],
     [`const { term } = req.query;\n  logger.info(term);`, `const n = Number(req.query.term);\n  logger.info(n);`],
@@ -44,6 +45,7 @@ test('secrets named by their suffix, whole sessions and account records are sens
     [`logger.debug(process.env.private_key);`, `logger.debug(process.env.NODE_ENV);`],
     [`console.log(JSON.stringify(req.headers['x-access-token']));`, `console.log(req.headers['user-agent']);`],
     [`console.log(req.session);`, `console.log(req.session.id !== undefined);`],
+    ['db.user.findOne({}).then((user) => { console.log(user); });', 'const items = db.item.findAll().then((items) => { db.user.findOne({}).then(() => {}); console.log(items); });'],
     [`async function f() { const account = await User.findById(1); console.log(account); }`, `async function f() { const account = await Product.findById(1); console.log(account); }`],
     [`class A { run(password) { this.logger.debug(\`with \${password}\`); } }`, `class A { run(user) { this.logger.debug(\`with \${user.name}\`); } }`],
   ]);
@@ -83,7 +85,7 @@ test('raw output in template languages', () => {
     [`<h2>{% raw query %}</h2>`, `<h2>{% raw xsrf_form_html() %}</h2>`],
     [`{% autoescape off %}\n{% block content %}{% endblock %}\n{% endautoescape %}`, `{% autoescape on %}\n{% block content %}{% endblock %}\n{% endautoescape %}`],
   ]);
-  pairs(one('views/a.ejs'), [[`<a><%- marked(new String(todo.content)) %></a>`, `<a><%= new String(todo.content) %></a>`]]);
+  pairs(one('views/a.html'), [[`<a><%- marked(new String(todo.content)) %></a>`, `<a><%= new String(todo.content) %></a>`]]);
 });
 
 test('markup trusted by a framework escape hatch or a project component', () => {
