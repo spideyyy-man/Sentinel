@@ -835,7 +835,9 @@ class PythonTaintSession {
       const id = (node as PyName).id;
       table = env.has(id) ? undefined : mod.topLevelAssigns.get(id)?.value;
     }
-    return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
+    // An empty literal is filled at run time, so it is not a table of constants.
+    const values = table?._type === 'Dict' ? (table as PyDict).values : [];
+    return values.length > 0 && values.every((v) => v._type === 'Constant');
   }
 
   private buildRouteInitialEnv(route: PyRouteRecord): Map<string, PyTaintState> {
@@ -2171,6 +2173,11 @@ class PythonTaintSession {
         ? argTaints[1] || kwTaints.get('search_filter')
         : argTaints[2];
       if (filter) sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', filter, 'Escape filter values with ldap.filter.escape_filter_chars().');
+    }
+    // A client-chosen glob pattern lists whatever it names.
+    if (/^glob\.(?:glob|iglob)$/.test(resolvedDotted) && argTaints[0] &&
+        !(['path_confined', 'path_basename', 'strict_allowlist', 'int_cast'] as PySanitizerTag[]).some((tag) => argTaints[0]!.sanitizers.has(tag))) {
+      sink('PY-PATH-TRAVERSAL', 'path-traversal', 'Path Traversal', 'CWE-22', 'High', argTaints[0], 'Escape the value with glob.escape() and confine it to one directory.');
     }
     // ElementTree paths support predicates, so a value spliced into `[@name='...']` rewrites the query.
     if (/^(?:findall|find|iterfind|findtext)$/.test(shortName) && argTaints[0] && call.args[0] &&
