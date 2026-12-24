@@ -162,7 +162,8 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
       const own = names(n);
       if (!own.some((d) => d.name === 'Controller') || own.some((d) => d.name === 'UseGuards')) return;
       for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
-        if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m))) continue;
+        // Creating your own account is public by definition.
+        if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m)) || /^(?:create|register)\w*(?:user|account)$/i.test(keyName(m))) continue;
         const found = names(m);
         const route = found.find((d) => /^(?:Post|Put|Patch|Delete)$/.test(d.name));
         const guardedHere = found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name));
@@ -435,17 +436,19 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
   });
   // `process.env.JWT_SECRET || 'changeme'` signs with a public value whenever the variable is unset.
   const fallback = /^process\.env\.\w+\s*(?:\|\||\?\?)\s*(['"`])[^'"`$]+\1$/;
-  const weakKeys = new Set<string>();
+  const weakKeys = new Map<string, AstNode>();
   const literalKeys = new Set<string>();
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && n.init && fallback.test(nodeText(p.code, n.init as AstNode))) weakKeys.add(paramName(n.id as AstNode));
+    if (n.type === 'VariableDeclarator' && n.init && fallback.test(nodeText(p.code, n.init as AstNode))) weakKeys.set(paramName(n.id as AstNode), n.init as AstNode);
     const init = n.init as AstNode | undefined;
     if (n.type === 'VariableDeclarator' && init?.type === 'StringLiteral' && String(init.value).length >= 8) literalKeys.add(paramName(n.id as AstNode));
   });
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !/^(?:jwt|jsonwebtoken)\.(?:sign|verify)$/i.test(nodeText(p.code, n.callee as AstNode))) return;
     const key = args(n)[1];
-    if (key && (fallback.test(nodeText(p.code, key)) || (key.type === 'Identifier' && weakKeys.has(String(key.name))))) report(p, 'BE-JWT-FALLBACK-SECRET', n, out);
+    const held = key?.type === 'Identifier' ? weakKeys.get(String(key.name)) : undefined;
+    // Point at the literal, which is what has to be removed.
+    if (key && (fallback.test(nodeText(p.code, key)) || held)) report(p, 'BE-JWT-FALLBACK-SECRET', n, out, nodeLine(((held ?? key).right as AstNode | undefined) ?? held ?? key));
     else if (key?.type === 'Identifier' && literalKeys.has(String(key.name))) report(p, 'BE-JWT-HARDCODED-SECRET', n, out);
   });
   walkAst(p.ast, (n) => {

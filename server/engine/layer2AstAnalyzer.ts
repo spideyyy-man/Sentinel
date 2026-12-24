@@ -579,7 +579,9 @@ export function runLayer2AstAnalysis(
             const storageObj = nodeText(file.content, callee.object as AstNode);
             if (/^(?:(?:window|globalThis|self)\.)?(?:localStorage|sessionStorage)$/.test(storageObj)) {
               const combined = (nodeText(file.content, args[0]) + ' ' + nodeText(file.content, args[1])).toLowerCase();
-              if (/(token|jwt|auth|session|secret|credential|bearer)/.test(combined)) {
+              // `setItem('sessionExpired', '1')` stores a flag, not a token.
+              const flag = /^(?:StringLiteral|BooleanLiteral|NumericLiteral)$/.test(args[1].type) && nodeText(file.content, args[1]).length <= 7;
+              if (!flag && /(token|jwt|auth|session|secret|credential|bearer)/.test(combined)) {
                 addDetection({
                   node,
                   ruleId: 'FE-TOKEN-WEBSTORAGE',
@@ -1302,7 +1304,9 @@ export function runLayer2AstAnalysis(
                 (name): name is string =>
                   typeof name === 'string' &&
                   /^(isAdmin|is_admin|role|roles|permissions|totalPrice|price|amount|discount)$/i.test(name),
-              );
+              )
+              // A price read next to a name and description defines a catalogue entry; it is not a trusted total.
+              .filter((name) => !(/^price$/i.test(name) && props.some((p) => /^(?:name|title|description)$/.test(String((p.key as AstNode | undefined)?.name)))));
             if (sensitiveFields.length > 0) {
               const isPaymentOrFinancial = sensitiveFields.some((f) => /^(totalPrice|price|amount|discount)$/i.test(f));
               const isAuthOrPrivilege = sensitiveFields.some((f) => /^(isAdmin|is_admin|role|roles|permissions)$/i.test(f));

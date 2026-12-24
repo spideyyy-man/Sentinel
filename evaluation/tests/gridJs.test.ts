@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
 import { findOpenAppFiles } from '../../server/engine/openApps';
+import { runLayer1ConfigAndSecrets } from '../../server/engine/layer1ConfigSecrets';
 import type { IngestedFile } from '../../shared/types';
 
 const files = (sources: Record<string, string>) =>
@@ -41,4 +42,13 @@ test('an app that knows no callers has no authorization to miss; its sibling doe
     'b/routes.js': `module.exports = 1;`,
   }));
   assert.deepEqual([...open], ['a/app.js']);
+});
+
+test('a project service named query is not a database, and a documentation key is not a secret', () => {
+  const nest = `@Controller('c')\nclass C {\n  @Post()\n  async ask(@Body() m) {\n    return this.chatService.query(m);\n  }\n}`;
+  assert.equal(hits(nest, /SQL/), 0);
+  const found = (path: string, content: string, rule: string) => runLayer1ConfigAndSecrets(files({ [path]: content }), 'fullstack').detections.filter((d) => d.ruleId === rule).map((d) => d.line);
+  assert.deepEqual(found('a.js', `const id = 'AKIAIOSFODNN7EXAMPLE';`, 'SEC-AWS-KEY'), []);
+  assert.deepEqual(found('.env', `PORT=3000\nDB_PASSWORD=\n`, 'CFG-COMMITTED-ENV'), []);
+  assert.deepEqual(found('.env', `PORT=3000\nJWT_SECRET=s3cretvalue\n`, 'CFG-COMMITTED-ENV'), [2]);
 });

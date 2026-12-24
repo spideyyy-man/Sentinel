@@ -87,7 +87,8 @@ const SECRET_PATTERNS: SecretPattern[] = [
   {
     id: 'SEC-AWS-KEY',
     name: 'Hardcoded AWS Access Key ID',
-    regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/,
+    // Keys ending in EXAMPLE are the ones AWS publishes for documentation.
+    regex: /\b(?:AKIA|ASIA)(?![0-9A-Z]{9}EXAMPLE\b)[0-9A-Z]{16}\b/,
     severity: 'Critical',
     confidence: 'High',
     cwe: 'CWE-798',
@@ -195,7 +196,9 @@ export function runLayer1ConfigAndSecrets(
     }
 
     // 1. Committed .env file containing real configuration values
-    if (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv)) {
+    // The finding is the secret, so report its line; a file of ports and flags exposes nothing.
+    const secretLine = lines.findIndex((l) => /^\s*(?:export\s+)?\w*(?:SECRET|PASSWORD|PASSWD|_PASS\b|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIAL)\w*\s*=\s*(?!\s*(?:['"]{2}|null\b|undefined\b|changeme\b|your[_-]|<|\$|#|$))\S|^\s*(?:export\s+)?\w+\s*=\s*['"]?[a-z][\w+.-]*:\/\/[^\s:@/]+:[^\s@/$<]+@/i.test(l)) + 1;
+    if (secretLine > 0 && (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv))) {
       detections.push({
         ruleId: 'CFG-COMMITTED-ENV',
         vulnFamily: 'committed-env-file',
@@ -211,8 +214,8 @@ export function runLayer1ConfigAndSecrets(
         verificationRationale: 'Confirmed directly by the presence of a non-template .env file inside the project workspace.',
         engine: 'Layer 1 — Config & Secret Analyzer',
         file: file.path,
-        line: 1,
-        evidence: buildCodeEvidence(file, 1, 'Layer 1 — Config & Secret Analyzer', {
+        line: secretLine,
+        evidence: buildCodeEvidence(file, secretLine, 'Layer 1 — Config & Secret Analyzer', {
           note: 'Secrets within snippet have been masked by Sentinel.',
         }),
         perspectives: getRulePerspectives('CFG-COMMITTED-ENV'),

@@ -2022,13 +2022,16 @@ export function runLayer3SourceToSink(
           receiver = (receiver.callee as AstNode).object as AstNode;
         }
         const receiverName = receiver ? nodeText(sCode, receiver) : '';
-        const isResponseReceiver = /^(?:res|response|reply)$/i.test(receiverName);
+        // Fastify sends a string as text/plain unless the handler says HTML.
+        const isResponseReceiver = /^(?:res|response)$/i.test(receiverName) || (/^reply$/i.test(receiverName) && /text\/html/i.test(sCode));
 
         // ── SINK 1: SQL Injection ──────────────────────────────────────────────
         if (
           beCtx &&
           node.type === 'CallExpression' &&
           mName &&
+          // `this.chatService.query(...)` is the project's own service, not a database handle.
+          !/^this\.(?!\w*(?:db|sql|database|prisma|orm|query|pool|conn))\w*(?:service|controller)\./i.test(nodeText(sCode, node.callee as AstNode)) &&
           (['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe', 'whereRaw', 'orWhereRaw', 'havingRaw', 'orderByRaw', 'joinRaw'].includes(mName) ||
             (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
             (/^(?:all|get|run|each|exec|prepare)$/.test(mName) && /(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode))) &&
