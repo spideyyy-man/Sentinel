@@ -12,7 +12,7 @@ const CWES: Record<string, number[]> = {
   'sql-injection': [89], 'path-traversal': [22, 23, 73, 434], 'template-injection': [1336, 94, 95],
   'open-redirect': [601], deserialization: [502], 'secret-logging': [532, 312], 'access-control': [284, 285, 306, 639, 862, 863],
   'mass-assignment': [915], ssrf: [918], xss: [79, 80], 'command-injection': [77, 78, 88], jwt: [345, 347],
-  'code-injection': [94, 95], xxe: [611, 776], 'weak-random': [330, 338], 'weak-crypto': [327, 328, 916], 'insecure-temp': [377],
+  'code-injection': [94, 95], xxe: [611, 776], 'weak-random': [330, 338], 'weak-crypto': [327, 328, 916], 'insecure-temp': [377], 'insecure-config': [489], 'hardcoded-secret': [798],
 };
 
 export interface Case { id: string; file: string; line: number; class: string; label: 'vulnerable' | 'safe'; knownMiss?: boolean }
