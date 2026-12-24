@@ -1303,12 +1303,12 @@ export function runLayer2AstAnalysis(
               .filter(
                 (name): name is string =>
                   typeof name === 'string' &&
-                  /^(isAdmin|is_admin|role|roles|permissions|totalPrice|price|amount|discount)$/i.test(name),
+                  /^(isAdmin|is_admin|role|roles|permissions|totalPrice|price|amount|discount|total|totalAmount|subtotal|discountAmount|shippingCost|shippingFee|paymentStatus|isPaid)$/i.test(name),
               )
               // A price read next to a name and description defines a catalogue entry; it is not a trusted total.
               .filter((name) => !(/^price$/i.test(name) && props.some((p) => /^(?:name|title|description)$/.test(String((p.key as AstNode | undefined)?.name)))));
             if (sensitiveFields.length > 0) {
-              const isPaymentOrFinancial = sensitiveFields.some((f) => /^(totalPrice|price|amount|discount)$/i.test(f));
+              const isPaymentOrFinancial = sensitiveFields.some((f) => /^(totalPrice|price|amount|discount|total|totalAmount|subtotal|discountAmount|shippingCost|shippingFee|paymentStatus|isPaid)$/i.test(f));
               const isAuthOrPrivilege = sensitiveFields.some((f) => /^(isAdmin|is_admin|role|roles|permissions)$/i.test(f));
               addDetection({
                 node,

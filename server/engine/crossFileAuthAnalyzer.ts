@@ -10,6 +10,7 @@ import {
 } from './astParser';
 import { unwrapTsExpr } from './commandInjectionAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
+import { extendedFinding, type ExtendedRuleId } from './extendedRules';
 import type { RawDetection } from './layer1ConfigSecrets';
 import {
   type ExpressRouteRecord,
@@ -97,6 +98,53 @@ const STATE_CHANGING_DB_METHODS = new Set([
   'destroy',
   'remove',
 ]);
+
+const ORM_METHODS = new Set([
+  'findOne', 'findById', 'findByPk', 'findUnique', 'findFirst', 'findByIdAndUpdate', 'findByIdAndDelete',
+  'findOneAndUpdate', 'findOneAndDelete', 'updateOne', 'deleteOne', 'destroy',
+]);
+
+const CALLER_IDENTITY_RE =
+  /\b(?:req|request|ctx|ctx\.state)\??\.(?:user|session|auth)\b|\bres\.locals\b|\b(?:currentUser|userId|ownerId|isAdmin)\b|\.role\b/;
+const WRITES_RE =
+  /\.(?:create|insert\w*|save|delete\w*|destroy|remove|update\w*|findByIdAnd\w+|findOneAnd\w+|push)\s*\(/;
+const READS_RE = /\.(?:find\w*|query|execute|select|aggregate|count\w*|scan)\s*\(|\bSELECT\s/i;
+// Routes anyone signed in may post to without owning anything.
+const SELF_SERVICE_RE = /login|logout|sign-?(?:in|up)|register|auth|password|token|validate|verify|search|preview|calculate|check|upload|contact|subscribe|webhook|callback/i;
+// A record owner named by the request body: `create({ user: req.body.user })`.
+const OWNER_KEY_RE = /^(?:userId|user_id|user|ownerId|owner_id|owner|authorId|author_id|author|createdBy|customerId)$/;
+
+/** `create({ author: req.body.user })` in a signed-in route lets the caller write as someone else. */
+function ownerFromBody(code: string, body: AstNode): number | null {
+  const fromBody = new Set<string>();
+  walkAst(body, (n) => {
+    if (n.type !== 'VariableDeclarator' || !n.init) return;
+    const init = nodeText(code, n.init as AstNode);
+    const id = n.id as AstNode;
+    if (id.type === 'ObjectPattern' && /^(?:req|request|ctx\.request)\.body$/.test(init)) {
+      for (const p of (id.properties as AstNode[]) ?? []) {
+        if (p.type === 'ObjectProperty' && (p.value as AstNode).type === 'Identifier') fromBody.add(String((p.value as AstNode).name));
+      }
+    } else if (id.type === 'Identifier' && /^(?:req|request|ctx\.request)\.body\.\w+$/.test(init)) {
+      fromBody.add(String(id.name));
+    }
+  });
+  let line: number | null = null;
+  walkAst(body, (n) => {
+    const call = n.type === 'NewExpression' || (n.type === 'CallExpression' && /(?:^|\.)(?:create|insert|insertOne|insertMany|build)$/.test(nodeText(code, n.callee as AstNode)));
+    if (!call || line !== null) return;
+    const first = ((n.arguments as AstNode[]) ?? [])[0];
+    const object = first?.type === 'ObjectExpression' && (first.properties as AstNode[]).find((p) => (p.key as AstNode | undefined)?.name === 'data');
+    const literal = object ? (object.value as AstNode) : first;
+    if (literal?.type !== 'ObjectExpression') return;
+    for (const p of (literal.properties as AstNode[]) ?? []) {
+      if (p.type !== 'ObjectProperty' || !OWNER_KEY_RE.test(String((p.key as AstNode).name ?? getStringValue(p.key as AstNode)))) continue;
+      const value = nodeText(code, p.value as AstNode);
+      if (/^(?:req|request|ctx\.request)\.body\.\w+$/.test(value) || fromBody.has(value)) line = nodeLine(p);
+    }
+  });
+  return line;
+}
 
 const SKIPPED_PUBLIC_ROUTE_RE =
   /^\/(?:health|healthz|ready|status|metrics|public|static|assets|login|logout|signin|signup|register|favicon|robots|docs|swagger)\b/i;
@@ -312,7 +360,10 @@ export function classifyRoleCheckText(text: string): {
     return { hasPrivilegedRole: true, hasNonPrivilegedRoleOnly: false };
   }
 
+  const factory = /^\s*\w*(?:authori[sz]|permit|allow|restrict|grant|role)\w*\(\s*\[?\s*(?:['"]|\w*Roles?\.)/i.test(text);
+
   const mentionsRoleCheck =
+    factory ||
     /\b(?:requireRole|hasRole|checkRole|allowRoles|roles?\.includes|role\s*(?:===|!==|==|!=)|roles?\s*\[)\b/i.test(
       text,
     );
@@ -658,7 +709,8 @@ function assessMiddlewares(route: ExpressRouteRecord, regMod: ParsedModule | und
       const principalVars = collectPrincipalVarsInBody(mwCode, mwFn.body, result.populatedReqProps);
       const bodyRole = classifyRoleCheckText(mwText);
 
-      if (KNOWN_ADMIN_MW_RE.test(mwFn.name) || bodyRole.hasPrivilegedRole) {
+      const comparesRole = /\broles?\.(?:includes|indexOf|some)\(\s*[\w.?!]*\.role\b/.test(mwText);
+      if (KNOWN_ADMIN_MW_RE.test(mwFn.name) || bodyRole.hasPrivilegedRole || (comparesRole && !callSiteRole.hasNonPrivilegedRoleOnly)) {
         result.hasPrivilegedRoleGuard = true;
       } else if (bodyRole.hasNonPrivilegedRoleOnly) {
         result.hasNonPrivilegedRoleOnly = true;
@@ -940,6 +992,8 @@ function looksLikeDbOrFileReceiver(
   ) {
     return true;
   }
+  // `Review.findById(id)`: an ORM verb on a capitalised name is a model, wherever the model is defined.
+  if (ORM_METHODS.has(methodName) && /^[A-Z]\w*$/.test(objText)) return true;
   return /\b(?:mongoose|mongodb|MongoClient|pg|mysql|sqlite|prisma|sequelize|typeorm|knex|\.collection\()\b/i.test(
     fileContent,
   );
@@ -1213,7 +1267,23 @@ export function runCrossFileAuthorizationAnalysis(
   let routesProvenAuthorized = 0;
   let unresolvedAuthHelpersTotal = 0;
 
-  for (const route of graph.expressRoutes) {
+  // Roles exist in this project: at least one route is restricted to some of its users.
+  const assessments = graph.expressRoutes.map((route) => assessMiddlewares(route, graph.modulesByPath.get(route.registrationFile)));
+  const projectHasRoles = assessments.some((a) => a.hasPrivilegedRoleGuard);
+  const flagRoute = (route: ExpressRouteRecord, line: number, ruleId: ExtendedRuleId, why: string) => {
+    const mod = graph.modulesByPath.get(route.registrationFile);
+    if (!mod) return;
+    detections.push({
+      ...extendedFinding(ruleId, line),
+      title: why,
+      engine: 'Layer 3 — Cross-File Authorization & Taint Engine',
+      file: route.registrationFile,
+      line,
+      evidence: buildCodeEvidence(mod.file, line, 'Layer 3 — Cross-File Authorization & Taint Engine'),
+    });
+  };
+
+  for (const [routeIndex, route] of graph.expressRoutes.entries()) {
     if (graph.budget.abortSignal?.aborted) break;
     if (SKIPPED_PUBLIC_ROUTE_RE.test(route.routePath)) continue;
 
@@ -1222,7 +1292,7 @@ export function runCrossFileAuthorizationAnalysis(
     routesAnalyzed++;
 
     const regMod = graph.modulesByPath.get(route.registrationFile);
-    const mwAssessment = assessMiddlewares(route, regMod);
+    const mwAssessment = assessments[routeIndex];
     if (mwAssessment.hasUnknownUnresolved) {
       unresolvedAuthHelpersTotal += mwAssessment.unresolvedNames.length;
     }
@@ -1237,6 +1307,32 @@ export function runCrossFileAuthorizationAnalysis(
       provenAuthorizedRoutes.push(`${route.registrationFile}:${route.registrationLine}`);
       provenAuthorizedRoutes.push(`${handlerMod.file.path}:${handlerFn.line}`);
       continue;
+    }
+
+    if (mwAssessment.hasAuthOnlyGuard && !mwAssessment.hasUnknownUnresolved) {
+      const text = nodeText(handlerCode, handlerFn.node);
+      const writes = WRITES_RE.test(text);
+      const admin = /\/admin\b/i.test(route.routePath) || /(?:^|\/)admin[\w.-]*\.[cm]?[jt]s$|(?:^|\/)admin\/[^/]*rout/i.test(route.registrationFile);
+      if (admin && (writes || READS_RE.test(text)) && !classifyRoleCheckText(text).hasPrivilegedRole && !/\.role\b|isAdmin|is_admin|\.admin\b/.test(text)) {
+        flagRoute(route, route.registrationLine, 'BE-MISSING-AUTHZ', 'Administrative Route Requires Only a Signed-In User [admin-path]');
+        continue;
+      }
+      if (projectHasRoles && route.method !== 'get' && writes && !CALLER_IDENTITY_RE.test(text) && !SELF_SERVICE_RE.test(route.routePath)) {
+        flagRoute(route, route.registrationLine, 'BE-MISSING-AUTHZ', 'Shared Records Changed Without the Role Check Other Routes Use [role-convention]');
+        continue;
+      }
+      const spoofed = route.method === 'post' ? ownerFromBody(handlerCode, handlerFn.body) : null;
+      if (spoofed !== null) {
+        const mod = handlerMod.file;
+        detections.push({
+          ...extendedFinding('BE-MASS-ASSIGNMENT', spoofed),
+          title: 'Record Owner Taken From the Request Body [body-owner]',
+          engine: 'Layer 3 — Cross-File Authorization & Taint Engine',
+          file: mod.path,
+          line: spoofed,
+          evidence: buildCodeEvidence(mod, spoofed, 'Layer 3 — Cross-File Authorization & Taint Engine'),
+        });
+      }
     }
 
     const routeParams = extractRouteParamNames(route.routePath).filter(isObjectIdentifierParam);

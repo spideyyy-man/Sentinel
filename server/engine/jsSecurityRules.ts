@@ -19,8 +19,8 @@ const AUTH_NAME = /auth|login|logged|signed|session|jwt|token|passport|protect|g
 const PLUMBING_NAME = /^(?:express\.|bodyParser|cors|helmet|morgan|compression|cookieParser|rateLimit|limiter|multer|upload|validat|sanitiz|json\b|urlencoded|csrf|csurf|logger|asyncHandler|catchAsync)/i;
 const PUBLIC_PATH = /login|logout|sign-?in|sign-?up|register|auth|reset|forgot|verify|webhook|callback|contact|subscribe|newsletter|public|health|search/i;
 const SELF_CHECK = /\b(?:req|request|ctx|ctx\.state)\??\.(?:user|session|auth)\b|\.authorization\b|['"]authorization['"]|\bjwt\b|isAuthenticated|verifyToken|checkAuth|api[_-]?key/i;
-const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|updateOne|updateMany|findByIdAndDelete|findByIdAndRemove|findByIdAndUpdate|findOneAndUpdate|findOneAndDelete|drop|truncate)\s*\(|\bDELETE\s+FROM\b|\bUPDATE\s+[\w"'`.]+\s+SET\b|\bDROP\s+TABLE\b/i;
-const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
+const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|updateOne|updateMany|findByIdAndDelete|findByIdAndRemove|findByIdAndUpdate|findOneAndUpdate|findOneAndDelete|drop|truncate|deleteTable|createTable|deleteItem|putItem|updateItem|deleteObject|putObject|sendEmail|terminateInstances|runInstances)\s*\(|\bDELETE\s+FROM\b|\bUPDATE\s+[\w"'`.]+\s+SET\b|\bDROP\s+TABLE\b/i;
+const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate|scan)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
 
 const PRIVILEGED_FIELD = /^(?:role|roles|isAdmin|is_admin|admin|permissions|isStaff|isSuperuser|isVerified|balance|credits)$/;
 const SENSITIVE_NAME = /^(?:pass|(?:new|old|current|confirm)_?[Pp]assword|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
@@ -186,9 +186,13 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
 function bodyAliases(p: Parsed) {
   const names = new Set<string>();
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && paramName(n.id as AstNode) && /^(?:req|request|ctx\.request)\.body$/.test(nodeText(p.code, n.init as AstNode))) {
-      names.add(paramName(n.id as AstNode));
-    }
+    if (n.type !== 'VariableDeclarator' || !/^(?:req|request|ctx\.request)\.body$/.test(nodeText(p.code, n.init as AstNode))) return;
+    const id = n.id as AstNode;
+    if (paramName(id)) names.add(paramName(id));
+    if (id.type !== 'ObjectPattern') return;
+    const props = (id.properties as AstNode[]) ?? [];
+    const rest = props.find((x) => x.type === 'RestElement');
+    if (rest && !props.some((x) => x.type === 'ObjectProperty' && PRIVILEGED_FIELD.test(keyName(x)))) names.add(paramName(rest.argument as AstNode));
   });
   return names;
 }
@@ -206,8 +210,20 @@ function isWholeBody(p: Parsed, n: AstNode | undefined, aliases: Set<string>): b
   return false;
 }
 
+/** Variables holding a stored record: `const user = await User.findById(id)`. */
+function fetchedRecords(p: Parsed) {
+  const names = new Set<string>();
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && n.init && /^(?:await\s+)?[\w.]*(?:[A-Z]\w*|[Rr]epo\w*|[Mm]odel)\.(?:findOne|findById|findByPk|findUnique|findFirst|findOneBy)\(/.test(nodeText(p.code, n.init as AstNode))) {
+      names.add(paramName(n.id as AstNode));
+    }
+  });
+  return names;
+}
+
 function massAssignment(p: Parsed, out: RawDetection[]) {
   const aliases = bodyAliases(p);
+  const records = fetchedRecords(p);
   walkAst(p.ast, (n) => {
     if (n.type === 'NewExpression') {
       const name = nodeText(p.code, n.callee as AstNode);
@@ -219,6 +235,8 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
       const method = getMemberName(callee);
       if (!method) return;
       const receiver = nodeText(p.code, callee.object as AstNode);
+      if (receiver === 'Object' && method === 'assign' && records.has(paramName(args(n)[0])) && args(n).slice(1).some((a) => aliases.has(paramName(a)))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+      if (method === 'set' && records.has(receiver) && args(n).length === 1 && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
       if (!/^(?:[\w$]+\.)*(?:[A-Z]\w*|\w*(?:[Mm]odel|[Cc]ollection|[Rr]epo|[Dd]b|prisma)\w*)(?:\.\w+|\([^()]*\))*$/.test(receiver)) return;
       const creates = /^(?:create|insert|insertOne|insertMany|bulkCreate|build)$/.test(method) && receiver !== 'Object';
       const updates = /^(?:update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|findByPkAndUpdate|upsert)$/.test(method);
