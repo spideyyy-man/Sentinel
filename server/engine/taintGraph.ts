@@ -1024,7 +1024,12 @@ export function buildProjectTaintGraph(
     };
 
     const program = ast.program as AstNode | undefined;
-    const bodyStmts = (program?.body as AstNode[] | undefined) || [];
+    // Server-only modules often wrap everything in `if (typeof window === 'undefined') {...}` or `try {...}`.
+    const hoisted = (stmts: AstNode[]): AstNode[] => stmts.flatMap((s) =>
+      s.type === 'IfStatement' ? hoisted((s.consequent as AstNode).type === 'BlockStatement' ? ((s.consequent as AstNode).body as AstNode[]) : [s.consequent as AstNode])
+        : s.type === 'TryStatement' ? hoisted((s.block as AstNode).body as AstNode[])
+          : [s]);
+    const bodyStmts = hoisted((program?.body as AstNode[] | undefined) || []);
 
     for (const stmt of bodyStmts) {
       // 1. ES Imports: `import { fn } from './service'`, `import svc from '@services/user'`, `import * as svc from './service'`

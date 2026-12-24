@@ -85,6 +85,14 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
         entries.set(m, { seeds, unowned: protectedHere && !identified });
       }
     }
+    // graphql-js field config: `{ args: {...}, resolve(parent, args, context) {...} }`
+    if (n.type === 'ObjectExpression') {
+      const props = (n.properties as AstNode[]) ?? [];
+      const named = (key: string) => props.find((p) => (p.key as AstNode | undefined)?.name === key);
+      const resolve = named('resolve');
+      const fn = resolve?.type === 'ObjectMethod' ? resolve : (resolve?.value as AstNode | undefined);
+      if (named('args') && fn && /Function|ObjectMethod/.test(fn.type)) add(fn, [params(fn)[1]], 'req.body (GraphQL argument)', false);
+    }
     // `Query: { thing: (parent, args, context) => ... }`
     if (n.type === 'ObjectProperty' && /^(?:Query|Mutation|Subscription)$/.test(String((n.key as AstNode).name ?? getStringValue(n.key as AstNode))) && (n.value as AstNode).type === 'ObjectExpression') {
       for (const prop of ((n.value as AstNode).properties as AstNode[]) ?? []) {

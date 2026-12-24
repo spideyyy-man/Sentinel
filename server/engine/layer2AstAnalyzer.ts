@@ -995,7 +995,12 @@ export function runLayer2AstAnalysis(
 
           // 3. Permissive CORS with wildcard (`*`) or reflected arbitrary origin (`origin: true`) + credentials
           if (callee?.type === 'Identifier' && callee.name === 'cors' && args.length >= 1) {
-            const argText = nodeText(file.content, args[0]);
+            // `cors(corsOptions)`: read the object the name was declared with.
+            let options = args[0];
+            if (options.type === 'Identifier') walkAst(ast, (n) => {
+              if (n.type === 'VariableDeclarator' && (n.id as AstNode).name === args[0].name && (n.init as AstNode | undefined)?.type === 'ObjectExpression') options = n.init as AstNode;
+            });
+            const argText = nodeText(file.content, options);
             if (/origin\s*:\s*(?:["'`]\*["'`]|true\b)/.test(argText) && /credentials\s*:\s*true\b/.test(argText)) {
               const isReflectedTrue = /origin\s*:\s*true\b/.test(argText);
               addDetection({
@@ -1046,7 +1051,7 @@ export function runLayer2AstAnalysis(
           }
 
           // 4. Insecure cookie flags
-          if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'cookie' && args.length >= 3) {
+          if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'cookie' && args.length >= 3 && !/^(?:''|""|null)$/.test(nodeText(file.content, args[1]))) {
             const optsText = nodeText(file.content, args[2]);
             if (/httpOnly\s*:\s*false/.test(optsText) || /secure\s*:\s*false/.test(optsText)) {
               addDetection({
@@ -1720,8 +1725,11 @@ export function runLayer2AstAnalysis(
                 for (const p of props) {
                   if (p.type !== 'ObjectProperty') continue;
                   const val = p.value as AstNode | undefined;
+                  // `{ $eq: x }` compares literally and `$text.$search` accepts only a string.
+                  const literalOnly = val?.type === 'ObjectExpression' && ((val.properties as AstNode[]) ?? []).every((q) => (q.key as AstNode | undefined)?.name === '$eq' || getStringValue(q.key as AstNode) === '$eq' || (q.key as AstNode | undefined)?.name === '$search');
                   if (
                     val &&
+                    !literalOnly &&
                     hasDirectUntrustedRequestRef(file.content, val) &&
                     !onlyRouteParams(file.content, val) &&
                     !isScalarCoercedExpr(file.content, val) &&

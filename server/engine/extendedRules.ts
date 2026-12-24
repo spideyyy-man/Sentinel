@@ -116,6 +116,56 @@ const RULES = {
     example: "const key = process.env.JWT_SECRET; if (!key) throw new Error('JWT_SECRET is required');",
     verify: 'Start without the variable and confirm the process refuses to run.',
   }),
+  'BE-JWT-NO-EXPIRY': rule({
+    family: 'token-without-expiry', title: 'JWT Signed Without an Expiry',
+    description: 'jwt.sign() is called with no expiresIn option and no exp claim, so the token is valid for ever.',
+    category: 'Session Management Misconfiguration', cwe: 'CWE-613', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Medium',
+    attack: 'A leaked token keeps working indefinitely.',
+    impact: 'Permanent account access from one leak.',
+    fix: 'Pass { expiresIn } and rotate with a refresh token.',
+    example: 'jwt.sign(payload, key, { expiresIn: \'15m\' });',
+    verify: 'Decode a token and confirm it has an exp claim.',
+  }),
+  'BE-SESSION-FIXATION': rule({
+    family: 'session-fixation', title: 'Session Kept Across Login',
+    description: 'The login handler writes the identity into the session without regenerating the session id.',
+    category: 'Broken Authentication', cwe: 'CWE-384', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Medium',
+    attack: 'An attacker plants a known session id before the victim signs in.',
+    impact: 'Account takeover.',
+    fix: 'Call req.session.regenerate() before storing the identity.',
+    example: 'req.session.regenerate(() => { req.session.userId = user.id; });',
+    verify: 'Confirm the session cookie changes at login.',
+  }),
+  'BE-CLEARTEXT-PASSWORD': rule({
+    family: 'cleartext-password-storage', title: 'Password Stored Without Hashing',
+    description: 'A request password is written to the database and the project contains no password hashing at all.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-256', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
+    attack: 'A database leak hands over every password.',
+    impact: 'Mass account compromise.',
+    fix: 'Store a bcrypt, scrypt or argon2 hash.',
+    example: 'const passwordHash = await bcrypt.hash(req.body.password, 12);',
+    verify: 'Confirm the stored column holds a salted hash.',
+  }),
+  'BE-WEAK-PASSWORD-HASH': rule({
+    family: 'weak-password-hash', title: 'Password Hashed With MD5 / SHA-1',
+    description: 'A password is hashed with a fast, broken digest.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-916', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
+    attack: 'After a leak the digests are cracked offline.',
+    impact: 'Mass account compromise.',
+    fix: 'Use bcrypt, scrypt or argon2 with a per-user salt.',
+    example: 'const hash = await bcrypt.hash(password, 12);',
+    verify: 'Confirm stored hashes are salted adaptive hashes.',
+  }),
+  'BE-PASSWORD-IN-QUERY': rule({
+    family: 'password-in-query', title: 'Password Accepted in the Query String',
+    description: 'A GET route reads a password from the URL.',
+    category: 'Sensitive Information Exposure', cwe: 'CWE-598', owasp: 'A04:2021 Insecure Design', severity: 'Medium',
+    attack: 'The password is read from server logs, proxy logs or browser history.',
+    impact: 'Credential disclosure.',
+    fix: 'Accept credentials only in a POST body.',
+    example: "app.post('/login', (req, res) => check(req.body.password));",
+    verify: 'Confirm no GET route reads a password.',
+  }),
   'BE-JWT-HAND-DECODED': rule({
     family: 'weak-jwt-verification', title: 'JWT Claims Read Without Verifying the Signature',
     description: 'The token payload is base64-decoded and trusted without any signature check.',
@@ -328,7 +378,8 @@ function computedWrite(fn: AstNode): AstNode | undefined {
 }
 
 function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): boolean {
-  if (/__proto__|['"`](?:constructor|prototype)['"`]/.test(textOf(code, fn))) return false;
+  // A comment that mentions `__proto__` is not a guard.
+  if (/__proto__|['"`](?:constructor|prototype)['"`]/.test(textOf(code, fn).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''))) return false;
   const params = ((fn.params as AstNode[] | undefined) || []).map(nameOf);
   const loopKeys = new Set<string>();
   const writtenKeys = new Set<string>();
@@ -406,7 +457,7 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
       if (
         callee.type === 'MemberExpression' && nameOf(callee.property) === 'cookie' &&
         /^(?:res|response|reply)$/.test(nameOf(callee.object)) &&
-        args.length === 2 && args[0].type === 'StringLiteral' && SESSION_COOKIE.test(String(args[0].value)) &&
+        args.length === 2 && args[0].type === 'StringLiteral' && !/^(?:''|""|null)$/.test(textOf(code, args[1])) && SESSION_COOKIE.test(String(args[0].value)) &&
         !/csrf|xsrf/i.test(String(args[0].value))
       ) {
         hits.push({ ruleId: 'BE-INSECURE-COOKIE', node });
