@@ -159,6 +159,8 @@ export interface PyRouteRecord {
   /** True when a route-level auth decorator/dependency could not be resolved to a known pattern or local symbol */
   hasUnresolvedAuthHelper: boolean;
   unresolvedAuthHelperNames: string[];
+  /** Declared in an API description, so every parameter is bound from the request. */
+  allParamsAreInput?: boolean;
 }
 
 export interface PyModuleInfo {
@@ -403,7 +405,10 @@ const NON_AUTH_DECORATORS = new Set([
 
 // ── Main Graph Builder ──────────────────────────────────────────────────────
 
-export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): PythonProjectGraph {
+export function buildPythonProjectGraph(
+  parsedFiles: ParsedPythonFile[],
+  otherFiles: { path: string; content: string }[] = [],
+): PythonProjectGraph {
   const start = Date.now();
   const modules = new Map<string, PyModuleInfo>();
   const moduleNameToFile = new Map<string, string>();
@@ -486,13 +491,43 @@ export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): Python
       return sym;
     };
 
-    for (const stmt of body) {
+    // `sys.path` usually holds a parent of the importing file (`app/`), not the repository root.
+    const lookup = (name: string): string | undefined => {
+      const exact = moduleNameToFile.get(name);
+      if (exact || !name || KNOWN_EXTERNAL_PACKAGES.has(name.split('.')[0])) return exact;
+      const rel = name.replace(/\./g, '/');
+      const dirs = file.split('/').slice(0, -1);
+      for (let i = dirs.length; i > 0; i--) {
+        const base = `${dirs.slice(0, i).join('/')}/${rel}`;
+        const hit = [`${base}.py`, `${base}/__init__.py`].find((c) => filePathLookup.has(c));
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    // Imports inside functions and `try:` blocks bind names too; top-level ones win.
+    const nestedImports: PyAstNode[] = [];
+    walkPyAst(mod.parsed.ast, (n) => {
+      if ((n._type === 'Import' || n._type === 'ImportFrom') && !body.includes(n)) nestedImports.push(n);
+    });
+
+    const registerLambda = (name: PyAstNode, value: PyAstNode) => {
+      if (name._type !== 'Name' || value._type !== 'Lambda') return;
+      const lambda = value as unknown as { args: PyFunctionDef['args']; body: PyAstNode; lineno?: number };
+      const id = (name as PyName).id;
+      mod.functions.set(id, registerFunction({
+        _type: 'FunctionDef', name: id, args: lambda.args, decorator_list: [], lineno: lambda.lineno, end_lineno: lambda.lineno,
+        body: [{ _type: 'Return', value: lambda.body, lineno: lambda.lineno }],
+      } as unknown as PyFunctionDef));
+    };
+
+    for (const stmt of [...nestedImports, ...body]) {
       if (stmt._type === 'Import') {
         const imp = stmt as PyImport;
         for (const alias of imp.names || []) {
           const localName = alias.asname || alias.name.split('.')[0];
           const topPkg = alias.name.split('.')[0];
-          const resolved = moduleNameToFile.get(alias.name) || moduleNameToFile.get(topPkg);
+          const resolved = lookup(alias.name) || lookup(topPkg);
           const isExternal = !resolved && KNOWN_EXTERNAL_PACKAGES.has(topPkg);
           mod.imports.set(localName, {
             localName,
@@ -531,7 +566,7 @@ export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): Python
             }
           }
         } else if (rawMod) {
-          resolvedFile = moduleNameToFile.get(rawMod);
+          resolvedFile = lookup(rawMod);
         }
 
         const topPkg = rawMod.split('.')[0];
@@ -555,7 +590,7 @@ export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): Python
           // Handle `from pkg import submod` where submod is itself a local module file
           let symResolvedFile = resolvedFile;
           if (!symResolvedFile && level === 0 && rawMod) {
-            symResolvedFile = moduleNameToFile.get(`${rawMod}.${alias.name}`);
+            symResolvedFile = lookup(`${rawMod}.${alias.name}`);
           } else if (!symResolvedFile && level > 0) {
             const relSub = resolveRelativeModule(file, level, rawMod ? `${rawMod}.${alias.name}` : alias.name);
             for (const cand of relSub) {
@@ -632,6 +667,10 @@ export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): Python
             const varName = (t as PyName).id;
             mod.topLevelAssigns.set(varName, { value: a.value, line: a.lineno || 1 });
             inspectRouterOrInstanceAssign(mod, varName, a.value, a.lineno || 1);
+            registerLambda(t, a.value);
+          } else if (t._type === 'Tuple' && a.value._type === 'Tuple') {
+            const values = (a.value as PyListOrTuple).elts;
+            (t as PyListOrTuple).elts.forEach((element, i) => registerLambda(element, values[i]));
           }
         }
       } else if (stmt._type === 'AnnAssign') {
@@ -720,6 +759,7 @@ export function buildPythonProjectGraph(parsedFiles: ParsedPythonFile[]): Python
 
   // Discover Django `urlpatterns` routes (including cross-file `include()`)
   discoverDjangoUrlPatterns(modules, routes);
+  discoverSpecRoutes(modules, otherFiles, routes);
 
   const detectedRoutes: DetectedRoute[] = routes.map((r) => ({
     method: r.methods.join('|'),
@@ -1063,6 +1103,90 @@ function isAuthDependencyName(name: string): boolean {
   return /(?:current_user|get_user|auth|verify_token|verify_jwt|require_user|require_auth|require_role|require_admin|require_permission|security|oauth2|bearer|api_key|session_user|authenticated)/.test(
     lower,
   );
+}
+
+interface SpecOperation { path: string; method: string; operationId: string; secured: boolean }
+
+/** OpenAPI / Swagger operations. YAML is read by indentation: only path, method, operationId and security matter. */
+function specOperations(content: string): SpecOperation[] {
+  if (content.trimStart().startsWith('{')) {
+    try {
+      const doc = JSON.parse(content) as { security?: unknown[]; paths?: Record<string, Record<string, { operationId?: string; security?: unknown[] }>> };
+      return Object.entries(doc.paths || {}).flatMap(([path, methods]) =>
+        Object.entries(methods || {}).flatMap(([method, op]) =>
+          typeof op?.operationId === 'string'
+            ? [{ path, method, operationId: op.operationId, secured: (op.security ?? doc.security ?? []).length > 0 }]
+            : [],
+        ),
+      );
+    } catch {
+      return [];
+    }
+  }
+  const out: SpecOperation[] = [];
+  let path = '';
+  let current: SpecOperation | null = null;
+  const flush = () => {
+    if (current?.operationId) out.push(current);
+    current = null;
+  };
+  const globallySecured = /^security:/m.test(content);
+  for (const line of content.split(/\r?\n/)) {
+    const pathKey = /^\s{1,4}["']?(\/[^"':\s]*)["']?:\s*$/.exec(line);
+    const method = /^\s+(get|post|put|patch|delete):\s*$/.exec(line);
+    if (pathKey) {
+      flush();
+      path = pathKey[1];
+    } else if (method && path) {
+      flush();
+      current = { path, method: method[1], operationId: '', secured: globallySecured };
+    } else if (current) {
+      const id = /^\s+operationId:\s*["']?([\w.]+)/.exec(line);
+      if (id) current.operationId = id[1];
+      else if (/^\s+security:/.test(line)) current.secured = !/\[\s*\]\s*$/.test(line);
+    }
+  }
+  flush();
+  return out;
+}
+
+/** connexion-style routing: the handler is named in the API description, not by a decorator. */
+function discoverSpecRoutes(
+  modules: Map<string, PyModuleInfo>,
+  files: { path: string; content: string }[],
+  routes: PyRouteRecord[],
+): void {
+  for (const file of files) {
+    if (!/\.(?:ya?ml|json)$/i.test(file.path) || !file.content.includes('operationId') || !/^\s*\{?\s*["']?(?:openapi|swagger)["']?\s*:/m.test(file.content)) continue;
+    const dirs = normalizePath(file.path).split('/').slice(0, -1);
+    for (const op of specOperations(file.content)) {
+      const parts = op.operationId.split('.');
+      const name = parts.pop()!;
+      let handler: PyFunctionSymbol | undefined;
+      for (let i = dirs.length; i >= 0 && !handler && parts.length; i--) {
+        const base = [...dirs.slice(0, i), ...parts].join('/');
+        handler = (modules.get(`${base}.py`) || modules.get(`${base}/__init__.py`))?.functions.get(name);
+      }
+      if (!handler || routes.some((r) => r.handlerFunction === handler)) continue;
+      routes.push({
+        framework: 'Flask',
+        methods: [op.method.toUpperCase()],
+        path: op.path,
+        pathParams: extractPathParams(op.path),
+        file: handler.file,
+        line: handler.line,
+        handlerName: handler.name,
+        handlerFile: handler.file,
+        handlerFunction: handler,
+        decorators: handler.decorators,
+        dependencyCallables: [],
+        authMarkers: op.secured ? ['openapi-security'] : [],
+        hasUnresolvedAuthHelper: false,
+        unresolvedAuthHelperNames: [],
+        allParamsAreInput: true,
+      });
+    }
+  }
 }
 
 function discoverDecoratorRoutes(
