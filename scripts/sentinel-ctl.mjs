@@ -144,12 +144,22 @@ function isPidAlive(pid) {
   }
 }
 
+// AbortSignal.timeout is unref'd, so a fetch that never settles would let node exit 0 silently.
+async function fetchWithDeadline(url, timeoutMs, read) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await read(await fetch(url, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function probeSentinelHealth(host, port, timeoutMs = 1500) {
   const url = `http://${host}:${port}/api/health`;
   try {
-    const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    const { resp, data } = await fetchWithDeadline(url, timeoutMs, async (r) => ({ resp: r, data: r.ok ? await r.json() : null }));
     if (!resp.ok) return { running: false, isSentinel: false, status: resp.status };
-    const data = await resp.json();
     const isSentinel =
       data &&
       typeof data === 'object' &&
@@ -163,11 +173,7 @@ async function probeSentinelHealth(host, port, timeoutMs = 1500) {
 
 async function fetchDiagnostics(host, port, timeoutMs = 3000) {
   try {
-    const resp = await fetch(`http://${host}:${port}/api/diagnostics`, {
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!resp.ok) return null;
-    return await resp.json();
+    return await fetchWithDeadline(`http://${host}:${port}/api/diagnostics`, timeoutMs, (r) => (r.ok ? r.json() : null));
   } catch {
     return null;
   }
