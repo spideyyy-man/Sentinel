@@ -89,7 +89,8 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
     if (n.type === 'ObjectProperty' && /^(?:Query|Mutation|Subscription)$/.test(String((n.key as AstNode).name ?? getStringValue(n.key as AstNode))) && (n.value as AstNode).type === 'ObjectExpression') {
       for (const prop of ((n.value as AstNode).properties as AstNode[]) ?? []) {
         const fn = prop.type === 'ObjectMethod' ? prop : (prop.value as AstNode | undefined);
-        if (fn && /Function|ObjectMethod/.test(fn.type)) add(fn, [params(fn)[1]], 'req.body', /\b(?:context|ctx)\b/.test(params(fn)[2] ? nodeText(code, params(fn)[2]) : ''));
+        // Schema-typed arguments are scalars, like route params.
+        if (fn && /Function|ObjectMethod/.test(fn.type)) add(fn, [params(fn)[1]], 'req.params (GraphQL argument)', /\b(?:context|ctx)\b/.test(params(fn)[2] ? nodeText(code, params(fn)[2]) : ''));
       }
     }
   });

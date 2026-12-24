@@ -710,6 +710,7 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
     updated.sanitizedFor.add('cmd');
   } else if (guard.kind === 'confined') {
     for (const ctx of ['path', 'sql', 'nosql', 'cmd', 'redirect', 'html'] as const) updated.sanitizedFor.add(ctx);
+    updated.pathState.hasSeparatorBoundaryCheck = true;
   }
   env.vars.set(guard.varName, updated);
 }
@@ -1493,6 +1494,17 @@ export function runLayer3SourceToSink(
             return { value: null };
           }
 
+          // `.replace(/[&<>"']/g, fn)` or `.replace(/</g, '&lt;')` encodes markup.
+          if (mName === 'replace' && callee?.type === 'MemberExpression' && args.length >= 2 && args[0].type === 'RegExpLiteral') {
+            const pattern = String(args[0].pattern);
+            if ((/\[[^\]]*<[^\]]*\]/.test(pattern) && !/script/i.test(pattern)) || /^['"]&lt;['"]$/.test(nodeText(curCode, args[1]))) {
+              const inner = evaluateExpr(callee.object as AstNode, curEnv);
+              if (!inner.value) return { value: null };
+              const next = cloneTaint(inner.value);
+              next.sanitizedFor.add('html');
+              return { value: next, provenHtmlSanitized: true };
+            }
+          }
           // Frontend untrusted API response (`res.json()`, `response.text()`) & URLSearchParams.get() & FormData.get()
           if (isFrontendCtx && callee?.type === 'MemberExpression') {
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
@@ -1537,17 +1549,6 @@ export function runLayer3SourceToSink(
             }
           }
 
-          // `.replace(/[&<>"']/g, fn)` or `.replace(/</g, '&lt;')` encodes markup.
-          if (mName === 'replace' && callee?.type === 'MemberExpression' && args.length >= 2 && args[0].type === 'RegExpLiteral') {
-            const pattern = String(args[0].pattern);
-            if ((/\[[^\]]*<[^\]]*\]/.test(pattern) && !/script/i.test(pattern)) || /^['"]&lt;['"]$/.test(nodeText(curCode, args[1]))) {
-              const inner = evaluateExpr(callee.object as AstNode, curEnv);
-              if (!inner.value) return { value: null };
-              const next = cloneTaint(inner.value);
-              next.sanitizedFor.add('html');
-              return { value: next, provenHtmlSanitized: true };
-            }
-          }
           if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && /^(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))) {
             const inner = evaluateExpr(callee.object as AstNode, curEnv);
             if (inner.value) return { value: inner.value };
@@ -1926,7 +1927,8 @@ export function runLayer3SourceToSink(
         }
 
         // Deep merge of a request object into an existing one.
-        if (beCtx && args.length >= 2 && (/^(?:_|lodash)\.(?:merge|mergeWith|defaultsDeep)$/.test(nodeText(sCode, callee)) || (/^(?:merge|mergeWith|defaultsDeep|deepmerge)$/.test(calleeName) && /['"](?:lodash[\w/.-]*|deepmerge)['"]/.test(sCode)))) {
+        if (beCtx && args.length >= 2 && (/^(?:_|lodash)\.(?:merge|mergeWith|defaultsDeep)$/.test(nodeText(sCode, callee)) || (/^(?:merge|mergeWith|defaultsDeep|deepmerge)$/.test(calleeName) &&
+          new RegExp(`(?:\\{[^}]*\\b${calleeName}\\b[^}]*\\}|\\b${calleeName})\\s*(?:from\\s*|=\\s*require\\(\\s*)['"](?:lodash[\\w/.-]*|deepmerge)['"]`).test(sCode)))) {
           const tv = args.slice(1).map((a) => evaluateExpr(a, curEnv).value).find(Boolean);
           if (tv) emitPollution(tv, sFile, line, col, fullSnippet, nodeText(sCode, callee));
         }
