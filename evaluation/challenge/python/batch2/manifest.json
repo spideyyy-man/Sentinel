@@ -1,0 +1,594 @@
+{
+ "batch": 2,
+ "lineTolerance": 0,
+ "cases": [
+  {
+   "file": "billing/app.py",
+   "line": 39,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-001"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 47,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-002"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 54,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r2-003"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 55,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r2-004"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 62,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r2-005"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 63,
+   "class": "deserialization",
+   "label": "safe",
+   "id": "r2-006"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 70,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r2-007"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 78,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r2-008"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 86,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-009"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 92,
+   "class": "template-injection",
+   "label": "vulnerable",
+   "id": "r2-010"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 98,
+   "class": "xss",
+   "label": "safe",
+   "id": "r2-011"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 104,
+   "class": "xss",
+   "label": "vulnerable",
+   "id": "r2-012"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 109,
+   "class": "open-redirect",
+   "label": "safe",
+   "id": "r2-013"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 116,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r2-014"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 123,
+   "class": "jwt",
+   "label": "vulnerable",
+   "id": "r2-015"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 124,
+   "class": "jwt",
+   "label": "safe",
+   "id": "r2-016"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 130,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r2-017"
+  },
+  {
+   "file": "billing/app.py",
+   "line": 137,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r2-018"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 17,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-019"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 19,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-020"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 26,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-021"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 27,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-022"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 32,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-023"
+  },
+  {
+   "file": "billing/auth.py",
+   "line": 33,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-024"
+  },
+  {
+   "file": "billing/store.py",
+   "line": 14,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-025"
+  },
+  {
+   "file": "billing/store.py",
+   "line": 18,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-026"
+  },
+  {
+   "file": "inventory/forms.py",
+   "line": 9,
+   "class": "mass-assignment",
+   "label": "vulnerable",
+   "id": "r2-027"
+  },
+  {
+   "file": "inventory/forms.py",
+   "line": 15,
+   "class": "mass-assignment",
+   "label": "safe",
+   "id": "r2-028"
+  },
+  {
+   "file": "inventory/settings.py",
+   "line": 3,
+   "class": "insecure-config",
+   "label": "safe",
+   "id": "r2-029"
+  },
+  {
+   "file": "inventory/settings.py",
+   "line": 4,
+   "class": "hardcoded-secret",
+   "label": "vulnerable",
+   "id": "r2-030"
+  },
+  {
+   "file": "inventory/settings.py",
+   "line": 5,
+   "class": "hardcoded-secret",
+   "label": "safe",
+   "id": "r2-031"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 30,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-032"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 32,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-033"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 39,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-034"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 46,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r2-035"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 52,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-036"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 56,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-037"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 63,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-038"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 64,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-039"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 65,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-040"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 71,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r2-041"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 77,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r2-042"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 83,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r2-043"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 91,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r2-044"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 97,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r2-045"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 104,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r2-046"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 109,
+   "class": "xss",
+   "label": "vulnerable",
+   "id": "r2-047"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 113,
+   "class": "xss",
+   "label": "safe",
+   "id": "r2-048"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 117,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r2-049"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 122,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r2-050"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 123,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r2-051"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 129,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-052"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 135,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-053"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 136,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-054"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 137,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-055"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 139,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-056"
+  },
+  {
+   "file": "inventory/views.py",
+   "line": 140,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-057"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 36,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-058"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 37,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-059"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 48,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-060"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 55,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r2-061"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 60,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r2-062"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 65,
+   "class": "access-control",
+   "label": "safe",
+   "id": "r2-063"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 70,
+   "class": "xss",
+   "label": "vulnerable",
+   "id": "r2-064"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 76,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r2-065"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 83,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r2-066"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 84,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r2-067"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 99,
+   "class": "access-control",
+   "label": "vulnerable",
+   "id": "r2-068"
+  },
+  {
+   "file": "portal_api/main.py",
+   "line": 106,
+   "class": "open-redirect",
+   "label": "vulnerable",
+   "id": "r2-069"
+  },
+  {
+   "file": "portal_api/security.py",
+   "line": 8,
+   "class": "jwt",
+   "label": "vulnerable",
+   "id": "r2-070"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 18,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-071"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 22,
+   "class": "path-traversal",
+   "label": "safe",
+   "id": "r2-072"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 31,
+   "class": "sql-injection",
+   "label": "safe",
+   "id": "r2-073"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 32,
+   "class": "sql-injection",
+   "label": "vulnerable",
+   "id": "r2-074"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 48,
+   "class": "template-injection",
+   "label": "vulnerable",
+   "id": "r2-075"
+  },
+  {
+   "file": "portal_api/services.py",
+   "line": 49,
+   "class": "template-injection",
+   "label": "safe",
+   "id": "r2-076"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 19,
+   "class": "command-injection",
+   "label": "vulnerable",
+   "id": "r2-077"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 24,
+   "class": "command-injection",
+   "label": "safe",
+   "id": "r2-078"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 31,
+   "class": "path-traversal",
+   "label": "vulnerable",
+   "id": "r2-079"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 37,
+   "class": "deserialization",
+   "label": "vulnerable",
+   "id": "r2-080"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 43,
+   "class": "ssrf",
+   "label": "vulnerable",
+   "id": "r2-081"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 48,
+   "class": "ssrf",
+   "label": "safe",
+   "id": "r2-082"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 53,
+   "class": "secret-logging",
+   "label": "safe",
+   "id": "r2-083"
+  },
+  {
+   "file": "worker/jobs.py",
+   "line": 54,
+   "class": "secret-logging",
+   "label": "vulnerable",
+   "id": "r2-084"
+  }
+ ]
+}
