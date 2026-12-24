@@ -1306,6 +1306,41 @@ export function runLayer2AstAnalysis(
           }
         }
 
+        // `$where` built as a string away from the query call, e.g. returned by a criteria helper.
+        if (
+          node.type === 'ObjectProperty' &&
+          !reportedWhere.has(node) &&
+          ((node.key as AstNode).name === '$where' || getStringValue(node.key as AstNode) === '$where') &&
+          /^(?:TemplateLiteral|BinaryExpression)$/.test((node.value as AstNode).type) &&
+          !isNumericOnlyString(file.content, node.value as AstNode)
+        ) {
+          addDetection({
+            node,
+            ruleId: 'BE-NOSQL-INJECTION',
+            vulnFamily: 'nosql-injection',
+            sinkKey: `nosql:where:line:${nodeLine(node)}`,
+            title: 'MongoDB `$where` Clause Built From a Dynamic String',
+            description: 'A `$where` predicate is assembled from non-numeric values. MongoDB runs it as JavaScript.',
+            vulnerabilityCategory: 'NoSQL Injection',
+            cweId: 'CWE-943',
+            owaspCategory: 'A03:2021 Injection',
+            severity: 'High',
+            confidence: 'Medium',
+            verificationStatus: 'Needs Review',
+            verificationRationale: 'AST found a dynamically built `$where` string. Confirm no interpolated value is externally controlled.',
+            line: nodeLine(node),
+            perspectives: getRulePerspectives('BE-NOSQL-INJECTION'),
+            userFriendlyExplanation: 'Text placed inside `$where` runs as code in the database.',
+            technicalExplanation: 'String-built `$where` predicates allow JavaScript injection into the query evaluator.',
+            attackScenario: "An attacker supplies `' || true || '` to match every record.",
+            potentialImpact: 'Data exfiltration and denial of service.',
+            recommendedRemediation: 'Use standard query operators with type-checked scalar values instead of `$where`.',
+            verificationMethod: 'Replace `$where` with operator filters and test with a quoted payload.',
+            references: [{ standard: 'CWE', id: 'CWE-943', label: 'Improper Neutralization of Special Elements in Data Query Logic' }],
+            affectedComponents: ['NoSQL Database Query'],
+          });
+        }
+
         // 9b. Dynamic Code Execution (eval, new Function, vm.runInNewContext/ThisContext, dynamic require/import)
         if (node.type === 'CallExpression' || node.type === 'NewExpression') {
           const callee = node.callee as AstNode | undefined;
@@ -1545,41 +1580,6 @@ export function runLayer2AstAnalysis(
                 affectedComponents: ['Serialization / Parsing Layer'],
               });
             }
-          }
-
-          // `$where` built as a string away from the query call, e.g. returned by a criteria helper.
-          if (
-            node.type === 'ObjectProperty' &&
-            !reportedWhere.has(node) &&
-            ((node.key as AstNode).name === '$where' || getStringValue(node.key as AstNode) === '$where') &&
-            /^(?:TemplateLiteral|BinaryExpression)$/.test((node.value as AstNode).type) &&
-            !isNumericOnlyString(file.content, node.value as AstNode)
-          ) {
-            addDetection({
-              node,
-              ruleId: 'BE-NOSQL-INJECTION',
-              vulnFamily: 'nosql-injection',
-              sinkKey: `nosql:where:line:${nodeLine(node)}`,
-              title: 'MongoDB `$where` Clause Built From a Dynamic String',
-              description: 'A `$where` predicate is assembled from non-numeric values. MongoDB runs it as JavaScript.',
-              vulnerabilityCategory: 'NoSQL Injection',
-              cweId: 'CWE-943',
-              owaspCategory: 'A03:2021 Injection',
-              severity: 'High',
-              confidence: 'Medium',
-              verificationStatus: 'Needs Review',
-              verificationRationale: 'AST found a dynamically built `$where` string. Confirm no interpolated value is externally controlled.',
-              line: nodeLine(node),
-              perspectives: getRulePerspectives('BE-NOSQL-INJECTION'),
-              userFriendlyExplanation: 'Text placed inside `$where` runs as code in the database.',
-              technicalExplanation: 'String-built `$where` predicates allow JavaScript injection into the query evaluator.',
-              attackScenario: "An attacker supplies `' || true || '` to match every record.",
-              potentialImpact: 'Data exfiltration and denial of service.',
-              recommendedRemediation: 'Use standard query operators with type-checked scalar values instead of `$where`.',
-              verificationMethod: 'Replace `$where` with operator filters and test with a quoted payload.',
-              references: [{ standard: 'CWE', id: 'CWE-943', label: 'Improper Neutralization of Special Elements in Data Query Logic' }],
-              affectedComponents: ['NoSQL Database Query'],
-            });
           }
 
           // XML parsed with external entity substitution switched on (libxmljs).
