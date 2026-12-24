@@ -14,12 +14,11 @@ import {
   type ShowcaseRect,
 } from './sceneLifecycle';
 import {
-  buildHeroContainer,
   buildThreatEnvironments,
   createSharedMaterials,
-  type HeroContainerHandle,
   type ThreatNodeHandle,
 } from './threatGeometries';
+import { buildHeroContainer, type HeroContainerHandle } from './heroCore';
 
 export interface SceneFrame { left: number; top: number; width: number; height: number }
 
@@ -161,6 +160,9 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     isDragging: false,
     lastDragX: 0,
     lastDragY: 0,
+    spin: 0,
+    spinVelocity: 0,
+    spinning: false,
   });
 
   const threatHandlesRef = useRef<ThreatNodeHandle[]>([]);
@@ -363,7 +365,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const materials = createSharedMaterials(isSoftwareGl);
 
     // Group A: Hero Application Architecture showcase
-    const heroHandle: HeroContainerHandle = buildHeroContainer(materials);
+    const heroHandle: HeroContainerHandle = buildHeroContainer();
     heroHandle.root.position.set(2.25, 0.1, 0);
     scene.add(heroHandle.root);
 
@@ -495,6 +497,14 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
         return;
       }
 
+      if (mode === 'home' && orbit.spinning) {
+        const turn = (e.clientX - orbit.lastDragX) * 0.008;
+        orbit.lastDragX = e.clientX;
+        orbit.spin += turn;
+        orbit.spinVelocity = turn * 60;
+        return;
+      }
+
       if (mode !== 'overview') return;
       const now = performance.now();
       if (now - lastRaycastMs < 48) return;
@@ -509,6 +519,18 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     const onPointerDown = (e: PointerEvent) => {
       if (propsRef.current.paused) return;
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      // Mouse only: on touch the same gesture scrolls the page.
+      if (propsRef.current.sceneMode === 'home' && e.pointerType === 'mouse' && e.button === 0) {
+        const box = renderer.domElement.getBoundingClientRect();
+        const target = e.target as Element | null;
+        if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+          && !target?.closest?.('header, button, a, input, select, textarea, label, [role="dialog"]')) {
+          orbitStateRef.current.spinning = true;
+          orbitStateRef.current.spinVelocity = 0;
+          orbitStateRef.current.lastDragX = e.clientX;
+          e.preventDefault(); // no text selection while dragging
+        }
+      }
       if (propsRef.current.sceneMode === 'classification' && isInsideClassificationRect(e.clientX, e.clientY)) {
         orbitStateRef.current.isDragging = true;
         orbitStateRef.current.lastDragX = e.clientX;
@@ -517,6 +539,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      orbitStateRef.current.spinning = false;
       if (orbitStateRef.current.isDragging) {
         orbitStateRef.current.isDragging = false;
       }
@@ -560,7 +583,7 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp, { passive: true });
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeyDown);
@@ -658,11 +681,20 @@ export const SentinelSceneCanvas: React.FC<SentinelSceneCanvasProps> = ({
       overviewGroup.visible = !isHomeOrScan;
       gridHelper.visible = mode !== 'classification';
 
+      // Keep the whole model inside narrow frames.
+      heroHandle.root.scale.setScalar(Math.min(1, camera.aspect / 0.95));
+
       if (mode === 'home') {
         // Home renders inside its own framed column, so the model is simply centred.
         heroHandle.root.position.set(0, 0.12, 0);
         _targetCamPos.set(orbit.parallaxX * 0.22, 0.55 - orbit.parallaxY * 0.14, 11.4);
         _targetLookAt.set(0, 0.05, 0);
+        if (!orbit.spinning) {
+          orbit.spin += orbit.spinVelocity * dt;
+          orbit.spinVelocity *= Math.exp(-2.6 * dt);
+        }
+        heroHandle.root.rotation.y = THREE.MathUtils.damp(heroHandle.root.rotation.y, orbit.spin + orbit.parallaxX * 0.18, 9, dt);
+        heroHandle.root.rotation.x = THREE.MathUtils.damp(heroHandle.root.rotation.x, orbit.parallaxY * 0.1, 6, dt);
         heroHandle.update(elapsed, 0, qualityRef.current);
       } else if (mode === 'scanning') {
         heroHandle.root.position.set(0, 0.15, 0);

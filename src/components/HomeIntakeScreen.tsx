@@ -956,10 +956,10 @@ export const HomeIntakeScreen: React.FC<HomeIntakeScreenProps> = ({
           className="hidden lg:flex lg:col-span-6 flex-col justify-end self-stretch my-2 min-h-[520px] rounded-2xl border border-[#2C3650] p-3 pointer-events-none">
           <div className="ml-auto max-w-[310px] sentinel-glass-subtle sentinel-model-caption rounded-xl px-3.5 py-2.5 space-y-1">
             <p className="font-mono text-[11px] font-medium text-[#75DDB1]">
-              Application Architecture Model
+              Static Scan Core
             </p>
             <p className="text-xs leading-relaxed text-[#C9D1E2]">
-              Conceptual view of frontend, backend, API conduits, and database boundaries under static inspection. Sentinel inspects source code before release and does not act as a runtime firewall.
+              Illustration, not live data: a scan sweeping your code. Sentinel reads source before release and is not a runtime firewall. Drag to spin.
             </p>
           </div>
         </div>

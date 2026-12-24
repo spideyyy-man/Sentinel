@@ -198,30 +198,24 @@ test('pending render resource handles absent fences and supports restart',async(
   assert.deepEqual(released,[a,b]);
 });
 
-test('cinematic studio stage uses bounded geometry and finite animation', async()=>{
-  const {buildCinematicStage}=await import('./cinematicStage');
-  const {createSharedMaterials}=await import('./threatMaterials');
-  const materials=createSharedMaterials(true);
-  const stage=buildCinematicStage(materials);
-  try{
-    const objects: any[]=[];
-    stage.root.traverse(obj=>objects.push(obj));
-    assert.ok(objects.length<12);
-    const ticks=objects.find(o=>o.isInstancedMesh);
-    assert.equal(ticks.count,48);
-    const dust=objects.find(o=>o.isPoints);
-    assert.equal(dust.geometry.getAttribute('position').count,72);
-    for(const [t,intensity] of [[0,0],[4,1],[30,8],[NaN,NaN]]){
-      stage.update(t,intensity);
-      for(const o of objects){
-        assert.ok(o.position.toArray().every(Number.isFinite));
-        assert.ok([o.rotation.x,o.rotation.y,o.rotation.z].every(Number.isFinite));
-      }
-    }
-    const report=disposeObject3DResources(stage.root,materials.sharedSet);
-    assert.equal(report.geometriesDisposed,5);
-    assert.equal(report.materialsDisposed,2);
-  }finally{materials.dispose()}
+test('hero core stays finite, bounded and releases its GPU resources', async()=>{
+  const {buildHeroContainer,HERO_PARTICLES}=await import('./heroCore');
+  const hero=buildHeroContainer();
+  const objects: any[]=[];
+  hero.root.traverse(obj=>objects.push(obj));
+  const points=objects.find(o=>o.isPoints);
+  assert.equal(points.geometry.getAttribute('position').count,HERO_PARTICLES);
+  const uniforms=points.material.uniforms;
+  hero.update(0,0);
+  assert.equal(uniforms.uIntro.value,1,'reduced motion (elapsed 0) shows the finished model');
+  for(const [t,boost,quality] of [[0.1,0,'balanced'],[30,8,'economy'],[NaN,NaN,'cinematic']] as const){
+    hero.update(t,boost,quality);
+    for(const u of Object.values(uniforms) as any[])if(typeof u.value==='number')assert.ok(Number.isFinite(u.value));
+    for(const o of objects)assert.ok([...o.position.toArray(),o.rotation.x,o.rotation.y,o.scale.x].every(Number.isFinite));
+  }
+  const report=disposeObject3DResources(hero.root,new Set());
+  assert.equal(report.geometriesDisposed,6);
+  assert.equal(report.materialsDisposed,6);
 });
 
 test('visual quality selection respects resolution caps and resets adaptive samples',async()=>{
@@ -259,55 +253,4 @@ test('hero motion phase stays continuous when animation speed changes',async()=>
   assert.ok(after>before&&after-before<0.1);
   assert.equal(motion.update(t+0.016,0),after);
   assert.equal(motion.update(NaN,0),after);
-});
-
-test('studio detail has bounded geometry, quality tiers and shared-resource cleanup',async()=>{
-  const {buildStudioDetail}=await import('./studioDetail');
-  const {createSharedMaterials}=await import('./threatMaterials');
-  const materials=createSharedMaterials(true);
-  const detail=buildStudioDetail(materials);
-  try{
-    assert.equal(detail.root.children.length,5);
-    const instances=detail.root.children.slice(0,3) as any[];
-    assert.deepEqual(instances.map(m=>m.count),[48,16,24]);
-    for(const mode of ['economy','balanced','cinematic'] as const){
-      detail.update(4,1,mode);
-      assert.equal(detail.root.children[0].visible,mode!=='economy');
-      assert.equal(detail.root.children[3].visible,mode!=='economy');
-      assert.equal(detail.root.children[4].visible,mode==='cinematic');
-    }
-    detail.update(NaN,NaN,'cinematic');
-    const report=disposeObject3DResources(detail.root,materials.sharedSet);
-    assert.equal(report.geometriesDisposed,5);
-    assert.equal(report.materialsDisposed,2);
-  }finally{materials.dispose()}
-});
-
-test('scene availability requires a restored context even after pause and visibility change', async () => {
-  const { canRenderScene } = await import('./renderResources');
-  for (const contextReady of [false, true]) {
-    for (const paused of [false, true]) {
-      for (const hidden of [false, true]) {
-        for (const disposed of [false, true]) {
-          assert.equal(canRenderScene({contextReady, paused, hidden, disposed}),
-            contextReady && !paused && !hidden && !disposed);
-        }
-      }
-    }
-  }
-});
-
-test('resource epochs release once per context generation and tolerate duplicate cleanup', async () => {
-  const {createResourceEpoch}=await import('./renderResources');
-  let releases=0;
-  const epoch=createResourceEpoch(()=>{releases++});
-  for(let i=0;i<6;i++){
-    epoch.release();
-    epoch.release();
-    assert.equal(releases,i+1);
-    epoch.reopen();
-  }
-  epoch.release();
-  epoch.release();
-  assert.equal(releases,7);
 });

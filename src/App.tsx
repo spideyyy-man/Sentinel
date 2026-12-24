@@ -1103,8 +1103,6 @@ export default function App() {
       data-webgl-paused={webglPaused ? 'true' : 'false'}
       className="relative min-h-screen w-full overflow-x-hidden bg-[#0B0E17] text-[#EEF1F8]"
     >
-      {/* Decorative, non-blocking screen reveal. Keyed only by screen, never by progress updates. */}
-      <div key={activeScreen} aria-hidden="true" className="sentinel-screen-reveal" />
       {/* Keyboard Accessibility Skip Link */}
       <a href="#sentinel-main" className="sentinel-skip-link">
         Skip to main content
