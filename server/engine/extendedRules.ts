@@ -690,7 +690,7 @@ export function findExtendedTextHits(path: string, lines: string[]): { ruleId: E
     const assigned = /^\s*(?:self\.)?(\w+)\s*=(?!=)(.*)$/.exec(l);
     if (
       assigned && SECRET_NAME.test(assigned[1].replace(/_/g, '')) &&
-      /(?<![\w.])random\.(?:random|randint|randrange|choice|choices|getrandbits)\(/.test(assigned[2])
+      /(?<![\w.])random\.(?:random|randint|randrange|choice|choices|getrandbits)\(/.test(assigned[2].replace(/\b(?:length|size)\s*=\s*random\./g, ''))
     ) add('PY-INSECURE-RANDOM', i);
     if (
       usesJwt &&

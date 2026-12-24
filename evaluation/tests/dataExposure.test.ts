@@ -62,11 +62,13 @@ const pairs: [string, string, string[], string[]][] = [
     [route('const m = members.find((x) => x.name === req.body.name); res.json({ ok: true, member: m });', "const members = [{ name: 'a', password: 'b' }];"),
       route('const client = await db.clients.findOne({ mail }); if (await bcrypt.compare(req.body.password, client.password)) res.status(200).json({ client });'),
       "export const people = pgTable('people', { id: serial('id'), passwordHash: text('password_hash') });\nasync function current() { const rows = await db.select().from(people).where(eq(people.id, 1)).limit(1); return rows[0]; }\nexport async function GET() { const person = await current(); return Response.json(person); }",
+      `const guard = (req, res, next) => { User.findOne({ where: { id: 1 } }).then((account) => { req.user = account; next(); }); };\napp.get('/me', guard, (req, res) => { res.json(req.user); });`,
       '@Entity()\nclass Person { @Column() password: string; }\n@Entity()\nclass Note { @ManyToOne(() => Person) writer: Person; }\nclass Notes { async all() { const rows = await repo.createQueryBuilder("n").leftJoinAndSelect("n.writer", "w").getMany(); return { rows }; } }'],
     [route('const m = members.find((x) => x.name === req.body.name); res.json({ name: m.name });', "const members = [{ name: 'a', password: 'b' }];"),
       route('const client = await db.clients.findOne({ mail }); if (await bcrypt.compare(req.body.password, client.password)) res.json({ id: client.id });'),
       route('const client = await db.clients.findOne({ mail }); const ok = await bcrypt.compare(req.body.password, client.password); res.json({ ...client, password: undefined });'),
       "export const people = pgTable('people', { id: serial('id'), passwordHash: text('password_hash') });\nexport async function GET() { const rows = await db.select({ id: people.id }).from(people); return Response.json(rows); }",
+      `const guard = (req, res, next) => { req.user = jwt.verify(req.cookies.t, key); next(); };\napp.get('/me', guard, (req, res) => { res.json(req.user); });`,
       '@Entity()\nclass Person { @Column({ select: false }) password: string; }\n@Entity()\nclass Note { @ManyToOne(() => Person) writer: Person; }\nclass Notes { async all() { const rows = await repo.createQueryBuilder("n").leftJoinAndSelect("n.writer", "w").getMany(); return { rows }; } }']],
   ['secrets in the log', 'BE-SENSITIVE-LOG',
     ["const conf = { host: 'h', password: process.env.DB_PASSWORD || '' };\nconsole.log(conf);",
@@ -172,6 +174,21 @@ test('python password placed in a statement', async () => {
   assert.equal(await py(login(`q = "SELECT id FROM people WHERE name = '%s' AND password = '%s'" % (name, password)`), /CWE-256/), 1);
   assert.equal(await py(login(`db.execute("SELECT id FROM people WHERE name = '" + name + "' AND password = '" + request.form['password'] + "'")`), /CWE-256/), 1);
   assert.equal(await py(login(`db.execute("SELECT id FROM people WHERE name = '%s' AND password = '%s'" % (name, digest_of(password)))`), /CWE-256/), 0);
+});
+
+test('python password put in a token, and an error answered by send_error', async () => {
+  const token = (claim: string) => `import jwt\ndef make(user, key):\n    return jwt.encode({'sub': user.id, ${claim}}, key, algorithm='HS256')\n`;
+  assert.equal(await py(token("'password': user.password"), /CWE-200/), 1);
+  assert.equal(await py(token("'name': user.name"), /CWE-200/), 0);
+  const page = (failure: string) => `from http.server import BaseHTTPRequestHandler\nclass H(BaseHTTPRequestHandler):\n    def do_GET(self):\n        try:\n            page = build()\n        except Exception as e:\n            page = ${failure}\n            self.send_error(500, page)\n            return\n        self.wfile.write(page)\n`;
+  assert.equal(await py(page('str(e)'), /CWE-209/), 1);
+  assert.equal(await py(page("'failed'"), /CWE-209/), 0);
+});
+
+test('python one-time code in the log', async () => {
+  const send = (name: string) => `def ${name}(phone, code):\n    print(f'sending {code} to {phone}')\n`;
+  assert.equal(await py(send('send_reset_code'), /CWE-532/), 1);
+  assert.equal(await py(send('show_country'), /CWE-532/), 0);
 });
 
 test('python flash messages and log lines', async () => {

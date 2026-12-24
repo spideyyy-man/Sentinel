@@ -24,6 +24,8 @@ const DIGEST = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*|[156])\$|^(?:pbkdf2
 const ADAPTIVE = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*)\$/i;
 
 function looksLikeValue(name: string, value: string): boolean {
+  // `'Password': 'Updated.'` is a message, `you_must_choose_a_long_random_value` an instruction.
+  if (/^[A-Z][a-z]+[.!]$|^[a-z]+(?:[_-][a-z]+){6,}$/.test(value)) return false;
   if (value.length < 3 || /\s/.test(value) || PLACEHOLDER.test(value)) return false;
   // `password: 'Password'`, `apiKey: 'API_KEY'` and `secret: 'config.secret'` are labels or references.
   const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -109,13 +111,14 @@ function seededParameterRows(content: string, sqlFile: boolean): [number, string
     const cut = Math.max(before.search(/\b(?:INSERT|CREATE)\b(?![\s\S]*\b(?:INSERT|CREATE)\b)/i), 0);
     const rows = (text: string, offset: number) => [...text.matchAll(ROW)].flatMap((row) => {
       // `flash("saved", "success")` is a call, not a row.
-      if (/[\w$]\s*$/.test(text.slice(0, row.index!))) return [];
+      // Neither is `methods=["GET", "POST"]`.
+      if (/[\w$=]\s*$/.test(text.slice(0, row.index!))) return [];
       const values = row[1].match(/'[^'\n]*'|"[^"\n]*"|-?[\w.]+/g) ?? [];
       const quoted = values.filter((v) => /^['"]/.test(v)).length;
       const value = /^['"]/.test(values[at] ?? '') ? values[at].slice(1, -1) : '';
       if (quoted < 2 || values.length < 2 || Math.abs(values.length - columns.length) > 2) return [];
       // In a .sql seed the digest itself is what every installation gets, so the account is open to whoever cracks or knows it.
-      if (value.length < 3 || /\s|[{}%]|^[?$:]/.test(value) || (DIGEST.test(value) && !(sqlFile && /^\$2/.test(value)))) return [];
+      if (value.length < 3 || /\s|[{}%]|^[?:]|^\$\d+$/.test(value) || (DIGEST.test(value) && !(sqlFile && /^\$2/.test(value)))) return [];
       return [[content.slice(0, offset + row.index! + row[0].indexOf(value)).split('\n').length, value] as [number, string]];
     });
     const later = rows(after, end);
@@ -170,7 +173,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     return report(file, lines, hits, skipLines);
   }
   if (SKIPPED_PATH.test(path)) return [];
-  if (lines.some((l) => l.length > 2000)) return []; // minified bundle
+  if (!/\.sql$/i.test(path) && lines.some((l) => l.length > 2000)) return []; // minified bundle
   const docs = docstringLines(path, lines);
   const constants = new Map([...file.content.matchAll(/^\s*(?:export\s+)?(?:const\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(["'])([^"'\n]{3,})\2/gm)].map((m) => [m[1], m[3]]));
   const text = /\.txt$/i.test(path);

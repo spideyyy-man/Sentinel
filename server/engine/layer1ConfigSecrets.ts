@@ -387,7 +387,7 @@ export function runLayer1ConfigAndSecrets(
       });
     }
 
-    if (!isExampleEnv && !lowerPath.endsWith('.md')) {
+    if (!lowerPath.endsWith('.md')) {
       const reported = new Set(detections.filter((d) => d.file === file.path && (d.vulnFamily.startsWith('secret-') || d.ruleId === 'CFG-COMMITTED-ENV')).map((d) => d.line));
       detections.push(...findHardcodedCredentials(file, reported));
     }

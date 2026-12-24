@@ -563,14 +563,31 @@ function developmentBlocks(p: Parsed): AstNode[] {
   return blocks;
 }
 
-function exposure(p: Parsed, all: RawDetection[], project: { hidesPassword: boolean }) {
+interface ExposureFacts { hidesPassword: boolean; requestUserIsRecord: boolean }
+
+/** Middleware that puts the loaded account itself on the request: `req.user = account`. */
+function assignsRecordToRequest(p: Parsed, hidesPassword: boolean): boolean {
+  if (!/\breq\.user\s*=/.test(p.code)) return false;
+  const records = fullUserRecords(p, hidesPassword);
+  // Naming the columns does not help when a secret is among them.
+  const named = /\battributes\s*:\s*\[[^\]]*['"](?:password\w*|\w*[sS]ecret|\w*[tT]oken)['"]/.test(p.code);
+  let found = false;
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'AssignmentExpression' || nodeText(p.code, n.left as AstNode) !== 'req.user') return;
+    const name = paramName(n.right as AstNode);
+    if (name && (named || records.some((r) => r.name === name && r.scope.start! <= n.start! && r.scope.end! >= n.end!))) found = true;
+  });
+  return found;
+}
+
+function exposure(p: Parsed, all: RawDetection[], project: ExposureFacts) {
   const out: RawDetection[] = [];
   exposures(p, out, project);
   const blocks = out.length ? developmentBlocks(p) : [];
   all.push(...out.filter((d) => d.ruleId !== 'BE-ERROR-EXPOSURE' || !blocks.some((b) => nodeLine(b) <= d.line! && b.loc!.end.line >= d.line!)));
 }
 
-function exposures(p: Parsed, out: RawDetection[], project: { hidesPassword: boolean }) {
+function exposures(p: Parsed, out: RawDetection[], project: ExposureFacts) {
   const records = fullUserRecords(p, project.hidesPassword);
   const facts: Facts = { errors: caughtErrors(p), resolve: heldObjects(p) };
   const holdsRecord = (v: AstNode, at: AstNode) => v.type === 'Identifier' && records.some((r) => r.name === v.name && r.scope.start! <= at.start! && r.scope.end! >= at.end!);
@@ -610,6 +627,7 @@ function exposures(p: Parsed, out: RawDetection[], project: { hidesPassword: boo
     }
     const sent = responseBody(p, n);
     if (!sent || !first) return;
+    if (project.requestUserIsRecord && nodeText(p.code, sent) === 'req.user') report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
     const body = facts.resolve(sent, n);
     const text = nodeText(p.code, sent);
     leaksInside(p, sent, false, facts, out);
@@ -621,7 +639,7 @@ function exposures(p: Parsed, out: RawDetection[], project: { hidesPassword: boo
     const values = propertyValues(body);
     if (values.some((v) => nodeText(p.code, v) === 'process.env')) report(p, 'BE-ENV-EXPOSURE', n, out);
     const properties = body.type === 'ObjectExpression' ? ((body.properties as AstNode[]) ?? []) : [];
-    const leaked = properties.filter((x) => x.type === 'ObjectProperty' && ((/^(?:password|passwordHash|password_hash)$/i.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type)) || holdsRecord(x.value as AstNode, n)));
+    const leaked = properties.filter((x) => x.type === 'ObjectProperty' && ((/^(?:password|passwordHash|password_hash)$/i.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type) && (x.value as AstNode).name !== 'undefined') || holdsRecord(x.value as AstNode, n)));
     // A field written into a held object is reported where it was written.
     for (const x of leaked) report(p, 'BE-USER-RECORD-EXPOSURE', body === sent ? n : x, out);
     if (!leaked.length && values.some((v) => holdsRecord(v, n))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
@@ -1094,6 +1112,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
   };
   const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
+  const requestUserIsRecord = parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
   const records = accountRecordLeaks(hidesPassword ? [] : parsed);
   for (const p of parsed) {
     accountRules(p, out, project);
@@ -1101,7 +1120,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     unguardedResolvers(p, out);
     massAssignment(p, out);
     logging(p, out);
-    exposure(p, out, { hidesPassword });
+    exposure(p, out, { hidesPassword, requestUserIsRecord });
     if (!hidesPassword) records.check(p, (n) => { if (!out.some((d) => d.ruleId === 'BE-USER-RECORD-EXPOSURE' && d.file === p.file.path && d.line === nodeLine(n))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out); });
     selectedPasswords(p, out);
     providedEnvironment(p, out);

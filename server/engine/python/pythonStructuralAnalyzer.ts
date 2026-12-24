@@ -467,6 +467,11 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
       /^\^?\.\*(?!\\\.)/.test(extractConstString(getKeywordArg(call, 'allow_origin_regex')) || '')) emit(CORS, line);
 
   const algorithm = extractConstString(call.args[0]) ?? extractConstString(moduleConstant(mod, call.args[0])?.node);
+  // The payload of a token is readable by whoever holds it.
+  if (d === 'jwt.encode' && call.args[0]?._type === 'Dict') {
+    const claims = call.args[0] as PyDict;
+    claims.keys.forEach((k, i) => { if (k && PASSWORD_FIELD.test(extractConstString(k) || '') && claims.values[i]._type !== 'Constant') emit(SECRET_RESPONSE, line); });
+  }
   if (d === 'hashlib.new' && /^sha1$/i.test(algorithm || '') && moduleConstant(mod, call.args[0])) emit(HASH_CHAIN, line);
   if (/^hashlib\.(?:md5|sha1)$/.test(d) || (d === 'hashlib.new' && /^(?:md5|sha1)$/i.test(algorithm || ''))) {
     const passwordData = call.args.some((a) => contains(a, (n) => PASSWORD_CONTEXT.test(getDottedName(n) || extractConstString(n) || '')));
@@ -569,7 +574,8 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
       });
       return found;
     };
-    const writesPage = contains(fn.node, (x) => getDottedName(x) === 'self.wfile.write');
+    // `self.send_error(code, text)` answers the failure itself, so a later write carries the normal page.
+    const answersError = contains(fn.node, (x) => x._type === 'Call' && getDottedName((x as PyCall).func) === 'self.send_error' && (x as PyCall).args.length > 1);
     let wroteError = false;
     const respond = (value: PyAstNode, line: number) => {
       if (isError(value) || leaks(value)) emit(TRACE, line);
@@ -583,7 +589,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         for (const t of a.targets || [a.target!]) {
           for (const name of extractTargetIdentifiers(t)) {
             if (leaks(a.value)) {
-              if (writesPage && !tainted.has(name) && contains(a.value, (x) => x._type === 'Call' && /^traceback\./.test(resolve(mod, getDottedName((x as PyCall).func) || '')) || x._type === 'Name' && errorNames.has(getDottedName(x)!))) { emit(TRACE, line); wroteError = true; }
+              if (answersError && !tainted.has(name) && contains(a.value, (x) => x._type === 'Call' && /^traceback\./.test(resolve(mod, getDottedName((x as PyCall).func) || '')) || x._type === 'Name' && errorNames.has(getDottedName(x)!))) { emit(TRACE, line); wroteError = true; }
               tainted.add(name);
             }
             if (bareEnviron(a.value)) environNames.add(name);
@@ -596,7 +602,6 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         const value = (n as unknown as { value?: PyAstNode }).value;
         if (value) respond(value, line);
       } else if (n._type === 'Call' && getDottedName((n as PyCall).func) === 'self.wfile.write') {
-        // Point at the statement that put the error text into the page, when there is one.
         for (const arg of (n as PyCall).args) if (!wroteError) respond(arg, line); else if (bareEnviron(arg)) emit(ENVIRON, line);
       } else if (n._type === 'Call' && /^(?:flask\.flash|django\.contrib\.messages\.(?:add_message|debug|info|success|warning|error))$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) {
         // A flash message is shown on the next page.
@@ -1111,6 +1116,8 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
   for (const fn of mod.allFunctions) {
     const scope: LogScope = { graph, mod, tainted: new Set() };
     for (const [param, type] of Object.entries(fn.paramAnnotations)) if (classDeclaresSecret(graph, mod, type)) scope.tainted.add(param);
+    // The one-time code a delivery helper is handed: `def send_reset_code(phone, code)`.
+    if (fn.params.includes('code') && /(?:reset|verif|otp|login|send)\w*_code/i.test(fn.name)) scope.tainted.add('code');
 
     const isTask = decoratorNames(fn).some((d) => /^(?:shared_task|task)$/.test(d));
     const fetched = new Set<string>();

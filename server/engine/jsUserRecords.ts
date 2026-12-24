@@ -77,10 +77,8 @@ class RecordFlow {
     walkAst(this.scope, (n) => {
       if (n.type === 'VariableDeclarator' && this.whole(n.init as AstNode)) this.add(n.id as AstNode);
       if (n.type === 'AssignmentExpression' && n.operator === '=' && this.whole(n.right as AstNode)) {
-        const left = n.left as AstNode;
-        // `result.users = users`: the object now carries the rows. A request or session property is another matter.
-        const holder = left.type === 'MemberExpression' ? nameOf(left.object as AstNode) : '';
-        if (holder ? !/^(?:req|request|res|response|this|module|exports|session|ctx)$/.test(holder) : true) this.add(holder ? (left.object as AstNode) : left);
+        // `result.users = users` is reported where it is written, by the rule that follows held objects.
+        this.add(n.left as AstNode);
       }
       if (n.type !== 'CallExpression') return;
       const callback = list(n.arguments).find(isFn);
