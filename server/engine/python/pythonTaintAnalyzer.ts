@@ -24,6 +24,7 @@ import { buildCodeEvidence } from '../evidenceHelper';
 import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
+  type PyLambda,
   extractConstBool,
   extractConstString,
   extractTargetIdentifiers,
@@ -142,6 +143,7 @@ const PROPAGATING_CALLS = new Set([
   'copy', 'unquote', 'unquote_plus', 'unquote_to_bytes', 'parse_qs', 'parse_qsl', 'urlparse', 'urlsplit', 'urljoin',
   'dict', 'list', 'tuple', 'set', 'sorted', 'reversed', 'next', 'iter', 'enumerate', 'zip', 'urlopen', 'str',
   'search', 'match', 'fullmatch', 'findall', 'finditer', 'group', 'groups', 'groupdict', 'sub',
+  'map', 'filter', 'nullcontext',
 ]);
 
 // ── Sanitizer & Source Recognition Helpers ──────────────────────────────────
@@ -536,6 +538,8 @@ class PythonTaintSession {
   /** Tainted first argument of every call seen, for analyzers with their own sink models. */
   readonly tracedPayloads = new Map<PyCall, PyTaintState>();
   readonly clearedSql = new Set<string>();
+  /** `file::name` of module-level containers and globals that a function filled with untrusted data. */
+  private readonly moduleState = new Map<string, PyTaintState>();
   crossFileFlowsFollowed = 0;
   requestSourcesSeen = 0;
   flowsSkippedDueToBudgets = 0;
@@ -731,11 +735,40 @@ class PythonTaintSession {
       const imported = typeName ? undefined : mod.imports.get(id);
       const home = imported?.resolvedFile ? this.graph.modules.get(imported.resolvedFile) : undefined;
       const instanceOf = home?.instanceTypes.get(imported!.importedName || id);
-      if (home && instanceOf) return resolvePythonCallable(this.graph, home.file, instanceOf).cls?.methods.get(attr);
+      if (home && instanceOf) return this.findMethod(resolvePythonCallable(this.graph, home.file, instanceOf).cls, attr);
     } else if (value._type === 'Call') {
       typeName = getDottedName((value as PyCall).func) || undefined;
     }
-    return typeName ? resolvePythonCallable(this.graph, mod.file, typeName).cls?.methods.get(attr) : undefined;
+    return typeName ? this.findMethod(resolvePythonCallable(this.graph, mod.file, typeName).cls, attr) : undefined;
+  }
+
+  private findMethod(cls: PyClassSymbol | undefined, name: string, depth = 0): PyFunctionSymbol | undefined {
+    if (!cls || depth > 4) return undefined;
+    const own = cls.methods.get(name);
+    if (own) return own;
+    for (const base of cls.bases) {
+      const inherited = this.findMethod(resolvePythonCallable(this.graph, cls.file, base).cls, name, depth + 1);
+      if (inherited) return inherited;
+    }
+    return undefined;
+  }
+
+  private isNestedIn(inner: PyFunctionSymbol, outer: PyFunctionSymbol): boolean {
+    let found = false;
+    walkPyAst(outer.node, (n) => {
+      if (n === inner.node) found = true;
+      return !found;
+    });
+    return found;
+  }
+
+  private lambdaFor(fn: PyFunctionSymbol, mod: PyModuleInfo, name: string): PyLambda | undefined {
+    let found: PyAstNode | undefined = mod.topLevelAssigns.get(name)?.value;
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign' && (n as PyAssign).targets.some((t) => getDottedName(t) === name)) found = (n as PyAssign).value;
+      return;
+    });
+    return found?._type === 'Lambda' ? (found as PyLambda) : undefined;
   }
 
   /** `flt.min_age` where the model declares `min_age: int`, or a field constrained by an anchored pattern. */
@@ -987,6 +1020,12 @@ class PythonTaintSession {
           const valTaint = this.evalExpr(a.value, mod, fn, env, ctx);
           const constStr = valTaint ? null : this.resolveConstString(a.value, mod, ctx.constStrings);
           this.trackUrlParseAlias(a.targets, a.value, ctx);
+          if (valTaint) for (const target of a.targets || []) {
+            const base = target._type === 'Subscript' ? (target as PySubscript).value : target;
+            const name = base._type === 'Name' ? (base as PyName).id : '';
+            const shared = name && mod.topLevelAssigns.has(name) && (target._type === 'Subscript' || fn.node.body.some((s) => s._type === 'Global'));
+            if (shared) this.moduleState.set(`${mod.file}::${name}`, valTaint);
+          }
           if (valTaint) this.checkLocationHeader(a, valTaint, mod, fn, ctx.framework);
           for (const target of a.targets || []) {
             this.assignTarget(target, valTaint, mod, env, a.lineno || fn.line);
@@ -1121,10 +1160,16 @@ class PythonTaintSession {
         }
         case 'Match': {
           const m = stmt as PyMatch;
-          this.evalExpr(m.subject, mod, fn, env, ctx);
+          const subject = this.evalExpr(m.subject, mod, fn, env, ctx);
           const branchEnvs: Map<string, PyTaintState>[] = [];
           for (const c of m.cases || []) {
             const caseEnv = cloneEnv(env);
+            // `case other:` and `case [first, *rest]:` bind parts of the subject.
+            if (subject) walkPyAst(c.pattern, (p) => {
+              const captured = p as unknown as { name?: unknown; rest?: unknown };
+              for (const id of [captured.name, captured.rest]) if (typeof id === 'string') caseEnv.set(id, cloneTaint(subject));
+              return;
+            });
             if (c.guard) this.evalExpr(c.guard, mod, fn, caseEnv, ctx);
             this.analyzeStatements(c.body || [], mod, fn, caseEnv, ctx, retCollector);
             branchEnvs.push(caseEnv);
@@ -1308,7 +1353,7 @@ class PythonTaintSession {
 
       case 'Name': {
         const id = (node as PyName).id;
-        return env.get(id) || null;
+        return env.get(id) || (mod.topLevelAssigns.has(id) ? this.moduleState.get(`${mod.file}::${id}`) ?? null : null);
       }
 
       case 'Attribute': {
@@ -1655,7 +1700,7 @@ class PythonTaintSession {
       receiverTaint = this.evalExpr((call.func as { value: PyAstNode }).value, mod, fn, env, ctx);
     }
 
-    if (/^(?:append|extend|insert)$/.test(shortName) && call.func._type === 'Attribute') {
+    if (/^(?:append|extend|insert|write)$/.test(shortName) && call.func._type === 'Attribute') {
       const container = getDottedName((call.func as { value: PyAstNode }).value);
       const added = argTaints[argTaints.length - 1];
       if (container && added) env.set(container, mergeTaint(env.get(container) ?? null, added)!);
@@ -1712,6 +1757,8 @@ class PythonTaintSession {
       return argTaints[0] ? withSanitizer(argTaints[0], 'html_escape') : null;
     }
     // `json.loads(x)` -> preserves taint and marks as structured dict
+    // Serialised text is still the client's; JSON responses built from it are not HTML.
+    if (resolvedDotted === 'json.dumps') return argTaints[0] ? withSanitizer(argTaints[0], 'html_escape') : null;
     if (resolvedDotted === 'json.loads' && argTaints[0]) {
       const copy = cloneTaint(argTaints[0]);
       copy.isStructuredDict = true;
@@ -1795,6 +1842,21 @@ class PythonTaintSession {
         }
       }
     }
+    // `f = lambda item: ...` then `f(x)`.
+    const lambda = call.func._type === 'Name' ? this.lambdaFor(fn, mod, rawDotted) : undefined;
+    if (lambda) {
+      const inner = cloneEnv(env);
+      (lambda.args.args || []).forEach((p, i) => {
+        if (argTaints[i]) inner.set(p.arg, argTaints[i]!);
+        else inner.delete(p.arg);
+      });
+      return this.evalExpr(lambda.body, mod, fn, inner, ctx);
+    }
+    // `Row = namedtuple(...)`: the fields hold whatever was passed in.
+    const factory = mod.topLevelAssigns.get(rawDotted)?.value;
+    if (factory?._type === 'Call' && /(?:^|\.)namedtuple$/.test(getDottedName((factory as PyCall).func) || '')) {
+      return [...argTaints, ...kwTaints.values()].reduce<PyTaintState | null>((acc, t) => mergeTaint(acc, t), null);
+    }
     const projectFn =
       queued ??
       (rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).fn : undefined) ??
@@ -1819,6 +1881,8 @@ class PythonTaintSession {
       shortName === 'readline' ||
       shortName === 'readlines' ||
       shortName === 'getvalue' ||
+      shortName === 'substitute' ||
+      shortName === 'safe_substitute' ||
       shortName === 'mogrify'
     )) {
       let acc = receiverTaint;
@@ -1876,7 +1940,9 @@ class PythonTaintSession {
       }
     }
 
-    if (found && (anyArgTainted || receiverTaint || readsRequest)) {
+    // A function defined inside this one reads its variables without being passed them.
+    const closure = !!found && env.size > 0 && found.file === mod.file && found.id !== fn.id && this.isNestedIn(found, fn);
+    if (found && (anyArgTainted || receiverTaint || readsRequest || closure)) {
         const callee = found;
         if (ctx.depth >= MAX_CALL_DEPTH) {
           this.flowsSkippedDueToBudgets++;
@@ -1899,8 +1965,9 @@ class PythonTaintSession {
           this.crossFileFlowsFollowed++;
         }
 
-        const calleeEnv = new Map<string, PyTaintState>();
+        const calleeEnv = closure ? cloneEnv(env) : new Map<string, PyTaintState>();
         const paramList = callee.params;
+        if (closure) for (const p of paramList) calleeEnv.delete(p);
         const startIdx =
           paramList.length > 0 && (paramList[0] === 'self' || paramList[0] === 'cls') ? 1 : 0;
 
@@ -1929,8 +1996,9 @@ class PythonTaintSession {
         }
         for (const [kwName, t] of kwTaints.entries()) {
           if (t) {
+            const rest = callee.node.args?.kwarg?.arg;
             calleeEnv.set(
-              kwName,
+              rest && !paramList.includes(kwName) ? rest : kwName,
               cloneTaint(t, {
                 role: 'propagator',
                 label: `Passed as keyword \`${kwName}\` to \`${callee.qualifiedName}\``,
