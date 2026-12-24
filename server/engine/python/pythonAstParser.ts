@@ -370,6 +370,8 @@ export interface ParsedPythonFile {
   ok: boolean;
   ast?: PyModule;
   depthTruncated?: boolean;
+  /** Some unparseable lines were blanked so the rest of the file could be analyzed. */
+  recovered?: boolean;
   error?: {
     type: string;
     message: string;
@@ -490,6 +492,7 @@ interface RawBridgeResponse {
     ok: boolean;
     ast?: PyModule;
     depthTruncated?: boolean;
+    recovered?: boolean;
     error?: { type: string; message: string; line: number; column: number };
   }[];
 }
@@ -696,6 +699,7 @@ export async function parsePythonFiles(
           ok: item.ok,
           ast: item.ast,
           depthTruncated: item.depthTruncated,
+          recovered: item.recovered,
           error: item.error,
         });
       }

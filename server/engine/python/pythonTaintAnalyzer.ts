@@ -674,7 +674,8 @@ class PythonTaintSession {
         if (
           (handler && /^self\.(?:path|headers|rfile|requestline|request)\b/.test(d)) ||
           /^self\.get_(?:(?:query_|body_)?arguments?|cookie)$/.test(d) ||
-          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url|forms|params)\b/.test(
+          /^(?:\w+\.)?(?:api|ns)\.payload$/.test(d) ||
+          /^request\.(?:session|args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url|forms|params)\b/.test(
             d,
           )
         ) {
@@ -695,11 +696,14 @@ class PythonTaintSession {
 
   /** GraphQL resolver arguments (everything after `info`) come from the client. */
   private buildResolverEnv(fn: PyFunctionSymbol, mod: PyModuleInfo): Map<string, PyTaintState> | null {
-    const at = fn.params.indexOf('info');
-    if (at < 0 || !Array.from(mod.imports.values()).some((i) => GRAPHQL_MODULES.test(i.rawModule))) return null;
+    const imports = (re: RegExp) => Array.from(mod.imports.values()).some((i) => re.test(i.rawModule));
+    // Tornado passes the groups captured from the URL pattern to the verb method.
+    const urlGroups = /^(?:get|post|put|patch|delete|head)$/.test(fn.name) && isRequestHandlerClass(mod, fn.className) && imports(/^tornado/);
+    const at = urlGroups ? fn.params.indexOf('self') : fn.params.indexOf('info');
+    if (urlGroups ? fn.params.length < 2 : at < 0 || !imports(GRAPHQL_MODULES)) return null;
     const env = new Map<string, PyTaintState>();
     for (const param of fn.params.slice(at + 1)) {
-      const taint = makeSourceTaint(`GraphQL argument \`${param}\``, mod.file, fn.line, mod.parsed.lines);
+      const taint = makeSourceTaint(`${urlGroups ? 'URL path argument' : 'GraphQL argument'} \`${param}\``, mod.file, fn.line, mod.parsed.lines);
       if (/^(?:int|float|bool|uuid\.UUID|UUID)$/.test(fn.paramAnnotations[param] || '')) taint.sanitizers.add('int_cast');
       env.set(param, taint);
     }
@@ -1616,6 +1620,17 @@ class PythonTaintSession {
     }
     if (/^self\.get_(?:(?:query_|body_)?arguments?|cookie)$/.test(read) || /^self\.request\.(?:body|uri|query|path)$/.test(read)) {
       return source(`HTTP input \`${read}\``);
+    }
+    // flask-restx / flask-restplus: `api.payload` is the parsed JSON body.
+    if (node._type === 'Attribute' && /^(?:\w+\.)?(?:api|ns)\.payload$/.test(read) && Array.from(mod.imports.values()).some((i) => /^flask_rest(?:x|plus)/.test(i.rawModule))) {
+      return makeSourceTaint(`HTTP JSON body \`${read}\``, mod.file, line, mod.parsed.lines, { isStructuredDict: true });
+    }
+    // A value the client put into the session in one request and the code reads back in another.
+    if (node._type === 'Call' && /^request\.session\.(?:get|pop)$/.test(read)) {
+      const key = extractConstString((node as PyCall).args[0]);
+      if (key && /^\w+$/.test(key) && new RegExp(`request\\.session\\[['"]${key}['"]\\]\\s*=\\s*request\\.(?:GET|POST|args|form|values)\\b`).test(mod.parsed.content)) {
+        return source(`session value '${key}' copied from the request`);
+      }
     }
     if (read === 'cgi.FieldStorage') return source('CGI form `cgi.FieldStorage()`');
     // WSGI: `environ["QUERY_STRING"]`, `environ.get("PATH_INFO")`, `environ["wsgi.input"].read()`
