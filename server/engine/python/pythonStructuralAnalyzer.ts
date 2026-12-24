@@ -28,6 +28,7 @@ import {
 } from './pythonAstParser';
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
+import { checkBrowserTrust } from './pythonBrowserTrust';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
@@ -47,7 +48,7 @@ interface Rule {
   fix: string;
 }
 
-function rule(
+export function rule(
   ruleId: string,
   family: string,
   title: string,
@@ -88,7 +89,7 @@ const PLAINTEXT = rule('PY-WEAK-HASH', 'plaintext-password', 'Password stored or
 const CORS = rule('PY-INSECURE-CONFIG', 'py-cors', 'Credentialed CORS accepts any origin ending', 'Permissive CORS', 'CWE-942', 'High', 'List the allowed origins, or anchor the pattern and escape its dots.');
 const DEBUG = rule('PY-INSECURE-CONFIG', 'py-debug-default', 'Debug mode is on unless the environment turns it off', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Default debug to off.', 'Needs Review');
 
-type Emit = (r: Rule, line: number) => void;
+export type Emit = (r: Rule, line: number) => void;
 
 /** Last segment of a name, attribute or string subscript: `app.config["SECRET_KEY"]` -> `SECRET_KEY`. */
 function targetName(node: PyAstNode): string {
@@ -747,6 +748,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     return emit;
   };
   checkSecretResponses(graph, emitIn);
+  checkBrowserTrust(graph, [...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase())), emitIn);
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast || TEST_FILE.test(mod.file.toLowerCase())) continue;
     const emit = emitIn(mod);

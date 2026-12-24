@@ -199,6 +199,19 @@ export function runAppSecurityContextAnalysis(
     });
   }
 
+  // `router.post('/x', update)` is judged by what `update` does, wherever it is declared.
+  const namedHandlers = new Map<string, string>();
+  for (const file of files) {
+    if (!isJsTsFile(file.path) || isClientOnlyFile(file.path) || !/=>|function/.test(file.content)) continue;
+    const ast = parseSourceAst(file.content, file.path);
+    if (!ast) continue;
+    walkAst(ast, (n) => {
+      const id = (n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
+      const body = (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined;
+      if (id && /Function/.test(body?.type ?? '')) namedHandlers.set(String(id.type === 'Identifier' ? id.name : getMemberName(id)), nodeText(file.content, body));
+    });
+  }
+
   // 2. Inspect backend JS/TS files via AST for Express apps, CSRF context, and Security Header configs
   for (const file of files) {
     if (!isJsTsFile(file.path) || isClientOnlyFile(file.path)) continue;
@@ -293,10 +306,8 @@ export function runAppSecurityContextAnalysis(
           hasGlobalCsrfMiddleware = true;
           routerHasCsrfInFile.add(targetObj);
           const line = nodeLine(node);
-          const prev = globalCsrfMinLineByFile.get(file.path);
-          if (prev === undefined || line < prev) {
-            globalCsrfMinLineByFile.set(file.path, line);
-          }
+          const key = `${file.path}::${targetObj}`;
+          if (line < (globalCsrfMinLineByFile.get(key) ?? Infinity)) globalCsrfMinLineByFile.set(key, line);
         }
 
         // Custom Origin/Referer verification middleware
@@ -519,7 +530,8 @@ export function runAppSecurityContextAnalysis(
           const middlewareArgs = args.slice(1, -1);
           const handlerNode = args[args.length - 1];
           const middlewareText = middlewareArgs.map((m) => nodeText(src, m)).join(' ');
-          const handlerText = nodeText(src, handlerNode);
+          const handlerName = handlerNode.type === 'Identifier' ? String(handlerNode.name) : handlerNode.type === 'MemberExpression' ? getMemberName(handlerNode) : null;
+          const handlerText = (handlerName && namedHandlers.get(handlerName)) || nodeText(src, handlerNode);
 
           const hasRouteCsrfMiddleware =
             routerHasCsrfInFile.has(routerVar) ||
@@ -538,7 +550,9 @@ export function runAppSecurityContextAnalysis(
           if (methodName === 'get') {
             const mutMatch = handlerText.match(
               /\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET|INSERT\s+INTO|\.deleteOne\s*\(|\.deleteMany\s*\(|\.updateOne\s*\(|\.findOneAndUpdate\s*\(|\.findOneAndDelete\s*\(|\.findByIdAndDelete\s*\(|\.destroy\s*\(|unlinkSync\s*\(|writeFileSync\s*\()/i,
-            );
+            )
+              ?? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
+              ?? (/\bdb\.|findOne|findByPk/.test(handlerText) ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/) : null);
             if (mutMatch) {
               handlerMutatesState = true;
               mutationHint = mutMatch[0];
@@ -675,7 +689,7 @@ export function runAppSecurityContextAnalysis(
   if (usesCookieAuth && !isBearerOnlyApi && mutationRoutes.length > 0) {
     // Check for CSRF registered AFTER routes in the same file
     for (const route of mutationRoutes) {
-      const csrfLine = globalCsrfMinLineByFile.get(route.file.path);
+      const csrfLine = globalCsrfMinLineByFile.get(`${route.file.path}::${route.routerVar}`);
       if (csrfLine !== undefined && route.line < csrfLine && !route.hasRouteCsrfMiddleware && !route.hasOriginCheckInHandler && !route.bearerOnly) {
         detections.push({
           ruleId: 'BE-CSRF-MISCONFIGURED',

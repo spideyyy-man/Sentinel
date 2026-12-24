@@ -6,6 +6,7 @@
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
+import { browserTrust } from './jsBrowserTrust';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, type ExtendedRuleId } from './extendedRules';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -28,15 +29,15 @@ const LOG_CALL = /^(?:console|logger|log|winston|pino|bunyan|fastify\.log|req\.l
 const REQUEST_TEXT = /\b(?:req|request|ctx\.request|ctx)\??\.(?:body|query|params)\b/;
 const BUILTIN_CONSTRUCTORS = /^(?:Array|ArrayBuffer|Blob|Boolean|Buffer|Date|Error|TypeError|FormData|Headers|Map|Set|WeakMap|Number|Object|Promise|Proxy|RegExp|Request|Response|String|URL|URLSearchParams|Uint8Array|TextEncoder|TextDecoder|File)$/;
 
-interface Parsed { file: IngestedFile; path: string; ast: AstNode; code: string }
+export interface Parsed { file: IngestedFile; path: string; ast: AstNode; code: string }
 type Fn = { node: AstNode; code: string };
 
-const args = (n: AstNode) => (n.arguments as AstNode[] | undefined) ?? [];
-const isFunction = (n: AstNode | undefined) => !!n && /Function(?:Expression|Declaration)$|ArrowFunctionExpression|ObjectMethod|ClassMethod/.test(n.type);
-const keyName = (p: AstNode) => String((p.key as AstNode | undefined)?.name ?? getStringValue(p.key as AstNode) ?? '');
+export const args = (n: AstNode) => (n.arguments as AstNode[] | undefined) ?? [];
+export const isFunction = (n: AstNode | undefined) => !!n && /Function(?:Expression|Declaration)$|ArrowFunctionExpression|ObjectMethod|ClassMethod/.test(n.type);
+export const keyName = (p: AstNode) => String((p.key as AstNode | undefined)?.name ?? getStringValue(p.key as AstNode) ?? '');
 const paramName = (p: AstNode | undefined): string => (p?.type === 'Identifier' ? String(p.name) : '');
 
-function report(p: Parsed, ruleId: ExtendedRuleId, node: AstNode, out: RawDetection[], lineOverride?: number) {
+export function report(p: Parsed, ruleId: ExtendedRuleId, node: AstNode, out: RawDetection[], lineOverride?: number) {
   const line = lineOverride ?? nodeLine(node);
   out.push({
     ...extendedFinding(ruleId, line),
@@ -530,12 +531,11 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       if (!project.hashes && /^(?:create|insert|insertOne|insertMany|save|register)$/.test(method) && first?.type === 'ObjectExpression') storedPassword(first);
     }
     if (!project.hashes && n.type === 'NewExpression' && /^[A-Z]/.test(nodeText(p.code, n.callee as AstNode)) && args(n)[0]?.type === 'ObjectExpression') storedPassword(args(n)[0]);
-    if (!project.regenerates && isFunction(n) && /\b(?:req|request)\.body\b[\s\S]*passw|passw[\s\S]*\b(?:req|request)\.body\b/i.test(nodeText(p.code, n))) {
-      walkAst(n.body as AstNode, (a) => {
-        if (a.type === 'AssignmentExpression' && /^(?:req|request)\.session\.(?:user\w*|account\w*|authenticated|logged_?[Ii]n|isAuthenticated)$/.test(nodeText(p.code, a.left as AstNode)) && !/^(?:null|undefined|false)$/.test(nodeText(p.code, a.right as AstNode))) {
-          report(p, 'BE-SESSION-FIXATION', a, out);
-        }
-      });
+    // Writing who the user is into a session that keeps its id is a login, whatever the handler looks like.
+    if (!project.regenerates && n.type === 'AssignmentExpression' &&
+      /^(?:(?:req|request|ctx|context)\.)?session\.(?:user(?:_?[Ii]d|[Nn]ame)?|account(?:_?[Ii]d)?|authenticated|isAuthenticated|logged|logged_?[Ii]n|isLoggedIn)$/.test(nodeText(p.code, n.left as AstNode)) &&
+      !/^(?:null|undefined|false|0|''|"")$|session\./.test(nodeText(p.code, n.right as AstNode))) {
+      report(p, 'BE-SESSION-FIXATION', n, out);
     }
   });
   function storedPassword(object: AstNode) {
@@ -550,18 +550,38 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
 /** Cookies written by hand, and session middleware that never marks its cookie Secure. */
 function cookieSettings(p: Parsed, out: RawDetection[]) {
   const sessionName = /\b(\w+)\s*(?:=\s*require\(\s*|from\s+)['"](?:express-session|cookie-session|client-sessions)['"]/.exec(p.code)?.[1];
-  const objects = new Map<string, string>();
+  const literals = new Map<string, AstNode>();
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression') objects.set(paramName(n.id as AstNode), nodeText(p.code, n.init as AstNode));
+    if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression') literals.set(paramName(n.id as AstNode), n.init as AstNode);
   });
+  const property = (o: AstNode, name: string) => (o.properties as AstNode[]).find((x) => x.type === 'ObjectProperty' && keyName(x) === name)?.value as AstNode | undefined;
+  const spreads = (o: AstNode) => (o.properties as AstNode[]).some((x) => x.type === 'SpreadElement');
+  const flagOff = (o: AstNode) => ['secure', 'httpOnly'].some((k) => { const v = property(o, k); return v?.type === 'BooleanLiteral' && v.value === false; });
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression') return;
     const callee = nodeText(p.code, n.callee as AstNode);
     const [first, second] = args(n);
     if (sessionName && callee === sessionName && first?.type === 'ObjectExpression') {
-      const options = nodeText(p.code, first).replace(/\bcookie\s*:\s*(\w+)/g, (all, name: string) => objects.get(name) ?? all);
-      // A cookie object built elsewhere cannot be judged here.
-      if (!/\bsecure\b|\.\.\.|\bcookie\s*(?::\s*\w|,|\})(?!\s*\{)/.test(options)) report(p, 'BE-INSECURE-COOKIE', n, out);
+      const cookie = property(first, 'cookie');
+      const literal = cookie?.type === 'Identifier' ? literals.get(String(cookie.name)) : cookie;
+      // A cookie object built elsewhere, or a spread, cannot be judged here.
+      if (!spreads(first) && (!cookie || (literal?.type === 'ObjectExpression' && !spreads(literal) && (!property(literal, 'secure') || flagOff(literal))))) {
+        report(p, 'BE-INSECURE-COOKIE', n, out);
+      }
+    } else {
+      // `register(fastifySession, { cookie: { secure: false } })`
+      const options = args(n).find((a) => a.type === 'ObjectExpression' && property(a, 'cookie'));
+      const cookie = options && property(options, 'cookie');
+      if (cookie?.type === 'ObjectExpression' && flagOff(cookie)) report(p, 'BE-INSECURE-COOKIE', n, out);
+    }
+    if (/\.(?:cookie|setCookie)$/.test(callee) && /^(?:res|response|reply|this\.getResponse\(\w*\))\./.test(callee) && first && second) {
+      const name = getStringValue(first) ?? nodeText(p.code, first);
+      const options = args(n)[2];
+      const literal = options?.type === 'Identifier' ? literals.get(String(options.name)) : options;
+      if (!/csrf|xsrf/i.test(name) && literal?.type === 'ObjectExpression' &&
+        (flagOff(literal) || (/sess|token|auth|jwt|^sid$/i.test(name) && !property(literal, 'httpOnly') && !spreads(literal) && !/^(?:''|""|null)$/.test(nodeText(p.code, second))))) {
+        report(p, 'BE-INSECURE-COOKIE', n, out);
+      }
     }
     if (/\.(?:setHeader|header|set)$/.test(callee) && first && /^set-cookie$/i.test(getStringValue(first) ?? '') && second) {
       const value = nodeText(p.code, second);
@@ -644,6 +664,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     exposure(p, out);
     passwordInQuery(p, out);
     jwtOptions(p, out);
+    browserTrust(p, out);
     handDecodedJwt(p, out);
     requestRegExp(p, out);
   }
