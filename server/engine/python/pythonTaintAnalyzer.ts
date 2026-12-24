@@ -2000,12 +2000,6 @@ class PythonTaintSession {
         /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wd])[*+](?:\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || '')) {
       sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[1], 'Remove the nested repetition, or bound the input length.');
     }
-    // A filter document taken whole from the request lets the client send operators (`{"$ne": null}`).
-    if (/^(?:find|find_one|delete_one|delete_many|update_one|count_documents)$/.test(shortName) && argTaints[0]?.isStructuredDict &&
-        !argTaints[0].sanitizers.has('scalar_coerced') && call.args[0]?._type === 'Name' &&
-        Array.from(this.graph.modules.values()).some((m) => Array.from(m.imports.values()).some((i) => /^(?:pymongo|montydb|motor|mongomock|flask_pymongo)/.test(i.rawModule)))) {
-      sink('PY-NOSQL-INJECTION', 'nosql-injection', 'NoSQL Injection', 'CWE-943', 'High', argTaints[0], 'Build the filter from validated scalar fields.');
-    }
     if (resolvedDotted === 'json.loads' && argTaints[0] && /cookies/i.test(argTaints[0].sourceLabel) &&
         argTaints[0].steps.some((s) => /b(?:ase)?64|b64decode/.test(s.label)) && !argTaints[0].sanitizers.has('authenticated')) {
       sink('PY-UNSIGNED-COOKIE', 'unsigned-cookie', 'Unsigned Client-Side Session', 'CWE-565', 'High', argTaints[0], 'Sign the cookie (itsdangerous, Flask session) and verify it before use.');
@@ -2213,7 +2207,7 @@ class PythonTaintSession {
     if (isMongoSink && argTaints[0]) {
       const hasMongoContext =
         Array.from(mod.imports.values()).some((i) =>
-          /^(?:pymongo|motor|mongoengine|beanie|bson)/.test(i.rawModule),
+          /^(?:pymongo|motor|mongoengine|beanie|bson|montydb|mongomock|flask_pymongo)/.test(i.rawModule),
         ) || /(?:collection|coll|mongo|db\.\w+|users_col|orders_col|invoices_col)\./i.test(rawDotted);
 
       if (hasMongoContext) {

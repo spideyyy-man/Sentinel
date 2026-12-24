@@ -387,6 +387,13 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
 const PASSWORD_FIELD = /^(?:new_|old_|current_)?(?:hashed_)?pass(?:word|wd)(?:_hash)?$/i;
 const PRIVILEGE_FIELD = /^(?:is_admin|is_superuser|is_staff|admin|role|roles)$/i;
 
+/** A secret finding must not repeat the secret: blank the string values on its line (env variable names stay). */
+function masked(file: { path: string; content: string; size: number }, line: number) {
+  const lines = file.content.split(/\r?\n/);
+  lines[line - 1] = (lines[line - 1] ?? '').replace(/(?<!(?:getenv|environ\.get)\(\s*)(["'])(?:(?!\1)[^\\]|\\.){3,}\1/g, '$1********$1');
+  return { ...file, content: lines.join('\n') };
+}
+
 /** Dictionary entries named like a password anywhere in what a route handler returns, following project calls. */
 function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleInfo) => Emit): void {
   const seen = new Set<string>();
@@ -552,7 +559,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
         engine: 'Python AST Security Engine',
         file: mod.file,
         line,
-        evidence: buildCodeEvidence(file, line, 'Python AST Security Engine'),
+        evidence: buildCodeEvidence(r === SECRET ? masked(file, line) : file, line, 'Python AST Security Engine'),
         perspectives: getRulePerspectives(r.ruleId),
         userFriendlyExplanation: why,
         technicalExplanation: why,
