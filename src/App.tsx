@@ -17,6 +17,7 @@ import { HomeIntakeScreen, type IntakeSubmission } from './components/HomeIntake
 import { RouteRecoveryScreen, type RecoveryKind } from './components/RouteRecoveryScreen';
 import { ScanningOverlay } from './components/ScanningOverlay';
 import { TopBar } from './components/TopBar';
+import { VerificationBadge } from './components/VerificationBadge';
 import type {
   CameraControlSignal,
   ProjectedThreatAnchor,
@@ -1140,6 +1141,8 @@ export default function App() {
           <ScanManagementPanel key={scanResult.scanId} scan={scanResult} recentScans={recentScans} onCompare={handleCompareScan} onReassess={handleNewScan} />
         </Suspense>
       )}
+
+      {activeScreen === 'overview' && isScanHydrated && scanResult && <VerificationBadge scan={scanResult} />}
 
       {/* Active Sentinel Screen */}
       <Suspense fallback={<main id="sentinel-main" className="relative z-10 p-8 text-[#B3C0C6]" role="status">Loading workspace...</main>}>

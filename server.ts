@@ -13,6 +13,7 @@ import {
   buildJsonReportPayload,
   buildSafeReportFilename,
 } from './shared/reportBuilder';
+import { deriveVerification } from './shared/verificationState';
 import type {
   Finding,
   LanguageSelectionMode,
@@ -994,6 +995,7 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       telemetry: scanManager.getLiveTelemetry(session.scanId),
       result: session.result,
       error: session.error,
+      verification: deriveVerification(session),
     });
   });
 

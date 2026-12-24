@@ -639,6 +639,8 @@ export interface AnalysisCompleteness {
 }
 
 export interface CoverageSummary {
+  /** Scanner/rule version that produced this result; absent on legacy records. */
+  scannerVersion?: string;
   mode: ScanMode;
   analyzableFilesScanned: number;
   totalFilesIngested: number;
