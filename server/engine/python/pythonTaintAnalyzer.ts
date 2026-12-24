@@ -787,7 +787,13 @@ class PythonTaintSession {
       if (n._type !== 'FormattedValue') return;
       const name = getDottedName((n as PyFormattedValue).value);
       const tags = name ? env.get(name)?.sanitizers : undefined;
-      if (name && !tags?.has('int_cast') && !tags?.has('strict_allowlist')) clean = false;
+      // `response["status"]` is not numeric just because the id sent to fetch `response` was.
+      let readOut = false;
+      walkPyAst(fn.node, (a) => {
+        if (a._type === 'Assign' && (a as PyAssign).targets.some((t) => getDottedName(t) === name)) readOut = (a as PyAssign).value._type === 'Subscript';
+        return;
+      });
+      if (name && !tags?.has('strict_allowlist') && (readOut || !tags?.has('int_cast'))) clean = false;
     });
     return clean;
   }
