@@ -913,6 +913,9 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
     : guard.kind === 'safe-charset' ? ['sql', 'nosql', 'cmd', 'redirect', 'html', 'code', 'log']
       : guard.kind === 'fixed-host' ? ['ssrf', 'redirect'] : null;
   const tv = env.vars.get(guard.varName);
+  // What holds for the object holds for the fields kept apart from it.
+  const forFields = contexts ?? (guard.kind === 'redirect-relative' ? ['redirect'] : guard.kind === 'ssrf-allowlist' ? ['ssrf'] : []) as SanitizerContext[];
+  for (const [field, held] of env.props.get(guard.varName) ?? []) env.props.get(guard.varName)!.set(field, seal(cloneTaint(held), forFields));
   if (contexts) {
     if (tv) env.vars.set(guard.varName, seal(cloneTaint(tv), contexts));
     else if (guard.varName.includes('.')) (env.checked ??= new Map()).set(guard.varName, contexts);
@@ -1279,7 +1282,7 @@ export function runLayer3SourceToSink(
           // Header and route values are always strings.
           if (/^req\.(?:headers\.|params\b)/.test(directSource)) seal(value, ['nosql']);
           // The still-encoded route of the request itself: no markup, line break or foreign host in it.
-          if (/^req\.(?:path|baseUrl)$/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
+          if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
           return { value };
         }
         // `req.files.field` (express-fileupload) matters only when stored; multer keeps server paths there, so no other sink sees it.
