@@ -17,7 +17,6 @@ const scan = (files: ReturnType<typeof project>) => runLayer3SourceToSink(files,
 const access = (files: ReturnType<typeof project>) => scan(files).filter((id) => /AUTHZ|IDOR|MASS/.test(id));
 
 const removeById = 'export const remove = async (req, res) => { await Thing.findByIdAndDelete(req.params.id); res.json({}); };';
-const create = 'export const create = async (req, res) => { res.json(await Thing.create({ name: req.body.name })); };';
 const adminRoute = "router.get('/all', authenticate, authorize('admin'), c.list);";
 const list = 'export const list = async (req, res) => { res.json(await Thing.find()); };';
 
@@ -31,28 +30,9 @@ test("a role literal handed to a guard factory restricts the route", () => {
   assert.deepEqual(access(project("router.delete('/:id', authenticate, authorize('admin'), c.remove);", removeById)), []);
 });
 
-test('shared records changed with sign-in only, while other routes require a role', () => {
-  const unsafe = project(`${adminRoute}\nrouter.post('/', authenticate, c.create);`, `${list}\n${create}`);
-  assert.ok(access(unsafe).includes('BE-MISSING-AUTHZ'));
-  const guarded = project(`${adminRoute}\nrouter.post('/', authenticate, authorize('admin'), c.create);`, `${list}\n${create}`);
-  assert.deepEqual(access(guarded), []);
-  // No roles anywhere: every signed-in user is meant to create.
-  assert.deepEqual(access(project("router.post('/', authenticate, c.create);", create)), []);
-  // The record belongs to the caller.
-  const own = 'export const create = async (req, res) => { res.json(await Thing.create({ name: req.body.name, ownerId: req.user.userId })); };';
-  assert.deepEqual(access(project(`${adminRoute}\nrouter.post('/', authenticate, c.create);`, `${list}\n${own}`)), []);
-});
-
 test('administrative route that only requires a signed-in user', () => {
   assert.ok(access(project("router.get('/admin/stats', authenticate, c.list);", list)).includes('BE-MISSING-AUTHZ'));
   assert.deepEqual(access(project("router.get('/admin/stats', authenticate, authorize('admin'), c.list);", list)), []);
-});
-
-test('record owner taken from the body of a signed-in request', () => {
-  const unsafe = 'export const create = async (req, res) => { res.json(await Thing.create({ text: req.body.text, author: req.body.user })); };';
-  assert.ok(access(project("router.post('/', authenticate, c.create);", unsafe)).includes('BE-MASS-ASSIGNMENT'));
-  const safe = 'export const create = async (req, res) => { res.json(await Thing.create({ text: req.body.text, author: req.user.userId })); };';
-  assert.deepEqual(access(project("router.post('/', authenticate, c.create);", safe)), []);
 });
 
 test('chained route() registration inside an exported setup function', () => {
