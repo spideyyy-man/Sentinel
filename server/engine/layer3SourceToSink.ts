@@ -604,13 +604,18 @@ function checkedName(code: string, node: AstNode | undefined): string | null {
   return n?.type === 'Identifier' || n?.type === 'MemberExpression' ? nodeText(code, n) : null;
 }
 
-/** The value whose host a `.hostname` / `.origin` expression names: `new URL(x).hostname`, `u.hostname`. */
-function hostSource(code: string, node: AstNode | undefined, urls?: Map<string, string>): string | null {
+/** The values whose host a `.hostname` / `.origin` expression names: `new URL(x).hostname`; `u.hostname` names both `u` and what it was built from. */
+function hostSources(code: string, node: AstNode | undefined, urls?: Map<string, string>): string[] {
   const n = unwrapTsExpr(node);
-  if (n?.type !== 'MemberExpression' || !/^(?:hostname|host|origin)$/.test(getMemberName(n) ?? '')) return null;
+  if (n?.type !== 'MemberExpression' || !/^(?:hostname|host|origin)$/.test(getMemberName(n) ?? '')) return [];
   const object = unwrapTsExpr(n.object as AstNode)!;
-  if (object.type === 'NewExpression' && nodeText(code, object.callee as AstNode) === 'URL') return checkedName(code, (object.arguments as AstNode[])[0]);
-  return object.type === 'Identifier' ? urls?.get(String(object.name)) ?? null : null;
+  if (object.type === 'NewExpression' && nodeText(code, object.callee as AstNode) === 'URL') {
+    const from = checkedName(code, (object.arguments as AstNode[])[0]);
+    return from ? [from] : [];
+  }
+  if (object.type !== 'Identifier') return [];
+  const from = urls?.get(String(object.name));
+  return from ? [String(object.name), from] : [String(object.name)];
 }
 
 function extractGuardFromCondition(
@@ -645,12 +650,10 @@ function extractGuardFromCondition(
       if (callee?.type === 'MemberExpression' && /^(?:includes|has)$/.test(getMemberName(callee) ?? '') && args.length >= 1) {
         const list = unwrapTsExpr(callee.object as AstNode)!;
         if ((list.type === 'Identifier' && literalLists?.has(String(list.name))) || isLiteralList(list)) {
-          const host = hostSource(code, args[0], env.relativePathOf);
-          const name = host ?? checkedName(code, args[0]);
-          if (name) {
-            results.push({ kind: host ? 'fixed-host' : 'closed', varName: name, negated });
-            return;
-          }
+          const hosts = hostSources(code, args[0], env.relativePathOf);
+          for (const varName of hosts) results.push({ kind: 'fixed-host', varName, negated });
+          const name = hosts.length ? null : checkedName(code, args[0]);
+          if (name) results.push({ kind: 'closed', varName: name, negated });
         }
       }
 
@@ -765,6 +768,12 @@ function extractGuardFromCondition(
 
       checkTypeof(left, right);
       checkTypeof(right, left);
+
+      // `if (u.origin !== 'https://app.example') return`
+      for (const [side, other] of [[left, right], [right, left]]) {
+        if (!other || !(getStringValue(other) !== null && getStringValue(other) !== undefined || /(?:^|\.)location\.(?:origin|host|hostname)$/.test(nodeText(code, other)))) continue;
+        for (const varName of hostSources(code, side, env.relativePathOf)) results.push({ kind: 'fixed-host', varName, negated: isNotEqual ? !negated : negated });
+      }
     }
   };
 
