@@ -151,6 +151,9 @@ const FS_SINKS = new Set([
   'readdirSync',
 ]);
 
+const NAMED_YAML_LOAD =
+  /(?:import\s*\{[^}]*\bload\b[^}]*\}\s*from\s*|\{[^}]*\bload\b[^}]*\}\s*=\s*require\(\s*)['"](?:js-yaml|yaml)['"]/;
+
 const NOSQL_SINKS = new Set([
   'find',
   'findOne',
@@ -1661,13 +1664,21 @@ export function runLayer3SourceToSink(
         const line = nodeLine(node);
         const col = nodeCol(node);
         const fullSnippet = nodeText(sCode, node).slice(0, 160);
+        // `res.status(200).send()` has the same receiver as `res.send()`.
+        let receiver = isMember ? (callee.object as AstNode) : undefined;
+        while (receiver?.type === 'CallExpression' && getMemberName(receiver.callee as AstNode) === 'status') {
+          receiver = (receiver.callee as AstNode).object as AstNode;
+        }
+        const receiverName = receiver ? nodeText(sCode, receiver) : '';
+        const isResponseReceiver = /^(?:res|response)$/i.test(receiverName);
 
         // ── SINK 1: SQL Injection ──────────────────────────────────────────────
         if (
           beCtx &&
           node.type === 'CallExpression' &&
           mName &&
-          ['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe'].includes(mName) &&
+          (['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe', 'whereRaw', 'orWhereRaw', 'havingRaw', 'orderByRaw', 'joinRaw'].includes(mName) ||
+            (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName))) &&
           args.length >= 1
         ) {
           const sqlArg = args[0];
@@ -1943,8 +1954,16 @@ export function runLayer3SourceToSink(
           const isDynImport =
             beCtx && node.type === 'CallExpression' && (calleeName === 'require' || callee?.type === 'Import');
 
-          if (isEval || isFuncCtor || isVmExec || isDynImport) {
-            for (const arg of args) {
+          // Compiling an untrusted template *source* is code execution (SSTI); template data is not.
+          const isTemplateCompile =
+            beCtx &&
+            node.type === 'CallExpression' &&
+            (((mName === 'render' || mName === 'compile') && /^(?:ejs|pug)$/.test(objName)) ||
+              (mName === 'compile' && /^handlebars$/i.test(objName)) ||
+              (mName === 'renderString' && objName === 'nunjucks'));
+
+          if (isEval || isFuncCtor || isVmExec || isDynImport || isTemplateCompile) {
+            for (const arg of isTemplateCompile ? args.slice(0, 1) : args) {
               const evalRes = evaluateExpr(arg, curEnv);
               const tainted = isUnsanitizedFor(evalRes.value, 'code') ? evalRes.value : null;
               if (tainted) {
@@ -1954,7 +1973,9 @@ export function runLayer3SourceToSink(
                     ? 'Function'
                     : isVmExec
                       ? `vm.${mName}`
-                      : 'dynamic-module';
+                      : isTemplateCompile
+                        ? `${objName}.${mName}`
+                        : 'dynamic-module';
                 const family = isDynImport ? 'dynamic-module-load' : 'dynamic-code-execution';
                 emitOnce({
                   ruleId: 'TAINT-DYNAMIC-CODE-EXEC',
@@ -2003,7 +2024,8 @@ export function runLayer3SourceToSink(
           const isYamlLoad =
             (mName === 'load' || calleeName === 'load') &&
             /\b(?:js-yaml|yaml)\b/i.test(objName + ' ' + sCode) &&
-            /(?:^|\.)(?:yaml|jsyaml|jsYaml)\.load$|^load$/.test(fullCallee);
+            (/(?:^|\.)(?:yaml|jsyaml|jsYaml)\.load$/.test(fullCallee) ||
+              (fullCallee === 'load' && NAMED_YAML_LOAD.test(sCode)));
           const isSafeYamlSchema =
             args.length >= 2 && /\b(?:JSON_SCHEMA|FAILSAFE_SCHEMA|CORE_SCHEMA)\b/.test(nodeText(sCode, args[1]));
 
@@ -2048,7 +2070,27 @@ export function runLayer3SourceToSink(
         }
 
         // ── SINK 6: Path Traversal (Task G — Variable-Specific Confinement!) ──
-        if (beCtx && node.type === 'CallExpression' && mName && FS_SINKS.has(mName) && args.length >= 1) {
+        // Express confines sendFile/download to a fixed `root` option and rejects traversal.
+        const hasFixedRoot =
+          isResponseReceiver &&
+          args.slice(1).some(
+            (a) =>
+              a.type === 'ObjectExpression' &&
+              ((a.properties as AstNode[] | undefined) || []).some(
+                (p) =>
+                  p.type === 'ObjectProperty' &&
+                  (p.key as AstNode | undefined)?.name === 'root' &&
+                  !evaluateExpr(p.value as AstNode, curEnv).value,
+              ),
+          );
+        if (
+          beCtx &&
+          node.type === 'CallExpression' &&
+          mName &&
+          (FS_SINKS.has(mName) || (mName === 'download' && isResponseReceiver)) &&
+          !(hasFixedRoot && (mName === 'sendFile' || mName === 'download')) &&
+          args.length >= 1
+        ) {
           const pathArg = args[0];
           const evalRes = evaluateExpr(pathArg, curEnv);
           const tv = evalRes.value;
@@ -2227,7 +2269,7 @@ export function runLayer3SourceToSink(
           isCall &&
           isMember &&
           (mName === 'send' || mName === 'write' || mName === 'end') &&
-          /^(?:res|response)$/i.test(objName) &&
+          isResponseReceiver &&
           args.length >= 1
         ) {
           const bodyArg = args[0];

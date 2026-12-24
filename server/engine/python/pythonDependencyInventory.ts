@@ -496,7 +496,8 @@ export async function enrichPythonDependencyInventoryWithOsv(
       }
 
       const data = (await resp.json()) as OsvBatchQueryResponse;
-      const results = data.results || [];
+      if (!Array.isArray(data.results)) throw new Error('response had no results array');
+      const results = data.results;
       for (let i = 0; i < batch.length; i++) {
         const entry = batch[i];
         const vulns = results[i]?.vulns || [];

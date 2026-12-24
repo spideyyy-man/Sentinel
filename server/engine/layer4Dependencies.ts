@@ -305,8 +305,8 @@ function parsePnpmPackageHeader(rawKey: string): { name: string; version: string
   // Strip peer dependency suffix e.g. (react@18.2.0) or _react@18.2.0
   const parenIdx = key.indexOf('(');
   if (parenIdx !== -1) key = key.slice(0, parenIdx);
-  const underscoreIdx = key.indexOf('_');
-  if (underscoreIdx !== -1) key = key.slice(0, underscoreIdx);
+  // "_" is legal in package names (string_decoder, @types/babel__core); only strip it after the version.
+  key = key.replace(/([@/]\d+\.\d+\.\d+[^_]*)_.*$/, '$1');
 
   // Supports @scope/pkg@1.2.3, pkg@1.2.3, and legacy @scope/pkg/1.2.3 or pkg/1.2.3
   const atIdx = key.lastIndexOf('@');
@@ -441,10 +441,16 @@ function extractYarnPackageName(headerLine: string): string | null {
   const cleaned = headerLine.trim().replace(/:$/, '');
   const firstDescriptor = cleaned.split(',')[0].trim().replace(/^["']|["']$/g, '');
   if (!firstDescriptor || firstDescriptor === '__metadata') return null;
+  // Local workspace packages are not registry packages.
+  if (firstDescriptor.includes('@workspace:')) return null;
 
   // Strip @npm: / @patch: / @workspace: protocol specifier
   const npmProtoIdx = firstDescriptor.indexOf('@npm:');
   if (npmProtoIdx > 0) {
+    // Alias "alias@npm:real@range" installs "real".
+    const target = firstDescriptor.slice(npmProtoIdx + '@npm:'.length);
+    const targetAt = target.lastIndexOf('@');
+    if (targetAt > 0) return target.slice(0, targetAt);
     return firstDescriptor.slice(0, npmProtoIdx);
   }
 
@@ -699,6 +705,7 @@ export async function runLayer4Dependencies(
     try {
       parsed = JSON.parse(pkgFile.content);
     } catch {
+      lockfileIssues.push(`Could not parse ${pkgFile.path}; its dependencies were not checked.`);
       detections.push({
         ruleId: 'SC-MALFORMED-PACKAGE-JSON',
         vulnFamily: `corrupted-manifest-${pkgFile.path}`,
@@ -944,6 +951,7 @@ export async function runLayer4Dependencies(
   let batchesFailed = 0;
   let lastHttpError: string | null = null;
   let sawNetworkError = false;
+  let truncatedResults = false;
 
   const matchedPairs: { dep: ResolvedDependency; vulnId: string }[] = [];
 
@@ -988,10 +996,16 @@ export async function runLayer4Dependencies(
         }
 
         const data = (await resp.json()) as {
-          results?: { vulns?: { id: string; modified?: string }[] }[];
+          results?: { vulns?: { id: string; modified?: string }[]; next_page_token?: string }[];
         };
+        if (!Array.isArray(data.results)) {
+          batchesFailed++;
+          lastHttpError = 'OSV.dev returned a response without a results array.';
+          continue;
+        }
         batchesSucceeded++;
-        const results = data.results || [];
+        const results = data.results;
+        if (results.some((r) => r?.next_page_token)) truncatedResults = true;
 
         for (let i = 0; i < batch.length; i++) {
           const dep = batch[i];
@@ -1217,6 +1231,11 @@ export async function runLayer4Dependencies(
     noteParts.push(
       `${unresolvedRangeCount} semver range specifier(s) (${unresolvedRangeNames.join(', ')}) were not queried because no valid lockfile was present (Sentinel does not guess versions from ranges).`,
     );
+  }
+
+  if (truncatedResults) {
+    if (osvStatus === 'executed') osvStatus = 'partial';
+    noteParts.push('OSV.dev paginated some results; the advisory list is incomplete.');
   }
 
   if (lockfileIssues.length > 0 && osvStatus === 'executed') {

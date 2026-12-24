@@ -26,6 +26,7 @@ export function maskReportSecrets(raw: string): string {
     .replace(/\b(AKIA[0-9A-Z]{16})\b/g, 'AKIA************[REDACTED]')
     .replace(/\b(AIza[0-9A-Za-z\-_]{20,})\b/g, 'AIza****[REDACTED]')
     .replace(/\b(gh[pousr]_[0-9A-Za-z]{20,})\b/g, 'ghp_****[REDACTED]')
+    .replace(/\b(github_pat_[0-9A-Za-z_]{22,})\b/g, 'github_pat_****[REDACTED]')
     .replace(/\b(sk_(?:live|test)_[0-9A-Za-z]{16,})\b/g, 'sk_****[REDACTED]')
     .replace(/\b(xox[baprs]-[0-9A-Za-z-]{16,})\b/g, 'xox-****[REDACTED]')
     .replace(/\b(eyJ[A-Za-z0-9_-]{12,}\.eyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,})\b/g, 'eyJ****.[REDACTED_JWT]')

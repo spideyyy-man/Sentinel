@@ -8,6 +8,7 @@ const INLINE_SECRET_PATTERNS: RegExp[] = [
   /AIza[0-9A-Za-z_-]{20,}/g,
   /sk_(?:live|test)_[A-Za-z0-9]{16,}/g,
   /gh[pousr]_[A-Za-z0-9]{20,}/g,
+  /github_pat_[A-Za-z0-9_]{22,}/g,
   /xox[baprs]-[A-Za-z0-9-]{10,}/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   /Bearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,

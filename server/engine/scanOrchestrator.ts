@@ -1039,6 +1039,7 @@ export async function runScanPipeline(
     unavailableEngines > 0 ||
     partialEngines > 0 ||
     failedEngines > 0 ||
+    filesParsedUnsuccessfully > 0 ||
     excludedByLangCount > 0 ||
     project.unsupportedEcosystemWarnings.length > 0 ||
     layer4.unresolvedRangeCount > 0 ||

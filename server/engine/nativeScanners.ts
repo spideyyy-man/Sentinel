@@ -156,6 +156,7 @@ export async function runOptionalNativeScanners(
   const notes: string[] = [];
   let hadFailure = false;
   let ranAny = false;
+  let semgrepSkipped = false;
 
   const tempDir = materializeIsolatedWorkspace(files);
   try {
@@ -188,7 +189,9 @@ export async function runOptionalNativeScanners(
           },
         );
 
-        if (fs.existsSync(reportPath)) {
+        // A missing or unreadable report means "not scanned", never "no secrets".
+        if (!fs.existsSync(reportPath)) throw new Error('Gitleaks produced no report file.');
+        {
           const rawJson = fs.readFileSync(reportPath, 'utf8');
           const parsed = JSON.parse(rawJson) as Array<{
             RuleID?: string;
@@ -197,7 +200,12 @@ export async function runOptionalNativeScanners(
             StartLine?: number;
             Match?: string;
           }>;
-          if (Array.isArray(parsed)) {
+          if (!Array.isArray(parsed)) throw new Error('Gitleaks report was not a JSON array.');
+          if (parsed.length > 100) {
+            hadFailure = true;
+            notes.push(`Gitleaks reported ${parsed.length} matches; only the first 100 are listed.`);
+          }
+          {
             for (const item of parsed.slice(0, 100)) {
               const relFile = path.relative(tempDir, item.File || '').replace(/\\/g, '/');
               if (!relFile || relFile.startsWith('..') || relFile === '.sentinel-gitleaks-report.json') {
@@ -281,6 +289,7 @@ export async function runOptionalNativeScanners(
             },
           );
           const parsed = JSON.parse(stdout || '{}') as {
+            errors?: unknown[];
             results?: Array<{
               check_id?: string;
               path?: string;
@@ -288,7 +297,16 @@ export async function runOptionalNativeScanners(
               extra?: { message?: string; severity?: string; lines?: string };
             }>;
           };
-          for (const r of (parsed.results || []).slice(0, 100)) {
+          if (!Array.isArray(parsed.results)) throw new Error('Semgrep returned no results array.');
+          if (parsed.errors?.length) {
+            hadFailure = true;
+            notes.push(`Semgrep reported ${parsed.errors.length} rule or file error(s); coverage is incomplete.`);
+          }
+          if (parsed.results.length > 100) {
+            hadFailure = true;
+            notes.push(`Semgrep reported ${parsed.results.length} matches; only the first 100 are listed.`);
+          }
+          for (const r of parsed.results.slice(0, 100)) {
             const relFile = path.relative(tempDir, r.path || '').replace(/\\/g, '/');
             if (!relFile || relFile.startsWith('..')) continue;
             const line = Math.max(1, Number(r.start?.line) || 1);
@@ -345,6 +363,7 @@ export async function runOptionalNativeScanners(
           );
         }
       } else {
+        semgrepSkipped = true;
         notes.push(
           'Semgrep binary detected, but SENTINEL_SEMGREP_CONFIG local ruleset path is not configured; skipped to avoid external registry downloads.',
         );
@@ -363,7 +382,7 @@ export async function runOptionalNativeScanners(
   const allInstalled = caps.semgrep.installed && caps.gitleaks.installed;
   const status: EngineExecutionRecord['status'] = !ranAny
     ? 'unavailable'
-    : hadFailure || !allInstalled
+    : hadFailure || semgrepSkipped || !allInstalled
       ? 'partial'
       : 'executed';
 

@@ -97,7 +97,7 @@ const SECRET_PATTERNS: SecretPattern[] = [
   {
     id: 'SEC-GITHUB-TOKEN',
     name: 'Hardcoded GitHub Personal Access Token',
-    regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/,
+    regex: /\b(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,})\b/,
     severity: 'Critical',
     confidence: 'High',
     cwe: 'CWE-798',
