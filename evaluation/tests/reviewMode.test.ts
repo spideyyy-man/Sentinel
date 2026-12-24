@@ -109,6 +109,7 @@ test('file names in the report cannot mention, link or inject HTML', async () =>
   try {
     fs.writeFileSync(path.join(p.dir, 'repo', 'src', '@octocat &#64;x www.e.test.js'), APP);
     const out = await runReview(['repo'], p.dir);
+    assert.match(out.markdown, /octocat/);
     assert.doesNotMatch(out.markdown, /@octocat|&#64;|www\./);
   } finally {
     p.cleanup();
