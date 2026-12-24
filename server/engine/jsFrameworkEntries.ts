@@ -1,0 +1,98 @@
+/**
+ * Request handlers that receive untrusted input without an Express `req`:
+ * NestJS decorated parameters, GraphQL resolver arguments, Next.js route handlers, server actions and pages.
+ */
+import { type AstNode, getStringValue, nodeLine, nodeText, walkAst } from './astParser';
+
+export interface EntrySeed { name: string; label: string; line: number }
+export interface FrameworkEntry {
+  seeds: EntrySeed[];
+  /** A protected handler that never looks at who is calling: a lookup by id alone inside it is an IDOR. */
+  unowned: boolean;
+}
+
+/** The handler compares or filters by the caller: a bare `if (!session)` does not count. */
+const IDENTITY = /\b(?:user|userId|currentUser|viewer|ownerId|authorId|tenantId|isAdmin|role|roles|permissions?|authorize\w*|can[A-Z]\w*)\b|\b(?:session|claims)\??\.\w+/;
+const AUTH_CALL = /\b(?:getSession|getServerSession|currentUser|requireAuth|requireUser|verifySession|auth)\s*\(/;
+const PROJECT_AUTH = /\b(?:getSession|getServerSession|next-auth|@clerk|passport|jsonwebtoken)\b|\bauth\(\)|@UseGuards|\b(?:context|ctx)\??\.user\b/;
+const NEST_SOURCES: Record<string, string> = { Body: 'req.body', Query: 'req.query', Param: 'req.params', Headers: 'req.headers', Args: 'req.body' };
+const HTTP_EXPORT = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
+
+export function usesAuthentication(sources: string[]): boolean {
+  return sources.some((s) => PROJECT_AUTH.test(s));
+}
+
+const decorators = (n: AstNode) => ((n.decorators as AstNode[] | undefined) ?? []).map((d) => d.expression as AstNode);
+const decoratorName = (e: AstNode) => String(((e.callee as AstNode | undefined) ?? e).name ?? '');
+
+/** Local names bound by a parameter: `x`, `x = 1`, `{ a, b: c, ...rest }`. */
+function boundNames(p: AstNode | undefined): string[] {
+  if (!p) return [];
+  if (p.type === 'Identifier') return [String(p.name)];
+  if (p.type === 'AssignmentPattern') return boundNames(p.left as AstNode);
+  if (p.type === 'RestElement') return boundNames(p.argument as AstNode);
+  if (p.type === 'ObjectPattern') return ((p.properties as AstNode[]) ?? []).flatMap((x) => boundNames((x.value ?? x.argument) as AstNode));
+  return [];
+}
+
+export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean): Map<AstNode, FrameworkEntry> {
+  const entries = new Map<AstNode, FrameworkEntry>();
+  const path = filePath.replace(/\\/g, '/');
+  const add = (fn: AstNode, params: (AstNode | undefined)[], label: string, protectedRead: boolean) => {
+    const seeds = params.flatMap((p) => boundNames(p).map((name) => ({ name, label, line: nodeLine(p!) })));
+    const body = nodeText(code, fn.body as AstNode);
+    const mutates = /\.(?:delete|update|destroy|remove)\w*\s*\(/.test(body);
+    entries.set(fn, { seeds, unowned: hasAuth && (protectedRead || mutates) && !IDENTITY.test(body) });
+  };
+  const params = (fn: AstNode) => (fn.params as AstNode[] | undefined) ?? [];
+
+  const program = ast.program as AstNode | undefined;
+  const serverActions = ((program?.directives as AstNode[] | undefined) ?? []).some((d) => (d.value as AstNode | undefined)?.value === 'use server');
+  const isRoute = /(?:^|\/)app\/(?:.*\/)?route\.[jt]sx?$/.test(path);
+  const isPage = /(?:^|\/)app\/(?:.*\/)?(?:page|layout)\.[jt]sx?$/.test(path);
+  for (const stmt of (program?.body as AstNode[] | undefined) ?? []) {
+    if (!/^Export(?:Named|Default)Declaration$/.test(stmt.type)) continue;
+    const decl = stmt.declaration as AstNode | undefined;
+    const declared = decl?.type === 'VariableDeclaration'
+      ? ((decl.declarations as AstNode[]) ?? []).map((d) => ({ name: String((d.id as AstNode).name), fn: d.init as AstNode | undefined }))
+      : [{ name: String((decl?.id as AstNode | undefined)?.name ?? ''), fn: decl }];
+    for (const { name, fn } of declared) {
+      if (!fn || !/Function/.test(fn.type)) continue;
+      if (serverActions) add(fn, params(fn), 'req.body', AUTH_CALL.test(nodeText(code, fn)));
+      else if (isRoute && HTTP_EXPORT.test(name)) add(fn, [params(fn)[1]], 'req.params', AUTH_CALL.test(nodeText(code, fn)));
+      else if (isPage && stmt.type === 'ExportDefaultDeclaration') add(fn, [params(fn)[0]], 'req.query', false);
+    }
+  }
+
+  walkAst(ast, (n) => {
+    if (n.type === 'ClassDeclaration') {
+      const guarded = decorators(n).some((d) => decoratorName(d) === 'UseGuards');
+      for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
+        if (m.type !== 'ClassMethod') continue;
+        const seeds: EntrySeed[] = [];
+        for (const p of params(m)) {
+          for (const d of decorators(p)) {
+            const label = NEST_SOURCES[decoratorName(d)];
+            // A validation pipe such as ParseIntPipe turns the value into something else.
+            const piped = ((d.arguments as AstNode[] | undefined) ?? []).some((a) => /Pipe\b/.test(nodeText(code, a)));
+            if (label && !piped) seeds.push(...boundNames(p).map((name) => ({ name, label, line: nodeLine(p) })));
+          }
+        }
+        if (seeds.length === 0) continue;
+        const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');
+        const signature = params(m).map((p) => nodeText(code, p)).join(' ');
+        const identified = IDENTITY.test(nodeText(code, m.body as AstNode)) || /@(?:Req|User|CurrentUser|Request)\b/.test(signature);
+        entries.set(m, { seeds, unowned: protectedHere && !identified });
+      }
+    }
+    // `Query: { thing: (parent, args, context) => ... }`
+    if (n.type === 'ObjectProperty' && /^(?:Query|Mutation|Subscription)$/.test(String((n.key as AstNode).name ?? getStringValue(n.key as AstNode))) && (n.value as AstNode).type === 'ObjectExpression') {
+      for (const prop of ((n.value as AstNode).properties as AstNode[]) ?? []) {
+        const fn = prop.type === 'ObjectMethod' ? prop : (prop.value as AstNode | undefined);
+        // Schema-typed arguments are scalars, like route params.
+        if (fn && /Function|ObjectMethod/.test(fn.type)) add(fn, [params(fn)[1]], 'req.params (GraphQL argument)', /\b(?:context|ctx)\b/.test(params(fn)[2] ? nodeText(code, params(fn)[2]) : ''));
+      }
+    }
+  });
+  return entries;
+}

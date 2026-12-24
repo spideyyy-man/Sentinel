@@ -1,0 +1,845 @@
+{
+ "cases": [
+  {
+   "file": "batch1/express-files/routes.ts",
+   "line": 28,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-files/routes.ts",
+   "line": 32,
+   "class": "path-traversal",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 10,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 14,
+   "class": "path-traversal",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 18,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 22,
+   "class": "path-traversal",
+   "label": "safe",
+   "knownMiss": true
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 27,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 32,
+   "class": "path-traversal",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/express-files/storage.ts",
+   "line": 36,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 6,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 10,
+   "class": "ssrf",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 15,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 21,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 25,
+   "class": "ssrf",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/express-ssrf/httpClient.js",
+   "line": 30,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/audit.ts",
+   "line": 2,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/server.ts",
+   "line": 27,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/server.ts",
+   "line": 28,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/fastify-auth/server.ts",
+   "line": 33,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/server.ts",
+   "line": 34,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 6,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 10,
+   "class": "jwt",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 14,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 18,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 22,
+   "class": "jwt",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/fastify-auth/tokens.ts",
+   "line": 31,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/graphql/repo.ts",
+   "line": 5,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/graphql/repo.ts",
+   "line": 9,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/graphql/repo.ts",
+   "line": 14,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/graphql/repo.ts",
+   "line": 19,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/graphql/resolvers.ts",
+   "line": 12,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/graphql/resolvers.ts",
+   "line": 13,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 8,
+   "class": "nosql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 13,
+   "class": "nosql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 19,
+   "class": "nosql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 24,
+   "class": "nosql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 29,
+   "class": "nosql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 33,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/koa-mongo/users.js",
+   "line": 39,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/merge/api.js",
+   "line": 17,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/merge/api.js",
+   "line": 20,
+   "class": "prototype-pollution",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/merge/api.js",
+   "line": 25,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/merge/deep.js",
+   "line": 7,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/merge/deep.js",
+   "line": 20,
+   "class": "prototype-pollution",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/merge/deep.js",
+   "line": 33,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/merge/deep.js",
+   "line": 38,
+   "class": "prototype-pollution",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/nest-orders/admin.controller.ts",
+   "line": 9,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/nest-orders/admin.controller.ts",
+   "line": 15,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/nest-orders/admin.controller.ts",
+   "line": 20,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 17,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 21,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 25,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 30,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 34,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 38,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/nest-orders/orders.service.ts",
+   "line": 42,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/actions.ts",
+   "line": 8,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/actions.ts",
+   "line": 15,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/actions.ts",
+   "line": 20,
+   "class": "open-redirect",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/actions.ts",
+   "line": 25,
+   "class": "open-redirect",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/api/invoices/[id]/route.ts",
+   "line": 8,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/invoices/[id]/route.ts",
+   "line": 16,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/api/invoices/[id]/route.ts",
+   "line": 21,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/login/route.ts",
+   "line": 9,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/api/login/route.ts",
+   "line": 10,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/login/route.ts",
+   "line": 13,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/login/route.ts",
+   "line": 14,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/login/route.ts",
+   "line": 15,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/api/proxy/route.ts",
+   "line": 6,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/proxy/route.ts",
+   "line": 14,
+   "class": "ssrf",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/api/proxy/route.ts",
+   "line": 20,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/api/proxy/route.ts",
+   "line": 21,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/posts/page.tsx",
+   "line": 12,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/posts/page.tsx",
+   "line": 13,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/posts/page.tsx",
+   "line": 14,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/next-app/app/posts/page.tsx",
+   "line": 15,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/next-app/app/posts/page.tsx",
+   "line": 16,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 19,
+   "class": "command-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 23,
+   "class": "command-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 36,
+   "class": "command-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 41,
+   "class": "open-redirect",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 47,
+   "class": "open-redirect",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 50,
+   "class": "code-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ops/convert.ts",
+   "line": 54,
+   "class": "code-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/Banner.svelte",
+   "line": 9,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ui/Banner.svelte",
+   "line": 10,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/Banner.svelte",
+   "line": 11,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/Comment.vue",
+   "line": 12,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ui/Comment.vue",
+   "line": 13,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/Comment.vue",
+   "line": 14,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/page.js",
+   "line": 8,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ui/page.js",
+   "line": 12,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/page.js",
+   "line": 16,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/widgets.tsx",
+   "line": 11,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ui/widgets.tsx",
+   "line": 17,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/widgets.tsx",
+   "line": 24,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch1/ui/widgets.tsx",
+   "line": 33,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch1/ui/widgets.tsx",
+   "line": 41,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 15,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 16,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 22,
+   "class": "secret-logging",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 23,
+   "class": "secret-logging",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 28,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 33,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 40,
+   "class": "access-control",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 47,
+   "class": "access-control",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 56,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 63,
+   "class": "prototype-pollution",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/accounts/settings.js",
+   "line": 72,
+   "class": "prototype-pollution",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/billing/http.js",
+   "line": 16,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/billing/http.js",
+   "line": 22,
+   "class": "jwt",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/billing/http.js",
+   "line": 27,
+   "class": "jwt",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/billing/store.js",
+   "line": 9,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/billing/store.js",
+   "line": 13,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/billing/store.js",
+   "line": 18,
+   "class": "sql-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/billing/store.js",
+   "line": 22,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/billing/store.js",
+   "line": 28,
+   "class": "sql-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/integrations/net.ts",
+   "line": 8,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/integrations/net.ts",
+   "line": 14,
+   "class": "ssrf",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/integrations/net.ts",
+   "line": 20,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/integrations/routes.ts",
+   "line": 17,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/integrations/routes.ts",
+   "line": 21,
+   "class": "ssrf",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/integrations/routes.ts",
+   "line": 25,
+   "class": "ssrf",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 16,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 19,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 22,
+   "class": "path-traversal",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 25,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 29,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 34,
+   "class": "path-traversal",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/web/render.js",
+   "line": 12,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/web/render.js",
+   "line": 14,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/web/render.js",
+   "line": 17,
+   "class": "command-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/web/render.js",
+   "line": 21,
+   "class": "command-injection",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/web/render.js",
+   "line": 23,
+   "class": "code-injection",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/web/search.jsx",
+   "line": 11,
+   "class": "xss",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/web/search.jsx",
+   "line": 13,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/web/search.jsx",
+   "line": 23,
+   "class": "xss",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/web/search.jsx",
+   "line": 28,
+   "class": "open-redirect",
+   "label": "vulnerable"
+  },
+  {
+   "file": "batch2/web/search.jsx",
+   "line": 34,
+   "class": "open-redirect",
+   "label": "safe"
+  },
+  {
+   "file": "batch2/media/server.js",
+   "line": 10,
+   "class": "path-traversal",
+   "label": "vulnerable"
+  }
+ ]
+}
