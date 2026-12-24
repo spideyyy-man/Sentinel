@@ -297,6 +297,7 @@ export function getRulePerspectives(
       return [tm('user', 'UT-01'), tm('hacker', 'HT-02'), tm('hacker', 'HT-11'), tm('data', 'DT-04')];
 
     case 'PY-JWT-UNVERIFIED':
+    case 'PY-SECRET-LOGGING':
       return [tm('user', 'UT-01'), tm('user', 'UT-03'), tm('hacker', 'HT-02'), tm('business', 'BT-07')];
 
     case 'PY-TLS-DISABLED':
@@ -484,6 +485,8 @@ export function getRulePerspectives(
         tm('infrastructure', 'IT-05'),
       ];
 
+    case 'PY-BROKEN-ACCESS':
+    case 'PY-MASS-ASSIGNMENT':
     case 'PY-IDOR-BOLA':
       return [
         tm('user', 'UT-02'),

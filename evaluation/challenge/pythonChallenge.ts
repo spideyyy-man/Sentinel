@@ -24,7 +24,15 @@ export async function scoreBatch(batch: string) {
   const { ingestion } = ingest(folderSources(root).sources.filter((s) => !s.path.endsWith('manifest.json')), batch);
   const scan = await runScanPipeline(ingestion, 'fullstack', { fastMode: true, osvOptions: { offlineMode: true }, onlinePyPiOsvLookup: false });
   const findings: Finding[] = scan.findings.map((f) => ({ file: f.primaryFile, line: f.primaryLine, cwe: f.cweId ?? '', rule: f.ruleId ?? f.title }));
-  const matches = (c: Case, f: Finding) => f.file === c.file && f.line === c.line && CWES[c.class].includes(Number(f.cwe.replace(/\D/g, '')));
+  // Access control is a property of the whole handler: accept a finding anywhere from its `def` to the tagged line.
+  const firstLine = (c: Case) => {
+    if (c.class !== 'access-control') return c.line;
+    const lines = fs.readFileSync(path.join(root, c.file), 'utf8').split('\n');
+    for (let i = c.line - 1; i >= 0 && !/^class /.test(lines[i]); i--) if (/^\s*(?:async )?def /.test(lines[i])) return i + 1;
+    return c.line;
+  };
+  const matches = (c: Case, f: Finding) =>
+    f.file === c.file && f.line >= firstLine(c) && f.line <= c.line && CWES[c.class].includes(Number(f.cwe.replace(/\D/g, '')));
   const results = cases.map((c) => {
     const reported = findings.some((f) => matches(c, f));
     return { ...c, passed: reported === (c.label === 'vulnerable') };

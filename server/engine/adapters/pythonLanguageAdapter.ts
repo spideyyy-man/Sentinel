@@ -322,9 +322,6 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     // Step 3: Cross-file taint engine + Rules A–L
     const taintResult = runPythonTaintAnalysis(graph);
 
-    // Rules that need no request flow (secrets, weak crypto, built SQL, information exposure)
-    const structural = runPythonStructuralAnalysis(graph, taintResult.detections);
-
     // A web framework whose request inputs Sentinel cannot see means nothing was traced: never a pass.
     const unmodelled =
       graph.routes.length === 0 && taintResult.requestSourcesSeen === 0
@@ -345,6 +342,9 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
 
     // Step 4: Cross-file authentication & IDOR/BOLA analysis
     const authResult = runPythonAuthAnalysis(graph);
+
+    // Rules that need no request flow (secrets, weak crypto, built SQL, secrets in logs, access defaults)
+    const structural = runPythonStructuralAnalysis(graph, [...taintResult.detections, ...authResult.detections]);
 
     // Step 5 (Phase 10): Dedicated Python Template Security Analyzer (Jinja2 & Django Templates)
     let templateResult: ReturnType<typeof runPythonTemplateAnalysis> = {

@@ -62,6 +62,7 @@ import {
 } from './pythonAstParser';
 import {
   resolvePythonCallable,
+  type PyClassSymbol,
   type PyFunctionSymbol,
   type PyModuleInfo,
   type PyRouteRecord,
@@ -83,6 +84,10 @@ export type PySanitizerTag =
   | 'partial_url_netloc_guard'
   | 'url_scheme_guard'
   | 'url_backslash_guard'
+  /** realpath/abspath/resolve applied: a prefix check on the result is meaningful */
+  | 'normalized'
+  /** verified against an HMAC before use */
+  | 'authenticated'
   | 'scalar_coerced';
 
 export interface PyTaintState {
@@ -102,6 +107,8 @@ export interface PyTaintState {
   /** True when this tainted string was built together with HTML markup */
   hasHtml?: boolean;
   sanitizers: Set<PySanitizerTag>;
+  /** Set when the value is an instance of a project class built from or typed around request data. */
+  objectClass?: PyClassSymbol;
   steps: TaintStep[];
   branchCondition?: string;
 }
@@ -150,6 +157,7 @@ function cloneTaint(t: PyTaintState, extraStep?: TaintStep): PyTaintState {
     isFixedHostUrl: t.isFixedHostUrl,
     hasSqlKeyword: t.hasSqlKeyword,
     hasHtml: t.hasHtml,
+    objectClass: t.objectClass,
     sanitizers: new Set(t.sanitizers),
     steps,
     branchCondition: t.branchCondition,
@@ -245,6 +253,10 @@ function makeSourceTaint(
 function isBranchTerminating(stmts: PyAstNode[]): boolean {
   if (!stmts || stmts.length === 0) return false;
   const last = stmts[stmts.length - 1];
+  if (last._type === 'Expr') {
+    const value = (last as PyExprStmt).value;
+    if (value._type === 'Call' && /^(?:(?:flask\.)?abort|sys\.exit)$/.test(getDottedName((value as PyCall).func) || '')) return true;
+  }
   return last._type === 'Return' || last._type === 'Raise' || last._type === 'Continue' || last._type === 'Break';
 }
 
@@ -268,6 +280,15 @@ function isRequestHandlerClass(mod: PyModuleInfo, className: string | undefined)
     Array.from(cls.methods.keys()).some((m) => /^do_[A-Z]+$/.test(m))
   );
 }
+
+/** Class-based views read `self.request.*`; treat it as `request.*`. */
+function requestName(node: PyAstNode | null | undefined): string {
+  return (getDottedName(node) || '').replace(/^self\.(?=request\.(?:GET|POST|COOKIES|META|FILES|data|query_params|query|match_info|args|form|json|headers|cookies)\b)/, '');
+}
+
+const RELATIVE_URL_PREFIX = /^\/[^/\\]/;
+const NUMERIC_ONLY_FORMAT = /^(?:[^%]|%%|%[-+ #0-9.]*[dif])*$/;
+const GRAPHQL_MODULES = /^(?:graphene|strawberry|ariadne)/;
 
 // ── Guard & Validation Narrowing ────────────────────────────────────────────
 
@@ -444,6 +465,8 @@ function applyGuardEffects(
   for (const eff of effects) {
     if (eff.positiveBranchSafe !== isPositiveBranch) continue;
     const existing = env.get(eff.varName);
+    // A prefix check on a path that still contains `..` or symlinks confines nothing.
+    if (eff.tag === 'path_confined' && !existing?.sanitizers.has('normalized')) continue;
     if (existing) {
       env.set(eff.varName, withSanitizer(existing, eff.tag));
     }
@@ -513,8 +536,9 @@ class PythonTaintSession {
       const fw = this.inferModuleFramework(mod);
       for (const fn of mod.allFunctions) {
         if (analyzedEntryIds.has(fn.id)) continue;
-        if (this.functionDirectlyReadsWebOrCliInput(fn, mod)) {
-          const initEnv = new Map<string, PyTaintState>();
+        const resolverEnv = this.buildResolverEnv(fn, mod);
+        if (resolverEnv || this.functionDirectlyReadsWebOrCliInput(fn, mod)) {
+          const initEnv = resolverEnv ?? new Map<string, PyTaintState>();
           this.analyzeFunctionBody(fn, initEnv, {
             framework: fw,
             depth: 0,
@@ -551,7 +575,7 @@ class PythonTaintSession {
         return false;
       }
       if (n._type === 'Attribute') {
-        const d = getDottedName(n) || '';
+        const d = requestName(n);
         if (
           (handler && /^self\.(?:path|headers|rfile|requestline|request)\b/.test(d)) ||
           /^self\.get_(?:query_|body_)?arguments?$/.test(d) ||
@@ -573,6 +597,75 @@ class PythonTaintSession {
     return found;
   }
 
+  /** GraphQL resolver arguments (everything after `info`) come from the client. */
+  private buildResolverEnv(fn: PyFunctionSymbol, mod: PyModuleInfo): Map<string, PyTaintState> | null {
+    const at = fn.params.indexOf('info');
+    if (at < 0 || !Array.from(mod.imports.values()).some((i) => GRAPHQL_MODULES.test(i.rawModule))) return null;
+    const env = new Map<string, PyTaintState>();
+    for (const param of fn.params.slice(at + 1)) {
+      const taint = makeSourceTaint(`GraphQL argument \`${param}\``, mod.file, fn.line, mod.parsed.lines);
+      if (/^(?:int|float|bool|uuid\.UUID|UUID)$/.test(fn.paramAnnotations[param] || '')) taint.sanitizers.add('int_cast');
+      env.set(param, taint);
+    }
+    return env.size > 0 ? env : null;
+  }
+
+  private readonly localTypes = new WeakMap<PyFunctionSymbol, Map<string, string>>();
+
+  /** `name = ClassName(...)` assignments inside a function. */
+  private localTypesOf(fn: PyFunctionSymbol): Map<string, string> {
+    let types = this.localTypes.get(fn);
+    if (types) return types;
+    types = new Map();
+    walkPyAst(fn.node, (n) => {
+      if (n._type !== 'Assign') return;
+      const a = n as PyAssign;
+      if (a.value._type !== 'Call') return;
+      const ctor = getDottedName((a.value as PyCall).func) || '';
+      if (/^(?:\w+\.)*[A-Z]\w*$/.test(ctor)) for (const t of a.targets || []) if (t._type === 'Name') types!.set((t as PyName).id, ctor);
+    });
+    this.localTypes.set(fn, types);
+    return types;
+  }
+
+  /** `repo.search()` where `repo` is annotated or constructed as a project class, and `Store(db).find()`. */
+  private resolveTypedMethod(call: PyCall, mod: PyModuleInfo, fn: PyFunctionSymbol): PyFunctionSymbol | undefined {
+    if (call.func._type !== 'Attribute') return undefined;
+    const { value, attr } = call.func as { value: PyAstNode; attr: string };
+    let typeName: string | undefined;
+    if (value._type === 'Name') {
+      const id = (value as PyName).id;
+      typeName = this.localTypesOf(fn).get(id) || fn.paramAnnotations[id];
+    } else if (value._type === 'Call') {
+      typeName = getDottedName((value as PyCall).func) || undefined;
+    }
+    return typeName ? resolvePythonCallable(this.graph, mod.file, typeName).cls?.methods.get(attr) : undefined;
+  }
+
+  /** `flt.min_age` where the model declares `min_age: int`, or a field constrained by an anchored pattern. */
+  private fieldSanitizer(cls: PyClassSymbol, field: string): PySanitizerTag | null {
+    for (const item of cls.node.body || []) {
+      if (item._type !== 'AnnAssign') continue;
+      const decl = item as PyAnnAssign;
+      if (getDottedName(decl.target) !== field) continue;
+      if (/^(?:int|float|bool|UUID|uuid\.UUID)$/.test(getDottedName(decl.annotation as PyAstNode) || '')) return 'int_cast';
+      const value = decl.value;
+      if (value?._type === 'Call') {
+        const pattern = extractConstString(getKeywordArg(value as PyCall, 'pattern') || getKeywordArg(value as PyCall, 'regex'));
+        if (pattern && pattern.startsWith('^') && pattern.endsWith('$')) return 'strict_allowlist';
+      }
+    }
+    return null;
+  }
+
+  /** `CHOICES.get(key)` / `CHOICES[key]` on a module dict of constants yields a constant. */
+  private isConstantTable(node: PyAstNode, mod: PyModuleInfo, env: Map<string, PyTaintState>): boolean {
+    if (node._type !== 'Name') return false;
+    const id = (node as PyName).id;
+    const top = env.has(id) ? undefined : mod.topLevelAssigns.get(id);
+    return top?.value._type === 'Dict' && (top.value as PyDict).values.every((v) => v._type === 'Constant');
+  }
+
   private buildRouteInitialEnv(route: PyRouteRecord): Map<string, PyTaintState> {
     const env = new Map<string, PyTaintState>();
     const fn = route.handlerFunction!;
@@ -588,9 +681,14 @@ class PythonTaintSession {
       const defDotted = defNode && defNode._type === 'Call' ? getDottedName((defNode as PyCall).func) || '' : '';
       const defShort = defDotted.split('.').pop() || '';
 
+      const annName = fn.paramAnnotations[param] || '';
+      const model = /^[A-Z]/.test(annName) ? resolvePythonCallable(this.graph, fn.file, annName).cls : undefined;
+      // `x: Model = Depends()` builds the model from the query string.
+      const classDependency = defShort === 'Depends' && model !== undefined && (defNode as PyCall).args.length === 0;
+
       // Skip FastAPI Depends()/Security()/Response/BackgroundTasks/Session params
       if (
-        defShort === 'Depends' ||
+        (defShort === 'Depends' && !classDependency) ||
         defShort === 'Security' ||
         ann.includes('session') ||
         ann.includes('backgroundtasks') ||
@@ -620,6 +718,8 @@ class PythonTaintSession {
           { isStructuredDict: isDictLike },
         );
         if (isSafeScalarType) taint.sanitizers.add('int_cast');
+        if (model?.bases.some((b) => /Enum$/.test(b))) taint.sanitizers.add('strict_allowlist');
+        taint.objectClass = model;
         if (isUpload) {
           env.set(`${param}.filename`, makeSourceTaint(`FastAPI UploadFile \`${param}.filename\``, fn.file, fn.line, lines, { isUploadFilename: true }));
         }
@@ -872,6 +972,7 @@ class PythonTaintSession {
           }
 
           const thenTerminates = isBranchTerminating(ifNode.body || []);
+          if (thenTerminates) this.markAuthenticated(ifNode.test, fn, elseEnv);
           const elseTerminates = isBranchTerminating(ifNode.orelse || []);
 
           let merged: Map<string, PyTaintState>;
@@ -996,11 +1097,26 @@ class PythonTaintSession {
     }
   }
 
+  /** After `if not hmac.compare_digest(...): return`, the message that was MAC'd is trustworthy. */
+  private markAuthenticated(test: PyAstNode, fn: PyFunctionSymbol, env: Map<string, PyTaintState>): void {
+    const not = test._type === 'UnaryOp' && (test as PyUnaryOp).op === 'Not' ? (test as PyUnaryOp).operand : null;
+    if (not?._type !== 'Call' || !/compare_digest$/.test(getDottedName((not as PyCall).func) || '')) return;
+    walkPyAst(fn.node, (n) => {
+      if (n._type !== 'Call' || getDottedName((n as PyCall).func) !== 'hmac.new') return;
+      const message = (n as PyCall).args[1];
+      const name = message ? getDottedName(message) : null;
+      const taint = name ? env.get(name) : undefined;
+      if (name && taint) env.set(name, withSanitizer(taint, 'authenticated'));
+    });
+  }
+
   private trackUrlParseAlias(
     targets: PyAstNode[],
     value: PyAstNode,
     ctx: { urlSourceVars: Map<string, string> },
   ): void {
+    const attr = value._type === 'Attribute' ? (value as { attr: string; value: PyAstNode }) : null;
+    if (attr && /^(?:hostname|netloc)$/.test(attr.attr)) value = attr.value;
     if (value._type !== 'Call') return;
     const call = value as PyCall;
     const dotted = getDottedName(call.func) || '';
@@ -1079,6 +1195,8 @@ class PythonTaintSession {
         const attrNode = node as { value: PyAstNode; attr: string };
         const baseTaint = this.evalExpr(attrNode.value, mod, fn, env, ctx);
         if (!baseTaint) return null;
+        const tag = baseTaint.objectClass ? this.fieldSanitizer(baseTaint.objectClass, attrNode.attr) : null;
+        if (tag) return { ...withSanitizer(baseTaint, tag), objectClass: undefined };
         if (attrNode.attr === 'filename') {
           const copy = cloneTaint(baseTaint);
           copy.isUploadFilename = true;
@@ -1089,6 +1207,7 @@ class PythonTaintSession {
 
       case 'Subscript': {
         const sub = node as PySubscript;
+        if (this.isConstantTable(sub.value, mod, env)) return null;
         const baseDotted = getDottedName(sub.value);
         const keyStr = extractConstString(sub.slice);
         if (baseDotted && keyStr && env.has(`${baseDotted}[${keyStr}]`)) {
@@ -1140,6 +1259,7 @@ class PythonTaintSession {
           if (hasFixedUrlPrefix) combined.isFixedHostUrl = true;
           if (isSqlStringLiteral(constSqlFragment)) combined.hasSqlKeyword = true;
         }
+        if (combined && RELATIVE_URL_PREFIX.test(leadingConst)) combined = withSanitizer(combined, 'url_allowlist');
         if (combined && looksLikeHtmlTemplate(constSqlFragment)) {
           combined = cloneTaint(combined);
           combined.hasHtml = true;
@@ -1158,8 +1278,12 @@ class PythonTaintSession {
           const isFixedUrl = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(leftLit);
           const hasSql = isSqlStringLiteral(leftLit) || isSqlStringLiteral(rightLit);
           const hasHtml = looksLikeHtmlTemplate(leftLit) || looksLikeHtmlTemplate(rightLit);
-          if (isFixedUrl || hasSql || hasHtml) {
+          const numericOnly = bo.op === 'Mod' && leftLit.includes('%') && NUMERIC_ONLY_FORMAT.test(leftLit);
+          const relative = bo.op === 'Add' && RELATIVE_URL_PREFIX.test(leftLit);
+          if (isFixedUrl || hasSql || hasHtml || numericOnly || relative) {
             const copy = cloneTaint(merged);
+            if (numericOnly) copy.sanitizers.add('int_cast');
+            if (relative) copy.sanitizers.add('url_allowlist');
             if (isFixedUrl) copy.isFixedHostUrl = true;
             if (hasSql) copy.hasSqlKeyword = true;
             if (hasHtml) copy.hasHtml = true;
@@ -1251,9 +1375,9 @@ class PythonTaintSession {
     const source = (label: string) => makeSourceTaint(label, mod.file, line, mod.parsed.lines);
     const read =
       node._type === 'Call'
-        ? getDottedName((node as PyCall).func) || ''
+        ? requestName((node as PyCall).func)
         : node._type === 'Attribute'
-          ? getDottedName(node) || ''
+          ? requestName(node)
           : '';
     if (isRequestHandlerClass(mod, fn.className)) {
       if (/^self\.(?:path|headers|requestline)$/.test(read)) return source(`HTTP request \`${read}\``);
@@ -1276,7 +1400,7 @@ class PythonTaintSession {
     // Handle `request.args.get('x')`, `request.get_json()`, `request.GET.get('x')`, `request.form['x']`, `request.files['f']`, `input()`
     if (node._type === 'Call') {
       const call = node as PyCall;
-      const dotted = getDottedName(call.func) || '';
+      const dotted = requestName(call.func);
 
       if (dotted === 'input') {
         return makeSourceTaint('stdin `input()`', mod.file, line, mod.parsed.lines, { certainty: 'potential' });
@@ -1322,7 +1446,7 @@ class PythonTaintSession {
 
     if (node._type === 'Subscript') {
       const sub = node as PySubscript;
-      const base = getDottedName(sub.value) || '';
+      const base = requestName(sub.value);
       const key = extractConstString(sub.slice);
       if (/^request\.(?:files|FILES)$/.test(base)) {
         return makeSourceTaint(`Uploaded file \`${base}[${key || ''}]\``, mod.file, line, mod.parsed.lines, {
@@ -1335,7 +1459,7 @@ class PythonTaintSession {
     }
 
     if (node._type === 'Attribute') {
-      const dotted = getDottedName(node) || '';
+      const dotted = requestName(node);
       if (/^request\.(?:json|data)$/.test(dotted)) {
         return makeSourceTaint(`HTTP payload \`${dotted}\``, mod.file, line, mod.parsed.lines, {
           isStructuredDict: true,
@@ -1395,6 +1519,10 @@ class PythonTaintSession {
     this.checkProtocolSinks(call, rawDotted, resolvedDotted, shortName, argTaints, receiverTaint, mod, fn, ctx.framework);
     if (resolvedDotted === 're.escape') return null;
 
+    if (shortName === 'get' && call.func._type === 'Attribute' && this.isConstantTable((call.func as { value: PyAstNode }).value, mod, env)) {
+      return argTaints[1] || null;
+    }
+
     // ── Built-in & Library Sanitizer / Propagator Semantics ─────────────────
     // Numeric/UUID casts
     if (rawDotted === 'int' || rawDotted === 'float' || rawDotted === 'bool' || resolvedDotted === 'uuid.UUID' || shortName === 'UUID') {
@@ -1452,7 +1580,7 @@ class PythonTaintSession {
     ) {
       let acc = receiverTaint;
       for (const a of argTaints) acc = mergeTaint(acc, a);
-      return acc;
+      return acc && /(?:realpath|abspath|normpath|resolve)$/.test(shortName) ? withSanitizer(acc, 'normalized') : acc;
     }
     // Track uploaded file bytes written via `<uploaded_file>.save(dest_path)`
     if (shortName === 'save' && receiverTaint?.isUploadFilename && call.args[0]) {
@@ -1559,10 +1687,18 @@ class PythonTaintSession {
     const anyArgTainted =
       argTaints.some((t) => t !== null) || Array.from(kwTaints.values()).some((t) => t !== null);
 
-    if (rawDotted && (anyArgTainted || receiverTaint)) {
-      const target = resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className);
-      if (target.fn) {
-        const callee = target.fn;
+    const resolved = rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className) : {};
+    const found = resolved.fn ?? this.resolveTypedMethod(call, mod, fn);
+    // `self.params()` passes nothing in, yet hands request data back.
+    const readsRequest = !!found && rawDotted.startsWith('self.') && this.functionDirectlyReadsWebOrCliInput(found, mod);
+    if (!found && resolved.cls) {
+      let built: PyTaintState | null = null;
+      for (const t of [...argTaints, ...kwTaints.values()]) built = mergeTaint(built, t);
+      return built ? { ...cloneTaint(built), objectClass: resolved.cls } : null;
+    }
+
+    if (found && (anyArgTainted || receiverTaint || readsRequest)) {
+        const callee = found;
         if (ctx.depth >= MAX_CALL_DEPTH) {
           this.flowsSkippedDueToBudgets++;
           this.budgetExhaustionReasons.add(
@@ -1588,6 +1724,13 @@ class PythonTaintSession {
         const paramList = callee.params;
         const startIdx =
           paramList.length > 0 && (paramList[0] === 'self' || paramList[0] === 'cls') ? 1 : 0;
+
+        if (receiverTaint?.objectClass) {
+          walkPyAst(callee.node, (n) => {
+            const d = n._type === 'Attribute' ? getDottedName(n) || '' : '';
+            if (/^self\.\w+$/.test(d)) calleeEnv.set(d, cloneTaint(receiverTaint!));
+          });
+        }
 
         for (let i = 0; i < argTaints.length; i++) {
           const pName = paramList[startIdx + i];
@@ -2172,7 +2315,7 @@ class PythonTaintSession {
 
     if (isPickle) {
       const dataTaint = argTaints[0];
-      if (dataTaint) {
+      if (dataTaint && !dataTaint.sanitizers.has('authenticated')) {
         this.emitFinding({
           ruleId: 'PY-UNSAFE-DESER',
           vulnFamily: 'unsafe-deserialization',
@@ -2276,7 +2419,9 @@ class PythonTaintSession {
       resolvedDotted === 'django.template.Template' ||
       shortName === 'from_string';
 
-    if (isSstiSink) {
+    const jinjaEnv = shortName === 'from_string' && call.func._type === 'Attribute' ? (call.func as { value: PyAstNode }).value : null;
+    const sandboxed = jinjaEnv?._type === 'Name' && /SandboxedEnvironment$/.test(this.localTypesOf(fn).get((jinjaEnv as PyName).id) || '');
+    if (isSstiSink && !sandboxed) {
       const tmplTaint = argTaints[0] || kwTaints.get('source') || null;
       if (tmplTaint) {
         if (tmplTaint.sanitizers.has('strict_allowlist') || tmplTaint.sanitizers.has('int_cast')) {
