@@ -28,12 +28,15 @@ const pairs: [string, string, string[], string[]][] = [
     [guarded('logger.error(err); res.status(500).send("failed");'),
       guarded('if (err instanceof ValidationError) return res.status(400).json({ message: err.message }); res.sendStatus(500);'),
       guarded('res.status(500).json({ detail: process.env.NODE_ENV === "development" ? err.message : undefined });'),
+      guarded('res.status(500).json({ error: "x", ...(isDev && { stack: err.stack }) });'),
+      guarded('res.status(500).json({ error: err.message === "Invalid filter" ? err.message : "failed" });'),
       guarded('res.render("error", { error: req.app.get("env") === "development" ? err : {} });'),
       route('const { error } = schema.validate(req.body); if (error) return res.status(400).send(error.message);'),
       nest('try { return await this.s.all(); } catch (error) { throw new BadRequestException(error.message); }')]],
   ['process environment held in a variable', 'BE-ENV-EXPOSURE',
     [route('const info = { arch: process.arch, env: process.env }; res.send(info);')],
-    [route('const info = { arch: process.arch, env: process.env.NODE_ENV }; res.send(info);')]],
+    [route('const info = { arch: process.arch, env: process.env.NODE_ENV }; res.send(info);'),
+      route('res.render("map", { key: process.env.MAPS_API_KEY });')]],
   ['account record returned', 'BE-USER-RECORD-EXPOSURE',
     [route('const user = await prisma.user.update({ where: { id }, data: { isAdmin: true } }); res.json({ ok: true, user: user });'),
       route('const saved = await db.save(); const result = {}; result.password = saved.password; res.send(result);'),
@@ -43,6 +46,8 @@ const pairs: [string, string, string[], string[]][] = [
     [route('const user = await prisma.user.update({ where: { id }, data: { a: 1 }, select: { id: true } }); res.json(user);'),
       route('const user = await User.create(req.body.fields); res.json(user);', 'userSchema.set("toJSON", { transform: (d, r) => { delete r.password; } });'),
       route('const beers = await db.beer.findAll({ include: "brand" }); res.json(beers);'),
+      route('const beers = await db.beer.findAll({ include: "users" }); res.json({ count: beers.length });'),
+      route('const rows = await db.query("SELECT COUNT(*) AS n, AVG(LENGTH(password)) AS avg FROM users"); res.json(rows);'),
       route('const rows = await db.query("SELECT u.password, r.name FROM users u JOIN roles r ON r.id = u.role WHERE u.email = ?", [e]); res.json({ ok: check(rows) });')]],
   ['secret in the URL', 'BE-PASSWORD-IN-QUERY',
     [route('const password = req.query.password; check(password);'),
@@ -52,7 +57,8 @@ const pairs: [string, string, string[], string[]][] = [
   ['account enumeration', 'BE-USER-ENUMERATION',
     [route('const u = await find(req.body.n); if (!u) return res.status(401).send("User not found"); if (!same(u)) return res.status(401).send("Incorrect password for " + u.name); res.end();')],
     [route('const u = await find(req.body.n); if (!u || !same(u)) return res.status(401).send("Invalid username or password"); res.end();'),
-      route('const u = await find(req.params.id); if (!u) return res.status(404).send("User not found"); res.json({ id: u.id });')]],
+      route('const u = await find(req.params.id); if (!u) return res.status(404).send("User not found"); res.json({ id: u.id });'),
+      route('const u = await find(req.user.id); if (!u) return res.status(404).send("User not found"); if (!same(u)) return res.status(401).send("Current password is incorrect"); res.end();')]],
   ['debug interfaces', 'BE-DEBUG-INTERFACE',
     ['app.use("/graphql", graphqlHTTP({ schema, graphiql: true }));', 'new ApolloServer({ schema, playground: true, debug: true });',
       'app.listen(80, () => { if (process.env.NODE_ENV === undefined) process.env.NODE_ENV = "development"; });'],
@@ -120,6 +126,7 @@ test('python clear storage', async () => {
   assert.equal(await py(model('', 'password'), /CWE-256/), 1);
   assert.equal(await py(model('from werkzeug.security import generate_password_hash\nh = generate_password_hash("a")', 'password'), /CWE-256/), 0);
   assert.equal(await py(model('', 'password_hash'), /CWE-256/), 0);
+  assert.equal(await py('from django import forms\nclass LoginForm(forms.Form):\n    password = forms.CharField()\n', /CWE-256/), 0);
   assert.equal(await py(model('', 'cvv'), /CWE-312/), 1);
   assert.equal(await py('cur.execute("CREATE TABLE Users(Id INT, User TEXT, Password TEXT)")\n', /CWE-256/), 1);
 });

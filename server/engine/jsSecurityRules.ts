@@ -361,7 +361,7 @@ function returnedBodies(p: Parsed): AstNode[] {
 
 const SECRET_ENV = /^process\.env\.\w*(?:SECRET|PASSWORD|PRIVATE_KEY|API_KEY|TOKEN|DATABASE_URL|DB_URL|CONNECTION_STRING|_DSN)$/;
 /** A branch on the runtime environment: what it shows outside production is not the production response. */
-const ENV_TEST = /NODE_ENV|\bdevelopment\b|\bproduction\b|get\(\s*['"]env['"]\s*\)/;
+const ENV_TEST = /NODE_ENV|\bdevelopment\b|\bproduction\b|\bis_?(?:Dev|Prod)(?:elopment|uction)?\b|get\(\s*['"]env['"]\s*\)/i;
 const ERROR_DETAIL = /^(?:message|sqlMessage|sql|stack)$/;
 
 /** Names that hold a failure: catch bindings, `.catch()` callbacks and error-first callback parameters. */
@@ -391,7 +391,7 @@ function errorDetail(p: Parsed, v: AstNode, errors: ReturnType<typeof caughtErro
     if (root?.type !== 'Identifier') return false;
     const name = String(root.name);
     const held = errors.filter((x) => x.name === name && x.scope.start! <= v.start! && x.scope.end! >= v.end!).pop();
-    return !!held && !new RegExp(`\\b${name}\\s+instanceof\\b|\\b${name}\\??\\.(?:name|code|type)\\s*[!=]==?`).test(nodeText(p.code, held.scope));
+    return !!held && !new RegExp(`\\b${name}\\s+instanceof\\b|\\b${name}\\??\\.(?:name|code|type|message)\\s*[!=]==?`).test(nodeText(p.code, held.scope));
   };
   if (v.type === 'CallExpression') {
     const callee = v.callee as AstNode;
@@ -429,7 +429,7 @@ function heldObjects(p: Parsed) {
 interface Facts { errors: ReturnType<typeof caughtErrors>; resolve: ReturnType<typeof heldObjects> }
 
 /** Secrets, error internals and passwords placed anywhere inside a response value. */
-function leaksInside(p: Parsed, body: AstNode, deep: boolean, facts: Facts, out: RawDetection[]) {
+function leaksInside(p: Parsed, body: AstNode, deep: boolean, facts: Facts, out: RawDetection[], view = false) {
   const seen = new Set<AstNode>();
   const visit = (node: AstNode | undefined, key: string): void => {
     if (!node) return;
@@ -449,13 +449,17 @@ function leaksInside(p: Parsed, body: AstNode, deep: boolean, facts: Facts, out:
       visit(v.consequent as AstNode, key);
       return visit(v.alternate as AstNode, key);
     }
+    if (v.type === 'LogicalExpression' && v.operator === '&&' && ENV_TEST.test(nodeText(p.code, v.left as AstNode))) return;
     if (v.type === 'LogicalExpression' || (v.type === 'BinaryExpression' && v.operator === '+')) {
       visit(v.left as AstNode, key);
       return visit(v.right as AstNode, key);
     }
     if (v.type === 'TemplateLiteral') return void ((v.expressions as AstNode[]) ?? []).forEach((e) => visit(e, key));
     const text = nodeText(p.code, v);
-    if (SECRET_ENV.test(text) || (deep && text === 'process.env')) return report(p, 'BE-ENV-EXPOSURE', v, out);
+    // A view is often handed a browser key (maps, analytics) on purpose.
+    if ((SECRET_ENV.test(text) && !(view && /(?:API_KEY|TOKEN)$/.test(text))) || (deep && text === 'process.env')) return report(p, 'BE-ENV-EXPOSURE', v, out);
+    // `result.error = err; res.send(result)`: the raw object sits inside the response.
+    if (key && v.type === 'Identifier' && facts.errors.some((e) => e.name === v.name && e.scope.start! <= v.start! && e.scope.end! >= v.end!)) return report(p, 'BE-ERROR-EXPOSURE', v, out);
     if (errorDetail(p, v, facts.errors)) return report(p, 'BE-ERROR-EXPOSURE', v, out);
     if (deep && /^\w*password(?:Hash)?$/i.test(key) && /password(?:Hash)?$/i.test(v.type === 'Identifier' ? String(v.name) : getMemberName(v) ?? '')) report(p, 'BE-USER-RECORD-EXPOSURE', v, out);
   };
@@ -506,7 +510,7 @@ function exposure(p: Parsed, out: RawDetection[], project: { hidesPassword: bool
     if (shown) {
       if (/flash$/.test(callee) && isRawError(p, shown)) report(p, 'BE-ERROR-EXPOSURE', n, out);
       else {
-        leaksInside(p, shown, false, facts, out);
+        leaksInside(p, shown, false, facts, out, true);
         const held = facts.resolve(shown, n);
         if (held.type === 'ObjectExpression' && ((held.properties as AstNode[]) ?? []).some((x) => x.type === 'ObjectProperty' && (x.value as AstNode).type === 'ConditionalExpression' && !ENV_TEST.test(nodeText(p.code, (x.value as AstNode).test as AstNode)) && isRawError(p, (x.value as AstNode).consequent as AstNode))) report(p, 'BE-ERROR-EXPOSURE', n, out);
       }
@@ -521,12 +525,14 @@ function exposure(p: Parsed, out: RawDetection[], project: { hidesPassword: bool
     const framework = sent.type === 'Identifier' && /^reply\b/.test(callee);
     // Layer 2 already reports `{ error: err }` and `err.stack` passed to res.json().
     const alreadyReported = getMemberName(n.callee as AstNode) === 'json' && /\b(?:err|error)\.stack\b|\{\s*(?:error|err)\s*:\s*(?:err|error)\s*\}/.test(text);
-    if (!alreadyReported && !framework && isRawError(p, body)) report(p, 'BE-ERROR-EXPOSURE', n, out);
+    if (!alreadyReported && !framework && isRawError(p, sent)) report(p, 'BE-ERROR-EXPOSURE', n, out);
     const values = propertyValues(body);
     if (values.some((v) => nodeText(p.code, v) === 'process.env')) report(p, 'BE-ENV-EXPOSURE', n, out);
-    const leaksField = body.type === 'ObjectExpression' && ((body.properties as AstNode[]) ?? []).some((x) =>
-      x.type === 'ObjectProperty' && /^(?:password|passwordHash|password_hash)$/i.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
-    if (leaksField || values.some((v) => holdsRecord(v, n))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+    const properties = body.type === 'ObjectExpression' ? ((body.properties as AstNode[]) ?? []) : [];
+    const leaked = properties.filter((x) => x.type === 'ObjectProperty' && ((/^(?:password|passwordHash|password_hash)$/i.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type)) || holdsRecord(x.value as AstNode, n)));
+    // A field written into a held object is reported where it was written.
+    for (const x of leaked) report(p, 'BE-USER-RECORD-EXPOSURE', body === sent ? n : x, out);
+    if (!leaked.length && values.some((v) => holdsRecord(v, n))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
   });
 }
 
@@ -537,7 +543,7 @@ function selectedPasswords(p: Parsed, out: RawDetection[]) {
       const sql = nodeText(p.code, n);
       const columns = /^[`'"]\s*SELECT\b([\s\S]*?)\bFROM\b/i.exec(sql)?.[1];
       // A login looks one account up by name and needs its hash; a listing or a join over other rows does not.
-      if (columns && /\bpassword(?:_?hash)?\b/i.test(columns) && !/\bWHERE\b[\s\S]*\b(?:user_?name|email|login)\b/i.test(sql) && (/\bJOIN\b/i.test(sql) || !/\bWHERE\b/i.test(sql))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+      if (columns && /(?:^|,)\s*(?:\w+\.)?password(?:_?hash)?\b(?!\s*[=<>)])/i.test(columns) && !/\bWHERE\b[\s\S]*\b(?:user_?name|email|login)\b/i.test(sql) && (/\bJOIN\b/i.test(sql) || !/\bWHERE\b/i.test(sql))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
     }
     if (n.type !== 'CallExpression') return;
     const method = getMemberName(n.callee as AstNode);
@@ -546,7 +552,11 @@ function selectedPasswords(p: Parsed, out: RawDetection[]) {
     const text = nodeText(p.code, options);
     if (method === 'findMany' && /\bselect\s*:\s*\{[^{}]*\bpassword\s*:\s*true\b/.test(text)) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
     // Sequelize joins the whole account row unless the include names its attributes.
-    if (method === 'findAll' && /\binclude\s*:\s*\[?\s*(?:['"]users?['"]|(?:db\.)?(?:users?|User)\b)/.test(text) && !/\battributes\b/.test(text)) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+    if (method === 'findAll' && /\binclude\s*:\s*\[?\s*(?:['"]users?['"]|(?:db\.)?(?:users?|User)\b)/.test(text) && !/\battributes\b/.test(text)) {
+      const rest = p.code.slice(n.start!, n.start! + 600);
+      const name = /\.then\(\s*(?:async\s*)?\(?\s*(\w+)/.exec(rest)?.[1] ?? /(\w+)\s*=\s*await\s+[\w.]*$/.exec(p.code.slice(Math.max(0, n.start! - 80), n.start!))?.[1];
+      if (name && new RegExp(`\\.(?:json|send)\\(\\s*${name}\\b`).test(rest)) report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
+    }
   });
 }
 
@@ -576,6 +586,8 @@ function accountEnumeration(p: Parsed, out: RawDetection[]) {
   const reported: AstNode[] = [];
   walkAst(p.ast, (fn) => {
     if (!isFunction(fn) || reported.some((r) => r.start! >= fn.start! && r.end! <= fn.end!)) return;
+    // A signed-in caller changing their own password learns nothing about other accounts.
+    if (/\b(?:req|request)\.(?:user|auth|decoded|session\.user\w*)\b/.test(nodeText(p.code, fn))) return;
     let unknown: AstNode | undefined;
     let wrong = false;
     walkAst(fn, (n) => {

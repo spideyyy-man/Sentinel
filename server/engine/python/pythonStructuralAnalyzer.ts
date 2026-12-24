@@ -626,7 +626,8 @@ function checkDataExposure(mod: PyModuleInfo, emit: Emit, hashes: boolean): void
       if (UNKNOWN_ACCOUNT.test(text)) unknown = n.lineno || fn.line;
       if (WRONG_PASSWORD.test(text)) wrong = true;
     });
-    if (unknown && wrong) emit(ENUMERATION, unknown);
+    // A signed-in caller changing their own password learns nothing about other accounts.
+    if (unknown && wrong && !contains(fn.node, (n) => /^(?:request\.user|current_user)\b/.test(getDottedName(n) || ''))) emit(ENUMERATION, unknown);
   }
   const tornado = [...mod.imports.values()].some((i) => i.rawModule.startsWith('tornado'));
   walkPyAst(mod.parsed.ast!, (node) => {
@@ -646,7 +647,7 @@ function checkDataExposure(mod: PyModuleInfo, emit: Emit, hashes: boolean): void
         const names = (item.targets || []).map((t) => getDottedName(t) || '');
         // The base configuration is what runs when nobody picks a development one.
         if (/^(?:Base|Production|Prod)?(?:Config|Settings)$/.test(cls.name) && names.includes('DEBUG') && extractConstBool(item.value) === true) emit(CONSOLE, item.lineno || line);
-        if (item.value._type !== 'Call' || !/(?:^|\.)(?:Column|\w+Field)$/.test(getDottedName((item.value as PyCall).func) || '')) continue;
+        if (item.value._type !== 'Call' || !/(?:^|\.)Column$|^(?:models|me|mongoengine|db)\.\w*Field$/.test(getDottedName((item.value as PyCall).func) || '')) continue;
         if (names.some((n) => /^(?:cvv2?|cvc2?|card_?(?:cvv|cvc))$/i.test(n))) emit(CARD, item.lineno || line);
         if (!hashes && names.some((n) => /^(?:password|passwd|pwd)$/i.test(n))) emit(PLAINTEXT, item.lineno || line);
       }
