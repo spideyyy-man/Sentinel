@@ -32,6 +32,7 @@ import {
   computeFindingCountConsistency,
   getEngineStatusPresentation,
   getPerspectiveCoveragePresentation,
+  isScanCoverageIncomplete,
   summarizeZeroFindingScope,
 } from '../utils/coverageTerminology';
 import { computeCategoryDistribution } from '../utils/findingFilters';
@@ -370,8 +371,12 @@ export const SecurityOverviewScreen: React.FC<SecurityOverviewScreenProps> = ({
             {/* Truthful Global Status Statement + Project Scope */}
             <div className="min-w-0 flex-1">
               {uniqueCount === 0 ? (
-                <div className="flex items-center gap-2 text-[#75DDB1]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className={`flex items-center gap-2 ${isScanCoverageIncomplete(scan) ? 'text-[#E5C36D]' : 'text-[#75DDB1]'}`}>
+                  {isScanCoverageIncomplete(scan) ? (
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )}
                   <h1 className="font-display text-sm sm:text-base font-semibold tracking-[-0.01em]">
                     0 unique findings detected within tested V1 scope
                   </h1>

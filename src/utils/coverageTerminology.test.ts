@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isScanCoverageIncomplete,
   computeFindingCountConsistency,
   getEngineStatusPresentation,
   getPerspectiveCoveragePresentation,
@@ -226,6 +227,21 @@ describe('coverageTerminology', () => {
 
     const untested = getPerspectiveCoveragePresentation('Not Tested');
     assert.equal(untested.fullLabel, 'Not tested');
+  });
+
+  it('never treats partial, failed or untested coverage as complete', () => {
+    const scan = (status: string, failedEngines = 0, notTestedChecks = 0) =>
+      ({
+        status,
+        coverage: {
+          engineExecution: { unavailableEngines: 0, partialEngines: 0, failedEngines },
+          securityChecks: { notTestedChecks },
+        },
+      }) as unknown as ScanResult;
+    assert.equal(isScanCoverageIncomplete(scan('completed')), false);
+    assert.equal(isScanCoverageIncomplete(scan('partial')), true);
+    assert.equal(isScanCoverageIncomplete(scan('completed', 1)), true);
+    assert.equal(isScanCoverageIncomplete(scan('completed', 0, 1)), true);
   });
 
   it('produces unambiguous engine status and scan completion labels', () => {

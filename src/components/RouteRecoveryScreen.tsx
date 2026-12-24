@@ -77,7 +77,7 @@ export const RouteRecoveryScreen: React.FC<RouteRecoveryScreenProps> = ({
       data-recovery-kind={kind}
       className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-2xl flex-col items-center justify-center px-4 py-12"
     >
-      <div className="sentinel-panel w-full rounded-xl p-6 sm:p-8 space-y-5">
+      <div key={kind} className="sentinel-panel animate-sentinel-panel w-full rounded-xl p-6 sm:p-8 space-y-5">
         <div className="flex items-start gap-4">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#30404B] bg-[#0B1117] shrink-0">
             {icon}

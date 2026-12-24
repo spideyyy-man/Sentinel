@@ -73,7 +73,7 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
       aria-modal="true"
       aria-labelledby="sample-preview-modal-title"
       data-testid="sample-code-preview-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06090D]/85 p-3 sm:p-6 backdrop-blur-sm"
+      className="animate-sentinel-fade fixed inset-0 z-50 flex items-center justify-center bg-[#06090D]/85 p-3 sm:p-6 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -140,7 +140,7 @@ export const SampleCodePreviewModal: React.FC<SampleCodePreviewModalProps> = ({
             <div className="flex flex-1 items-center justify-center p-10">
               <div
                 role="alert"
-                className="flex max-w-md items-start gap-2.5 rounded-lg border border-[#F07178]/40 bg-[#F07178]/10 p-4 text-xs text-[#F1F5F5]"
+                className="animate-sentinel-panel flex max-w-md items-start gap-2.5 rounded-lg border border-[#F07178]/40 bg-[#F07178]/10 p-4 text-xs text-[#F1F5F5]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F07178]" aria-hidden="true" />
                 <span>{error}</span>

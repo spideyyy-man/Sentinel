@@ -125,7 +125,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
       <div
         data-testid="scanning-overlay-card"
         data-scan-status={effectiveStatus}
-        className={`sentinel-panel w-full rounded-xl p-5 sm:p-7 transition-all duration-300 ${
+        className={`sentinel-panel w-full rounded-xl p-5 sm:p-7 transition-[border-color,opacity] duration-300 ${
           isTransitioning ? 'opacity-95 border-[#75DDB1]/45' : 'opacity-100'
         }`}
       >
@@ -138,10 +138,10 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
                   className="inline-flex items-center gap-1.5 font-medium"
                   style={{ color: completionPresentation.color }}
                 >
-                  {completionPresentation.tone === 'warning' ? (
-                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
+                  {completionPresentation.tone === 'success' ? (
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   {completionPresentation.heading} · Opening Security Overview
                 </span>
@@ -308,7 +308,12 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
             let statusLabel = 'Pending';
             let statusColor = 'text-[#82939C]';
 
-            if (stage.status === 'running') {
+            if (stage.status === 'running' && isTerminal) {
+              // A dead or finished scan must not keep spinning.
+              icon = <MinusCircle className="h-4 w-4 text-[#E5C36D] shrink-0" aria-hidden="true" />;
+              statusLabel = 'Not finished';
+              statusColor = 'text-[#E5C36D]';
+            } else if (stage.status === 'running') {
               icon = (
                 <Loader2
                   className="h-4 w-4 animate-spin text-[#88BCE8] shrink-0"
@@ -347,13 +352,13 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
               <li
                 key={stage.id}
                 className={`flex items-start justify-between gap-4 rounded-lg border px-3.5 py-2.5 transition-colors ${
-                  stage.status === 'running'
+                  stage.status === 'running' && !isTerminal
                     ? 'border-[#88BCE8]/45 bg-[#192630]'
                     : 'border-[#30404B]/80 bg-[#0B1117]'
                 }`}
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="mt-0.5">{icon}</div>
+                  <div key={statusLabel} className="mt-0.5 animate-sentinel-panel">{icon}</div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[#F1F5F5]">{stage.label}</p>
                     <p className="text-xs text-[#B3C0C6] leading-relaxed">{stage.detail}</p>
@@ -371,7 +376,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
         {(isCancelled || error) && (
           <div
             role="alert"
-            className={`mt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-lg border p-4 ${
+            className={`animate-sentinel-panel mt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-lg border p-4 ${
               isCancelled
                 ? 'border-[#E5C36D]/45 bg-[#E5C36D]/10'
                 : 'border-[#F07178]/45 bg-[#F07178]/10'
@@ -388,6 +393,7 @@ export const ScanningOverlay: React.FC<ScanningOverlayProps> = ({
             <button
               type="button"
               onClick={onRetry}
+              autoFocus
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#192630] border border-[#30404B] px-3.5 py-2 text-xs font-medium text-[#F1F5F5] hover:bg-[#22323D] whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

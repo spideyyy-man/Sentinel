@@ -34,7 +34,7 @@ import type {
   ThreatPerspectiveId,
   VerificationStatus,
 } from '../../shared/types';
-import { paginateItems, summarizeZeroFindingScope } from '../utils/coverageTerminology';
+import { isScanCoverageIncomplete, paginateItems, summarizeZeroFindingScope } from '../utils/coverageTerminology';
 import {
   countActiveFilters,
   DEFAULT_FINDING_FILTERS,
@@ -410,7 +410,11 @@ export const FindingRegistryScreen: React.FC<FindingRegistryScreenProps> = ({
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#30404B] pb-4">
               <div className="flex items-start gap-3">
-                <ShieldCheck className="w-7 h-7 text-[#75DDB1] shrink-0 mt-0.5" />
+                {isScanCoverageIncomplete(scan) ? (
+                  <AlertTriangle className="w-7 h-7 text-[#E5C36D] shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="w-7 h-7 text-[#75DDB1] shrink-0 mt-0.5" aria-hidden="true" />
+                )}
                 <div>
                   <h2 className="text-lg font-semibold text-[#F1F5F5]">
                     0 security findings matched evaluated V1 static checks
@@ -496,7 +500,7 @@ export const FindingRegistryScreen: React.FC<FindingRegistryScreenProps> = ({
             </p>
           </section>
         ) : filteredAndSorted.length === 0 ? (
-          <section className="sentinel-panel rounded-xl p-8 text-center space-y-3">
+          <section className="sentinel-panel animate-sentinel-panel rounded-xl p-8 text-center space-y-3">
             <Filter className="w-7 h-7 text-[#82939C] mx-auto" />
             <h2 className="text-base font-semibold text-[#F1F5F5]">
               No findings match your active filters
@@ -733,7 +737,7 @@ export const FindingRegistryScreen: React.FC<FindingRegistryScreenProps> = ({
                     disabled={pagination.currentPage <= 1}
                     onClick={() => {
                       setCurrentPage((p) => Math.max(1, p - 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      window.scrollTo({ top: 0 });
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#192630] disabled:opacity-40 cursor-pointer"
                   >
@@ -745,7 +749,7 @@ export const FindingRegistryScreen: React.FC<FindingRegistryScreenProps> = ({
                     disabled={pagination.currentPage >= pagination.totalPages}
                     onClick={() => {
                       setCurrentPage((p) => Math.min(pagination.totalPages, p + 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      window.scrollTo({ top: 0 });
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#30404B] bg-[#111B23] px-3 py-1.5 text-xs font-medium text-[#F1F5F5] hover:bg-[#192630] disabled:opacity-40 cursor-pointer"
                   >

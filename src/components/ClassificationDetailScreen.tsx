@@ -25,7 +25,7 @@ import {
 } from '../../shared/taxonomy';
 import type { Finding, ScanResult, Severity, ThreatPerspectiveId } from '../../shared/types';
 import type { CameraControlSignal, ShowcaseRect } from '../three/SentinelSceneCanvas';
-import { getPerspectiveCoveragePresentation } from '../utils/coverageTerminology';
+import { getPerspectiveCoveragePresentation, isScanCoverageIncomplete } from '../utils/coverageTerminology';
 import { sortFindings, type FindingSortOption } from '../utils/findingFilters';
 
 function ThreatSeverityIcon({ severity, color }: { severity: Severity; color: string }) {
@@ -624,10 +624,11 @@ export const ClassificationDetailScreen: React.FC<ClassificationDetailScreenProp
               <div className="rounded-lg border border-[#30404B] bg-[#0B1117] p-6 text-center space-y-2.5">
                 {perspectiveFindings.length === 0 ? (
                   <>
-                    <CheckCircle2
-                      className="mx-auto h-5 w-5 text-[#75DDB1]"
-                      aria-hidden="true"
-                    />
+                    {coveragePresentation.tone === 'supported' && !isScanCoverageIncomplete(scan) ? (
+                      <CheckCircle2 className="mx-auto h-5 w-5 text-[#75DDB1]" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="mx-auto h-5 w-5 text-[#E5C36D]" aria-hidden="true" />
+                    )}
                     <p className="text-sm font-medium text-[#F1F5F5]">
                       No findings mapped to {def.name} within the tested scope.
                     </p>
