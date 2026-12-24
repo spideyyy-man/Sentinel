@@ -62,3 +62,52 @@ A differing `.sentinel.json` in the change under review is reported and not appl
 - External Semgrep/Gitleaks binaries are not used, so results do not vary between machines.
 - Symlinks are not followed. Dependency and build folders (`node_modules`, `dist`, `build`, `vendor` and similar), binaries and minified bundles are not scanned.
 - With `--base`, untracked local files (for example `.env`) count as new.
+
+## Pull request review on GitHub
+
+The composite action at the repository root runs review mode on a pull request, comparing its head with the merge base. It posts one summary comment (updated on each push), comments inline on new findings that sit on added lines (at most 30 per run), and fails the check by exit code (table above).
+
+Add `.github/workflows/sentinel.yml` to the repository to be reviewed:
+
+```yaml
+name: Sentinel review
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: sentinel-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: spideyyy-man/Sentinel@<full commit SHA that contains action.yml>
+        with:
+          fail-on: high   # critical | high | medium | low | none
+```
+
+`ref` and `fetch-depth: 0` are required; the action refuses to run otherwise.
+
+### Security
+
+- Use `pull_request`, never `pull_request_target`; the action rejects other events.
+- Pull request code is only read. Dependencies are installed for Sentinel itself, in the action's own checkout.
+- Do not reference the action as `uses: ./` in a workflow that runs on pull requests: that would execute the pull request's copy.
+- The only credential is the built-in `GITHUB_TOKEN`. It is not passed to the scanner process.
+- Finding titles and paths are escaped, so they cannot mention users or add links.
+- Suppressions come from the merge base's `.sentinel.json`. A change to that file in the pull request is reported, not applied.
+- A pull request can edit the workflow file itself. Require review for `.github/workflows/` (for example with CODEOWNERS) if the check must be enforceable.
+
+### Limits
+
+- Pull requests from forks get a read-only token: nothing is posted, the report is in the job summary and the check still passes or fails.
+- An incomplete scan (exit 2), including a repository with a language Sentinel does not analyze, fails the check even with `fail-on: none`.
+- Inline comments are not removed or resolved when a finding is fixed; the summary lists it as fixed.
+- Dependency advisories are not queried (no `--online`).

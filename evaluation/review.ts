@@ -214,8 +214,10 @@ function matches(s: Suppression, item: Item): boolean {
 /** Markdown-safe: names and titles come from the code under review. */
 const md = (value: string): string => maskReportSecrets(value)
   .replace(/[\r\n]+/g, ' ')
-  .replace(/[\\`*_[\]<>|#]/g, '\\$&')
-  .replace(/@/g, '@' + ZERO_WIDTH_SPACE);
+  .replace(/&/g, '&amp;')
+  .replace(/[\\`*_[\]<>|#~]/g, '\\$&')
+  // Zero-width breaks stop mentions, issue references and bare-URL autolinks.
+  .replace(/[@#]|:(?=\/\/)|www(?=\.)|GH(?=-\d)/gi, '$&' + ZERO_WIDTH_SPACE);
 
 const row = (e: Entry): string =>
   `- **${md(e.severity)}** ${md(e.title)} (${md(e.file)}:${Number(e.line)}) fingerprint ${md(e.key)}`;
@@ -360,6 +362,7 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
         return {
           ...r,
           baselineState: 'new',
+          properties: { ...r.properties, title: item.title },
           partialFingerprints: { 'sentinelReview/v1': item.key },
           ...(item.suppression ? { suppressions: [{ kind: 'external', justification: maskReportSecrets(item.suppression.reason) }] } : {}),
         };
