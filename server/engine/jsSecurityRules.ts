@@ -200,6 +200,8 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
 function bodyAliases(p: Parsed) {
   const names = new Set<string>();
   walkAst(p.ast, (n) => {
+    // `const record = { id, ...req.body }`
+    if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression' && isWholeBody(p, n.init as AstNode, names)) names.add(paramName(n.id as AstNode));
     if (n.type !== 'VariableDeclarator' || !/^(?:req|request|ctx\.request)\.body$/.test(nodeText(p.code, n.init as AstNode))) return;
     const id = n.id as AstNode;
     if (paramName(id)) names.add(paramName(id));
@@ -217,7 +219,11 @@ function isWholeBody(p: Parsed, n: AstNode | undefined, aliases: Set<string>): b
   if (n.type === 'Identifier') return aliases.has(String(n.name));
   if (n.type === 'TSAsExpression') return isWholeBody(p, n.expression as AstNode, aliases);
   if (n.type === 'ObjectExpression') {
-    return ((n.properties as AstNode[]) ?? []).some((x) =>
+    const props = (n.properties as AstNode[]) ?? [];
+    // `{ ...req.body, owner: req.user.id }`: the record stays the caller's own.
+    const spread = props.findIndex((x) => x.type === 'SpreadElement');
+    if (spread >= 0 && props.slice(spread + 1).some((x) => /owner|user|author|creat|account|tenant|org/i.test(keyName(x)) && /\b(?:req|request|ctx)\b[\w.?]*\.(?:user|session|auth)/.test(nodeText(p.code, x.value as AstNode)))) return false;
+    return props.some((x) =>
       x.type === 'SpreadElement' ? isWholeBody(p, x.argument as AstNode, aliases)
         : /^(?:\$set|data)$/.test(keyName(x)) && isWholeBody(p, x.value as AstNode, aliases));
   }
@@ -239,6 +245,8 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
   const aliases = bodyAliases(p);
   const records = fetchedRecords(p);
   walkAst(p.ast, (n) => {
+    // Fastify route options with a body schema: the framework validates before the handler runs.
+    if (n.type === 'CallExpression' && args(n).some((a) => a.type === 'ObjectExpression' && /\bschema\s*:\s*\{[\s\S]*\bbody\s*:/.test(nodeText(p.code, a)))) return false;
     if (n.type === 'NewExpression') {
       const name = nodeText(p.code, n.callee as AstNode);
       const last = name.split('.').pop()!;
@@ -251,6 +259,9 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
       const receiver = nodeText(p.code, callee.object as AstNode);
       if (receiver === 'Object' && method === 'assign' && records.has(paramName(args(n)[0])) && args(n).slice(1).some((a) => aliases.has(paramName(a)))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
       if (method === 'set' && records.has(receiver) && args(n).length === 1 && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+      if (method === 'push' && /(?:users|accounts|members|customers)$/i.test(receiver) && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+      // A controller of the project picks the fields itself; what it stores is judged there.
+      if (/Controller$/.test(receiver)) return;
       if (!/^(?:[\w$]+\.)*(?:[A-Z]\w*|\w*(?:[Mm]odel|[Cc]ollection|[Rr]epo|[Dd]b|prisma)\w*)(?:\.\w+|\([^()]*\))*$/.test(receiver)) return;
       const creates = /^(?:create|insert|insertOne|insertMany|bulkCreate|build)$/.test(method) && receiver !== 'Object';
       const updates = /^(?:update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|findByPkAndUpdate|upsert)$/.test(method);

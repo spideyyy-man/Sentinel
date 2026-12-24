@@ -430,6 +430,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     }
   }
   tenantFromClient(mods, result.detections);
+  if (!/\bwhitelist\s*:\s*true/.test(code)) mergedIntoRecord(mods, result.detections);
   return result;
 }
 
@@ -525,6 +526,26 @@ function decorators(mod: ParsedModule, n: AstNode) {
     const list = (e.arguments as AstNode[] | undefined) ?? [];
     return { name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), node: d, text: textOf(mod, d), arg: getStringValue(list[0]) ?? '' };
   });
+}
+
+/** `Object.assign(await repo.findOne(id), dto)` while no ValidationPipe strips what the DTO does not declare. */
+function mergedIntoRecord(mods: ParsedModule[], out: AccessModelResult['detections']) {
+  for (const mod of mods) {
+    if (!/Object\.assign\(/.test(mod.file.content) || !/@Injectable|@Controller/.test(mod.file.content)) continue;
+    for (const fn of [...mod.methodsByOwner.values()].flatMap((m) => [...m.values()])) {
+      const text = uncommented(textOf(mod, fn.node));
+      const records = [...text.matchAll(/\b(\w+)\s*=\s*await\s+[\w.]*(?:repo\w*|model)\.find\w*\(/gi)].map((m) => m[1]);
+      const dtos = ((fn.node.params as AstNode[]) ?? []).map((p) => textOf(mod, p)).filter((t) => /:\s*(?:\w*Dto|any|Partial<)/.test(t)).map((t) => /\w+/.exec(t)![0]);
+      if (!records.length || !dtos.length) continue;
+      walkAst(fn.node, (n) => {
+        if (n.type !== 'CallExpression' || textOf(mod, n.callee as AstNode) !== 'Object.assign') return;
+        const [target, ...sources] = args(n).map((a) => textOf(mod, a));
+        if (!records.includes(target) || !sources.some((x) => dtos.includes(x))) return;
+        const line = nodeLine(n);
+        out.push({ covers: () => false, finding: { ...extendedFinding('BE-MASS-ASSIGNMENT', line), engine: ENGINE, file: mod.file.path, line, evidence: buildCodeEvidence(mod.file, line, ENGINE, { note: 'The request object is merged into the stored record' }) } });
+      });
+    }
+  }
 }
 
 /** `dto.organizationId ?? user.organizationId`: the caller's own tenant is only the fallback, the client's choice wins. */
