@@ -45,6 +45,11 @@
      "src/controllers/notes.js",
      254,
      254
+    ],
+    [
+     "src/controllers/notes.js",
+     71,
+     71
     ]
    ]
   },
@@ -71,6 +76,11 @@
      "src/controllers/users.js",
      105,
      105
+    ],
+    [
+     "src/controllers/users.js",
+     259,
+     259
     ]
    ]
   },
@@ -229,6 +239,11 @@
      "docker-compose.yml",
      52,
      52
+    ],
+    [
+     "docker-compose.yml",
+     11,
+     11
     ]
    ]
   },
@@ -255,6 +270,114 @@
      "dsvw.py",
      70,
      70
+    ]
+   ]
+  },
+  {
+   "id": "add-17",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "error object returned to the client (files)",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     83,
+     83
+    ],
+    [
+     "src/controllers/files.js",
+     110,
+     110
+    ]
+   ]
+  },
+  {
+   "id": "add-18",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "passphrase lookup without authentication check",
+   "locations": [
+    [
+     "src/graphql/schema.js",
+     98,
+     98
+    ]
+   ]
+  },
+  {
+   "id": "add-19",
+   "project": "dvws-node",
+   "class": "secret",
+   "note": "weak seeded account passwords",
+   "locations": [
+    [
+     "scripts/seed-database.js",
+     73,
+     73
+    ],
+    [
+     "scripts/seed-database.js",
+     88,
+     88
+    ],
+    [
+     "scripts/seed-database.js",
+     103,
+     103
+    ],
+    [
+     "scripts/seed-database.js",
+     127,
+     127
+    ]
+   ]
+  },
+  {
+   "id": "add-20",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "seeded account passwords",
+   "locations": [
+    [
+     "db/seed-data.js",
+     140,
+     140
+    ],
+    [
+     "db/seed-data.js",
+     141,
+     141
+    ],
+    [
+     "db/seed-data.js",
+     142,
+     142
+    ]
+   ]
+  },
+  {
+   "id": "add-21",
+   "project": "vulpy",
+   "class": "cookie",
+   "note": "session cookie without httponly or secure",
+   "locations": [
+    [
+     "bad/libsession.py",
+     7,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "add-22",
+   "project": "vulpy",
+   "class": "cookie",
+   "note": "session cookie without httponly or secure",
+   "locations": [
+    [
+     "good/libsession.py",
+     32,
+     32
     ]
    ]
   }
@@ -355,6 +478,94 @@
    "cwes": [
     209,
     497
+   ]
+  },
+  "dvws-node-01": {
+   "locations": [
+    [
+     "src/server.js",
+     101,
+     101
+    ]
+   ]
+  },
+  "dvws-node-03": {
+   "locations": [
+    [
+     "src/controllers/files.js",
+     45,
+     45
+    ],
+    [
+     "src/controllers/files.js",
+     92,
+     92
+    ],
+    [
+     "src/controllers/files.js",
+     102,
+     102
+    ]
+   ]
+  },
+  "dvws-node-04": {
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     45,
+     45
+    ],
+    [
+     "src/controllers/notes.js",
+     106,
+     106
+    ],
+    [
+     "src/controllers/notes.js",
+     213,
+     213
+    ]
+   ]
+  },
+  "dvws-node-05": {
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     39,
+     39
+    ],
+    [
+     "src/controllers/passphrase.js",
+     75,
+     75
+    ]
+   ]
+  },
+  "dvws-node-06": {
+   "locations": [
+    [
+     "src/services/websocket-notifications.js",
+     35,
+     35
+    ]
+   ]
+  },
+  "DSVW-23": {
+   "locations": [
+    [
+     "dsvw.py",
+     76,
+     76
+    ]
+   ]
+  },
+  "DSVW-02": {
+   "locations": [
+    [
+     "dsvw.py",
+     76,
+     76
+    ]
    ]
   }
  },
@@ -1318,6 +1529,14 @@
   "vulpy|utils/rsa-verify.py|16|cwe377": {
    "verdict": "debatable",
    "why": "predictable temporary file path"
+  },
+  "vulpy|bad/libsession.py|28|cookie": {
+   "verdict": "fp",
+   "why": "clears the cookie: empty value, already expired"
+  },
+  "vulpy|good/libsession.py|60|cookie": {
+   "verdict": "fp",
+   "why": "clears the cookie: empty value, already expired"
   }
  }
 }

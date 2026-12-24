@@ -1,0 +1,2606 @@
+{
+ "additions": [
+  {
+   "id": "add-001",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cookie",
+   "note": "access control cookie set without flags",
+   "locations": [
+    [
+     "core/views.py",
+     395,
+     395
+    ]
+   ]
+  },
+  {
+   "id": "add-002",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "secret",
+   "note": "database credentials committed",
+   "locations": [
+    [
+     "app/.env",
+     1,
+     1
+    ]
+   ],
+   "cwes": [
+    93,
+    117,
+    312,
+    532
+   ]
+  },
+  {
+   "id": "add-003",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "exception text returned to the client",
+   "locations": [
+    [
+     "app/command.py",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "add-004",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "exception text returned to the client",
+   "locations": [
+    [
+     "app/ssrf_server.py",
+     36,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "add-005",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "note": "exception text returned to the client",
+   "locations": [
+    [
+     "app/ssrf.py",
+     15,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "add-006",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "database error object returned to the client",
+   "locations": [
+    [
+     "app/routes/adminRoutes.js",
+     19,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "add-007",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "database error object returned to the client",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     130,
+     130
+    ]
+   ]
+  },
+  {
+   "id": "add-008",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "database error object returned to the client",
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     108,
+     108
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     122,
+     122
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     149,
+     149
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     161,
+     161
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     173,
+     173
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     43,
+     43
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     56,
+     56
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     60,
+     60
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     81,
+     81
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     94,
+     94
+    ]
+   ]
+  },
+  {
+   "id": "add-009",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "database error object returned to the client",
+   "locations": [
+    [
+     "app/routes/userRoutes.js",
+     64,
+     64
+    ],
+    [
+     "app/routes/userRoutes.js",
+     88,
+     88
+    ],
+    [
+     "app/routes/userRoutes.js",
+     92,
+     92
+    ]
+   ]
+  },
+  {
+   "id": "add-010",
+   "project": "node.nV",
+   "class": "nosqli",
+   "note": "request value reaches a query unchecked, operators accepted",
+   "locations": [
+    [
+     "app/services/applicationService.js",
+     26,
+     26
+    ],
+    [
+     "app/services/applicationService.js",
+     27,
+     27
+    ],
+    [
+     "app/services/applicationService.js",
+     43,
+     43
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  },
+  {
+   "id": "add-011",
+   "project": "node.nV",
+   "class": "nosqli",
+   "note": "request value reaches a query unchecked, operators accepted",
+   "locations": [
+    [
+     "app/services/listingService.js",
+     108,
+     108
+    ],
+    [
+     "app/services/listingService.js",
+     119,
+     119
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  },
+  {
+   "id": "add-012",
+   "project": "node.nV",
+   "class": "xss",
+   "note": "location fragment assigned to window.location",
+   "locations": [
+    [
+     "views/er/ersearch.ejs",
+     157,
+     157
+    ],
+    [
+     "views/er/ersearch.ejs",
+     157,
+     157
+    ]
+   ],
+   "cwes": [
+    601
+   ]
+  },
+  {
+   "id": "add-013",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "request input written to the log",
+   "locations": [
+    [
+     "api/api.js",
+     238,
+     238
+    ],
+    [
+     "api/api.js",
+     261,
+     261
+    ],
+    [
+     "api/api.js",
+     284,
+     284
+    ],
+    [
+     "api/api.js",
+     300,
+     300
+    ],
+    [
+     "api/api.js",
+     316,
+     316
+    ],
+    [
+     "api/api.js",
+     701,
+     701
+    ]
+   ]
+  },
+  {
+   "id": "add-014",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "query operators from req.query reach the likes collection",
+   "locations": [
+    [
+     "api/api.js",
+     381,
+     381
+    ],
+    [
+     "api/api.js",
+     381,
+     381
+    ],
+    [
+     "api/api.js",
+     411,
+     411
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  },
+  {
+   "id": "add-015",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "submitted profile data including password written to the log",
+   "locations": [
+    [
+     "api/api.js",
+     532,
+     532
+    ],
+    [
+     "api/api.js",
+     538,
+     538
+    ]
+   ],
+   "cwes": [
+    201,
+    345,
+    346,
+    359,
+    942
+   ]
+  },
+  {
+   "id": "add-016",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "session secret committed in a served config file",
+   "locations": [
+    [
+     "app/public/server.conf",
+     2,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "add-017",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "database password committed in a config file",
+   "locations": [
+    [
+     "app/public/service.conf",
+     3,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "add-018",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "request input written to the log",
+   "locations": [
+    [
+     "app/server.js",
+     1004,
+     1004
+    ],
+    [
+     "app/server.js",
+     1096,
+     1096
+    ],
+    [
+     "app/server.js",
+     1101,
+     1101
+    ],
+    [
+     "app/server.js",
+     1102,
+     1102
+    ],
+    [
+     "app/server.js",
+     1149,
+     1149
+    ],
+    [
+     "app/server.js",
+     1194,
+     1194
+    ],
+    [
+     "app/server.js",
+     1230,
+     1230
+    ],
+    [
+     "app/server.js",
+     1405,
+     1405
+    ],
+    [
+     "app/server.js",
+     1421,
+     1421
+    ],
+    [
+     "app/server.js",
+     1428,
+     1428
+    ],
+    [
+     "app/server.js",
+     1494,
+     1494
+    ],
+    [
+     "app/server.js",
+     1554,
+     1554
+    ],
+    [
+     "app/server.js",
+     1577,
+     1577
+    ],
+    [
+     "app/server.js",
+     259,
+     259
+    ],
+    [
+     "app/server.js",
+     282,
+     282
+    ],
+    [
+     "app/server.js",
+     323,
+     323
+    ],
+    [
+     "app/server.js",
+     344,
+     344
+    ],
+    [
+     "app/server.js",
+     360,
+     360
+    ],
+    [
+     "app/server.js",
+     750,
+     750
+    ],
+    [
+     "app/server.js",
+     936,
+     936
+    ],
+    [
+     "app/server.js",
+     958,
+     958
+    ],
+    [
+     "app/server.js",
+     980,
+     980
+    ]
+   ]
+  },
+  {
+   "id": "add-019",
+   "project": "Pixi",
+   "class": "xss",
+   "note": "request parameter reflected in an error response",
+   "locations": [
+    [
+     "app/server.js",
+     1020,
+     1020
+    ]
+   ]
+  },
+  {
+   "id": "add-020",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "submitted profile data including password written to the log",
+   "locations": [
+    [
+     "app/server.js",
+     1239,
+     1239
+    ],
+    [
+     "app/server.js",
+     576,
+     576
+    ],
+    [
+     "app/server.js",
+     582,
+     582
+    ]
+   ],
+   "cwes": [
+    201,
+    345,
+    346,
+    359,
+    942
+   ]
+  },
+  {
+   "id": "add-021",
+   "project": "Pixi",
+   "class": "nosqli",
+   "note": "query operators from req.query reach the likes collection",
+   "locations": [
+    [
+     "app/server.js",
+     425,
+     425
+    ],
+    [
+     "app/server.js",
+     425,
+     425
+    ],
+    [
+     "app/server.js",
+     455,
+     455
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  },
+  {
+   "id": "add-022",
+   "project": "Pixi",
+   "class": "secret",
+   "note": "database password committed in a config file",
+   "locations": [
+    [
+     "app/service.conf",
+     3,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "add-023",
+   "project": "vuln-node.js-express.js-app",
+   "class": "secret",
+   "note": "admin token committed in a script",
+   "locations": [
+    [
+     "populate.sh",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "add-024",
+   "project": "vuln-node.js-express.js-app",
+   "class": "access",
+   "note": "admin route without authorisation",
+   "locations": [
+    [
+     "src/router/routes/admin.js",
+     16,
+     16
+    ],
+    [
+     "src/router/routes/admin.js",
+     83,
+     83
+    ]
+   ]
+  },
+  {
+   "id": "add-025",
+   "project": "vuln-node.js-express.js-app",
+   "class": "upload",
+   "note": "upload accepts any file type and size",
+   "locations": [
+    [
+     "src/router/routes/admin.js",
+     50,
+     50
+    ]
+   ]
+  },
+  {
+   "id": "add-026",
+   "project": "vuln-node.js-express.js-app",
+   "class": "xxe",
+   "note": "XML parsed with external entities enabled",
+   "locations": [
+    [
+     "src/router/routes/admin.js",
+     93,
+     93
+    ]
+   ]
+  },
+  {
+   "id": "add-027",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "database error object returned to the client",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     157,
+     157
+    ],
+    [
+     "src/router/routes/user.js",
+     214,
+     214
+    ]
+   ]
+  },
+  {
+   "id": "add-028",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "whole user record returned with the token",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     409,
+     409
+    ]
+   ]
+  }
+ ],
+ "aliases": {
+  "nest-096": {
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     154,
+     154
+    ]
+   ]
+  },
+  "nest-077": {
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     108,
+     108
+    ],
+    [
+     "src/products/products.service.ts",
+     124,
+     124
+    ],
+    [
+     "src/products/products.service.ts",
+     69,
+     69
+    ]
+   ]
+  },
+  "nest-144": {
+   "locations": [
+    [
+     "src/upload/upload.service.ts",
+     112,
+     112
+    ]
+   ]
+  },
+  "nest-141": {
+   "locations": [
+    [
+     "src/upload/upload.service.ts",
+     76,
+     76
+    ]
+   ]
+  },
+  "nest-157": {
+   "locations": [
+    [
+     "src/webhook/webhook.controller.ts",
+     109,
+     109
+    ]
+   ]
+  },
+  "nodenv-005": {
+   "locations": [
+    [
+     "server.js",
+     35,
+     35
+    ],
+    [
+     "server.js",
+     4,
+     4
+    ]
+   ]
+  },
+  "nodenv-003": {
+   "locations": [
+    [
+     "server.js",
+     35,
+     35
+    ]
+   ],
+   "cwes": [
+    200,
+    201,
+    203,
+    204,
+    209,
+    213,
+    359,
+    497,
+    522,
+    524,
+    525,
+    532,
+    538,
+    540,
+    598
+   ]
+  },
+  "pixi-025": {
+   "locations": [
+    [
+     "api/api.js",
+     19,
+     19
+    ],
+    [
+     "app/server.js",
+     19,
+     19
+    ]
+   ]
+  },
+  "pixi-023": {
+   "locations": [
+    [
+     "app/admin.html",
+     66,
+     66
+    ],
+    [
+     "app/server.js",
+     822,
+     822
+    ]
+   ]
+  },
+  "pixi-040": {
+   "locations": [
+    [
+     "app/pixi.html",
+     179,
+     179
+    ]
+   ]
+  },
+  "pixi-043": {
+   "locations": [
+    [
+     "app/server.js",
+     1324,
+     1324
+    ]
+   ]
+  },
+  "pixi-009": {
+   "locations": [
+    [
+     "app/server.js",
+     859,
+     859
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  },
+  "vfapi-001": {
+   "locations": [
+    [
+     "main.py",
+     146,
+     146
+    ]
+   ]
+  },
+  "vuln-express-057": {
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     299,
+     299
+    ]
+   ],
+   "cwes": [
+    326,
+    327,
+    328,
+    759,
+    760,
+    780,
+    916
+   ]
+  },
+  "vuln-express-062": {
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     383,
+     383
+    ]
+   ],
+   "cwes": [
+    269,
+    284,
+    639,
+    862,
+    863,
+    915
+   ]
+  },
+  "vuln-express-046": {
+   "locations": [
+    [
+     "src/server.js",
+     17,
+     17
+    ]
+   ]
+  },
+  "vuln-express-001": {
+   "locations": [
+    [
+     "src/server.js",
+     43,
+     43
+    ]
+   ],
+   "cwes": [
+    200,
+    201,
+    203,
+    204,
+    209,
+    213,
+    359,
+    497,
+    522,
+    524,
+    525,
+    532,
+    538,
+    540,
+    598
+   ]
+  },
+  "vuln-express-018": {
+   "locations": [
+    [
+     "src/templates/auth-login-basic.html",
+     139,
+     139
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    116
+   ]
+  },
+  "vuln-express-019": {
+   "locations": [
+    [
+     "src/templates/user-register.html",
+     139,
+     139
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    116
+   ]
+  },
+  "vulnapi-009": {
+   "locations": [
+    [
+     "app.py",
+     24,
+     24
+    ],
+    [
+     "app.py",
+     24,
+     24
+    ]
+   ],
+   "cwes": [
+    605,
+    668
+   ]
+  },
+  "vulnapi-005": {
+   "locations": [
+    [
+     "hhi.py",
+     18,
+     18
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    116
+   ]
+  },
+  "vulnapi-007": {
+   "locations": [
+    [
+     "ssti.py",
+     10,
+     10
+    ],
+    [
+     "ssti.py",
+     12,
+     12
+    ]
+   ],
+   "cwes": [
+    79,
+    80,
+    83,
+    87,
+    116
+   ]
+  },
+  "next-001": {
+   "locations": [
+    [
+     "lib/auth.js",
+     18,
+     18
+    ],
+    [
+     "lib/auth.js",
+     47,
+     47
+    ]
+   ]
+  },
+  "next-006": {
+   "locations": [
+    [
+     "lib/db.js",
+     168,
+     168
+    ]
+   ],
+   "cwes": [
+    90
+   ]
+  }
+ },
+ "verdicts": {
+  "bakerydemo|bakerydemo/base/management/commands/create_random_data.py|159|random": {
+   "verdict": "fp",
+   "why": "random demo content"
+  },
+  "bakerydemo|bakerydemo/base/management/commands/reset_admin_password.py|13|cwe521": {
+   "verdict": "debatable",
+   "why": "demo reset command without password validation"
+  },
+  "bakerydemo|bakerydemo/settings/base.py|26|secret": {
+   "verdict": "debatable",
+   "why": "demo project keys, deliberately committed"
+  },
+  "bakerydemo|bakerydemo/settings/base.py|272|secret": {
+   "verdict": "debatable",
+   "why": "demo project keys, deliberately committed"
+  },
+  "bakerydemo|bakerydemo/settings/dev.py|10|cwe644": {
+   "verdict": "debatable",
+   "why": "development-only settings"
+  },
+  "bakerydemo|bakerydemo/settings/dev.py|3|debug": {
+   "verdict": "debatable",
+   "why": "development-only settings"
+  },
+  "bakerydemo|docker-compose.yml|23|secret": {
+   "verdict": "debatable",
+   "why": "local development password"
+  },
+  "bakerydemo|Dockerfile|68|massassign": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "bottle|bottle.py|1184|deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|1639|cwe703": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|1814|deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|2108|cwe703": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|2538|cwe703": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|2803|jwt,crypto": {
+   "verdict": "fp",
+   "why": "SHA-1 used for an ETag"
+  },
+  "bottle|bottle.py|3004|deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3019|deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3427|massassign,access": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3433|massassign,access": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3802|codei,template,deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3851|cmdi": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|3865|cmdi": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|4072|xss": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4072|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4074|xss": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4074|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4110|codei,template,deser": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4110|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "template adapter does not enable autoescaping by default"
+  },
+  "bottle|bottle.py|4193|codei,template,deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "bottle|bottle.py|94|deser": {
+   "verdict": "fp",
+   "why": "import, internal assert or deliberate framework behaviour; pickle input is HMAC-verified first"
+  },
+  "Damn-Vulnerable-GraphQL-Application|app.py|28|cmdi": {
+   "verdict": "fp",
+   "why": "fixed command"
+  },
+  "Damn-Vulnerable-GraphQL-Application|core/models.py|27|secret": {
+   "verdict": "fp",
+   "why": "a masking expression"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|34|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|37|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|40|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|46|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|50|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|setup.py|56|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/bootstrap/js/bootstrap.bundle.js|182|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/bootstrap/js/bootstrap.js|183|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/bootstrap/js/bootstrap.js|241|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/graphql.js|1|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|1872|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|1938|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|2404|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|2419|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|2427|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|2437|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|2996|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|3331|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.js|5339|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|1872|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|1938|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|2404|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|2419|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|2427|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|2437|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|2996|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|3331|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|static/jquery/jquery.slim.js|5339|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Damn-Vulnerable-GraphQL-Application|templates/paste.html|46|cleartext": {
+   "verdict": "debatable",
+   "why": "unencrypted WebSocket to the same host"
+  },
+  "damn-vulnerable-nestjs|docker-compose.yml|61|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "damn-vulnerable-nestjs|docker-compose.yml|74|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "damn-vulnerable-nestjs|docker-compose.yml|83|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "damn-vulnerable-nestjs|docker-compose.yml|98|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "damn-vulnerable-nestjs|Dockerfile|3|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root"
+  },
+  "damn-vulnerable-nestjs|src/admin/admin.controller.ts|158|template": {
+   "verdict": "debatable",
+   "why": "request id in a log format string"
+  },
+  "damn-vulnerable-nestjs|src/config/config.service.ts|163|upload": {
+   "verdict": "fp",
+   "why": "fixed or configuration-derived path"
+  },
+  "damn-vulnerable-nestjs|src/config/config.service.ts|314|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed or configuration-derived path"
+  },
+  "damn-vulnerable-nestjs|src/config/config.service.ts|337|template,path,upload": {
+   "verdict": "fp",
+   "why": "fixed or configuration-derived path"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.controller.ts|120|cwe843": {
+   "verdict": "fp",
+   "why": "the flagged expression does not reach a file operation or an unchecked type"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.controller.ts|133|cwe843": {
+   "verdict": "fp",
+   "why": "the flagged expression does not reach a file operation or an unchecked type"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.controller.ts|206|template,path,upload": {
+   "verdict": "fp",
+   "why": "the flagged expression does not reach a file operation or an unchecked type"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.controller.ts|314|template,path,upload": {
+   "verdict": "fp",
+   "why": "the flagged expression does not reach a file operation or an unchecked type"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.controller.ts|71|template,path,upload": {
+   "verdict": "fp",
+   "why": "the flagged expression does not reach a file operation or an unchecked type"
+  },
+  "damn-vulnerable-nestjs|src/upload/upload.service.ts|18|template,path,upload": {
+   "verdict": "fp",
+   "why": "path generated by the upload library"
+  },
+  "damn-vulnerable-nestjs|uploads/fake_passwd|1|secret": {
+   "verdict": "fp",
+   "why": "fake fixture file"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/apis/admin/utils.py|1|cmdi": {
+   "verdict": "fp",
+   "why": "an import is not a weakness"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/apis/auth/services/get_token_service.py|32|secret": {
+   "verdict": "fp",
+   "why": "token type string"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/apis/menu/utils.py|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "request timeout"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/game.py|2|cmdi": {
+   "verdict": "fp",
+   "why": "fixed local command"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/game.py|30|cmdi": {
+   "verdict": "fp",
+   "why": "fixed local command"
+  },
+  "DjangoGoat|authentication/views.py|46|proto,massassign": {
+   "verdict": "fp",
+   "why": "no object attributes are written"
+  },
+  "DjangoGoat|features/environment.py|2|cmdi": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/environment.py|27|cmdi": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/authentication.py|143|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/authentication.py|148|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/authentication.py|153|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/authentication.py|158|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/notes.py|86|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/notes.py|91|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "DjangoGoat|features/steps/notes.py|96|cwe703": {
+   "verdict": "fp",
+   "why": "test code with fixed commands and assertions"
+  },
+  "fastify|examples/benchmark/parser.js|42|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "a string body is sent as text/plain"
+  },
+  "fastify|examples/parser.js|46|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "a string body is sent as text/plain"
+  },
+  "fastify|examples/typescript-server.ts|67|exposure,logging": {
+   "verdict": "debatable",
+   "why": "example code logs what it receives"
+  },
+  "fastify|examples/typescript-server.ts|68|exposure,logging": {
+   "verdict": "debatable",
+   "why": "example code logs what it receives"
+  },
+  "fastify|fastify.js|698|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "no sensitive data involved"
+  },
+  "fastify|lib/content-type-parser.js|243|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/error-handler.js|91|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/error-handler.js|99|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/handle-request.js|128|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/handle-request.js|200|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/handle-request.js|217|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/handle-request.js|29|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/route.js|604|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/route.js|716|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/schemas.js|167|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "no sensitive data involved"
+  },
+  "fastify|lib/validation.js|86|proto": {
+   "verdict": "fp",
+   "why": "function name only, no prototype write"
+  },
+  "fastify|lib/wrap-thenable.js|63|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/wrap-thenable.js|88|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "fastify|lib/wrap-thenable.js|93|debug,exposure": {
+   "verdict": "fp",
+   "why": "framework passing an error to its own error handling"
+  },
+  "hackathon-starter|.env.example|33|secret": {
+   "verdict": "debatable",
+   "why": "deliberately example values"
+  },
+  "hackathon-starter|.env.example|42|secret": {
+   "verdict": "debatable",
+   "why": "deliberately example values"
+  },
+  "hackathon-starter|.env.example|76|secret": {
+   "verdict": "debatable",
+   "why": "deliberately example values"
+  },
+  "hackathon-starter|.env.example|83|secret": {
+   "verdict": "debatable",
+   "why": "deliberately example values"
+  },
+  "hackathon-starter|.env.example|93|secret": {
+   "verdict": "debatable",
+   "why": "deliberately example values"
+  },
+  "hackathon-starter|app.js|110|csrf": {
+   "verdict": "fp",
+   "why": "lusca CSRF middleware is installed"
+  },
+  "hackathon-starter|app.js|141|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "cookie secure flag follows the transport and httpOnly is the default"
+  },
+  "hackathon-starter|app.js|251|authn,session": {
+   "verdict": "fp",
+   "why": "passport regenerates the session at login"
+  },
+  "hackathon-starter|app.js|252|authn,session": {
+   "verdict": "fp",
+   "why": "passport regenerates the session at login"
+  },
+  "hackathon-starter|app.js|255|authn,session": {
+   "verdict": "fp",
+   "why": "passport regenerates the session at login"
+  },
+  "hackathon-starter|app.js|258|authn,session": {
+   "verdict": "fp",
+   "why": "passport regenerates the session at login"
+  },
+  "hackathon-starter|app.js|259|authn,session": {
+   "verdict": "fp",
+   "why": "passport regenerates the session at login"
+  },
+  "hackathon-starter|app.js|368|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|372|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|376|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|380|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|384|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|388|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|392|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|396|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|404|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|408|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|app.js|412|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/ai-agent.js|133|template": {
+   "verdict": "fp",
+   "why": "format string built from the user's own id"
+  },
+  "hackathon-starter|controllers/ai.js|503|template": {
+   "verdict": "fp",
+   "why": "format string built from a server file name"
+  },
+  "hackathon-starter|controllers/ai.js|771|upload": {
+   "verdict": "fp",
+   "why": "held in memory with a size limit"
+  },
+  "hackathon-starter|controllers/api.js|1226|upload": {
+   "verdict": "fp",
+   "why": "size limited and uploads are not served"
+  },
+  "hackathon-starter|controllers/api.js|1322|xss,xmlinj,logic": {
+   "verdict": "fp",
+   "why": "Pug escapes the result"
+  },
+  "hackathon-starter|controllers/api.js|1609|ssrf": {
+   "verdict": "fp",
+   "why": "fixed host"
+  },
+  "hackathon-starter|controllers/api.js|494|ssrf": {
+   "verdict": "fp",
+   "why": "fixed host"
+  },
+  "hackathon-starter|controllers/user.js|1095|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/user.js|127|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/user.js|264|nosqli": {
+   "verdict": "fp",
+   "why": "value wrapped in $eq"
+  },
+  "hackathon-starter|controllers/user.js|281|authn": {
+   "verdict": "fp",
+   "why": "presence check before real verification"
+  },
+  "hackathon-starter|controllers/user.js|46|nosqli": {
+   "verdict": "fp",
+   "why": "value wrapped in $eq"
+  },
+  "hackathon-starter|controllers/user.js|510|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/user.js|713|nosqli": {
+   "verdict": "fp",
+   "why": "value wrapped in $eq"
+  },
+  "hackathon-starter|controllers/user.js|915|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/webauthn.js|102|redirect": {
+   "verdict": "fp",
+   "why": "returnTo is stored only after isSafeRedirect"
+  },
+  "hackathon-starter|controllers/webauthn.js|166|authn": {
+   "verdict": "fp",
+   "why": "presence check before real verification"
+  },
+  "hackathon-starter|controllers/webauthn.js|55|authn": {
+   "verdict": "fp",
+   "why": "presence check before real verification"
+  },
+  "hackathon-starter|models/Session.js|28|redos,dos": {
+   "verdict": "fp",
+   "why": "value is a server-side id"
+  },
+  "hackathon-starter|package.json|19|cwe829": {
+   "verdict": "fp",
+   "why": "ordinary lifecycle script"
+  },
+  "hackathon-starter|views/account/webauthn-login.pug|5|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "unescaped JSON in a script element, only the user's own data"
+  },
+  "hackathon-starter|views/account/webauthn-register.pug|5|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "unescaped JSON in a script element, only the user's own data"
+  },
+  "hackathon-starter|views/api/chart.pug|31|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "serialised numbers and dates from a market data API"
+  },
+  "hackathon-starter|views/api/chart.pug|32|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "serialised numbers and dates from a market data API"
+  },
+  "hackathon-starter|views/api/github.pug|104|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|113|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|118|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|123|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|147|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|44|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|52|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|65|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|69|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|74|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|81|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|85|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|90|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/github.pug|94|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/google-drive.pug|29|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/itunes.pug|15|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/itunes.pug|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/itunes.pug|41|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/itunes.pug|52|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/openlibrary.pug|35|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/paypal.pug|39|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/scraping.pug|27|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "scraped third-party HTML rendered unescaped"
+  },
+  "hackathon-starter|views/api/tumblr.pug|38|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/tvmaze.pug|25|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/tvmaze.pug|55|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/tvmaze.pug|79|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/wikipedia.pug|30|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "hackathon-starter|views/api/wikipedia.pug|42|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "link URL from the named third-party API, escaped by Pug"
+  },
+  "InsecureGram|app/admin.py|7|deser": {
+   "verdict": "fp",
+   "why": "an import is not a weakness"
+  },
+  "InsecureGram|app/auth.py|39|secret": {
+   "verdict": "fp",
+   "why": "no literal secret on this line"
+  },
+  "InsecureGram|app/auth.py|40|secret": {
+   "verdict": "fp",
+   "why": "no literal secret on this line"
+  },
+  "InsecureGram|app/command.py|1|cmdi": {
+   "verdict": "fp",
+   "why": "an import is not a weakness"
+  },
+  "InsecureGram|app/config.py|8|cwe377": {
+   "verdict": "fp",
+   "why": "unused setting"
+  },
+  "InsecureGram|app/main.py|5|cmdi": {
+   "verdict": "fp",
+   "why": "import or fixed command"
+  },
+  "InsecureGram|app/main.py|7|cmdi": {
+   "verdict": "fp",
+   "why": "import or fixed command"
+  },
+  "InsecureGram|app/users.py|27|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "column name is allow-listed and the value is bound"
+  },
+  "node-express-boilerplate|.travis.yml|14|secret": {
+   "verdict": "debatable",
+   "why": "sample secret for CI"
+  },
+  "node-express-boilerplate|bin/createNodejsApp.js|11|cmdi": {
+   "verdict": "fp",
+   "why": "local scaffolding command run with the user's own input"
+  },
+  "node-express-boilerplate|docker-compose.yml|18|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "node-express-boilerplate|docker-compose.yml|4|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "node-express-boilerplate|src/app.js|17|csrf": {
+   "verdict": "fp",
+   "why": "token authentication in a header"
+  },
+  "node-express-boilerplate|src/controllers/user.controller.js|16|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "JSON response with private fields removed"
+  },
+  "node-express-boilerplate|src/controllers/user.controller.js|24|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "JSON response with private fields removed"
+  },
+  "node-express-boilerplate|src/controllers/user.controller.js|29|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "JSON response with private fields removed"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|12|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|141|secret": {
+   "verdict": "debatable",
+   "why": "sample token in API documentation"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|16|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|167|secret": {
+   "verdict": "debatable",
+   "why": "sample token in API documentation"
+  },
+  "node-express-boilerplate|src/routes/v1/auth.route.js|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-express-boilerplate|src/services/auth.service.js|28|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "input is validated and sanitised before the query"
+  },
+  "node-express-boilerplate|src/services/token.service.js|56|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "input is validated and sanitised before the query"
+  },
+  "node-express-boilerplate|src/services/user.service.js|46|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "input is validated and sanitised before the query"
+  },
+  "node.nV|app/services/authService.js|52|nosqli": {
+   "verdict": "fp",
+   "why": "guarded by a length check that operator objects fail"
+  },
+  "node.nV|public/javascripts/bootstrap.js|112|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|1241|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|1310|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|1565|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|2234|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|510|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|700|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/bootstrap.js|782|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/ekko-lightbox.js|262|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/ekko-lightbox.js|271|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/ekko-lightbox.js|28|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/ekko-lightbox.js|289|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/ekko-lightbox.js|312|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/front.js|25|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value comes from the site's own cookie and select box"
+  },
+  "node.nV|public/javascripts/select2.js|139|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|public/javascripts/select2.js|685|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "node.nV|server.js|119|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node.nV|views/admin/admincreate.ejs|165|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "node.nV|views/admin/admincreate.ejs|166|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "Pixi|api/api.js|102|nosqli": {
+   "verdict": "fp",
+   "why": "value is lower-cased first, so it can only be a string"
+  },
+  "Pixi|api/api.js|102|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "value is lower-cased first, so it can only be a string"
+  },
+  "Pixi|api/api.js|161|authn": {
+   "verdict": "fp",
+   "why": "presence check only, the token or password is verified afterwards"
+  },
+  "Pixi|api/api.js|209|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|223|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|226|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|api/api.js|237|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|api/api.js|237|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|283|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|284|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|api/api.js|299|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|300|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|api/api.js|315|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|325|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|345|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|372|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|39|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token in header, body or query, not by cookie"
+  },
+  "Pixi|api/api.js|436|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|api/api.js|436|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|485|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login"
+  },
+  "Pixi|api/api.js|485|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|486|authn": {
+   "verdict": "fp",
+   "why": "presence check only, the token or password is verified afterwards"
+  },
+  "Pixi|api/api.js|494|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "Pixi|api/api.js|505|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|510|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|523|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|api/api.js|523|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|524|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|553|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|574|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|589|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|590|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|604|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|605|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|api/api.js|624|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|631|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|643|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|660|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login"
+  },
+  "Pixi|api/api.js|660|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|664|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "Pixi|api/api.js|669|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|678|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|api/api.js|678|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|api/api.js|747|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/about.html|81|cleartext": {
+   "verdict": "fp",
+   "why": "prose in a page"
+  },
+  "Pixi|app/admin.html|29|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "Pixi|app/admin.html|31|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "Pixi|app/login.html|42|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login"
+  },
+  "Pixi|app/login.html|63|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary outbound link"
+  },
+  "Pixi|app/pixi.html|28|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "Pixi|app/pixi.html|30|cwe830": {
+   "verdict": "debatable",
+   "why": "script from a CDN without integrity"
+  },
+  "Pixi|app/public/api-docs/swagger-ui-standalone-preset.js|1|authn,jwt,postmessage": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/api-docs/swagger-ui-standalone-preset.js|15|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/api-docs/swagger-ui-standalone-preset.js|18|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/angular-route.js|294|xss,xmlinj,logic": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/angular-route.js|312|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|1022|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|1281|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|1374|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|1545|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|1657|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|168|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|200|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2126|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2186|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2286|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2324|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2327|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2498|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|2584|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|262|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|3086|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|3087|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|3090|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|3093|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|379|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|542|secret": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/public/js/bootstrap.js|935|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Pixi|app/register.html|42|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "Pixi|app/register.html|64|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary outbound link"
+  },
+  "Pixi|app/server.js|101|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "value is lower-cased first, so it can only be a string"
+  },
+  "Pixi|app/server.js|1039|nosqli": {
+   "verdict": "fp",
+   "why": "value is lower-cased first, so it can only be a string"
+  },
+  "Pixi|app/server.js|1090|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1151|nosqli": {
+   "verdict": "fp",
+   "why": "$search accepts only a string"
+  },
+  "Pixi|app/server.js|1180|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1300|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1303|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1308|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1315|cookie": {
+   "verdict": "fp",
+   "why": "clears the cookie"
+  },
+  "Pixi|app/server.js|1319|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1324|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1329|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1404|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|1420|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|1427|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|1493|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|160|authn": {
+   "verdict": "fp",
+   "why": "presence check only, verified afterwards"
+  },
+  "Pixi|app/server.js|230|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|244|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|244|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|258|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|app/server.js|258|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|281|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|293|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|322|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|322|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|343|massassign,access": {
+   "verdict": "debatable",
+   "why": "pictures and likes are shared content in this app"
+  },
+  "Pixi|app/server.js|343|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|359|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|369|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|38|csrf": {
+   "verdict": "fp",
+   "why": "token-authenticated API router"
+  },
+  "Pixi|app/server.js|389|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|416|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|480|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|app/server.js|480|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|529|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login"
+  },
+  "Pixi|app/server.js|529|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|530|authn": {
+   "verdict": "fp",
+   "why": "presence check only, verified afterwards"
+  },
+  "Pixi|app/server.js|538|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "Pixi|app/server.js|549|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|554|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|567|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|app/server.js|567|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|568|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|597|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|618|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|633|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|634|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|648|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|649|logging": {
+   "verdict": "debatable",
+   "why": "logs identifiers from the verified token"
+  },
+  "Pixi|app/server.js|668|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|675|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|687|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|704|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login"
+  },
+  "Pixi|app/server.js|704|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|708|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "Pixi|app/server.js|718|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|727|csrf": {
+   "verdict": "fp",
+   "why": "API authenticates by token, not by cookie"
+  },
+  "Pixi|app/server.js|727|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|749|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|796|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|app/server.js|931|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "Pixi|docker-compose.yaml|4|access": {
+   "verdict": "debatable",
+   "why": "container hardening and exposed database port"
+  },
+  "vfapi|main.py|101|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "vfapi|main.py|102|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "query built from generated seed data"
+  },
+  "vfapi|ui/.npmrc|1|cwe829": {
+   "verdict": "fp",
+   "why": "package manager setting"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/admin.js|16|csrf": {
+   "verdict": "fp",
+   "why": "no cookie authentication on this route"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/admin.js|82|upload": {
+   "verdict": "debatable",
+   "why": "in-memory upload without limits"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/system.js|18|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "command output sent as HTML, fixed remote host"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/system.js|61|csrf": {
+   "verdict": "fp",
+   "why": "no cookie authentication on this route"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/user.js|334|exposure": {
+   "verdict": "fp",
+   "why": "an update result (row count), not a user record"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/user.js|362|exposure": {
+   "verdict": "fp",
+   "why": "an update result (row count), not a user record"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/user.js|398|ssrf": {
+   "verdict": "fp",
+   "why": "no request is made"
+  },
+  "vuln-node.js-express.js-app|src/router/routes/user.js|64|csrf": {
+   "verdict": "fp",
+   "why": "no cookie authentication on this route"
+  },
+  "vuln-node.js-express.js-app|src/templates/beer.html|116|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is auto-escaped"
+  },
+  "vuln-node.js-express.js-app|src/templates/profile.html|124|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is auto-escaped"
+  },
+  "Vulnerable-API|app.py|13|cwe703": {
+   "verdict": "fp",
+   "why": "error handling style"
+  },
+  "Vulnerable-API|app.py|8|cwe703": {
+   "verdict": "fp",
+   "why": "error handling style"
+  },
+  "Vulnerable-API|custom_db.py|22|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "Vulnerable-API|custom_db.py|23|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "Vulnerable-API|custom_db.py|25|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "Vulnerable-API|custom_db.py|26|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "Vulnerable-API|custom_db.py|28|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "Vulnerable-API|custom_db.py|29|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "constant values only"
+  },
+  "vulnerable-graphql-api|models/index.ts|35|template,path,upload": {
+   "verdict": "fp",
+   "why": "loads the application's own model files"
+  },
+  "vulnerable-graphql-api|seeders/20190514203133-seed_posts.js|34|random": {
+   "verdict": "fp",
+   "why": "random seed data"
+  },
+  "vulnerable-nextjs-app|pages/api/auth/register.js|18|exposure": {
+   "verdict": "fp",
+   "why": "nothing is returned to the client here"
+  },
+  "vulnerable-nextjs-app|pages/api/auth/register.js|34|exposure": {
+   "verdict": "fp",
+   "why": "nothing is returned to the client here"
+  },
+  "vulnerable-nextjs-app|pages/posts/[id].js|105|ssrf": {
+   "verdict": "fp",
+   "why": "browser code calling its own API"
+  },
+  "vulnerable-nextjs-app|pages/posts/[id].js|48|ssrf": {
+   "verdict": "fp",
+   "why": "browser code calling its own API"
+  }
+ }
+}

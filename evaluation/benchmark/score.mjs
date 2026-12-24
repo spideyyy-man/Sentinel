@@ -104,7 +104,7 @@ function main(reports, listUnlabelled) {
   const triage = load('triage.json', { additions: [], aliases: {}, verdicts: {} });
   const widened = truth.entries.map((e) => {
     const extra = triage.aliases[e.id];
-    return extra ? { ...e, locations: [...e.locations, ...(extra.locations ?? [])], cwes: extra.cwes ?? [] } : e;
+    return extra ? { ...e, locations: [...e.locations, ...(extra.locations ?? [])], cwes: [...(e.cwes ?? []), ...(extra.cwes ?? [])] } : e;
   });
   const entries = [...widened, ...triage.additions];
   const results = collect(reports, targets);
