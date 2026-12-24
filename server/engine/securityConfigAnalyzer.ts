@@ -2677,6 +2677,9 @@ export function coordinateConfigDetections(
     filteredExisting.push(det);
   }
 
+  const pySecretSpots = new Set(
+    existingDetections.filter((d) => d.ruleId === 'PY-HARDCODED-SECRET').map((d) => `${normalizePath(d.file)}:${d.line}`),
+  );
   const merged = [...filteredExisting];
   for (const cdet of configResult.detections) {
     const np = normalizePath(cdet.file);
@@ -2685,7 +2688,7 @@ export function coordinateConfigDetections(
       existingConfigSpots.has(`${np}:${cdet.line}:${cat}`) ||
       existingConfigSpots.has(`${np}:${cdet.line - 1}:${cat}`) ||
       existingConfigSpots.has(`${np}:${cdet.line + 1}:${cat}`);
-    if (!isDup) {
+    if (!isDup && !(cdet.ruleId === 'CFG-CTX-SECRET' && pySecretSpots.has(`${np}:${cdet.line}`))) {
       merged.push(cdet);
     }
   }

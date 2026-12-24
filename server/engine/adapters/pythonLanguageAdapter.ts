@@ -18,6 +18,7 @@ import type {
 } from '../../../shared/types';
 import { parsePythonFiles } from '../python/pythonAstParser';
 import { runPythonAuthAnalysis } from '../python/pythonAuthAnalyzer';
+import { runPythonStructuralAnalysis } from '../python/pythonStructuralAnalyzer';
 import {
   buildPythonDependencyInventory,
   enrichPythonDependencyInventoryWithOsv,
@@ -100,6 +101,10 @@ export const PYTHON_ADAPTER_CAPABILITIES: LanguageAdapterCapabilities = {
     'External WSGI/ASGI gateway middleware, database row-level security, and runtime env-var overrides',
   ],
 };
+
+const UNMODELLED_WEB_MODULES = new Set([
+  'tornado', 'bottle', 'pyramid', 'falcon', 'cherrypy', 'sanic', 'quart', 'litestar', 'starlette', 'web',
+]);
 
 export class PythonLanguageAdapter implements SecurityLanguageAdapter {
   readonly capabilities = PYTHON_ADAPTER_CAPABILITIES;
@@ -317,6 +322,27 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     // Step 3: Cross-file taint engine + Rules A–L
     const taintResult = runPythonTaintAnalysis(graph);
 
+    // Rules that need no request flow (secrets, weak crypto, built SQL, information exposure)
+    const structural = runPythonStructuralAnalysis(graph, taintResult.detections);
+
+    // A web framework whose request inputs Sentinel cannot see means nothing was traced: never a pass.
+    const unmodelled =
+      graph.routes.length === 0 && taintResult.requestSourcesSeen === 0
+        ? Array.from(
+            new Set(
+              Array.from(graph.modules.values()).flatMap((m) =>
+                Array.from(m.imports.values())
+                  .map((i) => i.rawModule.split('.')[0])
+                  .filter((name) => UNMODELLED_WEB_MODULES.has(name)),
+              ),
+            ),
+          )
+        : [];
+    const unmodelledNote =
+      unmodelled.length > 0
+        ? ` No request entry points were recognized for ${unmodelled.join(', ')}; request data flow was not analyzed.`
+        : '';
+
     // Step 4: Cross-file authentication & IDOR/BOLA analysis
     const authResult = runPythonAuthAnalysis(graph);
 
@@ -366,6 +392,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     const allDetections = [
       ...taintResult.detections,
       ...authResult.detections,
+      ...structural,
       ...templateResult.detections,
       ...xxeResult.detections,
     ];
@@ -391,13 +418,12 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
       ]),
     );
 
+    // Dynamic imports, dynamic template names and dynamic XML options are ordinary Python: they are
+    // disclosed as limitations below, but they do not mean an engine failed to finish.
     const hasPartialSignals =
       parsedFailed.length > 0 ||
       taintResult.flowsSkippedDueToBudgets > 0 ||
-      graph.dynamicImportsUnresolved > 0 ||
-      templateResult.templatesParsedUnsuccessfully > 0 ||
-      templateResult.unresolvedDynamicTemplates > 0 ||
-      xxeResult.unresolvedXmlConfigs > 0;
+      unmodelled.length > 0;
 
     const status: EngineExecutionRecord['status'] =
       parsedOk.length === 0 ? 'failed' : hasPartialSignals ? 'partial' : 'executed';
@@ -440,7 +466,8 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         : '') +
       (taintResult.flowsSkippedDueToBudgets > 0
         ? ` ${taintResult.flowsSkippedDueToBudgets} flow(s) skipped due to static analysis budgets.`
-        : '');
+        : '') +
+      unmodelledNote;
 
     const completeness: LanguageCompletenessReport = {
       language: this.capabilities.displayName,
@@ -491,6 +518,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     };
 
     const limitations: string[] = [];
+    if (unmodelledNote) limitations.push(unmodelledNote.trim());
     if (parsedFailed.length > 0) {
       limitations.push(
         `${parsedFailed.length} Python file(s) failed AST parsing (e.g., Python 2 syntax or malformed source) and were skipped safely without crashing the scan.`,
@@ -536,7 +564,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         layer: 'Python Adapter (AST + Taint + Auth)',
         status,
         filesAnalyzed: parsedOk.length,
-        findingsProduced: taintResult.detections.length + authResult.detections.length,
+        findingsProduced: taintResult.detections.length + structural.length + authResult.detections.length,
         durationMs: parseResult.parseDurationMs + graph.indexingMs + taintResult.taintDurationMs + authResult.authDurationMs,
         notes: completenessStatement,
       },
@@ -547,7 +575,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         status:
           templateResult.templatesDiscovered === 0
             ? 'skipped'
-            : templateResult.templatesParsedUnsuccessfully > 0 || templateResult.unresolvedDynamicTemplates > 0
+            : templateResult.templatesParsedUnsuccessfully > 0
               ? 'partial'
               : 'executed',
         filesAnalyzed: templateResult.templatesParsedSuccessfully,
@@ -563,11 +591,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         name: 'Python XXE & XML Parser Analyzer',
         layer: 'Python Adapter (XXE)',
         status:
-          xxeResult.xmlParsersAnalyzed === 0
-            ? 'skipped'
-            : xxeResult.unresolvedXmlConfigs > 0
-              ? 'partial'
-              : 'executed',
+          xxeResult.xmlParsersAnalyzed === 0 ? 'skipped' : 'executed',
         filesAnalyzed: parsedOk.length,
         findingsProduced: xxeResult.detections.length,
         durationMs: xxeResult.xxeDurationMs,

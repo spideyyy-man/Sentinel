@@ -385,6 +385,8 @@ export function getRulePerspectives(
       return [tm('supply_chain', 'SC-04')];
 
     // ── Phase 9: Python Security Engine Rules ──────────────────────────────
+    case 'PY-HARDCODED-SECRET':
+      return [tm('hacker', 'HT-11'), tm('data', 'DT-01'), tm('infrastructure', 'IT-01')];
     case 'PY-CMD-INJECTION':
       return [
         tm('hacker', 'HT-06'),

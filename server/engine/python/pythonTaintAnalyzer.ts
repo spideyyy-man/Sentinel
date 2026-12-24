@@ -99,6 +99,8 @@ export interface PyTaintState {
   isFixedHostUrl?: boolean;
   /** True when this tainted string was constructed with a SQL query clause (e.g. SELECT/INSERT/UPDATE/DELETE) */
   hasSqlKeyword?: boolean;
+  /** True when this tainted string was built together with HTML markup */
+  hasHtml?: boolean;
   sanitizers: Set<PySanitizerTag>;
   steps: TaintStep[];
   branchCondition?: string;
@@ -110,14 +112,24 @@ export interface PythonTaintAnalysisResult {
   flowsSkippedDueToBudgets: number;
   findingsSuppressedBySanitizer: number;
   functionsAnalyzed: number;
+  requestSourcesSeen: number;
   budgetExhaustionReasons: string[];
   taintDurationMs: number;
 }
 
-const MAX_CALL_DEPTH = 6;
+const MAX_CALL_DEPTH = 10;
 const MAX_CROSS_FILE_FLOWS = 400;
-const MAX_NODE_VISITS = 25_000;
+// Project-wide statement budget; 25k was exhausted by ordinary mid-sized projects.
+const MAX_NODE_VISITS = 500_000;
 const MAX_STEPS_PER_TAINT = 12;
+
+const PROPAGATING_CALLS = new Set([
+  'split', 'rsplit', 'splitlines', 'partition', 'rpartition', 'title', 'casefold', 'capitalize', 'zfill',
+  'ljust', 'rjust', 'removeprefix', 'removesuffix', 'items', 'keys', 'values', 'getlist', 'getvalue', 'getfirst',
+  'copy', 'unquote', 'unquote_plus', 'unquote_to_bytes', 'parse_qs', 'parse_qsl', 'urlparse', 'urlsplit', 'urljoin',
+  'dict', 'list', 'tuple', 'set', 'sorted', 'reversed', 'next', 'iter', 'enumerate', 'zip', 'urlopen', 'str',
+  'search', 'match', 'fullmatch', 'findall', 'finditer', 'group', 'groups', 'groupdict', 'sub',
+]);
 
 // ── Sanitizer & Source Recognition Helpers ──────────────────────────────────
 
@@ -137,6 +149,7 @@ function cloneTaint(t: PyTaintState, extraStep?: TaintStep): PyTaintState {
     isStructuredDict: t.isStructuredDict,
     isFixedHostUrl: t.isFixedHostUrl,
     hasSqlKeyword: t.hasSqlKeyword,
+    hasHtml: t.hasHtml,
     sanitizers: new Set(t.sanitizers),
     steps,
     branchCondition: t.branchCondition,
@@ -163,6 +176,7 @@ function mergeTaint(a: PyTaintState | null, b: PyTaintState | null): PyTaintStat
   if (a.isUploadFilename || b.isUploadFilename) merged.isUploadFilename = true;
   if (a.isStructuredDict || b.isStructuredDict) merged.isStructuredDict = true;
   if (a.hasSqlKeyword || b.hasSqlKeyword) merged.hasSqlKeyword = true;
+  if (a.hasHtml || b.hasHtml) merged.hasHtml = true;
   return merged;
 }
 
@@ -241,7 +255,18 @@ function isSqlStringLiteral(s: string): boolean {
 }
 
 function looksLikeHtmlTemplate(s: string): boolean {
-  return /<\s*(?:html|body|div|span|p|h[1-6]|script|a|img|table|tr|td|ul|li|form|input|iframe|svg|style)\b/i.test(s);
+  return /<\s*(?:!doctype|html|head|title|body|div|span|p|pre|br|hr|b|i|em|strong|center|h[1-6]|script|a|img|table|tr|th|td|ul|ol|li|form|input|button|label|iframe|svg|style)\b/i.test(s);
+}
+
+/** Classes that serve HTTP themselves (`http.server`, Tornado): their `self.*` request attributes are input. */
+function isRequestHandlerClass(mod: PyModuleInfo, className: string | undefined): boolean {
+  if (!className) return false;
+  const cls = mod.classes.get(className);
+  if (!cls) return false;
+  return (
+    cls.bases.some((b) => /RequestHandler$/.test(b)) ||
+    Array.from(cls.methods.keys()).some((m) => /^do_[A-Z]+$/.test(m))
+  );
 }
 
 // ── Guard & Validation Narrowing ────────────────────────────────────────────
@@ -444,6 +469,7 @@ class PythonTaintSession {
   readonly uploadedContentPaths = new Set<string>();
 
   crossFileFlowsFollowed = 0;
+  requestSourcesSeen = 0;
   flowsSkippedDueToBudgets = 0;
   findingsSuppressedBySanitizer = 0;
   nodeVisits = 0;
@@ -455,7 +481,8 @@ class PythonTaintSession {
   private resolveImportedModuleName(mod: PyModuleInfo, dotted: string): string {
     const parts = dotted.split('.');
     const imp = mod.imports.get(parts[0]);
-    if (!imp) return dotted;
+    // `import urllib.parse, urllib.request` binds `urllib`; the dotted name is already fully qualified.
+    if (!imp || (!imp.importedName && imp.rawModule.startsWith(`${parts[0]}.`))) return dotted;
     if (imp.importedName) {
       const fullBase = imp.rawModule ? `${imp.rawModule}.${imp.importedName}` : imp.importedName;
       return parts.length > 1 ? `${fullBase}.${parts.slice(1).join('.')}` : fullBase;
@@ -486,7 +513,7 @@ class PythonTaintSession {
       const fw = this.inferModuleFramework(mod);
       for (const fn of mod.allFunctions) {
         if (analyzedEntryIds.has(fn.id)) continue;
-        if (this.functionDirectlyReadsWebOrCliInput(fn)) {
+        if (this.functionDirectlyReadsWebOrCliInput(fn, mod)) {
           const initEnv = new Map<string, PyTaintState>();
           this.analyzeFunctionBody(fn, initEnv, {
             framework: fw,
@@ -514,14 +541,21 @@ class PythonTaintSession {
     return 'General Python';
   }
 
-  private functionDirectlyReadsWebOrCliInput(fn: PyFunctionSymbol): boolean {
+  private functionDirectlyReadsWebOrCliInput(fn: PyFunctionSymbol, mod: PyModuleInfo): boolean {
+    const handler = isRequestHandlerClass(mod, fn.className);
     let found = false;
     walkPyAst(fn.node, (n) => {
       if (found) return false;
+      if (n._type === 'Name' && (n as PyName).id === 'environ') {
+        found = true;
+        return false;
+      }
       if (n._type === 'Attribute') {
         const d = getDottedName(n) || '';
         if (
-          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url)\b/.test(
+          (handler && /^self\.(?:path|headers|rfile|requestline|request)\b/.test(d)) ||
+          /^self\.get_(?:query_|body_)?arguments?$/.test(d) ||
+          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url|forms|params)\b/.test(
             d,
           )
         ) {
@@ -530,7 +564,7 @@ class PythonTaintSession {
         }
       } else if (n._type === 'Call') {
         const d = getDottedName((n as PyCall).func) || '';
-        if (d === 'input') {
+        if (d === 'input' || d === 'cgi.FieldStorage') {
           found = true;
           return false;
         }
@@ -659,8 +693,7 @@ class PythonTaintSession {
 
     if (node._type === 'BinOp') {
       const bo = node as PyBinOp;
-      const opType = (bo.op as { _type?: string } | undefined)?._type;
-      if (opType === 'Add') {
+      if (bo.op === 'Add') {
         const left = this.resolveConstString(bo.left, mod, constStrings, depth + 1);
         const right = this.resolveConstString(bo.right, mod, constStrings, depth + 1);
         if (left !== null && right !== null) return left + right;
@@ -734,6 +767,7 @@ class PythonTaintSession {
           const valTaint = this.evalExpr(a.value, mod, fn, env, ctx);
           const constStr = valTaint ? null : this.resolveConstString(a.value, mod, ctx.constStrings);
           this.trackUrlParseAlias(a.targets, a.value, ctx);
+          if (valTaint) this.checkLocationHeader(a, valTaint, mod, fn, ctx.framework);
           for (const target of a.targets || []) {
             this.assignTarget(target, valTaint, mod, env, a.lineno || fn.line);
             const names = extractTargetIdentifiers(target);
@@ -774,6 +808,10 @@ class PythonTaintSession {
               combined = cloneTaint(combined);
               combined.hasSqlKeyword = true;
             }
+            if (!combined.hasHtml && (looksLikeHtmlTemplate(prevConst || '') || looksLikeHtmlTemplate(rhsConst || ''))) {
+              combined = cloneTaint(combined);
+              combined.hasHtml = true;
+            }
           }
           this.assignTarget(aug.target, combined, mod, env, aug.lineno || fn.line);
           if (targetName) {
@@ -787,6 +825,11 @@ class PythonTaintSession {
         }
         case 'Expr': {
           this.evalExpr((stmt as PyExprStmt).value, mod, fn, env, ctx);
+          break;
+        }
+        case 'Raise': {
+          // aiohttp redirects are raised: `raise web.HTTPFound(target)`
+          this.evalExpr((stmt as unknown as { exc?: PyAstNode }).exc, mod, fn, env, ctx);
           break;
         }
         case 'Return': {
@@ -1015,8 +1058,11 @@ class PythonTaintSession {
     const line = node.lineno || fn.line;
 
     // 1. Check direct framework request source expressions first
-    const sourceTaint = this.detectDirectSource(node, mod, line);
-    if (sourceTaint) return sourceTaint;
+    const sourceTaint = this.detectDirectSource(node, mod, fn, line);
+    if (sourceTaint) {
+      this.requestSourcesSeen++;
+      return sourceTaint;
+    }
 
     switch (node._type) {
       case 'Constant':
@@ -1094,6 +1140,10 @@ class PythonTaintSession {
           if (hasFixedUrlPrefix) combined.isFixedHostUrl = true;
           if (isSqlStringLiteral(constSqlFragment)) combined.hasSqlKeyword = true;
         }
+        if (combined && looksLikeHtmlTemplate(constSqlFragment)) {
+          combined = cloneTaint(combined);
+          combined.hasHtml = true;
+        }
         return combined;
       }
 
@@ -1107,10 +1157,12 @@ class PythonTaintSession {
           const rightLit = this.resolveConstString(bo.right, mod, ctx.constStrings) || '';
           const isFixedUrl = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(leftLit);
           const hasSql = isSqlStringLiteral(leftLit) || isSqlStringLiteral(rightLit);
-          if (isFixedUrl || hasSql) {
+          const hasHtml = looksLikeHtmlTemplate(leftLit) || looksLikeHtmlTemplate(rightLit);
+          if (isFixedUrl || hasSql || hasHtml) {
             const copy = cloneTaint(merged);
             if (isFixedUrl) copy.isFixedHostUrl = true;
             if (hasSql) copy.hasSqlKeyword = true;
+            if (hasHtml) copy.hasHtml = true;
             return copy;
           }
         }
@@ -1195,7 +1247,32 @@ class PythonTaintSession {
     }
   }
 
-  private detectDirectSource(node: PyAstNode, mod: PyModuleInfo, line: number): PyTaintState | null {
+  private detectDirectSource(node: PyAstNode, mod: PyModuleInfo, fn: PyFunctionSymbol, line: number): PyTaintState | null {
+    const source = (label: string) => makeSourceTaint(label, mod.file, line, mod.parsed.lines);
+    const read =
+      node._type === 'Call'
+        ? getDottedName((node as PyCall).func) || ''
+        : node._type === 'Attribute'
+          ? getDottedName(node) || ''
+          : '';
+    if (isRequestHandlerClass(mod, fn.className)) {
+      if (/^self\.(?:path|headers|requestline)$/.test(read)) return source(`HTTP request \`${read}\``);
+      if (/^self\.rfile\.(?:read|readline|readlines)$/.test(read)) return source(`HTTP request body \`${read}()\``);
+    }
+    if (/^self\.get_(?:query_|body_)?arguments?$/.test(read) || /^self\.request\.(?:body|uri|query|path)$/.test(read)) {
+      return source(`HTTP input \`${read}\``);
+    }
+    if (read === 'cgi.FieldStorage') return source('CGI form `cgi.FieldStorage()`');
+    // WSGI: `environ["QUERY_STRING"]`, `environ.get("PATH_INFO")`, `environ["wsgi.input"].read()`
+    const environKey =
+      read === 'environ.get'
+        ? extractConstString((node as PyCall).args[0])
+        : node._type === 'Subscript' && getDottedName((node as PySubscript).value) === 'environ'
+          ? extractConstString((node as PySubscript).slice)
+          : null;
+    if (environKey && /^(?:QUERY_STRING|PATH_INFO|HTTP_|wsgi\.input)/.test(environKey)) {
+      return source(`WSGI request value \`environ['${environKey}']\``);
+    }
     // Handle `request.args.get('x')`, `request.get_json()`, `request.GET.get('x')`, `request.form['x']`, `request.files['f']`, `input()`
     if (node._type === 'Call') {
       const call = node as PyCall;
@@ -1221,7 +1298,7 @@ class PythonTaintSession {
           isUploadFilename: true,
         });
       }
-      if (/^request\.(?:args|form|values|headers|cookies|GET|POST|META|COOKIES|query_params|data|match_info|query|rel_url\.query)\.(?:get|getlist|pop)$/.test(dotted)) {
+      if (/^request\.(?:args|form|values|headers|cookies|GET|POST|META|COOKIES|query_params|data|match_info|query|rel_url\.query|forms|params)\.(?:get|getlist|pop)$/.test(dotted)) {
         const key = extractConstString(call.args[0]);
         const isDict = dotted.startsWith('request.data.');
         return makeSourceTaint(
@@ -1304,7 +1381,7 @@ class PythonTaintSession {
     const kwTaints = new Map<string, PyTaintState | null>();
     for (const kw of call.keywords || []) {
       const kt = this.evalExpr(kw.value, mod, fn, env, ctx);
-      if (kw.arg) kwTaints.set(kw.arg, kt);
+      kwTaints.set(kw.arg || '**', kt);
     }
 
     // Evaluate receiver taint if method call (e.g. `template.format(tainted)` or `base_path / user_input`)
@@ -1315,6 +1392,8 @@ class PythonTaintSession {
 
     // ── Check All Vulnerability Sinks (Rules A–K) ───────────────────────────
     this.checkAllSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx);
+    this.checkProtocolSinks(call, rawDotted, resolvedDotted, shortName, argTaints, receiverTaint, mod, fn, ctx.framework);
+    if (resolvedDotted === 're.escape') return null;
 
     // ── Built-in & Library Sanitizer / Propagator Semantics ─────────────────
     // Numeric/UUID casts
@@ -1453,14 +1532,24 @@ class PythonTaintSession {
           this.resolveConstString((call.func as { value: PyAstNode }).value, mod, ctx.constStrings) || '';
         const isFixedUrl = /^https?:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(tmplLit);
         const hasSql = isSqlStringLiteral(tmplLit);
-        if (isFixedUrl || hasSql) {
+        const hasHtml = looksLikeHtmlTemplate(tmplLit);
+        if (isFixedUrl || hasSql || hasHtml) {
           acc = cloneTaint(acc);
           if (isFixedUrl) acc.isFixedHostUrl = true;
           if (hasSql) acc.hasSqlKeyword = true;
+          if (hasHtml) acc.hasHtml = true;
         }
       }
       return acc;
     }
+    // Parsing, splitting and container helpers keep attacker control
+    // (e.g. `parse_qs(urlparse(self.path).query)`, `re.finditer(...)`, `match.group(1)`).
+    if (PROPAGATING_CALLS.has(shortName)) {
+      let acc = receiverTaint;
+      for (const a of argTaints) acc = mergeTaint(acc, a);
+      return acc;
+    }
+
     // `sqlalchemy.text(query)` -> returns tainted SQL expression (sink checked inside checkAllSinks too)
     if (resolvedDotted === 'sqlalchemy.text' || shortName === 'text' && mod.imports.has('text')) {
       return argTaints[0] || null;
@@ -1548,6 +1637,144 @@ class PythonTaintSession {
     return null;
   }
 
+  /** `response.headers["Location"] = tainted` is a redirect even without a redirect helper. */
+  private checkLocationHeader(
+    a: PyAssign,
+    taint: PyTaintState,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    fw: PythonFrameworkKind,
+  ): void {
+    const target = a.targets?.[0];
+    if (target?._type !== 'Subscript') return;
+    if (!/^location$/i.test(extractConstString((target as PySubscript).slice) || '')) return;
+    if (taint.sanitizers.has('url_allowlist') || taint.sanitizers.has('strict_allowlist')) return;
+    this.emitSink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium',
+      'Location header', taint, mod, a.lineno || fn.line, fw,
+      'Redirect only to relative paths or an explicit host allowlist.');
+  }
+
+  private emitSink(
+    ruleId: string,
+    vulnFamily: string,
+    category: string,
+    cweId: string,
+    severity: Severity,
+    sinkLabel: string,
+    taint: PyTaintState,
+    mod: PyModuleInfo,
+    line: number,
+    framework: PythonFrameworkKind,
+    remediation: string,
+  ): void {
+    const definite = taint.certainty === 'definite';
+    this.emitFinding({
+      ruleId,
+      vulnFamily,
+      sinkKey: `${sinkLabel}@${line}`,
+      title: `${category} via ${sinkLabel}`,
+      description: `Untrusted input from ${taint.sourceLabel} reaches ${sinkLabel} without neutralization.`,
+      vulnerabilityCategory: category,
+      cweId,
+      owaspCategory: 'A03:2021 - Injection',
+      severity,
+      confidence: definite ? 'High' : 'Medium',
+      verificationStatus: definite ? 'Confirmed' : 'Strong Evidence',
+      verificationRationale: `Python AST taint analysis traced ${taint.sourceLabel} into ${sinkLabel} at ${mod.file}:${line}.`,
+      file: mod.file,
+      line,
+      taint,
+      sinkLabel,
+      framework,
+      remediation,
+      remediationAfter: remediation,
+    });
+  }
+
+  /** Sinks of `http.server` handlers and of XPath, LDAP, header, format-string and regex APIs. */
+  private checkProtocolSinks(
+    call: PyCall,
+    rawDotted: string,
+    resolvedDotted: string,
+    shortName: string,
+    argTaints: (PyTaintState | null)[],
+    receiverTaint: PyTaintState | null,
+    mod: PyModuleInfo,
+    fn: PyFunctionSymbol,
+    fw: PythonFrameworkKind,
+  ): void {
+    const line = call.lineno || fn.line;
+    const sink = (
+      ruleId: string,
+      family: string,
+      category: string,
+      cwe: string,
+      severity: Severity,
+      taint: PyTaintState,
+      fix: string,
+    ) => {
+      if (taint.sanitizers.has('int_cast') || taint.sanitizers.has('strict_allowlist')) {
+        this.findingsSuppressedBySanitizer++;
+        return;
+      }
+      this.emitSink(ruleId, family, category, cwe, severity, `${rawDotted || shortName}()`, taint, mod, line, fw, fix);
+    };
+
+    if (rawDotted === 'self.wfile.write' && argTaints[0] && isRequestHandlerClass(mod, fn.className)) {
+      const t = argTaints[0];
+      if (t.sanitizers.has('html_escape')) this.findingsSuppressedBySanitizer++;
+      else if (t.hasHtml || this.nodeContainsHtmlLiteral(call) || this.servesHtml(fn)) {
+        sink('PY-XSS', 'xss', 'Cross-Site Scripting (XSS)', 'CWE-79', 'High', t, 'Escape values with html.escape() before writing them into HTML.');
+      }
+    }
+    if (shortName === 'send_header' && argTaints[1]) {
+      if (/^location$/i.test(extractConstString(call.args[0]) || '')) {
+        if (!argTaints[1].sanitizers.has('url_allowlist')) {
+          sink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium', argTaints[1], 'Redirect only to relative paths or an explicit host allowlist.');
+        }
+      } else {
+        sink('PY-HEADER-INJECTION', 'header-injection', 'HTTP Header Injection', 'CWE-113', 'Medium', argTaints[1], 'Strip CR and LF from header values, or allowlist them.');
+      }
+    }
+    if (/^HTTP(?:Found|MovedPermanently|SeeOther|TemporaryRedirect|PermanentRedirect)$/.test(shortName) && argTaints[0]) {
+      if (!argTaints[0].sanitizers.has('url_allowlist')) {
+        sink('PY-OPEN-REDIRECT', 'open-redirect', 'Open Redirect', 'CWE-601', 'Medium', argTaints[0], 'Redirect only to relative paths or an explicit host allowlist.');
+      }
+    }
+    if (shortName === 'xpath' && argTaints[0]) {
+      sink('PY-XPATH-INJECTION', 'xpath-injection', 'XPath Injection', 'CWE-643', 'High', argTaints[0], 'Pass values as XPath variables: tree.xpath("//u[name=$n]", n=value).');
+    }
+    if (
+      /^(?:search|search_s|search_ext|search_ext_s)$/.test(shortName) &&
+      argTaints[2] &&
+      Array.from(mod.imports.values()).some((i) => /^ldap/.test(i.rawModule))
+    ) {
+      sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', argTaints[2], 'Escape filter values with ldap.filter.escape_filter_chars().');
+    }
+    // `params["fmt"].format(obj=obj)`: the attacker writes the format string and can read object attributes.
+    if ((shortName === 'format' || shortName === 'format_map') && receiverTaint && call.func._type === 'Attribute') {
+      const receiver = (call.func as { value: PyAstNode }).value;
+      const direct =
+        receiver._type === 'Subscript' ||
+        (receiver._type === 'Call' && /\.get$/.test(getDottedName((receiver as PyCall).func) || ''));
+      if (direct && (call.args.length > 0 || call.keywords.length > 0)) {
+        sink('PY-FORMAT-STRING', 'format-string', 'Format String Injection', 'CWE-134', 'Medium', receiverTaint, 'Keep the format string constant and pass untrusted data only as arguments.');
+      }
+    }
+    if (/^re\.(?:compile|search|match|fullmatch|findall|finditer|sub|split)$/.test(resolvedDotted) && argTaints[0]) {
+      sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[0], 'Pass untrusted text through re.escape() before building a pattern.');
+    }
+  }
+
+  private servesHtml(fn: PyFunctionSymbol): boolean {
+    let html = false;
+    walkPyAst(fn.node, (n) => {
+      if (extractConstString(n)?.toLowerCase().includes('text/html')) html = true;
+      return !html;
+    });
+    return html;
+  }
+
   // ── Rules A–K Sink Evaluation ─────────────────────────────────────────────
 
   private checkAllSinks(
@@ -1566,7 +1793,10 @@ class PythonTaintSession {
     const fw = ctx.framework;
 
     // ── Rule A: Command Injection (`PY-CMD-INJECTION`) ──────────────────────
-    const isOsShell = resolvedDotted === 'os.system' || resolvedDotted === 'os.popen';
+    const isOsShell =
+      /^(?:os\.(?:system|popen)|(?:subprocess|commands)\.(?:getoutput|getstatusoutput)|asyncio\.create_subprocess_shell)$/.test(
+        resolvedDotted,
+      );
     const isSubprocess =
       resolvedDotted === 'subprocess.run' ||
       resolvedDotted === 'subprocess.Popen' ||
@@ -1788,7 +2018,7 @@ class PythonTaintSession {
       /^httpx\.(?:get|post|put|patch|delete|head|options|request)$/.test(resolvedDotted) ||
       /^urllib\.request\.urlopen$/.test(resolvedDotted) ||
       shortName === 'urlopen' ||
-      (/^(?:session|client|http|http_client|async_client)\.(?:get|post|put|patch|delete|request)$/.test(rawDotted) &&
+      (/^(?:session|sess|s|client|http|http_client|async_client)\.(?:get|post|put|patch|delete|request)$/.test(rawDotted) &&
         Array.from(mod.imports.values()).some((i) => /^(?:requests|httpx|aiohttp|urllib)/.test(i.rawModule)));
 
     if (isHttpClientSink) {
@@ -2093,6 +2323,7 @@ class PythonTaintSession {
 
     const isRawHtmlResponse =
       resolvedDotted === 'django.http.HttpResponse' ||
+      resolvedDotted === 'aiohttp.web.Response' ||
       resolvedDotted === 'fastapi.responses.HTMLResponse' ||
       resolvedDotted === 'starlette.responses.HTMLResponse' ||
       shortName === 'HTMLResponse' ||
@@ -2132,8 +2363,8 @@ class PythonTaintSession {
     }
 
     if (isRawHtmlResponse) {
-      const contentTaint = argTaints[0] || kwTaints.get('content') || null;
-      const contentNode = call.args[0] || getKeywordArg(call, 'content');
+      const contentTaint = argTaints[0] || kwTaints.get('content') || kwTaints.get('text') || kwTaints.get('body') || null;
+      const contentNode = call.args[0] || getKeywordArg(call, 'content') || getKeywordArg(call, 'text') || getKeywordArg(call, 'body');
       const contentTypeLit = extractConstString(getKeywordArg(call, 'content_type')) || '';
       const isPlainOrJson = contentTypeLit && !contentTypeLit.includes('html');
       if (contentTaint && !isPlainOrJson) {
@@ -2144,6 +2375,7 @@ class PythonTaintSession {
         const looksHtml =
           shortName === 'HTMLResponse' ||
           contentTypeLit.includes('html') ||
+          contentTaint.hasHtml === true ||
           (contentNode ? this.nodeContainsHtmlLiteral(contentNode) : false) ||
           contentTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet));
 
@@ -2296,7 +2528,7 @@ class PythonTaintSession {
     }
     const valNode = ret.value;
     if (!valNode) return;
-    if (this.nodeContainsHtmlLiteral(valNode) || valTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet))) {
+    if (valTaint.hasHtml || this.nodeContainsHtmlLiteral(valNode) || valTaint.steps.some((s) => looksLikeHtmlTemplate(s.snippet))) {
       const line = ret.lineno || fn.line;
       this.emitFinding({
         ruleId: 'PY-XSS',
@@ -2776,6 +3008,7 @@ export function runPythonTaintAnalysis(graph: PythonProjectGraph): PythonTaintAn
     flowsSkippedDueToBudgets: session.flowsSkippedDueToBudgets,
     findingsSuppressedBySanitizer: session.findingsSuppressedBySanitizer,
     functionsAnalyzed: session.analyzedFunctions.size,
+    requestSourcesSeen: session.requestSourcesSeen,
     budgetExhaustionReasons: Array.from(session.budgetExhaustionReasons),
     taintDurationMs: Date.now() - start,
   };
