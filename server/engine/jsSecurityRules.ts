@@ -341,7 +341,7 @@ function isRawError(p: Parsed, n: AstNode): boolean {
 }
 
 /** Variables holding one full account record, with password hash and tokens still on it. */
-function fullUserRecords(p: Parsed, hidesPassword: boolean) {
+function fullUserRecords(p: Parsed, hidesPassword = false) {
   // A name holds a record only inside the function that loaded it: `rows` in another handler is another value.
   const names: { name: string; scope: AstNode }[] = [];
   const functions: AstNode[] = [];
