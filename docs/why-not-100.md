@@ -10,7 +10,7 @@ Labelled entries including triage additions, Python projects only.
 
 | Set | Recall before | Recall after | Precision before | Precision after | False positives before / after |
 |---|---|---|---|---|---|
-| 1 | 50% (29/58) | 76% (44/58) | 89% (32/36) | SET1_P | 4 / 4 |
+| 1 | 50% (29/58) | 76% (44/58) | 89% (32/36) | 93% (54/58) | 4 / 4 |
 | 2 | 31% (37/121) | 59% (72/122) | 88% (43/49) | 93% (82/88) | 6 / 6 |
 
 "Before" is the last run without these changes. Set 2 gained one labelled entry (`add-py-001`, exception text returned in an
