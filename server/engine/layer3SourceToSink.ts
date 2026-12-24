@@ -3669,6 +3669,14 @@ export function runLayer3SourceToSink(
                 }
               }
             }
+            const consExits = stmtAlwaysExits(consequent);
+            const passes = test?.type === 'CallExpression' && /valid/i.test(nodeText(curCode, test.callee as AstNode)) && !/errors|invalid/i.test(nodeText(curCode, test.callee as AstNode));
+            const checkedByTest = !consExits || !test || passes ? [] : validatedNames(curCode, test);
+            if (consExits && test) walkAst(test, (n) => {
+              const outcome = n.type === 'Identifier' ? curEnv.outcomes?.get(String(n.name)) : undefined;
+              if (outcome && !outcome.closed) checkedByTest.push(...outcome.names);
+            });
+            if (checkedByTest.some((n) => isRequestName(n, curEnv))) checkedByTest.push(...(coercedFields(curCode).length > 0 ? coercedFields(curCode) : ['req.body', 'req.query']));
             if (checkedByTest.length > 0) applyValidation(altEnv, checkedByTest);
             if (alternate) {
               processStatements(
@@ -3684,14 +3692,6 @@ export function runLayer3SourceToSink(
               }
             }
 
-            const consExits = stmtAlwaysExits(consequent);
-            const passes = test?.type === 'CallExpression' && /valid/i.test(nodeText(curCode, test.callee as AstNode)) && !/errors|invalid/i.test(nodeText(curCode, test.callee as AstNode));
-            const checkedByTest = !consExits || !test || passes ? [] : validatedNames(curCode, test);
-            if (consExits && test) walkAst(test, (n) => {
-              const outcome = n.type === 'Identifier' ? curEnv.outcomes?.get(String(n.name)) : undefined;
-              if (outcome && !outcome.closed) checkedByTest.push(...outcome.names);
-            });
-            if (checkedByTest.some((n) => isRequestName(n, curEnv))) checkedByTest.push(...(coercedFields(curCode).length > 0 ? coercedFields(curCode) : ['req.body', 'req.query']));
             const altExits = alternate ? stmtAlwaysExits(alternate) : false;
 
             // Control-flow join across non-exiting branches (preserves branch reassignments AND early-return guards!)
