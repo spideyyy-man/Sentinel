@@ -40,3 +40,19 @@ real code. It is not detected.
 The grid measures the constructs it composes. Its pass rate is a regression figure, not accuracy on real code; see
 [benchmark.md](benchmark.md) for that. Set 3 is no longer untuned for Python, because false positives found on it were
 fixed here.
+
+## Effect on the benchmark
+
+Python rows, same scoring as [benchmark.md](benchmark.md), before this work and after it
+([run](https://github.com/spideyyy-man/Sentinel/actions/runs/51620995568), all jobs passed).
+
+| Set | Precision before | Precision after | Recall before | Recall after |
+|---|---|---|---|---|
+| 1 | 93% (54/58) | 96% (55/57) | 76% (44/58) | 78% (45/58) |
+| 2 | 93% (82/88) | 93% (82/88) | 59% (72/122) | 59% (72/122) |
+| 3 | 62% (47/76) | 80% (47/59) | 34% (42/122) | 34% (42/122) |
+
+CodeQL's Python precision on set 3 is 88% (30/34). False positives still open in Python files of set 3: flasky's
+blueprint-wide authentication (3) and its test-only CSRF setting, example passwords in validation messages (3, a
+cross-language rule), vuln-shop ownership (2), and one each for a column list built from allowed keys (ThreatByte),
+random values used for fake data, and a hashing finding reported at the call site.
