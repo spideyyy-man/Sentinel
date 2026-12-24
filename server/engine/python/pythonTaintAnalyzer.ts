@@ -2805,7 +2805,10 @@ class PythonTaintSession {
       (shortName === 'redirect' &&
         Array.from(mod.imports.values()).some((i) => /^(?:flask|django)/.test(i.rawModule)));
 
-    if (isRedirectSink) {
+    // The request's own URL already names this host.
+    const ownUrl = /^request\.(?:url|base_url|build_absolute_uri)$/.test(getDottedName(call.args[0]?._type === 'Call' ? (call.args[0] as PyCall).func : call.args[0]) || '') &&
+      !(call.args[0]?._type === 'Call' && (call.args[0] as PyCall).args.length);
+    if (isRedirectSink && !ownUrl) {
       const targetTaint = argTaints[0] || kwTaints.get('url') || kwTaints.get('location') || null;
       if (targetTaint) {
         if (isGuardedRedirect(targetTaint)) {

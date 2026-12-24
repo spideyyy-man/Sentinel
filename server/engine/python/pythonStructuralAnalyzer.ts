@@ -11,6 +11,7 @@ import { buildCodeEvidence } from '../evidenceHelper';
 import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
+  type PyCompare,
   extractConstBool,
   extractConstString,
   extractTargetIdentifiers,
@@ -210,11 +211,33 @@ function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string,
 /** Names whose latest assignment in the scope is harmless. */
 function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
   const state = new Map<string, boolean>();
+  // `{k: v for k, v in data.items() if k in ALLOWED}` can only hold the listed keys.
+  const lists = new Set<string>();
+  const literalList = (node: PyAstNode | undefined) => !!node && /^(?:List|Set|Tuple)$/.test(node._type) &&
+    (node as unknown as { elts: PyAstNode[] }).elts.every((e) => e._type === 'Constant');
+  const allowedKeys = (node: PyAstNode): boolean => {
+    if (node._type !== 'DictComp') return false;
+    const comp = node as unknown as { key: PyAstNode; generators: { ifs: PyAstNode[] }[] };
+    const key = getDottedName(comp.key);
+    return !!key && comp.generators.some((g) => g.ifs.some((test) => {
+      const cmp = test as PyCompare;
+      if (test._type !== 'Compare' || cmp.ops?.[0] !== 'In' || getDottedName(cmp.left) !== key) return false;
+      const right = cmp.comparators[0];
+      return literalList(right) || lists.has(getDottedName(right) || '') || literalList(mod.topLevelAssigns.get(getDottedName(right) || '')?.value);
+    }));
+  };
   walkPyAst(scope, (n) => {
     if (n !== scope && (n._type === 'FunctionDef' || n._type === 'AsyncFunctionDef' || n._type === 'ClassDef')) return false;
+    if (n._type === 'Call') {
+      const [name, method] = (getDottedName((n as PyCall).func) || '').split('.');
+      if (method === 'update' && state.get(name) && !(n as PyCall).args.every(allowedKeys)) state.set(name, false);
+    }
     if (n._type === 'Assign') {
       const a = n as unknown as PyAssign;
-      for (const t of a.targets) for (const name of extractTargetIdentifiers(t)) state.set(name, isHarmlessValue(mod, a.value, state));
+      for (const t of a.targets) for (const name of extractTargetIdentifiers(t)) {
+        if (literalList(a.value)) lists.add(name);
+        state.set(name, isHarmlessValue(mod, a.value, state) || allowedKeys(a.value));
+      }
     }
     return;
   });

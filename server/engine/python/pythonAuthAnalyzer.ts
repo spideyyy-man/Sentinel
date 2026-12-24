@@ -444,6 +444,9 @@ function inspectFunctionForResourceAndAuth(
       if (helper) creditRefusingHelper(graph, helper, acc);
 
       // Check if call is a DB / ORM / Repository resource lookup or mutation
+      // `SELECT 1 FROM ...` only asks whether a row exists; none of its contents leave.
+      if (/^\s*SELECT\s+1\s+FROM\b/i.test(extractConstString(call.args[0]) || '')) return;
+
       const isOrmOrDbCall =
         short === 'get' ||
         short === 'get_object_or_404' ||
@@ -465,7 +468,7 @@ function inspectFunctionForResourceAndAuth(
       const callUsesId = callReferencesAnyVar(call, idVars);
 
       if (isOrmOrDbCall && callUsesId) {
-        const scoped = callHasOwnershipOrTenantScoping(call, snippet);
+        const scoped = callHasOwnershipOrTenantScoping(call, snippet) || queryTextIsScoped(fn, call);
         const isWrite =
           short === 'delete_one' ||
           short === 'update_one' ||
@@ -587,6 +590,24 @@ function compareEnforcesPrivilegedRole(cmp: PyCompare): boolean {
     }
   }
   return false;
+}
+
+/** `query = "... AND user_id = ?"; cursor.execute(query, ...)`: the latest assignment before the call decides. */
+function queryTextIsScoped(fn: PyFunctionSymbol, call: PyCall): boolean {
+  const name = call.args[0]?._type === 'Name' ? getDottedName(call.args[0]) : null;
+  if (!name) return false;
+  let text = '';
+  let at = 0;
+  walkPyAst(fn.node, (n) => {
+    if (n._type !== 'Assign') return;
+    const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode; lineno?: number };
+    const line = a.lineno || 0;
+    if (line <= (call.lineno || 0) && line >= at && a.targets.some((t) => getDottedName(t) === name)) {
+      at = line;
+      text = extractConstString(a.value) || '';
+    }
+  });
+  return /\b(?:WHERE|AND)\s+(?:[a-z_]+\.)?(?:owner|owner_id|user_id|tenant_id|org_id|account_id|created_by)\s*=/i.test(text);
 }
 
 function callHasOwnershipOrTenantScoping(call: PyCall, snippet: string): boolean {
