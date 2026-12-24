@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-3) or 'set5' (all tools on set 5); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' (all tools on set 5); empty runs everything"
         required: false
         default: ''
 
@@ -317,7 +317,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tests, set1, set2, set3]
+        part: [tests, set1, set2, set3, set4, set5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -354,6 +354,7 @@ jobs:
           export BENCH_SET=$set
           node evaluation/benchmark/score.mjs "$out" --unlabelled > "$out/unlabelled.txt"
           node evaluation/benchmark/score.mjs "$out" > "$out/scoreboard.md"
+          BENCH_STRICT=1 node evaluation/benchmark/score.mjs "$out" > "$out/scoreboard-strict.md"
           echo "== $id"; sed -n '/### Both languages/,/^### Recall on/p' "$out/scoreboard.md" | grep '| sentinel'; tail -1 "$out/unlabelled.txt"
       - if: matrix.part != 'tests' && !cancelled()
         uses: actions/upload-artifact@v4

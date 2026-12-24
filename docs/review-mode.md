@@ -117,12 +117,13 @@ jobs:
 
 `--strict` reports and gates on high-confidence findings only. Saved baselines still hold every finding.
 
-On benchmark set 4 (31 projects no rule was tuned on; the filter was chosen on sets 1-3):
+On benchmark set 5 (34 projects, measured before any rule was tuned on them; the filter was chosen on sets 1-3):
 
 | | Precision | False positives | Recall |
 |---|---|---|---|
-| Normal | 87% | 27 | 55% |
-| Strict | 91% | 13 | 41% |
-| CodeQL security-extended | 92% | 9 | 32% |
+| Normal | 76% | 96 | 52% |
+| Strict | 86% | 28 | 32% |
+| CodeQL default | 78% | 42 | 30% |
+| CodeQL security-extended | 71% | 68 | 31% |
 
 Strict mode is not 100% accurate, and it misses more real issues than normal mode.

@@ -178,6 +178,11 @@ In strict mode it also falls behind on SQL injection, XSS and CSRF.
 
 The figures below are the first measurement, taken when set 4 was still unseen.
 
+Second measurement, also before any rule was changed because of set 4 (rules of `6fa04f2`,
+[run](https://github.com/spideyyy-man/Sentinel/actions/runs/51661419165)): recall 63% (154/243; listed beforehand 61%,
+141/232), precision 83% (228/276), 48 false positives, 94 debatable, F1 72. Strict mode: recall 43%, precision 91%, 13
+false positives. Rules changed after that (`d918c56` onward) were guided by set 4.
+
 19 deliberately vulnerable applications and 12 maintained applications, libraries and example repositories, none used in
 sets 1 to 3 or `docs/real-project-accuracy.md`. The ground truth (232 entries) was committed (`5c7ecb6`) before any tool
 was run on them; the rules measured are those of `fed63b3`.
