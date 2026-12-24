@@ -661,6 +661,71 @@
     ]
    ],
    "note": "exception text returned in HTTPException detail"
+  },
+  {
+   "id": "Pixi-out-1",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "session or account record written to the log",
+   "locations": [
+    [
+     "app/server.js",
+     1321,
+     1321
+    ]
+   ]
+  },
+  {
+   "id": "vuln-node.js-express.js-app-out-2",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     113,
+     113
+    ]
+   ]
+  },
+  {
+   "id": "vuln-node.js-express.js-app-out-3",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "session or account record written to the log",
+   "locations": [
+    [
+     "src/router/routes/frontend.js",
+     161,
+     161
+    ]
+   ]
+  },
+  {
+   "id": "vuln-node.js-express.js-app-out-4",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     35,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "vuln-node.js-express.js-app-out-5",
+   "project": "vuln-node.js-express.js-app",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/router/routes/system.js",
+     78,
+     78
+    ]
+   ]
   }
  ],
  "aliases": {

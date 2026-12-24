@@ -637,6 +637,9 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
     for (const m of file.content.matchAll(/^[ \t]*(?:[\w#.-]+(?:\([^)\n]*\))?)?!=[ \t]*(.+)$|!\{([^}\n]+)\}/gm)) {
       const expr = (m[1] ?? m[2]).replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '');
       // As in the EJS rule, serialisation is not judged.
+      // Inside a script, `var x = !{json}` and `script !{json}` embed data serialised elsewhere.
+      const before = file.content.slice(file.content.lastIndexOf('\n', m.index) + 1, m.index);
+      if (m[2] && /=\s*$|^\s*script\b/.test(before)) continue;
       if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr) && !/^\s*JSON\.stringify\(/.test(expr)) flag(m.index);
     }
     return out;
