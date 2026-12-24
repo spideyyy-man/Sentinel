@@ -191,7 +191,7 @@ export function windowMessages(p: Parsed, out: RawDetection[], inlineHandlers: b
       }
     }
     if (!handler || worker) return;
-    const text = nodeText(p.code, handler);
+    const text = nodeText(p.code, handler).replace(/\blocation\.origin\b/g, '');
     if (/\bdata\b/.test(text) && !/\borigin\b|\.source\b/.test(text)) report(p, 'FE-POSTMESSAGE-TRUST', n, out, offset + nodeLine(n));
   });
 }

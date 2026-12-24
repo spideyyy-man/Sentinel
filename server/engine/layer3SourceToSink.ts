@@ -1269,16 +1269,19 @@ export function runLayer3SourceToSink(
 
         // 8. TemplateLiteral & BinaryExpression (`+`)
         // Built text is a string (no operator object), and a literal `/path` or `https://host/` head pins where it points.
-        const asText = (tv: TaintValue): TaintValue => {
-          const head = literalHead(expr);
+        const asText = (tv: TaintValue, head = literalHead(expr)): TaintValue => {
           const pinned: SanitizerContext[] = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
           return seal(cloneTaint(tv), pinned);
         };
         if (expr.type === 'TemplateLiteral') {
-          for (const sub of (expr.expressions as AstNode[] | undefined) || []) {
+          // `${HOST}/path/${input}`: what comes before the input is the server's own text.
+          let before = '';
+          for (const [i, sub] of ((expr.expressions as AstNode[] | undefined) || []).entries()) {
             const r = evaluateExpr(sub, curEnv);
+            before += String(((expr.quasis as AstNode[])[i].value as { raw?: string }).raw ?? '');
+            if (!r.value) before += 'x';
             if (r.value) {
-              const value = asText(r.value);
+              const value = asText(r.value, before);
               // The text itself says it is an LDAP filter, whoever later runs the search.
               if (isBackendCtx && isUnsanitizedFor(r.value, 'sql') && /^\((?:[&|!]\(|(?:uid|cn|sAMAccountName|objectClass|mail)=)/.test(String(((expr.quasis as AstNode[])[0]?.value as { raw?: string } | undefined)?.raw ?? ''))) {
                 emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', r.value, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr));
@@ -1799,6 +1802,10 @@ export function runLayer3SourceToSink(
             const value = evaluateExpr(args[0], curEnv).value;
             return { value: value ? cloneTaint(value) : null };
           }
+          if (calleeText === 'eval' && args.length >= 1) {
+            const value = evaluateExpr(args[0], curEnv).value;
+            return { value: value ? { ...cloneTaint(value), certainty: 'potential' } : null };
+          }
           if (calleeText === 'Object.assign') {
             const value = args.map((a) => evaluateExpr(a, curEnv).value).find(Boolean);
             return { value: value ? cloneTaint(value) : null };
@@ -2246,7 +2253,7 @@ export function runLayer3SourceToSink(
         if (beCtx && mName === 'render' && isResponseReceiver && args.length >= 2 && /^(?:Identifier|MemberExpression)$/.test(args[1].type)) {
           const tv = evaluateExpr(args[1], curEnv).value;
           const picked = tv?.steps.some((s) => /^Destructured property/.test(s.label));
-          if (tv && !picked && /^req\.(?:body|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
+          if (tv && !picked && /^req\.(?:body(?:\.\w+)?|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
         }
 
         // Sensitive values that reach a logger through a variable or a helper.
@@ -2888,11 +2895,13 @@ export function runLayer3SourceToSink(
               !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode));
           const evalRes = evaluateExpr(bodyArg, curEnv);
           // A query or path value sent as the whole body is served as HTML.
+          // shortcut: a response type is looked for in the 15 lines above, track the response object if handlers get longer.
           const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params|body)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
-            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode);
+            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode.split('\n').slice(Math.max(0, line - 15), line).join('\n'));
           // `${callback}(${json})`: whatever the caller names runs in the page that loads the script.
           const script = bodyArg.type === 'Identifier' ? new RegExp(`\\b${String(bodyArg.name)}\\s*=\\s*([^;]+)`).exec(sCode)?.[1] ?? '' : bodyArgText;
-          if (/^`\s*(?:\/\*\*\/\s*)?\$\{[^}]+\}\s*\(|^[\w.]+\s*\+\s*['"]\(/.test(script.trim()) && isUnsanitizedFor(evalRes.value, 'html') && !looksLikeHtmlResponse) {
+          const checkedName = [...script.matchAll(/[A-Za-z_$][\w$]*/g)].slice(0, 1).some((m) => new RegExp(`\\.test\\(\\s*(?:String\\()?${m[0].replace(/\$/g, '\\$')}\\b`).test(sCode));
+          if (!checkedName && /^`\s*(?:\/\*\*\/\s*)?\$\{[^}]+\}\s*\(|^[\w.]+\s*\+\s*['"]\(/.test(script.trim()) && isUnsanitizedFor(evalRes.value, 'html') && !looksLikeHtmlResponse) {
             emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'JSONP Callback Name Taken From the Request', 'Accept only word characters in the callback name, use res.jsonp(), or answer with JSON and CORS.', evalRes.value, sFile, line, col, fullSnippet);
           }
           if (looksLikeHtmlResponse || echoed || evalRes.value?.inHtml) {

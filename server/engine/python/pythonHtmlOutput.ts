@@ -6,7 +6,7 @@ import { rule, type Emit } from './pythonStructuralAnalyzer';
 const xss = (title: string) => rule('PY-XSS', 'xss', title, 'Cross-Site Scripting (XSS)', 'CWE-79', 'High',
   'Encode each value with html.escape() or markupsafe.escape(), or render the page with an auto-escaping template.', 'Needs Review');
 
-const WEB = /^\s*(?:from|import)\s+(?:flask|django|fastapi|starlette|tornado|aiohttp|bottle|quart|sanic|http\.server|BaseHTTPServer)\b/m;
+const WEB = /^\s*(?:from|import)\s[^\n]*\b(?:flask|django|fastapi|starlette|tornado|aiohttp|bottle|quart|sanic|http\.server|BaseHTTPServer)\b/m;
 const TAG = /<\/?(?:html|head|title|body|div|span|p|pre|b|i|em|strong|h[1-6]|script|a|img|table|tr|th|td|ul|ol|li|form|input|textarea|option|label)\b[^>]*>/i;
 /** Columns the server fills in itself. */
 const SERVER_COLUMN = /^(?:id|pk|uuid|count|total|price|amount|quantity|qty|date|time|timestamp|role|status|\w+_(?:id|at|count|date|hash)|is_\w+)$/i;
@@ -44,6 +44,18 @@ function storedMarkup(mod: PyModuleInfo, fn: PyFunctionSymbol, emit: Emit): void
   if (!TAG.test(body) || !(ROWS.test(body) || (handler && body.includes(`${handler}.params`)))) return;
   const raw = new Set<string>();
   const clean = new Set<string>();
+  /** Names bound by a comprehension, with the list each one walks. */
+  const scoped = new Map<PyAstNode, Node>();
+  walkPyAst(fn.node, (n) => {
+    const node = n as Node;
+    const generators = (Array.isArray(node.generators) ? node.generators : []) as { target: PyAstNode; iter: Node; ifs: Node[] }[];
+    generators.forEach((g, i) => {
+      const names = extractTargetIdentifiers(g.target);
+      for (const part of [...nodes(node.elt), ...nodes(node.key), ...nodes(node.value), ...generators.slice(i + 1).map((later) => later.iter)]) {
+        walkPyAst(part, (v) => { if (v._type === 'Name' && names.includes(String((v as Node).id))) scoped.set(v, g.iter); });
+      }
+    });
+  });
 
   /** A local helper that returns its argument untouched on some path. */
   const returnsRaw = (call: Node): boolean => {
@@ -58,7 +70,8 @@ function storedMarkup(mod: PyModuleInfo, fn: PyFunctionSymbol, emit: Emit): void
   const carries = (n: Node | undefined): boolean => {
     if (!n || htmlValues(n)) return false;
     switch (n._type) {
-      case 'Name': return !SERVER_COLUMN.test(String(n.id)) && raw.has(String(n.id)) && !clean.has(String(n.id));
+      case 'Name': if (scoped.has(n)) return carries(scoped.get(n)!);
+        return !SERVER_COLUMN.test(String(n.id)) && raw.has(String(n.id)) && !clean.has(String(n.id));
       case 'Attribute': return (handler !== undefined && getDottedName(n) === `${handler}.params`) || (!SERVER_COLUMN.test(String(n.attr)) && carries(n.value as Node));
       case 'Subscript': return !SERVER_COLUMN.test(extractConstString(n.slice as PyAstNode) ?? '') && carries(n.value as Node);
       case 'IfExp': return carries(n.body as Node) || carries(n.orelse as Node);
@@ -88,7 +101,7 @@ function storedMarkup(mod: PyModuleInfo, fn: PyFunctionSymbol, emit: Emit): void
       const node = n as Node;
       if (n._type === 'Assign') for (const t of nodes(node.targets)) { if (t._type !== 'Subscript' && t._type !== 'Attribute') bind(t, node.value as Node); }
       else if (n._type === 'AugAssign') { if (carries(node.value as Node)) bind(node.target as Node, node.value as Node); }
-      else if (n._type === 'For' || (n._type as string) === 'comprehension') bind(node.target as Node, node.iter as Node);
+      else if (n._type === 'For') bind(node.target as Node, node.iter as Node);
     });
   }
   walkPyAst(fn.node, (n) => {

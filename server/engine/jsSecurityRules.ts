@@ -938,7 +938,7 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
     if (!/mail/i.test(path)) {
       for (const m of file.content.matchAll(/\{\{\{\s*([\w.@/[\]]+)\s*\}\}\}|\{\{&\s*([\w.@/[\]]+)\s*\}\}|\$!\{([^}\n]+)\}/g)) {
         const expr = m[1] ?? m[2] ?? m[3];
-        if (!SANITIZED.test(expr) && !/^(?:@|body$|content$|yield$)|json|(?:html|markup)$/i.test(expr)) flag(m.index);
+        if (!SANITIZED.test(expr) && !/^(?:@|body$|content$|yield$|(?:config|settings|site)\.)|json|(?:html|markup)$/i.test(expr)) flag(m.index);
       }
     }
     return out;

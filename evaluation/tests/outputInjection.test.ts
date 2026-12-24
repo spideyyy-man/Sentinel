@@ -260,3 +260,26 @@ test('python templates: stored loop columns, serialised data and filters after s
   assert.ok(await page('<p>{{ q|safe }}</p>', query('r"</?script[^>]*>"')) > 0);
   assert.equal(await page('<p>{{ q|safe }}</p>', query('r"[^a-z]"')), 0);
 });
+
+test('what the server itself fixed or checked does not count as attacker controlled', () => {
+  pairs((body) => count(taint(body), /XSS/), [
+    ["res.type('application/javascript').send(`${req.query.done}(${list});`);", "const done = req.query.done;\n  if (!/^\\w+$/.test(done)) return res.status(400).end();\n  res.type('application/javascript').send(`${done}(${list});`);"],
+    ["res.send('Total ' + eval(req.query.sum));", "res.send('Total ' + eval('1 + 1'));"],
+  ]);
+  pairs((body) => count(taint(body), /OPEN-REDIRECT/), [
+    ["res.redirect(`${req.query.site}/home`);", "const to = `http://${proxyHost}:${proxyPort}/${req.query.page}`;\n  res.redirect(302, `${to}`);"],
+  ]);
+  pairs((body) => count(taint(body), /TEMPLATE-LOCALS/), [
+    ["const form = req.body.form;\n  res.render('edit', form);", "const form = req.body.form;\n  res.render('edit', { form });"],
+  ]);
+  pairs((code) => count(rules({ 'src/m.js': code }), /POSTMESSAGE/), [
+    ["function got(e) { save(e.data, location.origin); }\nwindow.addEventListener('message', got);", "function got(e) { if (e.origin === location.origin) save(e.data); }\nwindow.addEventListener('message', got);"],
+  ]);
+});
+
+test('python: a comprehension variable belongs to its own list', async () => {
+  const xss = async (code: string) => (await py(code)).includes('CWE-79');
+  const page = (list: string) => flask('/h', `def h():\n    cur = db.cursor()\n    cur.execute("SELECT note FROM notes")\n    found = cur.fetchall()\n    heads = ["a", "b"]\n    size = len([a for a in found])\n    return "<table>" + "".join(["<th>{}</th>".format(a) for a in ${list}]) + "</table>"`);
+  assert.ok(await xss(page('found')));
+  assert.ok(!await xss(page('heads')));
+});
