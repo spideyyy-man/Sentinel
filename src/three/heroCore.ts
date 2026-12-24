@@ -48,7 +48,7 @@ export function buildHeroContainer(): HeroContainerHandle {
     new THREE.ShaderMaterial({
       uniforms: { ...uniforms, ...extra },
       vertexShader,
-      fragmentShader: fragmentShader.replace(/}\s*$/, '#include <colorspace_fragment>\n}'),
+      fragmentShader: fragmentShader.replace(/}\s*$/, '\n#include <colorspace_fragment>\n}'),
       ...additive,
       ...options,
     });

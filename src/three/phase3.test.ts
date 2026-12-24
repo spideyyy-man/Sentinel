@@ -213,6 +213,8 @@ test('hero core stays finite, bounded and releases its GPU resources', async()=>
     for(const u of Object.values(uniforms) as any[])if(typeof u.value==='number')assert.ok(Number.isFinite(u.value));
     for(const o of objects)assert.ok([...o.position.toArray(),o.rotation.x,o.rotation.y,o.scale.x].every(Number.isFinite));
   }
+  // three only expands #include at the start of a line; elsewhere the shader fails to compile.
+  for(const o of objects)if(o.material?.isShaderMaterial)assert.match(o.material.fragmentShader,/^#include <colorspace_fragment>/m);
   const report=disposeObject3DResources(hero.root,new Set());
   assert.equal(report.geometriesDisposed,6);
   assert.equal(report.materialsDisposed,6);
