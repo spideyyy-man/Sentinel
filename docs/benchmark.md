@@ -1,17 +1,146 @@
 # Held-out benchmark: Sentinel against free scanners
 
-Two sets of projects, scored with one rule. **Set 2 is the measurement of the current rules. Set 1 is contaminated:**
-Sentinel's rules were written from the classes it missed there, so its set-1 numbers overstate what it does on new code.
+Three sets of projects, scored with one rule. **Set 3 is the only untuned figure.** Sets 1 and 2 have been used to change
+Sentinel's rules, so their numbers no longer say what it does on new code.
 
-**Summary (set 2).** Over both languages Sentinel found more of the listed issues than any other tool measured (23%
-against 14% for CodeQL `security-extended`) with higher precision (80% against 75%). It still missed 77%. It reported
-more false positives than CodeQL's default suite (47 against 32), CodeQL was more precise on Python (94% against 87%),
-and other tools found more on several projects and classes (listed below). The same rules score 52% recall on set 1,
-so most of the set-1 result did not carry over to new code. Commercial and LLM-based reviewers were not measured.
+**Summary (set 3).** Over both languages Sentinel found more of the listed issues than any other tool measured (30%
+against 23% for CodeQL `security-extended`, 22% for CodeQL's default suite and 19% for Semgrep) and still missed 70%.
+It was clearly less precise than CodeQL (72% against 80% to 84%) with more false positives (47 against 15 to 22), and on
+the six maintained projects it raised 20 false alarms against 3 for CodeQL and 11 for Semgrep. CodeQL or Semgrep found
+more on several projects and classes (listed below). Commercial and LLM-based reviewers were not measured.
 
-**Note on later Python work.** The Python results of both sets have since been used to change the engine, so neither set measures unseen Python code any more. See [why-not-100.md](why-not-100.md).
+## Set 3: untuned
 
-## Set 2: current rules, projects not seen before
+17 deliberately vulnerable applications and 6 maintained projects, none used in set 1, set 2,
+`docs/real-project-accuracy.md` or the evaluation datasets. The ground truth was committed (`5eedacc`) before any tool
+was run on them; the rules measured are those of `f6faf19`.
+[Workflow run](https://github.com/spideyyy-man/Sentinel/actions/runs/51594069479) (job `Held-out benchmark (set3)`; its
+scoreboard predates triage, so it shows unlabelled findings).
+
+### JavaScript / TypeScript
+
+vulnerable-app, vulnerable-app-nodejs-express, node-api-goat, vulnerable-aws-koa-app, brokencrystals, HackMEAN,
+nodejs-websocket-sqli, shopease-security-training; maintained: expressjs/session, expressjs/multer, koajs/router.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 22% (42/194) | 27% (54/202) | 80% (71/89) | 18 | 50 | 40 |
+| Semgrep OSS `p/default` | 10% (20/194) | 12% (24/202) | 65% (33/51) | 18 | 25 | 20 |
+| CodeQL code-scanning | 18% (35/194) | 21% (42/202) | 82% (51/62) | 11 | 49 | 33 |
+| CodeQL security-extended | 20% (39/194) | 23% (46/202) | 76% (58/76) | 18 | 65 | 35 |
+| njsscan | 0% (0/194) | 0% (0/202) | n/a | 0 | 0 | 0 |
+
+### Python
+
+ThreatByte, Tiredful-API, Vulnerable-API-App, vulnerable-django-app, HeadPage, Vulnerable_Tornado_App, FernbachAPI,
+vuln-shop, fastapi-owasp-api-security-top10; maintained: uvicorn, waitress, flasky.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 30% (36/119) | 34% (42/122) | 62% (47/76) | 29 | 17 | 44 |
+| Semgrep OSS `p/default` | 24% (28/119) | 30% (36/122) | 57% (47/82) | 35 | 25 | 39 |
+| CodeQL code-scanning | 22% (26/119) | 24% (29/122) | 88% (30/34) | 4 | 4 | 37 |
+| CodeQL security-extended | 22% (26/119) | 24% (29/122) | 88% (30/34) | 4 | 6 | 37 |
+| Bandit | 19% (23/119) | 20% (24/122) | 31% (24/78) | 54 | 5 | 24 |
+
+### Both languages
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 25% (78/313) | 30% (96/324) | 72% (118/165) | 47 | 67 | 42 |
+| Semgrep OSS `p/default` | 15% (48/313) | 19% (60/324) | 60% (80/133) | 53 | 50 | 28 |
+| CodeQL code-scanning | 19% (61/313) | 22% (71/324) | 84% (81/96) | 15 | 53 | 35 |
+| CodeQL security-extended | 21% (65/313) | 23% (75/324) | 80% (88/110) | 22 | 71 | 36 |
+
+brokencrystals holds 86 of the 324 entries. Without it, recall with additions is: Sentinel 30% (71/238), CodeQL extended
+24% (56/238), CodeQL 22% (52/238), Semgrep 18% (44/238); precision: Sentinel 69%, CodeQL 83%, CodeQL extended 77%,
+Semgrep 53%. The order does not change.
+
+### False positives on the maintained projects
+
+| Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|
+| 20 | 11 | 3 | 4 | 43 | 0 |
+
+9 of Sentinel's 20 are missing-authorization findings on the example routes in koajs/router's `recipes/`, which have no
+notion of authentication. Read as debatable instead, it would have 11.
+
+### Entries found per project
+
+| Project | Entries | Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|
+| vulnerable-app | 8 | 1 | 1 | 3 | 4 | - | 0 |
+| vulnerable-app-nodejs-express | 7 | 5 | 2 | 2 | 2 | - | 0 |
+| node-api-goat | 7 | 4 | 5 | 6 | 6 | - | 0 |
+| vulnerable-aws-koa-app | 23 | 0 | 0 | 3 | 6 | - | 0 |
+| brokencrystals | 86 | 25 | 16 | 19 | 19 | - | 0 |
+| HackMEAN | 26 | 9 | 0 | 5 | 5 | - | 0 |
+| nodejs-websocket-sqli | 7 | 1 | 0 | 0 | 0 | - | 0 |
+| shopease-security-training | 37 | 8 | 0 | 4 | 4 | - | 0 |
+| ThreatByte | 21 | 7 | 4 | 5 | 5 | 4 | - |
+| Tiredful-API | 12 | 6 | 3 | 3 | 3 | 3 | - |
+| Vulnerable-API-App | 13 | 3 | 3 | 3 | 3 | 2 | - |
+| vulnerable-django-app | 10 | 6 | 5 | 2 | 2 | 4 | - |
+| HeadPage | 24 | 12 | 10 | 8 | 8 | 8 | - |
+| Vulnerable_Tornado_App | 13 | 0 | 3 | 4 | 4 | 0 | - |
+| FernbachAPI | 17 | 2 | 6 | 3 | 3 | 0 | - |
+| vuln-shop | 8 | 3 | 1 | 0 | 0 | 2 | - |
+| fastapi-owasp-api-security-top10 | 1 | 1 | 0 | 0 | 0 | 0 | - |
+| session | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| multer | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| router | 1 | 1 | 0 | 0 | 0 | - | 0 |
+| uvicorn | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| waitress | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| flasky | 3 | 2 | 1 | 1 | 1 | 1 | - |
+
+### Entries found per class
+
+| Class | Entries | Sentinel | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|
+| sqli | 17 | 13 | 9 | 8 | 8 | 8 | 0 |
+| nosqli | 7 | 6 | 0 | 7 | 7 | 0 | 0 |
+| cmdi | 12 | 8 | 9 | 9 | 9 | 5 | 0 |
+| codei | 3 | 3 | 3 | 2 | 2 | 1 | 0 |
+| template | 3 | 0 | 1 | 3 | 3 | 0 | 0 |
+| deser | 1 | 1 | 1 | 1 | 1 | 0 | 0 |
+| xss | 21 | 9 | 7 | 7 | 7 | 0 | 0 |
+| path | 12 | 6 | 3 | 9 | 9 | 0 | 0 |
+| upload | 4 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ssrf | 10 | 4 | 1 | 5 | 5 | 0 | 0 |
+| redirect | 5 | 2 | 3 | 3 | 3 | 0 | 0 |
+| xxe | 2 | 0 | 2 | 1 | 1 | 0 | 0 |
+| xpath | 3 | 0 | 0 | 1 | 1 | 0 | 0 |
+| ldapi | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| headerinj | 2 | 0 | 1 | 1 | 1 | 0 | 0 |
+| proto | 4 | 0 | 2 | 1 | 1 | 0 | 0 |
+| massassign | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
+| access | 66 | 6 | 1 | 0 | 0 | 0 | 0 |
+| authn | 5 | 1 | 0 | 0 | 0 | 0 | 0 |
+| jwt | 12 | 0 | 0 | 0 | 0 | 0 | 0 |
+| session | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secret | 39 | 16 | 6 | 0 | 0 | 6 | 0 |
+| crypto | 5 | 3 | 3 | 4 | 4 | 3 | 0 |
+| csrf | 8 | 0 | 5 | 1 | 1 | 0 | 0 |
+| cookie | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| debug | 7 | 4 | 2 | 2 | 2 | 1 | 0 |
+| exposure | 34 | 10 | 1 | 5 | 5 | 0 | 0 |
+| logging | 12 | 0 | 0 | 1 | 5 | 0 | 0 |
+| cleartext | 7 | 4 | 0 | 0 | 0 | 0 | 0 |
+| dos | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| logic | 8 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Sentinel found nothing on vulnerable-aws-koa-app (CodeQL extended 6) and Vulnerable_Tornado_App (4), and nothing in the
+template (CodeQL 3), CSRF (Semgrep 5 of 8), XXE (Semgrep 2), XPath, header injection, prototype pollution (Semgrep 2),
+logging (CodeQL extended 5), upload, JWT, mass assignment, session, cookie, DoS and business-logic classes. It trails on
+path traversal (6 against CodeQL's 9), SSRF (4 against 5) and on FernbachAPI (2 against Semgrep's 6). Missing
+authorization is the largest gap: 6 of 66. Its most frequent false positives: an authorization check reported missing
+on routes that have one or are public by design, autoescaped Django templates, and CSRF on apps that change no
+cookie-authenticated state.
+
+## Set 2: since used to change the rules
+
+The figures below were measured before those changes, on projects not seen at the time. The Python results of sets 1 and 2
+have since been used to change the engine (see [why-not-100.md](why-not-100.md)).
 
 12 deliberately vulnerable applications and 5 maintained projects, none used in set 1, in
 `docs/real-project-accuracy.md` or in the evaluation datasets. The ground truth was committed (`535cb82`) before any
@@ -126,7 +255,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
 
 ## Method
 
-- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1) and `evaluation/benchmark/set2/`. Fetched
+- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/` and `set3/` below it. Fetched
   at pinned commits and only read, never installed or run.
 - **Ground truth:** `ground-truth.json` beside each target list (file, line range, class), written from reading the
   source and the projects' own vulnerability notes, and committed before any tool was run on that set.
@@ -143,7 +272,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
   findings inside vendored third-party libraries or about CDN scripts without integrity. Seeded account passwords count
   as real.
 - **Run:** the `Held-out benchmark` job in `.github/workflows/clean-release-validation.yml` (manual dispatch).
-  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` for set 2).
+  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` or `set3` for the others).
 
 ### Changes to the matching rule after seeing output (set 1)
 
@@ -159,9 +288,19 @@ corrections. The order of the tools does not change.
 Those corrections were kept unchanged for set 2. The only scorer changes made after seeing set-2 output: an extra
 location added at triage no longer drops the classes a multi-class entry already had.
 
+For set 3, triage added 11 entries, gave 28 entries more locations or CWEs, and labelled 171 locations false and 121
+debatable. It was done on rows stripped of tool and rule names. Semgrep tags some SQL injection findings CWE-915; those
+were credited through the entry's CWE list.
+
 ## Limits
 
-- One AI assistant wrote both ground truths and did all triage; no second person reviewed them. It also read the titles
+- Set 3: one AI assistant wrote the ground truth and did the triage. Before writing it had read this file, which lists
+  the classes Sentinel was weak on, and recent commit titles (not rule code or `why-not-100.md`). Large source files
+  were read with comments and blank lines removed and long lines cut.
+- Set 3: one ground-truth line range was wrong (the hard-coded tokens in brokencrystals `app.controller.ts`). It was
+  corrected at triage, so only the "with later additions" column credits it.
+
+- Sets 1 and 2: one AI assistant wrote both ground truths and did all triage; no second person reviewed them. It also read the titles
   of the commits that added the new rules (not the rule code) before writing the set-2 ground truth.
 - Set-2 triage was done on rows with the tool and rule names removed, but the class of a finding can hint at its
   source. The set-1 labelling of the 29 new findings was not blind: all came from Sentinel.
@@ -173,4 +312,4 @@ location added at triage no longer drops the classes a multi-class entry already
 - CodeQL's high debatable count is mainly missing rate limiting. Counting debatable findings as false would lower its
   precision far more than Sentinel's.
 - CodeQL is free for public open-source code, not for every private repository.
-- Any rule written from the set-2 misses contaminates set 2 too. Measure the next change on new projects.
+- Any rule written from the set-3 misses contaminates set 3 too. Measure the next change on new projects.
