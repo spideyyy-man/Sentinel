@@ -841,6 +841,61 @@
    "cwes": [
     915
    ]
+  },
+  "brokencrystals-059": {
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     92,
+     115
+    ],
+    [
+     "src/users/users.controller.ts",
+     150,
+     173
+    ]
+   ],
+   "cwes": []
+  },
+  "brokencrystals-060": {
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     121,
+     144
+    ]
+   ],
+   "cwes": []
+  },
+  "HackMEAN-015": {
+   "locations": [
+    [
+     "api/hackmean_controller.js",
+     223,
+     245
+    ]
+   ],
+   "cwes": []
+  },
+  "HackMEAN-019": {
+   "locations": [
+    [
+     "api/hackmean_controller.js",
+     298,
+     311
+    ]
+   ],
+   "cwes": []
+  },
+  "shopease-security-training-019": {
+   "locations": [
+    [
+     "src/modules/notifications/notification.controller.ts",
+     29,
+     37
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {

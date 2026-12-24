@@ -762,21 +762,29 @@ function collectExpressRoutesFromAst(mod: ParsedModule): void {
       }
     }
 
-    // Pattern B: `app.route('/path').get(mw, handler)`
+    // Pattern B: `app.route('/path').get(mw, handler).post(other)`
+    let base = objNode;
+    while (
+      base?.type === 'CallExpression' &&
+      (base.callee as AstNode | undefined)?.type === 'MemberExpression' &&
+      HTTP_METHODS.has((getMemberName(base.callee as AstNode) || '').toLowerCase())
+    ) {
+      base = (base.callee as AstNode).object as AstNode | undefined;
+    }
     if (
       args.length >= 1 &&
-      objNode?.type === 'CallExpression' &&
-      (objNode.callee as AstNode | undefined)?.type === 'MemberExpression' &&
-      getMemberName(objNode.callee as AstNode) === 'route'
+      base?.type === 'CallExpression' &&
+      (base.callee as AstNode | undefined)?.type === 'MemberExpression' &&
+      getMemberName(base.callee as AstNode) === 'route'
     ) {
-      const routeArgs = (objNode.arguments as AstNode[] | undefined) || [];
+      const routeArgs = (base.arguments as AstNode[] | undefined) || [];
       const routePath = routeArgs.length >= 1 ? getStringValue(routeArgs[0]) : null;
       if (routePath && routePath.startsWith('/')) {
         mod.rawExpressRoutes.push({
           method: method as ExpressRouteRecord['method'],
           routePath,
           line: nodeLine(node),
-          routerObject: nodeText(mod.file.content, (objNode.callee as AstNode).object as AstNode).trim(),
+          routerObject: nodeText(mod.file.content, (base.callee as AstNode).object as AstNode).trim(),
           argNodes: args,
         });
       }
@@ -1028,7 +1036,10 @@ export function buildProjectTaintGraph(
     const hoisted = (stmts: AstNode[]): AstNode[] => stmts.flatMap((s) =>
       s.type === 'IfStatement' ? hoisted((s.consequent as AstNode).type === 'BlockStatement' ? ((s.consequent as AstNode).body as AstNode[]) : [s.consequent as AstNode])
         : s.type === 'TryStatement' ? hoisted((s.block as AstNode).body as AstNode[])
-          : [s]);
+          // `module.exports = function (app) { const api = require('./controller'); ... }`
+          : s.type === 'ExpressionStatement' && /^module\.exports\s*=\s*(?:async\s*)?(?:function|\()/.test(nodeText(file.content, s)) && ((s.expression as AstNode).right as AstNode).body
+            ? [s, ...hoisted((((s.expression as AstNode).right as AstNode).body as AstNode).body as AstNode[] | undefined || [])]
+            : [s]);
     const bodyStmts = hoisted((program?.body as AstNode[] | undefined) || []);
 
     for (const stmt of bodyStmts) {

@@ -20,8 +20,8 @@ const AUTH_NAME = /auth|login|logged|signed|session|jwt|token|passport|protect|g
 const PLUMBING_NAME = /^(?:express\.|bodyParser|cors|helmet|morgan|compression|cookieParser|rateLimit|limiter|multer|upload|validat|sanitiz|json\b|urlencoded|csrf|csurf|logger|asyncHandler|catchAsync)/i;
 const PUBLIC_PATH = /login|logout|sign-?in|sign-?up|register|auth|reset|forgot|verify|webhook|callback|contact|subscribe|newsletter|public|health|search/i;
 const SELF_CHECK = /\b(?:req|request|ctx|ctx\.state)\??\.(?:user|session|auth)\b|\.authorization\b|['"]authorization['"]|\bjwt\b|isAuthenticated|verifyToken|checkAuth|api[_-]?key/i;
-const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|updateOne|updateMany|findByIdAndDelete|findByIdAndRemove|findByIdAndUpdate|findOneAndUpdate|findOneAndDelete|drop|truncate)\s*\(|\bDELETE\s+FROM\b|\bUPDATE\s+[\w"'`.]+\s+SET\b|\bDROP\s+TABLE\b/i;
-const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
+const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|updateOne|updateMany|findByIdAndDelete|findByIdAndRemove|findByIdAndUpdate|findOneAndUpdate|findOneAndDelete|drop|truncate|deleteTable|createTable|deleteItem|putItem|updateItem|deleteObject|putObject|sendEmail|terminateInstances|runInstances)\s*\(|\bDELETE\s+FROM\b|\bUPDATE\s+[\w"'`.]+\s+SET\b|\bDROP\s+TABLE\b/i;
+const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate|scan)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
 
 const PRIVILEGED_FIELD = /^(?:role|roles|isAdmin|is_admin|admin|permissions|isStaff|isSuperuser|isVerified|balance|credits)$/;
 const SENSITIVE_NAME = /^(?:pass|(?:new|old|current|confirm)_?[Pp]assword|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
@@ -160,11 +160,17 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
     const e = d.expression as AstNode;
     return { name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), node: d };
   });
+  const hasRoleGuard = files.some((p) => /class\s+\w*(?:Admin|Role)\w*Guard\b/.test(p.code));
   for (const p of files) {
     walkAst(p.ast, (n) => {
       if (n.type !== 'ClassDeclaration') return;
       const own = names(n);
-      if (!own.some((d) => d.name === 'Controller') || own.some((d) => d.name === 'UseGuards')) return;
+      if (!own.some((d) => d.name === 'Controller')) return;
+      const segment = (d: { node: AstNode } | undefined) => getStringValue(((d?.node.expression as AstNode | undefined)?.arguments as AstNode[] | undefined)?.[0] as AstNode) ?? '';
+      const base = segment(own.find((d) => d.name === 'Controller'));
+      const roleGuarded = (found: ReturnType<typeof names>) => found.some((d) => d.name === 'Roles' || /Admin|Role/.test(nodeText(p.code, d.node)));
+      const adminArea = hasRoleGuard && /(?:^|\/)admin(?:\/|$)/i.test(base) && !roleGuarded(own);
+      if (own.some((d) => d.name === 'UseGuards') && !adminArea) return;
       for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
         // Creating your own account is public by definition.
         if (m.type !== 'ClassMethod' || PUBLIC_PATH.test(keyName(m)) || /^(?:create|register)\w*(?:user|account)$/i.test(keyName(m))) continue;
@@ -172,12 +178,16 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
         const route = found.find((d) => /^(?:Post|Put|Patch|Delete)$/.test(d.name));
         const guardedHere = found.some((d) => /^(?:UseGuards|Public|Roles|Auth\w*)$/.test(d.name));
         if (route && !guardedHere) report(p, 'BE-MISSING-AUTHZ', route.node, out);
+        // An admin area that asks only who you are, while the project has a guard that asks what you may do.
+        const anyRoute = found.find((d) => /^(?:Get|Post|Put|Patch|Delete)$/.test(d.name));
+        if (adminArea && anyRoute && found.some((d) => d.name === 'UseGuards') && !roleGuarded(found)) report(p, 'BE-MISSING-AUTHZ', anyRoute.node, out);
         // Reads of operational or bulk account data need a guard as much as writes do.
         const read = found.find((d) => d.name === 'Get');
         if (read && !guardedHere) {
-          const segment = (d: { node: AstNode } | undefined) => getStringValue(((d?.node.expression as AstNode | undefined)?.arguments as AstNode[] | undefined)?.[0] as AstNode) ?? '';
-          const path = `/${segment(own.find((d) => d.name === 'Controller'))}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
-          if (/\/(?:admin|config|env|system|debug|internal|export|dump)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path)) report(p, 'BE-MISSING-AUTHZ', read.node, out);
+          const path = `/${base}/${segment(read)}`.replace(/\/+/g, '/').replace(/\/$/, '');
+          if (/\/(?:admin|config|env|system|debug|internal|export|dump)(?:\/|$)|\/(?:users|accounts|customers)$/i.test(path) ||
+              // One person's record, picked by the caller.
+              /^\/(?:api\/)?(?:v\d+\/)?(?:users|accounts|customers|orders|invoices|payments)\/(?:[\w-]+\/)?:\w+/i.test(path)) report(p, 'BE-MISSING-AUTHZ', read.node, out);
         }
       }
     });
@@ -190,9 +200,13 @@ function unguardedControllers(files: Parsed[], out: RawDetection[]) {
 function bodyAliases(p: Parsed) {
   const names = new Set<string>();
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && paramName(n.id as AstNode) && /^(?:req|request|ctx\.request)\.body$/.test(nodeText(p.code, n.init as AstNode))) {
-      names.add(paramName(n.id as AstNode));
-    }
+    if (n.type !== 'VariableDeclarator' || !/^(?:req|request|ctx\.request)\.body$/.test(nodeText(p.code, n.init as AstNode))) return;
+    const id = n.id as AstNode;
+    if (paramName(id)) names.add(paramName(id));
+    if (id.type !== 'ObjectPattern') return;
+    const props = (id.properties as AstNode[]) ?? [];
+    const rest = props.find((x) => x.type === 'RestElement');
+    if (rest && !props.some((x) => x.type === 'ObjectProperty' && PRIVILEGED_FIELD.test(keyName(x)))) names.add(paramName(rest.argument as AstNode));
   });
   return names;
 }
@@ -210,8 +224,20 @@ function isWholeBody(p: Parsed, n: AstNode | undefined, aliases: Set<string>): b
   return false;
 }
 
+/** Variables holding a stored record: `const user = await User.findById(id)`. */
+function fetchedRecords(p: Parsed) {
+  const names = new Set<string>();
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && n.init && /^(?:await\s+)?[\w.]*(?:[A-Z]\w*|[Rr]epo\w*|[Mm]odel)\.(?:findOne|findById|findByPk|findUnique|findFirst|findOneBy)\(/.test(nodeText(p.code, n.init as AstNode))) {
+      names.add(paramName(n.id as AstNode));
+    }
+  });
+  return names;
+}
+
 function massAssignment(p: Parsed, out: RawDetection[]) {
   const aliases = bodyAliases(p);
+  const records = fetchedRecords(p);
   walkAst(p.ast, (n) => {
     if (n.type === 'NewExpression') {
       const name = nodeText(p.code, n.callee as AstNode);
@@ -223,6 +249,8 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
       const method = getMemberName(callee);
       if (!method) return;
       const receiver = nodeText(p.code, callee.object as AstNode);
+      if (receiver === 'Object' && method === 'assign' && records.has(paramName(args(n)[0])) && args(n).slice(1).some((a) => aliases.has(paramName(a)))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+      if (method === 'set' && records.has(receiver) && args(n).length === 1 && isWholeBody(p, args(n)[0], aliases)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
       if (!/^(?:[\w$]+\.)*(?:[A-Z]\w*|\w*(?:[Mm]odel|[Cc]ollection|[Rr]epo|[Dd]b|prisma)\w*)(?:\.\w+|\([^()]*\))*$/.test(receiver)) return;
       const creates = /^(?:create|insert|insertOne|insertMany|bulkCreate|build)$/.test(method) && receiver !== 'Object';
       const updates = /^(?:update|updateOne|updateMany|findByIdAndUpdate|findOneAndUpdate|findByPkAndUpdate|upsert)$/.test(method);

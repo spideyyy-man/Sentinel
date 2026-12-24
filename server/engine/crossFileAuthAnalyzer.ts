@@ -10,6 +10,7 @@ import {
 } from './astParser';
 import { unwrapTsExpr } from './commandInjectionAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
+import { extendedFinding } from './extendedRules';
 import type { RawDetection } from './layer1ConfigSecrets';
 import {
   type ExpressRouteRecord,
@@ -96,6 +97,14 @@ const STATE_CHANGING_DB_METHODS = new Set([
   'replaceOne',
   'destroy',
   'remove',
+]);
+
+// A lookup keyed by a reset token or invite code is authorised by knowing the secret.
+const SECRET_PARAM_RE = /(?:token|secret|signature|nonce|otp|hash|code)$/i;
+
+const ORM_METHODS = new Set([
+  'findOne', 'findById', 'findByPk', 'findUnique', 'findFirst', 'findByIdAndUpdate', 'findByIdAndDelete',
+  'findOneAndUpdate', 'findOneAndDelete', 'updateOne', 'deleteOne', 'destroy',
 ]);
 
 const SKIPPED_PUBLIC_ROUTE_RE =
@@ -312,7 +321,10 @@ export function classifyRoleCheckText(text: string): {
     return { hasPrivilegedRole: true, hasNonPrivilegedRoleOnly: false };
   }
 
+  const factory = /^\s*\w*(?:authori[sz]|permit|allow|restrict|grant|role)\w*\(\s*\[?\s*(?:['"]|\w*Roles?\.)/i.test(text);
+
   const mentionsRoleCheck =
+    factory ||
     /\b(?:requireRole|hasRole|checkRole|allowRoles|roles?\.includes|role\s*(?:===|!==|==|!=)|roles?\s*\[)\b/i.test(
       text,
     );
@@ -358,6 +370,7 @@ function extractRouteParamNames(routePath: string): string[] {
 }
 
 function isObjectIdentifierParam(paramName: string): boolean {
+  if (SECRET_PARAM_RE.test(paramName)) return false;
   return /(?:^id$|id$|Id$|_id$|uuid$|slug$|key$|account|user|order|doc|record|profile|allocation|invoice|project|file|report|statement|ticket|payment|contract|patient|member)/i.test(
     paramName,
   );
@@ -477,7 +490,7 @@ function inspectOwnershipComparisons(
     const txt = nodeText(code, unwrapped).trim();
     const chain = extractMemberChain(unwrapped);
 
-    if (RECORD_OWNER_OR_TENANT_FIELD_RE.test(txt)) {
+    if (RECORD_OWNER_OR_TENANT_FIELD_RE.test(txt) || (chain && chain[0] !== 'req' && /^(?:owner|author|user)$/.test(chain[chain.length - 1]))) {
       return { matched: true, isRecordField: true, rootObj: chain?.[0] };
     }
     if (/\b(?:req|request)\s*(?:as\s+[^)]+\)?\s*)?\??\.\s*(?:params|query|body)\b/.test(txt)) {
@@ -658,7 +671,8 @@ function assessMiddlewares(route: ExpressRouteRecord, regMod: ParsedModule | und
       const principalVars = collectPrincipalVarsInBody(mwCode, mwFn.body, result.populatedReqProps);
       const bodyRole = classifyRoleCheckText(mwText);
 
-      if (KNOWN_ADMIN_MW_RE.test(mwFn.name) || bodyRole.hasPrivilegedRole) {
+      const comparesRole = /\broles?\.(?:includes|indexOf|some)\(\s*[\w.?!]*\.role\b/.test(mwText);
+      if (KNOWN_ADMIN_MW_RE.test(mwFn.name) || bodyRole.hasPrivilegedRole || (comparesRole && !callSiteRole.hasNonPrivilegedRoleOnly)) {
         result.hasPrivilegedRoleGuard = true;
       } else if (bodyRole.hasNonPrivilegedRoleOnly) {
         result.hasNonPrivilegedRoleOnly = true;
@@ -759,6 +773,7 @@ function extractObjectIdBindings(
   const routeParamSet = new Set(routeParams);
 
   const isAllowedSourceKey = (sourceKind: 'params' | 'query' | 'body', keyName: string): boolean => {
+    if (SECRET_PARAM_RE.test(keyName)) return false;
     if (sourceKind === 'params') {
       return routeParamSet.size === 0 || routeParamSet.has(keyName);
     }
@@ -861,6 +876,7 @@ interface DataAccessTraceResult {
     isStateChanging: boolean;
     snippet: string;
     steps: TaintStep[];
+    byModelName: boolean;
   };
 }
 
@@ -1007,6 +1023,10 @@ function traceDataAccessInFunction(
   if (bodyRole.hasPrivilegedRole) {
     return { ownershipVerified: true, unresolvedAuthHelpers };
   }
+  // Knowing the account's current password authorises acting on that account.
+  if (/\b(?:bcrypt\w*\.compare(?:Sync)?|argon2\.verify|(?:compare|verify|check|match)Password)\([^)]*(?:password|passwd|pwd)/i.test(nodeText(code, fn.body))) {
+    return { ownershipVerified: true, unresolvedAuthHelpers };
+  }
 
   const ownCheck = inspectOwnershipComparisons(
     code,
@@ -1141,7 +1161,10 @@ function traceDataAccessInFunction(
     if (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') {
       const mName = getMemberName(callee);
       if (mName && (DB_ACCESS_METHODS.has(mName) || FILE_DOWNLOAD_METHODS.has(mName)) && args.length >= 1) {
-        if (!looksLikeDbOrFileReceiver(code, callee.object as AstNode | undefined, code, mName)) continue;
+        const known = looksLikeDbOrFileReceiver(code, callee.object as AstNode | undefined, code, mName);
+        // `Review.findById(id)`: an ORM verb on a capitalised name is a model, wherever the model is defined.
+        const byModelName = !known && ORM_METHODS.has(mName) && /^[A-Z]\w*$/.test(nodeText(code, callee.object as AstNode).trim());
+        if (!known && !byModelName) continue;
         // Skip Array.prototype.find(cb) where first arg is a callback
         if (
           mName === 'find' &&
@@ -1168,6 +1191,7 @@ function traceDataAccessInFunction(
             column: callCol,
             methodName: mName,
             isStateChanging: STATE_CHANGING_DB_METHODS.has(mName),
+            byModelName,
             snippet: callSnippet,
             steps: [
               ...stepsSoFar,
@@ -1213,6 +1237,9 @@ export function runCrossFileAuthorizationAnalysis(
   let routesProvenAuthorized = 0;
   let unresolvedAuthHelpersTotal = 0;
 
+  const administrative: ExpressRouteRecord[] = [];
+  const objectLevel = new Set<ExpressRouteRecord>();
+
   for (const route of graph.expressRoutes) {
     if (graph.budget.abortSignal?.aborted) break;
     if (SKIPPED_PUBLIC_ROUTE_RE.test(route.routePath)) continue;
@@ -1237,6 +1264,15 @@ export function runCrossFileAuthorizationAnalysis(
       provenAuthorizedRoutes.push(`${route.registrationFile}:${route.registrationLine}`);
       provenAuthorizedRoutes.push(`${handlerMod.file.path}:${handlerFn.line}`);
       continue;
+    }
+
+    if (mwAssessment.hasAuthOnlyGuard && !mwAssessment.hasUnknownUnresolved &&
+        (/\/admin\b/i.test(route.routePath) || /(?:^|\/)admin[\w.-]*\.[cm]?[jt]s$|(?:^|\/)admin\/[^/]*rout/i.test(route.registrationFile))) {
+      const text = nodeText(handlerCode, handlerFn.node);
+      if (/\.(?:create|insert\w*|save|delete\w*|destroy|remove|update\w*|find\w*|query|execute|select|aggregate|count\w*|scan)\s*\(|\bSELECT\s/i.test(text) &&
+          !classifyRoleCheckText(text).hasPrivilegedRole && !/\.role\b|isAdmin|is_admin|\.admin\b/.test(text)) {
+        administrative.push(route);
+      }
     }
 
     const routeParams = extractRouteParamNames(route.routePath).filter(isObjectIdentifierParam);
@@ -1334,6 +1370,9 @@ export function runCrossFileAuthorizationAnalysis(
       continue;
     }
 
+    // A public demo that deletes by id has no caller to authorise.
+    if (trace.unverifiedDbSink?.byModelName && !hasSecurityBoundary) continue;
+
     if (!trace.unverifiedDbSink) {
       // No reachable DB/file sink -> CLEAN
       continue;
@@ -1417,6 +1456,7 @@ export function runCrossFileAuthorizationAnalysis(
       ? 'modifies/deletes'
       : 'retrieves';
 
+    objectLevel.add(route);
     detections.push({
       ruleId: 'BE-BOLA-IDOR',
       vulnFamily: 'bola-idor',
@@ -1459,6 +1499,20 @@ export function runCrossFileAuthorizationAnalysis(
         { standard: 'OWASP', id: 'A01:2021', label: 'Broken Access Control' },
       ],
       affectedComponents: ['Authorization Middleware', 'Route Handler', 'Database Access Layer'],
+    });
+  }
+
+  // Function-level access, only where no object-level finding already names the route.
+  for (const route of administrative) {
+    const mod = graph.modulesByPath.get(route.registrationFile);
+    if (!mod || objectLevel.has(route)) continue;
+    detections.push({
+      ...extendedFinding('BE-MISSING-AUTHZ', route.registrationLine),
+      title: 'Administrative Route Requires Only a Signed-In User',
+      engine: 'Layer 3 — Cross-File Authorization & Taint Engine',
+      file: route.registrationFile,
+      line: route.registrationLine,
+      evidence: buildCodeEvidence(mod.file, route.registrationLine, 'Layer 3 — Cross-File Authorization & Taint Engine'),
     });
   }
 
