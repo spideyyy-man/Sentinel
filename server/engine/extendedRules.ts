@@ -187,8 +187,8 @@ const RULES = {
     verify: 'Confirm the stored column holds a salted hash.',
   }),
   'BE-WEAK-PASSWORD-HASH': rule({
-    family: 'weak-password-hash', title: 'Password Hashed With MD5 / SHA-1',
-    description: 'A password is hashed with a fast, broken digest.',
+    family: 'weak-password-hash', title: 'Password Hashed With a Fast Digest',
+    description: 'A password is hashed with a fast digest such as MD5, SHA-1 or a single unsalted SHA-2.',
     category: 'Cryptographic Weakness', cwe: 'CWE-916', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
     attack: 'After a leak the digests are cracked offline.',
     impact: 'Mass account compromise.',

@@ -122,6 +122,56 @@ table('timing-unsafe signature comparison', TIMING, [
   ['safe.py', 'digest = hmac.new(key, body, "sha256").hexdigest()\nif not hmac.compare_digest(signature, digest):\n    abort(401)\n', []],
 ]);
 
+const seeds = "INSERT INTO members (login, password) VALUES (?, ?)";
+table('credentials judged by value and use', SECRET, [
+  ['config/mail.json', '{\n  "smtpPassword": "this_is_not_a_real_one"\n}\n', []],
+  ['config/mail.json', '{\n  "smtpPassword": "Winter-Harbour-19"\n}\n', [2]],
+  ['config/pay.json', '{\n  "secretKey": "PK_XXXXXXXX_ab12"\n}\n', []],
+  ['src/people.js', "const people = [\n  { login: 'ann', password: '$2b$12$abcdefghijklmnopqrstuvABCDEFGHIJKLMNOPQRSTUV0123456789a' },\n];\n", []],
+  ['src/people.js', "const people = [\n  { login: 'ann', password: 'harbour-19' },\n];\n", [2]],
+  ['src/widget.js', "const API_KEY = '.widget-toggle';\n", []],
+  ['app/tests.py', "account.set_password('bird')\n", []],
+  ['app/cli.py', "account.set_password('bird')\n", [1]],
+  ['webpack.config.js', "process.env.SESSION_SECRET = 'buildonly';\n", []],
+  ['server.js', "process.env.SESSION_SECRET = 'buildonly';\n", [1]],
+  ['app/forms.py', "HINT = \"A valid password: 'Sunny-Day-7'\"\n", []],
+  ['app/api.py', 'def change():\n    \"\"\"\n    Body: {"name": "ann", "password": "harbour-19"}\n    \"\"\"\n    return 1\n', []],
+  ['app/api.py', 'BODY = {"name": "ann", "password": "harbour-19"}\n', [1]],
+  ['app/tok.py', 'import jwt\ndef make(name, cfg):\n    return jwt.encode({"sub": name, "is_admin": False}, cfg.KEY)\n', []],
+  ['src/tok.js', "module.exports = (id, name) => jwt.sign({ id, name }, 'harbour-19');\n", [1]],
+  ['smoke.mjs', "await post('/login', {\n  form: { email: 'ann@site.test', password: 'harbour-19' },\n});\n", []],
+]);
+
+table('accounts seeded with a known password', SECRET, [
+  ['app/setup.py', `ROWS = [\n    ('ann', 'harbour-19'),\n    ('ben', 'lighthouse-4'),\n]\ncur.executemany("${seeds}", ROWS)\n`, [2, 3]],
+  ['app/setup.py', `cur.execute("${seeds}", ('ann', 'harbour-19'))\n`, [1]],
+  ['app/setup.py', `cur.execute("${seeds}", (name, digest))\nflash("saved", "success")\n`, []],
+  ['app/setup.js', `const add = db.prepare('${seeds}');\nadd.run('ann', digest('x'));\nadd.run('ben', hash('lighthouse-4'));\n`, [3]],
+  ['db/seed.sql', "INSERT INTO members (login, password) VALUES\n('ann', 'harbour-19'),\n('ben', 'lighthouse-4');\n", [2, 3]],
+  ['src/door.js', "if (username === 'visitor' && password === 'password') open();\n", [1]],
+  ['src/door.js', "if (username === row.username && password === entered) open();\n", []],
+  ['app/keys.py', "KEY = b'0123456789abcdef'\n", [1]],
+  ['app/keys.py', "KEY = b'orders:'\n", []],
+]);
+
+table('a single unsalted digest of a password', CRYPTO, [
+  ['src/h.js', "const { createHash } = require('crypto');\nconst h = (password) => createHash('sha256').update(password).digest('hex');\n", [2]],
+  ['src/h.js', "const { createHash } = require('crypto');\nconst h = (password, salt) => createHash('sha256').update(password).update(salt).digest('hex');\n", []],
+  ['src/h.js', "const { createHash } = require('crypto');\nconst h = (file) => createHash('sha256').update(file).digest('hex');\n", []],
+  ['app/h.py', "import hashlib\ndef h(password):\n    return hashlib.sha256(password.encode()).hexdigest()\n", [3]],
+  ['app/h.py', "import hashlib\ndef h(password, salt):\n    return hashlib.sha256(salt + password.encode()).hexdigest()\n", []],
+  ['app/h.py', "import hashlib\ndef hash_pass(value):\n    m = hashlib.md5()\n    m.update(value)\n    return m.hexdigest()\n", [3]],
+  ['app/tls.py', "import ssl\nctx = ssl.create_default_context()\nctx.options &= ~ssl.OP_NO_TLSv1\n", [3]],
+  ['app/tls.py', "import ssl\nctx = ssl.create_default_context()\nctx.options |= ssl.OP_NO_TLSv1\n", []],
+]);
+
+table('random values that protect nothing', RANDOM, [
+  ['app/demo.py', "import random\nWORDS = ['harbour', 'lighthouse']\ndef sample_password():\n    return random.choice(WORDS)\n", []],
+  ['app/demo.py', "import random\npassword = make(length=random.randint(20, 40))\n", []],
+  ['app/demo.py', "import random\nreferrer = random.choice(sites)\n", []],
+  ['app/demo.py', "import random\nreset_token = random.randint(1000, 9999)\n", [2]],
+]);
+
 test('literal values never appear in evidence', async () => {
   const found = await scan({ 'app/db.py': 'cur.execute("INSERT INTO Users VALUES(2,\'amy\',\'sample@1\')")\nSEED_USERS = [("amy", "amy12345"), ("bo", "bo123456")]\nif admin_key != "letmein42": pass\n' });
   assert.ok(found.length >= 3);

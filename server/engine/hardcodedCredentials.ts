@@ -5,17 +5,23 @@ import type { RawDetection } from './layer1ConfigSecrets';
 
 const SCANNED = /\.(?:[cm]?[jt]sx?|py|svelte|vue|json|ya?ml|toml|ini|conf|cfg|properties|sql|txt)$|(?:^|\/)\.env(?:\.[\w-]+)*$|(?:^|\/)(?:docker-compose[^/]*|Dockerfile[^/]*)$/i;
 const CONFIG = /\.(?:ya?ml|toml|ini|conf|cfg|properties)$|(?:^|\/)(?:Dockerfile[^/]*|\.env(?:\.[\w-]+)*)$/i;
-const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*)$/i;
+const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*)$/i;
 /** The name has to END in the credential word, so `passwordField` or `secretName` do not match. */
-const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|private_?key|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
-const PLACEHOLDER = /\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my)[_-]|example|placeholder|change[_-]?me$|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|new-password|current-password)$/i;
+const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|secret_?token|private_?key|(?:encryption|signing|jwt|hmac)_?key|(?:token|password|secret)_?salt|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
+const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my)[_-]|example|placeholder|change[_-]?me$|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|new-password|current-password)$/i;
 
 /** `name: 'value'`, `name = "value"`, `['NAME'] = 'value'`. */
 const QUOTED = /([A-Za-z_][\w.-]*)["']?\]?\s*(?::|=)\s*(["'`])((?:(?!\2)[^\\\n])+)\2/g;
 /** Unquoted value of a YAML / compose / properties entry. */
 const BARE = /^\s*(?:-\s+|ENV\s+)?([\w.-]+)\s*[:=]\s*([^\s"'#$&*|>{[][^\s#]*)\s*$/;
-/** Literal key handed straight to a signing or encryption call. */
-const KEY_ARGUMENT = /(?:\bjwt\.(?:sign|verify|encode|decode)\((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+,\s*|\bFernet\(\s*b?)(["'`])([^"'`\n]{3,})\1/g;
+/** Literal key handed straight to a signing or encryption call; commas inside the claims object do not end the first argument. */
+const KEY_ARGUMENT = /(?:\bjwt\.(?:sign|verify|encode|decode)\((?:[^,(){}]|\((?:[^()]|\([^()]*\))*\)|\{(?:[^{}]|\{[^{}]*\})*\})+,\s*|\bFernet\(\s*b?)(["'`])([^"'`\n]{3,})\1/g;
+
+/** A stored digest is not the password. */
+const DIGEST = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*|[156])\$|^(?:pbkdf2|scrypt|sha\d*)[:_$]|^[0-9a-f]{32,}$/i;
+
+/** Salted, slow digests cannot be turned back; an unsalted hex digest of a weak password can. */
+const ADAPTIVE = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*)\$/i;
 
 function looksLikeValue(name: string, value: string): boolean {
   if (value.length < 3 || /\s/.test(value) || PLACEHOLDER.test(value)) return false;
@@ -41,7 +47,20 @@ const SEED_TUPLES = /^\s*\w*(?:user|account|credential)\w*\s*=\s*\[\s*\(/i;
 const DOCKER_ENV = /^\s*(?:ENV|ARG)\s+(\w*(?:SECRET|PASSWORD|PASSWD|SECRET_KEY|API_?KEY))(?:=|\s+)(["']?)([^\s"'$]+)\2\s*$/i;
 const CHPASSWD = /\becho\s+["']?[\w-]+:([^\s"'$|]+)["']?\s*\|\s*(?:sudo\s+)?chpasswd\b/;
 const TEXT_ENTRY = /^\s*[\w-]*(?:secret|password|passwd|api[_-]?key|token)\s*[:=]\s*(\S{16,})\s*$/i;
-const SQL_INSERT = /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`"\[]?\w*(?:user|account|admin|login|credential|member)\w*[`"\]]?\s*(?:\(([^()]*)\)\s*)?VALUES\s*\(([^()]*)\)/gi;
+const SQL_INSERT = /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`"\[]?\w*(?:user|account|admin|login|credential|member|employee|customer|staff)\w*[`"\]]?\s*(?:\(([^()]*)\)\s*)?VALUES\s*\(([^()]*)\)/gi;
+
+const ACCOUNT_INSERT = /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`"\[]?\w*(?:user|account|admin|login|credential|member|employee|customer|staff)\w*[`"\]]?\s*\(([^()]*)\)\s*VALUES\b/gi;
+const ACCOUNT_TABLE = /\binsert\s+(?:or\s+\w+\s+)?into\s+[`"'[]?\w*(?:user|account|admin|login|credential|member|employee|customer|staff)/i;
+const PASSWORD_COLUMN = /^\W*(?:hashed_?)?(?:pass|passwd|password|pwd)(?:_?hash)?\W*$/i;
+/** `('admin', 'admin123', 0)` or `['Admin', 'a@b.c', 'admin123']`: one row, items split later. */
+const ROW = /[[(]\s*((?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+)(?:\s*,\s*(?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+))+)\s*,?\s*[\])]/g;
+/** `md5("jupiter")`, `hash('letmein')`: a digest function fed a literal; its own algorithm name is not one. */
+const DIGESTED = /\b(?:\w*[hH]ash(?:_?[pP]ass\w*)?|md5|sha(?:1|256|512)|pbkdf2(?:Sync)?|scrypt(?:Sync)?)\(\s*b?(["'])(?!(?:md5|sha-?\d+|ripemd\d*|blake\w*)["'])([^"'\\\s$<{]{3,})\1/g;
+/** `username === 'guest' && password === 'guest'`: whatever the words, this pair opens the door. */
+const LOGIN_PAIR = /\b(?:user_?name|user|email|login)(?:["']\])?\s*={2,3}\s*[\w"'@.-]+\s*(?:&&|and)\s*\(?\s*[\w.[\]"']*(?:password|passwd|pwd)(?:["']\])?\s*={2,3}\s*(?:(["'])([^"'\n]{3,})\1|([A-Z][A-Z0-9_]*)\b)/i;
+/** The request that logs a client in: its password belongs to the script's caller, not to this program. */
+const LOGIN_REQUEST = /\b(?:fetch|request|post|axios|goto)\s*\(\s*(["'`])[^"'`\s]*\/(?:log-?in|sign-?in|auth\w*|register|sign-?up|token)\1\s*,\s*\{/i;
+const SIGNING_ENV = /^\s*\w*(?:JWT|SESSION|COOKIE|AUTH|SIGNING|ENCRYPTION|DJANGO|APP|FLASK)_(?:SECRET|KEY|SECRET_KEY)\s*=\s*["']?([\w+/=.~-]{32,})["']?\s*$/;
 
 const entropy = (s: string) => [...new Set(s)].reduce((sum, c) => {
   const p = s.split(c).length - 1;
@@ -65,24 +84,100 @@ function seededSqlRows(content: string): [number, string][] {
       if (words.length >= 2 && !words.some((w) => /\S@\S+\.\w/.test(w))) secret = words[1];
     }
     // A stored digest is not the password.
-    if (secret.length < 3 || /^\$(?:2[aby]|argon|pbkdf)|^(?:pbkdf2|scrypt|sha\d*):|^[0-9a-f]{32,}$/i.test(secret)) continue;
+    if (secret.length < 3 || DIGEST.test(secret)) continue;
     const at = m.index! + m[0].lastIndexOf(secret);
     found.push([content.slice(0, at).split('\n').length, secret]);
   }
   return found;
 }
 
+/** Literal account rows bound to `INSERT INTO users (name, password) VALUES (?, ?)`, or listed after its VALUES. */
+function seededParameterRows(content: string, sqlFile: boolean): [number, string][] {
+  const found: [number, string][] = [];
+  for (const m of content.matchAll(ACCOUNT_INSERT)) {
+    const columns = m[1].split(',');
+    const at = columns.findIndex((c) => PASSWORD_COLUMN.test(c));
+    if (at < 0) continue;
+    const end = m.index! + m[0].length;
+    // The rows belong to the call that runs the statement, so stop where its bracket closes.
+    let depth = 0;
+    let stop = end;
+    for (; stop < Math.min(content.length, end + 1500) && depth >= 0; stop++) depth += /[([]/.test(content[stop]) ? 1 : /[)\]]/.test(content[stop]) ? -1 : 0;
+    const after = content.slice(end, stop).split(/\bINSERT\b|;\s*\n/i)[0];
+    const start = Math.max(0, m.index! - 1500);
+    const before = content.slice(start, m.index!);
+    const cut = Math.max(before.search(/\b(?:INSERT|CREATE)\b(?![\s\S]*\b(?:INSERT|CREATE)\b)/i), 0);
+    const rows = (text: string, offset: number) => [...text.matchAll(ROW)].flatMap((row) => {
+      // `flash("saved", "success")` is a call, not a row.
+      if (/[\w$]\s*$/.test(text.slice(0, row.index!))) return [];
+      const values = row[1].match(/'[^'\n]*'|"[^"\n]*"|-?[\w.]+/g) ?? [];
+      const quoted = values.filter((v) => /^['"]/.test(v)).length;
+      const value = /^['"]/.test(values[at] ?? '') ? values[at].slice(1, -1) : '';
+      if (quoted < 2 || values.length < 2 || Math.abs(values.length - columns.length) > 2) return [];
+      // In a .sql seed the digest itself is what every installation gets, so the account is open to whoever cracks or knows it.
+      if (value.length < 3 || /\s|[{}%]|^[?$:]/.test(value) || (DIGEST.test(value) && !(sqlFile && /^\$2/.test(value)))) return [];
+      return [[content.slice(0, offset + row.index! + row[0].indexOf(value)).split('\n').length, value] as [number, string]];
+    });
+    const later = rows(after, end);
+    const earlier = later.length ? [] : rows(before.slice(cut), start + cut);
+    // A list above the statement counts only when it looks like a table of accounts.
+    found.push(...later, ...(earlier.length >= 2 ? earlier : []));
+  }
+  return found;
+}
+
+/** Lines of Python docstrings: a string that is a statement of its own is documentation. */
+export function docstringLines(path: string, lines: string[]): ReadonlySet<number> {
+  const inside = new Set<number>();
+  if (!/\.py$/i.test(path)) return inside;
+  let quote = '';
+  lines.forEach((line, i) => {
+    if (quote) {
+      inside.add(i + 1);
+      if (line.includes(quote)) quote = '';
+      return;
+    }
+    const open = /^\s*[rRuU]?("{3}|'{3})/.exec(line);
+    if (!open) return;
+    // The closing quotes of an assigned string also start a line, so the statement must follow a header or open the file.
+    const previous = lines.slice(0, i).reverse().find((l) => l.trim() && !/^\s*#/.test(l)) ?? '';
+    if (previous && !/:\s*(?:#.*)?$/.test(previous)) return;
+    inside.add(i + 1);
+    if (!line.slice(open[0].length).includes(open[1])) quote = open[1];
+  });
+  return inside;
+}
+
+/** `"Example of a valid password: 'Abc1!'"`: a quoted word in a sentence. SQL keywords do introduce real assignments. */
+function insideSentence(line: string, at: number, quote: string): boolean {
+  const before = line.slice(0, at);
+  const outer = quote === '"' ? "'" : '"';
+  return before.split(outer).length % 2 === 0 && /[A-Za-z]\s+$/.test(before) && !/\b(?:SET|AND|OR|WHERE|BY|WITH)\s+$/i.test(before);
+}
+
 export function findHardcodedCredentials(file: IngestedFile, skipLines: ReadonlySet<number>): RawDetection[] {
   const path = file.path.replace(/\\/g, '/');
-  if (!SCANNED.test(path) || SKIPPED_PATH.test(path)) return [];
   const lines = file.content.split(/\r?\n/);
-  if (lines.some((l) => l.length > 2000)) return []; // minified bundle
   const hits = new Map<number, string[]>();
   const add = (line: number, value: string) => hits.set(line, [...(hits.get(line) ?? []), value]);
+  if (!SCANNED.test(path)) return [];
+  if (/(?:^|\/)\.env\.(?:example|sample|template)$/i.test(path)) {
+    // An example that carries a generated signing key instead of a placeholder ends up in every copy of the file.
+    lines.forEach((line, i) => {
+      const value = SIGNING_ENV.exec(line)?.[1];
+      if (value && generated(value) && /[a-z]/.test(value) && !PLACEHOLDER.test(value) && entropy(value) >= 4) add(i + 1, value);
+    });
+    return report(file, lines, hits, skipLines);
+  }
+  if (SKIPPED_PATH.test(path)) return [];
+  if (lines.some((l) => l.length > 2000)) return []; // minified bundle
+  const docs = docstringLines(path, lines);
+  const constants = new Map([...file.content.matchAll(/^\s*(?:export\s+)?(?:const\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(["'])([^"'\n]{3,})\2/gm)].map((m) => [m[1], m[3]]));
   const text = /\.txt$/i.test(path);
   const docker = /(?:^|\/)Dockerfile[^/]*$/i.test(path);
   lines.forEach((line, i) => {
     const n = i + 1;
+    if (docs.has(n)) return;
     if (text) {
       const m = TEXT_ENTRY.exec(line);
       if (m && generated(m[1])) add(n, m[1]);
@@ -97,8 +192,12 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
       }
       return;
     }
+    const loginRequest = /pass|pwd/i.test(line) && lines.slice(Math.max(0, i - 3), n).some((l) => LOGIN_REQUEST.test(l));
     for (const m of line.matchAll(QUOTED)) {
-      if (SECRET_KEY.test(m[1]) && looksLikeValue(m[1], m[3])) add(n, m[3]);
+      if (!SECRET_KEY.test(m[1]) || !looksLikeValue(m[1], m[3]) || ADAPTIVE.test(m[3]) || insideSentence(line, m.index!, m[2]) || loginRequest) continue;
+      // Migration tools set a stand-in so that loading the server's settings succeeds; the server never reads this file.
+      if (/^process\.env\./.test(m[1]) && /(?:^|\/)(?:knexfile|[\w.-]+\.config)\.[cm]?[jt]s$/.test(path)) continue;
+      add(n, m[3]);
     }
     for (const m of line.matchAll(KEY_ARGUMENT)) if (looksLikeValue('key', m[2])) add(n, m[2]);
     for (const m of line.matchAll(FALLBACK)) if (SECRET_KEY.test(m[1]) && looksLikeValue(m[1], m[3])) add(n, m[3]);
@@ -108,12 +207,18 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
       const loose = !dot && /^(?:key|token)$/i.test(name) && value.length >= 6 && /\d/.test(value) && /[a-z]/i.test(value);
       if ((COMPARED_NAME.test(name) || loose) && value.length >= 4 && looksLikeValue(name, value)) add(n, value);
     }
+    const login = LOGIN_PAIR.exec(line);
+    const opened = login && (login[2] ?? constants.get(login[3]));
+    if (opened) add(n, opened);
     for (const m of line.matchAll(TOKEN_ASSIGN)) if (generated(m[3]) && !PLACEHOLDER.test(m[3])) add(n, m[3]);
     for (const m of line.matchAll(HASHED)) add(n, m[2]);
+    if (ACCOUNT_TABLE.test(lines.slice(Math.max(0, i - 6), n).join(' '))) {
+      for (const m of line.matchAll(DIGESTED)) add(n, m[2]);
+    }
 
     // A password beside a literal user name is an account, however weak or generic the password reads.
     const pair = PASSWORD_PAIR.exec(line);
-    if (pair) {
+    if (pair && !ADAPTIVE.test(pair[2]) && !loginRequest) {
       const near = [line, ...lines.slice(Math.max(0, i - 3), i).reverse(), ...lines.slice(i + 1, i + 3)];
       const identity = near.map((l) => IDENTITY_PAIR.exec(l)).find(Boolean);
       const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -129,10 +234,20 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     }
     if (CONFIG.test(path)) {
       const m = BARE.exec(line);
+      // In a committed .env the word `password` is the password.
+      if (m && /(?:^|\/)\.env$/.test(path) && /_(?:PASSWORD|PASSWD)$/.test(m[1]) && /^(?:password|passwd|secret)$/i.test(m[2])) add(n, m[2]);
       if (m && SECRET_KEY.test(m[1]) && looksLikeValue(m[1], m[2])) add(n, m[2]);
     }
   });
-  if (!text) for (const [line, value] of seededSqlRows(lines.join('\n'))) add(line, value);
+  if (!text) {
+    const content = lines.join('\n');
+    const seeded = [...seededSqlRows(content), ...seededParameterRows(content, /\.sql$/i.test(path))];
+    for (const [line, value] of seeded) if (!hits.get(line)?.includes(value)) add(line, value);
+  }
+  return report(file, lines, hits, skipLines);
+}
+
+function report(file: IngestedFile, lines: string[], hits: Map<number, string[]>, skipLines: ReadonlySet<number>): RawDetection[] {
   // Every value found is masked first, so one finding's context lines cannot reveal another's.
   const masked = { ...file, content: lines.map((l, i) => (hits.get(i + 1) ?? []).reduce((out, v) => out.split(v).join('[REDACTED]'), l)).join('\n') };
   return [...hits.keys()].filter((line) => !skipLines.has(line)).map((line) => ({

@@ -9,6 +9,7 @@ import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust } from './jsBrowserTrust';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, type ExtendedRuleId } from './extendedRules';
+import { accountRecordLeaks } from './jsUserRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 
 const ENGINE = 'Layer 2 — JS/TS Security Rules';
@@ -271,27 +272,40 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
 
 /** Variables and functions whose object carries a password, token or key: `const creds = { password }`. */
 function secretHolders(p: Parsed) {
-  const names = new Set<string>();
-  const carries = (n: AstNode | undefined) => n?.type === 'ObjectExpression' && ((n.properties as AstNode[]) ?? []).some((x) =>
-    x.type === 'ObjectProperty' && SENSITIVE_NAME.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
+  // `params` in another function is another value, so a name counts only inside the function that filled it.
+  const names: { name: string; scope: AstNode }[] = [];
+  const functions: AstNode[] = [];
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && carries(n.init as AstNode)) names.add(paramName(n.id as AstNode));
+    if (isFunction(n)) functions.push(n);
+  });
+  const add = (name: string, at: AstNode, scope = functions.filter((f) => f.start! <= at.start! && f.end! >= at.end!).pop() ?? p.ast) => names.push({ name, scope });
+  const carries = (n: AstNode | undefined) => n?.type === 'ObjectExpression' && ((n.properties as AstNode[]) ?? []).some((x) =>
+    x.type === 'ObjectProperty' && SENSITIVE_NAME.test(keyName(x)) && /MemberExpression|Identifier|LogicalExpression/.test((x.value as AstNode).type));
+  /** Bound values of a statement (`[password, id]`), and links with the token in them. */
+  const holds = (n: AstNode | undefined) => {
+    if (n?.type === 'ArrayExpression') return ((n.elements as (AstNode | null)[]) ?? []).some((e) => !!e && /MemberExpression|Identifier/.test(e.type) && SENSITIVE_NAME.test(getMemberName(e) ?? paramName(e)));
+    if (n?.type !== 'TemplateLiteral') return false;
+    const text = (n.quasis as AstNode[]).map((q) => String((q.value as unknown as { raw: string }).raw));
+    return ((n.expressions as AstNode[]) ?? []).some((e, i) => /[?&](?:\w*token|password|secret|api_?key)=$/i.test(text[i]) && isSensitiveName(getMemberName(e) ?? paramName(e)));
+  };
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && (carries(n.init as AstNode) || holds(n.init as AstNode))) add(paramName(n.id as AstNode), n);
     // `update.password = req.body.password` fills the object one field at a time.
     if (n.type === 'AssignmentExpression' && /MemberExpression|Identifier/.test((n.right as AstNode).type) && SENSITIVE_NAME.test(getMemberName(n.left as AstNode) ?? '')) {
       const target = paramName((n.left as AstNode).object as AstNode);
-      if (target && !/^(?:req|request|process|config|module|exports)$/.test(target) && nodeText(p.code, n.right as AstNode) !== 'undefined') names.add(target);
+      if (target && !/^(?:req|request|process|config|module|exports)$/.test(target) && nodeText(p.code, n.right as AstNode) !== 'undefined') add(target, n);
     }
     if (n.type === 'FunctionDeclaration' && ((n.body as AstNode).body as AstNode[]).some((s) => s.type === 'ReturnStatement' && carries(s.argument as AstNode))) {
-      names.add(`${paramName(n.id as AstNode)}()`);
+      add(`${paramName(n.id as AstNode)}()`, n, p.ast);
     }
   });
-  return names;
+  return (name: string, at: AstNode) => names.some((h) => h.name === name && h.scope.start! <= at.start! && h.scope.end! >= at.end!);
 }
 
 /** Sensitive values named inside an expression that is actually evaluated into the output. */
-function namesSensitiveValue(p: Parsed, n: AstNode, held: Set<string>): boolean {
-  if (n.type === 'Identifier') return isSensitiveName(String(n.name)) || held.has(String(n.name));
-  if (n.type === 'CallExpression' && held.has(`${nodeText(p.code, n.callee as AstNode)}()`)) return true;
+function namesSensitiveValue(p: Parsed, n: AstNode, held: ReturnType<typeof secretHolders>): boolean {
+  if (n.type === 'Identifier') return isSensitiveName(String(n.name)) || held(String(n.name), n);
+  if (n.type === 'CallExpression' && held(`${nodeText(p.code, n.callee as AstNode)}()`, n)) return true;
   if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
     const member = getMemberName(n) ?? getStringValue(n.property as AstNode) ?? '';
     // A whole session holds the identity and whatever tokens were put in it.
@@ -540,7 +554,23 @@ function passwordInQuery(p: Parsed, out: RawDetection[]) {
   });
 }
 
-function exposure(p: Parsed, out: RawDetection[], project: { hidesPassword: boolean }) {
+/** `if (app.get('env') === 'development') { ... }`: the verbose handler production never installs. */
+function developmentBlocks(p: Parsed): AstNode[] {
+  const blocks: AstNode[] = [];
+  walkAst(p.ast, (n) => {
+    if (n.type === 'IfStatement' && ENV_TEST.test(nodeText(p.code, n.test as AstNode)) && /^[^|]*(?:={2,3}\s*['"](?:development|dev|local)['"]|\bis_?Dev\w*)[^|]*$/i.test(nodeText(p.code, n.test as AstNode))) blocks.push(n.consequent as AstNode);
+  });
+  return blocks;
+}
+
+function exposure(p: Parsed, all: RawDetection[], project: { hidesPassword: boolean }) {
+  const out: RawDetection[] = [];
+  exposures(p, out, project);
+  const blocks = out.length ? developmentBlocks(p) : [];
+  all.push(...out.filter((d) => d.ruleId !== 'BE-ERROR-EXPOSURE' || !blocks.some((b) => nodeLine(b) <= d.line! && b.loc!.end.line >= d.line!)));
+}
+
+function exposures(p: Parsed, out: RawDetection[], project: { hidesPassword: boolean }) {
   const records = fullUserRecords(p, project.hidesPassword);
   const facts: Facts = { errors: caughtErrors(p), resolve: heldObjects(p) };
   const holdsRecord = (v: AstNode, at: AstNode) => v.type === 'Identifier' && records.some((r) => r.name === v.name && r.scope.start! <= at.start! && r.scope.end! >= at.end!);
@@ -568,7 +598,7 @@ function exposure(p: Parsed, out: RawDetection[], project: { hidesPassword: bool
     const [first, second] = args(n);
     if (/^(?:res|response|reply)\.redirect$/.test(callee) && args(n).some((a) => a.type === 'TemplateLiteral' && /[?&](?:token|access_token|password|secret|api_?key|session_?id)=\$\{/i.test(nodeText(p.code, a)))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
     // What a view renders or a flash message shows reaches the user as much as a JSON body.
-    const shown = /^(?:res|response)\.render$/.test(callee) || /^(?:req|request)\.flash$/.test(callee) ? second : undefined;
+    const shown = /^(?:res|response)(?:\.status\([^()]*\))?\.render$/.test(callee) || /^(?:req|request)\.flash$/.test(callee) ? second : undefined;
     if (shown) {
       if (/flash$/.test(callee) && isRawError(p, shown)) report(p, 'BE-ERROR-EXPOSURE', n, out);
       else {
@@ -640,8 +670,8 @@ function debugSurfaces(p: Parsed, out: RawDetection[]) {
   });
 }
 
-const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?n[o']t\s+exist|unknown)|\bno such (?:user|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
-const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b/i;
+const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?n[o']t\s+exist|unknown)|\bno such (?:user|account)\b|\bno (?:user|account|customer) with (?:that|this) e-?mail\b|\bunknown (?:user(?:\s?name)?|e-?mail|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
+const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b|\bcheck (?:your )?password\b/i;
 
 /** Two different failure messages at login tell an attacker which accounts exist. */
 function accountEnumeration(p: Parsed, out: RawDetection[]) {
@@ -739,7 +769,7 @@ function handDecodedJwt(p: Parsed, out: RawDetection[]) {
 }
 
 /** Tokens without expiry, sessions kept across login, and weakly or never hashed passwords. */
-function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: boolean; hashes: boolean; hooks: boolean }) {
+function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: boolean; hashes: boolean; hooks: boolean; hashing: ReadonlySet<string> }) {
   const objects = new Map<string, string>();
   const fromRequest = new Set<string>();
   const functions: AstNode[] = [];
@@ -750,6 +780,11 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
   const unhashed = (at: AstNode) => {
     const fn = functions.filter((f) => f.start! <= at.start! && f.end! >= at.end!).pop() ?? p.ast;
     return !project.hooks && !/hash|bcrypt|argon|scrypt|pbkdf|\bmd5\b|\bsha\d|encrypt|digest/i.test(nodeText(p.code, fn));
+  };
+  /** The digest feeds a slow hash, is salted, compares a fixed key, or looks a password up in a breach list. */
+  const salted = (at: AstNode) => {
+    const fn = functions.filter((f) => f.start! <= at.start! && f.end! >= at.end!).pop() ?? p.ast;
+    return /salt|bcrypt|argon|scrypt|pbkdf|hmac|pwned|breach|timingSafeEqual|createCipher/i.test(nodeText(p.code, fn));
   };
   walkAst(p.ast, (n) => {
     if (n.type !== 'VariableDeclarator' || !n.init) return;
@@ -773,14 +808,21 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
         (/createHash\(\s*['"](?:md5|sha-?1)['"]\s*\)\.update$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first)))) {
         report(p, 'BE-WEAK-PASSWORD-HASH', n, out);
       }
+      // One round of SHA-2 over nothing but the password: fast to guess, and equal passwords share a digest.
+      if (/createHash\(\s*['"]sha-?(?:224|256|384|512)['"]\s*\)\.update$/i.test(callee) && first && /^(?:\w+\.)*(?:\w*[Pp]assword|passwd|pwd|pass)$/.test(nodeText(p.code, first)) && !salted(n)) {
+        report(p, 'BE-WEAK-PASSWORD-HASH', n, out);
+        Object.assign(out[out.length - 1], { confidence: 'Medium', verificationStatus: 'Needs Review' });
+      }
       const method = getMemberName(n.callee as AstNode) ?? '';
-      if (/^(?:create|insert|insertOne|insertMany|save|register)$/.test(method) && first?.type === 'ObjectExpression' && unhashed(n) && !/service/i.test(callee)) {
+      if (/^(?:create|insert|insertOne|insertMany|save|register)$/.test(method) && first?.type === 'ObjectExpression' && unhashed(n) && !/service/i.test(callee) && !hashesInside(callee, method)) {
         // Prisma wraps the row in `data`.
         const data = (first.properties as AstNode[]).find((x) => x.type === 'ObjectProperty' && keyName(x) === 'data')?.value as AstNode | undefined;
         storedPassword(data?.type === 'ObjectExpression' ? data : first);
       }
       const values = second?.type === 'ArrayExpression' ? ((second.elements as (AstNode | null)[]) ?? []) : [];
       if (first && unhashed(n) && /^[`'"]\s*INSERT\b[^)]*\bpassword\b/i.test(nodeText(p.code, first)) && values.some((v) => !!v && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+      // `... WHERE name = ? AND password = ?` with the password as it was typed: the table holds it in the clear.
+      if (first && unhashed(n) && /^[`'"]\s*SELECT\b[\s\S]*\bWHERE\b[\s\S]*\bpassword\s*=\s*(?:\?|\$\d)/i.test(nodeText(p.code, first)) && values.some((v) => !!v && fromClient(v) && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     }
     if (n.type === 'AssignmentExpression' && unhashed(n) && /\.(?:password|passwd|pwd)$/i.test(nodeText(p.code, n.left as AstNode)) && fromClient(n.right as AstNode) && !/^(?:req|request|this)\./.test(nodeText(p.code, n.left as AstNode))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     if (n.type === 'BinaryExpression' && unhashed(n) && /^[!=]==?$/.test(String(n.operator))) {
@@ -800,6 +842,11 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       report(p, 'BE-SESSION-FIXATION', n, out);
     }
   });
+  /** `query.link.create({ password })` where the project's own `create` hashes it. ORM models and clients are not that. */
+  function hashesInside(callee: string, method: string): boolean {
+    const receiver = callee.split('.').slice(-2)[0];
+    return callee.includes('.') && /^[a-z]/.test(receiver) && !/^(?:prisma|db|knex|orm)\b/.test(callee) && project.hashing.has(method);
+  }
   function fromClient(v: AstNode): boolean {
     return /^(?:req|request|ctx\.request)\.(?:body|query)\./.test(nodeText(p.code, v)) || (v.type === 'Identifier' && fromRequest.has(String(v.name)));
   }
@@ -826,6 +873,10 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
     const callee = nodeText(p.code, n.callee as AstNode);
     const [first, second] = args(n);
     if (sessionName && callee === sessionName && first?.type === 'ObjectExpression') {
+      // The package name is public: `session({ secret: pkg.name })`.
+      const secret = property(first, 'secret');
+      const owner = secret?.type === 'MemberExpression' && /^(?:name|version|description|author)$/.test(getMemberName(secret) ?? '') ? paramName(secret.object as AstNode) : '';
+      if (owner && new RegExp(`\\b${owner}\\s*(?:=\\s*require\\(\\s*|from\\s+)['"][^'"]*package\\.json['"]`).test(p.code)) report(p, 'SEC-HARDCODED-CREDENTIAL', secret!, out);
       const cookie = property(first, 'cookie');
       const literal = cookie?.type === 'Identifier' ? literals.get(String(cookie.name)) : cookie;
       // A cookie object built elsewhere, or a spread, cannot be judged here.
@@ -1005,6 +1056,19 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
   }
 }
 
+/** Names of project functions that hash what they are given before they store it. */
+function hashingFunctions(files: Parsed[]): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const p of files) {
+    if (!/bcrypt|argon2|scrypt|hashPassword/i.test(p.code)) continue;
+    walkAst(p.ast, (n) => {
+      const name = n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' && isFunction(n.init as AstNode) ? paramName(n.id as AstNode) : n.type === 'ClassMethod' || n.type === 'ObjectMethod' ? keyName(n) : '';
+      if (name && /\b(?:bcrypt|argon2|scrypt)\w*\.\w+\(|\bhashPassword\(/i.test(nodeText(p.code, n))) names.add(name);
+    });
+  }
+  return names;
+}
+
 export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boolean; frontend: boolean }): RawDetection[] {
   const out: RawDetection[] = [];
   const parsed: Parsed[] = [];
@@ -1024,11 +1088,13 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   missingAuthorization(parsed, collectDeclarations(parsed), out);
   unguardedControllers(parsed, out);
   const project = {
+    hashing: hashingFunctions(parsed),
     regenerates: parsed.some((p) => /\.regenerate\s*\(|\bpassport\b/.test(p.code)),
     hooks: parsed.some((p) => /\.pre\(\s*['"]save|BeforeInsert|beforeCreate|beforeSave|passport-local-mongoose|\$use\(|\$extends\(/.test(p.code)),
     hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
   };
   const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
+  const records = accountRecordLeaks(hidesPassword ? [] : parsed);
   for (const p of parsed) {
     accountRules(p, out, project);
     cookieSettings(p, out);
@@ -1036,6 +1102,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     massAssignment(p, out);
     logging(p, out);
     exposure(p, out, { hidesPassword });
+    if (!hidesPassword) records.check(p, (n) => { if (!out.some((d) => d.ruleId === 'BE-USER-RECORD-EXPOSURE' && d.file === p.file.path && d.line === nodeLine(n))) report(p, 'BE-USER-RECORD-EXPOSURE', n, out); });
     selectedPasswords(p, out);
     providedEnvironment(p, out);
     debugSurfaces(p, out);

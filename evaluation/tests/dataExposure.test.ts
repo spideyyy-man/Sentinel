@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
 import { runJsSecurityRules } from '../../server/engine/jsSecurityRules';
+import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
 import type { IngestedFile } from '../../shared/types';
 
 const file = (path: string, content: string) => ({ path, content, size: Buffer.byteLength(content) }) as IngestedFile;
@@ -9,6 +10,9 @@ const js = (source: string, rule: string, path = 'src/app.ts') =>
   runJsSecurityRules([file(path, source)], { backend: true, frontend: true }).filter((d) => d.ruleId === rule).length;
 const py = async (source: string, cwe: RegExp) =>
   (await new PythonLanguageAdapter().analyze({ files: [file('app.py', source)], mode: 'fullstack' })).detections.filter((d) => cwe.test(d.cweId ?? "")).length;
+
+const runLayer2 = async (source: string) =>
+  runLayer2AstAnalysis([file('src/app.ts', source)], 'fullstack').detections.filter((d) => d.ruleId === 'BE-EXCESSIVE-USER-DATA').length;
 
 const route = (body: string, head = '') => `const express = require('express');\nconst app = express();\n${head}\napp.post('/x', async (req, res) => {\n  ${body}\n});`;
 const guarded = (inner: string) => route(`try { await run(); } catch (err) { ${inner} }`);
@@ -54,6 +58,27 @@ const pairs: [string, string, string[], string[]][] = [
       route('const beers = await db.beer.findAll({ include: "users" }); res.json({ count: beers.length });'),
       route('const rows = await db.query("SELECT COUNT(*) AS n, AVG(LENGTH(password)) AS avg FROM users"); res.json(rows);'),
       route('const rows = await db.query("SELECT u.password, r.name FROM users u JOIN roles r ON r.id = u.role WHERE u.email = ?", [e]); res.json({ ok: check(rows) });')]],
+  ['account record followed to the client', 'BE-USER-RECORD-EXPOSURE',
+    [route('const m = members.find((x) => x.name === req.body.name); res.json({ ok: true, member: m });', "const members = [{ name: 'a', password: 'b' }];"),
+      route('const client = await db.clients.findOne({ mail }); if (await bcrypt.compare(req.body.password, client.password)) res.status(200).json({ client });'),
+      "export const people = pgTable('people', { id: serial('id'), passwordHash: text('password_hash') });\nasync function current() { const rows = await db.select().from(people).where(eq(people.id, 1)).limit(1); return rows[0]; }\nexport async function GET() { const person = await current(); return Response.json(person); }",
+      '@Entity()\nclass Person { @Column() password: string; }\n@Entity()\nclass Note { @ManyToOne(() => Person) writer: Person; }\nclass Notes { async all() { const rows = await repo.createQueryBuilder("n").leftJoinAndSelect("n.writer", "w").getMany(); return { rows }; } }'],
+    [route('const m = members.find((x) => x.name === req.body.name); res.json({ name: m.name });', "const members = [{ name: 'a', password: 'b' }];"),
+      route('const client = await db.clients.findOne({ mail }); if (await bcrypt.compare(req.body.password, client.password)) res.json({ id: client.id });'),
+      route('const client = await db.clients.findOne({ mail }); const ok = await bcrypt.compare(req.body.password, client.password); res.json({ ...client, password: undefined });'),
+      "export const people = pgTable('people', { id: serial('id'), passwordHash: text('password_hash') });\nexport async function GET() { const rows = await db.select({ id: people.id }).from(people); return Response.json(rows); }",
+      '@Entity()\nclass Person { @Column({ select: false }) password: string; }\n@Entity()\nclass Note { @ManyToOne(() => Person) writer: Person; }\nclass Notes { async all() { const rows = await repo.createQueryBuilder("n").leftJoinAndSelect("n.writer", "w").getMany(); return { rows }; } }']],
+  ['secrets in the log', 'BE-SENSITIVE-LOG',
+    ["const conf = { host: 'h', password: process.env.DB_PASSWORD || '' };\nconsole.log(conf);",
+      'function change(id, password) { const values = [password, id]; console.log(sql, values); }',
+      'function send(token) { const link = `${base}/reset?token=${token}`; console.log(link); }'],
+    ["const conf = { host: 'h', port: process.env.DB_PORT || 1 };\nconsole.log(conf);",
+      'function change(id, password) { const values = [password, id]; run(values); }\nfunction rename(id, name) { const values = [name, id]; console.log(sql, values); }',
+      'function send(page) { const link = `${base}/list?page=${page}`; console.log(link); }']],
+  ['error page', 'BE-ERROR-EXPOSURE',
+    ["app.use((err, req, res, next) => { res.status(500).render('oops', { error: err.stack }); });",
+      "if (app.get('env') === 'production') {\n  app.use((err, req, res, next) => { res.render('oops', { error: err }); });\n}"],
+    ["if (app.get('env') === 'development') {\n  app.use((err, req, res, next) => { res.render('oops', { error: err }); });\n}"]],
   ['secret in the URL', 'BE-PASSWORD-IN-QUERY',
     [route('const password = req.query.password; check(password);'),
       "@Controller('a')\nclass A {\n  @Get('secrets')\n  read(@Query('secret') secret?: string) { return secret; }\n}",
@@ -61,7 +86,8 @@ const pairs: [string, string, string[], string[]][] = [
     [route('const password = req.body.password; const q = req.query.q; check(password, q);'),
       "@Controller('a')\nclass A {\n  @Get()\n  read(@Query('page') page?: string) { return page; }\n}"]],
   ['account enumeration', 'BE-USER-ENUMERATION',
-    [route('const u = await find(req.body.n); if (!u) return res.status(401).send("User not found"); if (!same(u)) return res.status(401).send("Incorrect password for " + u.name); res.end();')],
+    [route('const u = await find(req.body.n); if (!u) return res.status(401).send("User not found"); if (!same(u)) return res.status(401).send("Incorrect password for " + u.name); res.end();'),
+      route('const u = await find(req.body.n); if (!u) return res.status(401).json({ error: "Unknown email" }); if (!same(u)) return res.status(401).json({ error: "Wrong password" }); res.end();')],
     [route('const u = await find(req.body.n); if (!u || !same(u)) return res.status(401).send("Invalid username or password"); res.end();'),
       route('const u = await find(req.params.id); if (!u) return res.status(404).send("User not found"); res.json({ id: u.id });'),
       route('const u = await find(req.user.id); if (!u) return res.status(404).send("User not found"); if (!same(u)) return res.status(401).send("Current password is incorrect"); res.end();')]],
@@ -81,11 +107,14 @@ const pairs: [string, string, string[], string[]][] = [
       'db.run(`CREATE TABLE users (id INTEGER, username TEXT, password TEXT)`);',
       route('await pool.query("INSERT INTO users (username, password) VALUES ($1, $2)", [req.body.u, req.body.password]);'),
       route('await db.user.create({ password: req.body.password });', "const sum = require('crypto').createHash('sha1');"),
-      route('const { password } = registerDto; await this.prisma.user.create({ data: { password } });')],
+      route('const { password } = registerDto; await this.prisma.user.create({ data: { password } });'),
+      route('const { name, password } = req.body; pool.query("SELECT id FROM people WHERE name = ? AND password = ?", [name, password], done);')],
     [route('const password = await bcrypt.hash(req.body.password, 12); await db.user.create({ password });', "const bcrypt = require('bcrypt');"),
       route('if (req.body.password === req.body.confirm) res.send("ok");'),
       route('await db.user.create({ password: req.body.password });', "userSchema.pre('save', hashIt);"),
       route('await userService.create({ password: req.body.password });'),
+      route('await store.note.create({ password: req.body.password });', 'async function create(params) { const secret = await bcrypt.hash(params.password, 12); return insert(secret); }'),
+      route('const { name, password } = req.body; const digest = await bcrypt.hash(password, 12); pool.query("SELECT id FROM people WHERE name = ? AND password = ?", [name, digest], done);'),
       route('const user = await find(); if (user.password === hash(req.body.password)) res.send("ok");'),
       "const bcrypt = require('bcrypt');\ndb.run(`CREATE TABLE users (id INTEGER, password TEXT)`);",
       'db.run(`CREATE TABLE users (id INTEGER, password_hash TEXT)`);']],
@@ -118,6 +147,40 @@ test('python password copied into a response', async () => {
   const view = (field: string) => `${flask}@app.route('/u')\ndef u():\n    user = User.query.first()\n    data = {}\n    data['${field}'] = user.${field}\n    return jsonify({'user': data})\n`;
   assert.equal(await py(view('password'), /CWE-200/), 1);
   assert.equal(await py(view('name'), /CWE-200/), 0);
+});
+
+test('whole account rows returned', async () => {
+  const js = async (body: string) => runLayer2(`const express = require('express');\nconst app = express();\napp.get('/x', async (req, res) => {\n  ${body}\n});\n`);
+  assert.equal(await js("const [row] = await run('SELECT * FROM users WHERE id = ?', [1]); res.json(row);"), 1);
+  assert.equal(await js("pool.query('SELECT * FROM users', (err, rows) => { res.json({ rows }); });"), 1);
+  assert.equal(await js("const [row] = await run('SELECT * FROM users WHERE id = ?', [1]); res.json({ name: row.name });"), 0);
+  assert.equal(await js("const rows = await run('SELECT * FROM users'); if (rows.length) return res.json({ taken: true }); res.end();"), 0);
+
+  const view = (lines: string[]) => `${flask}PASSWORD_COLUMN = 2\n@app.route('/u')\ndef u():\n${lines.map((l) => `    ${l}\n`).join('')}`;
+  for (const [lines, expected] of [
+    [["cur.execute('SELECT * FROM users')", 'rows = cur.fetchall()', "return jsonify({'rows': rows})"], 1],
+    [["cur.execute('SELECT * FROM users')", 'rows = cur.fetchall()', "return jsonify({'n': len(rows)})"], 0],
+    [["cur.execute('SELECT * FROM users')", 'cur.execute("SELECT id FROM notes")', 'rows = cur.fetchall()', "return jsonify({'rows': rows})"], 0],
+    [['out = []', 'for p in people:', '    item = {}', "    item['password'] = p.password", '    out.append(item)', 'return jsonify(out)'], 1],
+    [['return jsonify([dict(name=r[0], password=r[1]) for r in rows])'], 1],
+    [['return jsonify([dict(name=r[0], email=r[1]) for r in rows])'], 0],
+  ] as [string[], number][]) assert.equal(await py(view(lines), /CWE-200/), expected, lines.join('; '));
+});
+
+test('python password placed in a statement', async () => {
+  const login = (body: string) => `${flask}@app.route('/l', methods=['POST'])\ndef l():\n    name, password = request.form['name'], request.form['password']\n    ${body}\n    return 'ok'\n`;
+  assert.equal(await py(login(`q = "SELECT id FROM people WHERE name = '%s' AND password = '%s'" % (name, password)`), /CWE-256/), 1);
+  assert.equal(await py(login(`db.execute("SELECT id FROM people WHERE name = '" + name + "' AND password = '" + request.form['password'] + "'")`), /CWE-256/), 1);
+  assert.equal(await py(login(`db.execute("SELECT id FROM people WHERE name = '%s' AND password = '%s'" % (name, digest_of(password)))`), /CWE-256/), 0);
+});
+
+test('python flash messages and log lines', async () => {
+  const text = (body: string, head = '') => handler(body, head);
+  assert.equal(await py(`from flask import flash\n${text('flash(str(e))')}`, /CWE-209/), 1);
+  assert.equal(await py(`from flask import flash\n${text("flash('failed')")}`, /CWE-209/), 0);
+  const login = (first: string) => `import logging\n${flask}@app.route('/l')\ndef login():\n    u = find()\n    if not u:\n        logging.info('User not found')\n        return '${first}'\n    if not ok(u):\n        return 'Wrong password'\n    return 'ok'\n`;
+  assert.equal(await py(login('Sign-in failed'), /CWE-204/), 0);
+  assert.equal(await py(login('User not found'), /CWE-204/), 1);
 });
 
 test('python debug settings', async () => {
