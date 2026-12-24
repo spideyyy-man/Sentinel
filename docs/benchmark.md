@@ -9,6 +9,8 @@ more false positives than CodeQL's default suite (47 against 32), CodeQL was mor
 and other tools found more on several projects and classes (listed below). The same rules score 52% recall on set 1,
 so most of the set-1 result did not carry over to new code. Commercial and LLM-based reviewers were not measured.
 
+**Note on later Python work.** The Python results of both sets have since been used to change the engine, so neither set measures unseen Python code any more. See [why-not-100.md](why-not-100.md).
+
 ## Set 2: current rules, projects not seen before
 
 12 deliberately vulnerable applications and 5 maintained projects, none used in set 1, in

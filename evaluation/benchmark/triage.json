@@ -594,6 +594,20 @@
      25
     ]
    ]
+  },
+  "vulpy-04": {
+   "locations": [
+    [
+     "bad/libuser.py",
+     12,
+     12
+    ],
+    [
+     "bad/libuser.py",
+     53,
+     53
+    ]
+   ]
   }
  },
  "verdicts": {
