@@ -310,7 +310,7 @@ function fullUserRecords(p: Parsed) {
   const enclosing = (n: AstNode) => functions.filter((f) => f.start! <= n.start! && f.end! >= n.end!).pop() ?? p.ast;
   if (/select\s*:\s*false|toJSON\s*[(:=]|delete\s+\w+(?:\.\w+)*\.password|\.password\s*=\s*undefined/.test(p.code)) return names;
   // Model calls, and the native MongoDB driver's `collection('users')`.
-  const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findById|findByPk|findUnique|findFirst)\s*\(|\bcollection\(\s*['"]users['"]\s*\)\s*\.\s*(?:findOne|find\([^()]*\)(?:\s*\.\s*\w+\([^()]*\))*\s*\.\s*toArray)\s*\(/;
+  const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findAll|findById|findByPk|findUnique|findFirst)\s*\(|\bcollection\(\s*['"]users['"]\s*\)\s*\.\s*(?:findOne|find\([^()]*\)(?:\s*\.\s*\w+\([^()]*\))*\s*\.\s*toArray)\s*\(/;
   const projected = /\.select\s*\(|\battributes\b|\bprojection\b|\bselect\s*:|-password|password['"]?\s*:\s*(?:0|false)\b/;
   // A commented-out query is not a query.
   const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"\\])\/\/[^\n]*/g, '');
@@ -323,7 +323,9 @@ function fullUserRecords(p: Parsed) {
       const text = uncommented(nodeText(p.code, n.callee as AstNode));
       const callback = args(n).find((a) => isFunction(a));
       if (callback && loads.test(`${text}(`) && !projected.test(nodeText(p.code, n))) {
-        const record = paramName(((callback.params as AstNode[]) ?? [])[1]);
+        // `.then((user) => ...)` hands over the record first; a Node callback hands it over after the error.
+        const position = getMemberName(n.callee as AstNode) === 'then' ? 0 : 1;
+        const record = paramName(((callback.params as AstNode[]) ?? [])[position]);
         if (record) names.push({ name: record, scope: callback });
       }
     }
