@@ -63,11 +63,13 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean): vo
   }
 }
 
-function djangoCsrf(mod: PyModuleInfo, emit: Emit): void {
+function djangoCsrf(mod: PyModuleInfo, emit: Emit, signsIn: boolean): void {
   for (const fn of mod.allFunctions) {
     const exempt = fn.decorators.find((d) => /(?:^|\.)csrf_exempt$/.test(d.dottedName) || d.callNode && /(?:^|\.)csrf_exempt$/.test(getDottedName(d.callNode.args[0]) || ''));
-    if (!exempt) continue;
+    if (!exempt || !signsIn) continue;
     const body = lines(mod, fn);
+    // A view that only reads gives another site nothing to forge. `dispatch` hands over to methods defined elsewhere.
+    if (fn.name !== 'dispatch' && !WRITE.test(body) && !/request\.(?:POST|FILES|body|data|method)\b|\.(?:create|update|add|remove)\(/.test(body)) continue;
     if (!TOKEN_IDENTITY.test(body) && !SIGNED_REQUEST.test(body)) emit(csrfRule('View exempted from CSRF protection'), exempt.line);
   }
   const middleware = mod.topLevelAssigns.get('MIDDLEWARE') ?? mod.topLevelAssigns.get('MIDDLEWARE_CLASSES');
@@ -163,10 +165,12 @@ function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): vo
 
 export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   const protectedProject = mods.some((m) => /\b(?:CSRFProtect|CsrfProtect|CSRFMiddleware|SeaSurf|CsrfProtector)\b|SESSION_COOKIE_SAMESITE['"\]]*\s*=\s*['"](?:Lax|Strict)|before_request[\s\S]{0,400}csrf/i.test(m.parsed.content));
+  // Without any sign-in there is no identity for a forged request to borrow.
+  const signsIn = mods.some((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|authenticate)\(/.test(m.parsed.content));
   for (const mod of mods) {
     const emit = emitIn(mod);
     flaskCsrf(mod, emit, protectedProject);
-    djangoCsrf(mod, emit);
+    djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);
   }

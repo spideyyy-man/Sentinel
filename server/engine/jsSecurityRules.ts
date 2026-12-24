@@ -889,7 +889,17 @@ function isDynamicMarkup(code: string, n: AstNode): boolean {
   });
 }
 
-function templateDetections(file: IngestedFile, path: string, nunjucks: boolean): RawDetection[] {
+/** Fields express-validator encodes on the way in, which templates may then print as they are. */
+function escapedFields(files: IngestedFile[]): Set<string> {
+  const names = new Set<string>();
+  for (const f of files) {
+    if (!f.content.includes('express-validator')) continue;
+    for (const m of f.content.matchAll(/\b(?:body|check|sanitizeBody)\(\s*['"](\w+)['"](?:(?!\b(?:body|check|sanitizeBody)\()[\s\S]){0,400}?\.escape\(\)/g)) names.add(m[1]);
+  }
+  return names;
+}
+
+function templateDetections(file: IngestedFile, path: string, nunjucks: boolean, escaped: Set<string>): RawDetection[] {
   const out: RawDetection[] = [];
   const lineAt = (index: number) => file.content.slice(0, index).split('\n').length;
   if (path.endsWith('.svelte') || path.endsWith('.vue')) {
@@ -912,6 +922,9 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
       // Inside a script, `var x = !{json}` and `script !{json}` embed data serialised elsewhere.
       const before = file.content.slice(file.content.lastIndexOf('\n', m.index) + 1, m.index);
       if (m[2] && /=\s*$|^\s*script\b/.test(before)) continue;
+      // Counters are numbers, and a validator's `error.msg` is the project's own text.
+      const last = /^\s*(?:[\w$]+\.)*([\w$]+)\s*$/.exec(expr)?.[1] ?? '';
+      if (/(?:_c|C|^c)ount$/.test(last) || /^\s*err(?:or)?\.msg\s*$/.test(expr) || escaped.has(last)) continue;
       if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr) && !/^\s*JSON\.stringify\(/.test(expr)) flag(m.index);
     }
     return out;
@@ -996,10 +1009,11 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   const parsed: Parsed[] = [];
   // `|safe` in a project without Python is Nunjucks or Swig; Python templates have their own rules.
   const nunjucks = !files.some((f) => f.path.endsWith('.py'));
+  const escaped = escapedFields(files);
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
     if (TEST_PATH.test(path)) continue;
-    if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks));
+    if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks, escaped));
     if (!JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (ast) parsed.push({ file, path, ast, code: file.content });

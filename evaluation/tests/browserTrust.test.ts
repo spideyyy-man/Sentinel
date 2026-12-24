@@ -102,6 +102,8 @@ const pyPairs: [string, string, Files, Files][] = [
   ['GET route that writes', 'CWE-352',
     flask("@app.route('/disable')\ndef disable():\n    accounts.disable_mfa(session['user'])\n    return 'ok'"),
     flask("@app.route('/confirm/<token>')\ndef confirm(token):\n    db.session.commit()\n    return 'ok'\n@app.route('/list')\ndef listing():\n    return str(items.delete_marker)")],
+  ['csrf_exempt view that writes, and one that only reads', 'CWE-352', view('@csrf_exempt\n', "    Vote(owner=request.user).save()\n"),
+    view('@csrf_exempt\n', "    return render(request, 'a.html', {'items': Item.objects.filter(owner=request.user)})\n")],
   ['csrf_exempt view', 'CWE-352', view('@csrf_exempt\n', "    if request.method == 'POST':\n        request.user.set_password(request.POST['p'])\n"),
     view('@csrf_exempt\n', "    sig = hmac.new(KEY, request.body).hexdigest()\n    store(request.POST['event'])\n")],
   ['Django without the CSRF middleware', 'CWE-352',

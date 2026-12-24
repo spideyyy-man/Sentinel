@@ -86,6 +86,15 @@ test('markup built around a value and inserted into the DOM', () => {
   ]);
 });
 
+test('Pug may print counters and fields the validator already encoded', () => {
+  const page = (template: string, chain = "body('title').trim().escape()") => count(rules({ 'views/a.pug': template, 'routes/a.js': `const { body } = require('express-validator');\nmodule.exports = [${chain}];` }), /RAW-HTML/);
+  assert.equal(page('h1 !{book.title}'), 0);
+  assert.equal(page('h1 !{book.title}', "body('title').trim(), body('isbn').escape()"), 1);
+  assert.equal(page('p !{book_count}'), 0);
+  assert.equal(page('li!= error.msg'), 0);
+  assert.equal(page('li!= error.message'), 1);
+});
+
 test('raw output in template languages', () => {
   const one = (path: string) => (content: string) => count(rules({ [path]: content }), /RAW-HTML|EJS/);
   pairs(one('views/a.pug'), [[`p!= 'Hello, ' + name`, `p= 'Hello, ' + name`], [`script!= html`, `script!= JSON.stringify(data)`], [`p Hello !{name}`, `p Hello #{name}`]]);
