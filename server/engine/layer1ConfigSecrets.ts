@@ -9,6 +9,7 @@ import type {
 } from '../../shared/types';
 import { buildCodeEvidence } from './evidenceHelper';
 import { getRulePerspectives } from './threatMappingRegistry';
+import { extendedFinding, findExtendedTextHits } from './extendedRules';
 
 export interface RawDetection {
   ruleId: string;
@@ -181,6 +182,16 @@ export function runLayer1ConfigAndSecrets(
 
     filesAnalyzed++;
     const lines = file.content.split(/\r?\n/);
+
+    for (const hit of findExtendedTextHits(file.path, lines)) {
+      detections.push({
+        ...extendedFinding(hit.ruleId, hit.line),
+        engine: 'Layer 1 — Config & Secret Analyzer',
+        file: file.path,
+        line: hit.line,
+        evidence: buildCodeEvidence(file, hit.line, 'Layer 1 — Config & Secret Analyzer'),
+      });
+    }
 
     // 1. Committed .env file containing real configuration values
     if (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv)) {

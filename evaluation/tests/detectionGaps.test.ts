@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './ruleCoverage.test'; // package.json lists test files explicitly
 import { runLayer1ConfigAndSecrets } from '../../server/engine/layer1ConfigSecrets';
 import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';

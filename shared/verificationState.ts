@@ -3,7 +3,7 @@ import { REASSESS_AFTER_MS } from './evidenceAge';
 import { compareAssessedSnapshots } from './snapshotIdentity';
 
 /** Bump whenever scanner behaviour or rules change: older evidence then needs reassessment. */
-export const SCANNER_VERSION = 'sentinel-static-v1';
+export const SCANNER_VERSION = 'sentinel-static-v2';
 
 export type VerificationState =
   | 'not-scanned' | 'queued' | 'running' | 'completed' | 'findings-need-review'

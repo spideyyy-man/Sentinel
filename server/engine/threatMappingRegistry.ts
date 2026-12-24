@@ -290,6 +290,27 @@ export function getRulePerspectives(
         tm('infrastructure', 'IT-02'),
       ];
 
+    case 'BE-INSECURE-RANDOM':
+    case 'PY-INSECURE-RANDOM':
+    case 'PY-WEAK-HASH':
+      return [tm('user', 'UT-01'), tm('hacker', 'HT-02'), tm('hacker', 'HT-11'), tm('data', 'DT-04')];
+
+    case 'PY-JWT-UNVERIFIED':
+      return [tm('user', 'UT-01'), tm('user', 'UT-03'), tm('hacker', 'HT-02'), tm('business', 'BT-07')];
+
+    case 'PY-TLS-DISABLED':
+      return [tm('hacker', 'HT-12'), tm('infrastructure', 'IT-05')];
+
+    case 'BE-PROTOTYPE-POLLUTION':
+      return [tm('user', 'UT-05'), tm('hacker', 'HT-03'), tm('business', 'BT-07')];
+
+    case 'BE-SCRIPT-JSON-INJECTION':
+      return [tm('user', 'UT-03'), tm('user', 'UT-07'), tm('hacker', 'HT-12')];
+
+    case 'CI-GHA-SCRIPT-INJECTION':
+    case 'CI-GHA-PWN-REQUEST':
+      return [tm('supply_chain', 'SC-02'), tm('hacker', 'HT-11'), tm('infrastructure', 'IT-01'), tm('business', 'BT-05')];
+
     case 'BE-INSECURE-COOKIE':
       return [
         tm('user', 'UT-03'),
