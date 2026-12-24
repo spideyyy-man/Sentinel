@@ -84,6 +84,7 @@ export type PySanitizerTag =
   | 'partial_url_netloc_guard'
   | 'url_scheme_guard'
   | 'url_backslash_guard'
+  | 'url_leading_slash'
   /** realpath/abspath/resolve applied: a prefix check on the result is meaningful */
   | 'normalized'
   /** verified against an HMAC before use */
@@ -384,6 +385,13 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
         }
       }
     }
+  } else if (test._type === 'Attribute') {
+    // `if parsed.netloc:` / `if parsed.scheme:` — the false branch has neither.
+    const { value, attr } = test as unknown as { value: PyAstNode; attr: string };
+    const base = getDottedName(value);
+    if (base && (attr === 'netloc' || attr === 'scheme')) {
+      effects.push({ varName: base, tag: attr === 'netloc' ? 'partial_url_netloc_guard' : 'url_scheme_guard', positiveBranchSafe: false });
+    }
   } else if (test._type === 'UnaryOp' && (test as PyUnaryOp).op === 'Not') {
     const inner = inspectGuardCondition((test as PyUnaryOp).operand);
     for (const eff of inner) {
@@ -401,7 +409,10 @@ function inspectGuardCondition(test: PyAstNode): GuardEffect[] {
         const arg0 = call.args[0];
         const argStr = extractConstString(arg0);
         // A bare `/` also admits `//evil.example`.
-        if (argStr === '/') return effects;
+        if (argStr === '/') {
+          effects.push({ varName: target, tag: 'url_leading_slash', positiveBranchSafe: true });
+          return effects;
+        }
         if (argStr && argStr.startsWith('/') && !argStr.startsWith('//')) {
           effects.push({ varName: target, tag: 'url_allowlist', positiveBranchSafe: true });
         } else {
@@ -2630,7 +2641,7 @@ class PythonTaintSession {
           targetTaint.sanitizers.has('int_cast') ||
           (targetTaint.sanitizers.has('partial_url_netloc_guard') &&
             targetTaint.sanitizers.has('url_scheme_guard') &&
-            targetTaint.sanitizers.has('url_backslash_guard'));
+            (targetTaint.sanitizers.has('url_backslash_guard') || targetTaint.sanitizers.has('url_leading_slash')));
         if (hasFullSafeRedirectGuard) {
           this.findingsSuppressedBySanitizer++;
           return;

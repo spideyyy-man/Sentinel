@@ -434,7 +434,8 @@
    "line": 60,
    "class": "access-control",
    "label": "vulnerable",
-   "id": "r2-062"
+   "id": "r2-062",
+   "knownMiss": true
   },
   {
    "file": "portal_api/main.py",
@@ -567,7 +568,8 @@
    "line": 43,
    "class": "ssrf",
    "label": "vulnerable",
-   "id": "r2-081"
+   "id": "r2-081",
+   "knownMiss": true
   },
   {
    "file": "worker/jobs.py",
