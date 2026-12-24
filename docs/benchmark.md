@@ -145,8 +145,8 @@ Counts are entries Sentinel missed out of entries in that class (with later addi
 | Prototype pollution, NoSQL, redirect | small | recursive merge of `req.body`; `find(req.body.filter)`; `res.writeHead(302, { Location: req.query.to })` |
 | postMessage, business logic, timing, DoS | 6/6 | `window.parent.postMessage(token, '*')`; no `event.origin` check; negative `quantity`; `"x" * int(params["size"])` |
 
-The Python gap is the largest item: classic `%`/`.format()` SQL, `http.server` request handling, Jinja `|safe`,
-hard-coded Flask keys, `random` and `exec` are found by Semgrep or Bandit and not by Sentinel.
+The Python gap is the largest item: classic `%`/`.format()` SQL, hard-coded Flask keys, `random` session values and
+`exec` are found by Semgrep or Bandit and not by Sentinel.
 
 ### Sentinel's false positives
 
