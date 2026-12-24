@@ -208,7 +208,8 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   app.locals.scanManager = scanManager;
   app.locals.shutdown = () => scanManager.shutdown();
 
-  app.set('trust proxy', 1);
+  // X-Forwarded-For is caller-controlled without a proxy: trust it only for an explicit hop count.
+  app.set('trust proxy', Number(runtimeEnv.SENTINEL_TRUST_PROXY) || false);
   app.disable('x-powered-by');
 
   // Baseline security headers compatible with iframe preview & standalone deployment
@@ -333,6 +334,10 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     return session;
   };
 
+  // A scan still being ingested holds a slot but is not yet in getActiveScanCount().
+  let ingestingScans = 0;
+  const hasScanInFlight = () => ingestingScans > 0 || scanManager.getActiveScanCount() > 0;
+
   /**
    * Enforces per-workspace and global active scan concurrency governance.
    */
@@ -340,8 +345,11 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
     workspaceId: string,
     res: Response,
   ): Promise<(() => void) | null> => {
+    ingestingScans += 1;
     const check = await scanManager.reserveScanSlot(workspaceId);
-    if (!check.release) {
+    const { release } = check;
+    if (!release) {
+      ingestingScans -= 1;
       sentinelMetrics.recordConcurrencyLimitHit();
       logger.warn('scan_concurrency_rejected', { scope: check.scope });
       res.setHeader('Retry-After', '10');
@@ -350,7 +358,10 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       });
       return null;
     }
-    return check.release;
+    return () => {
+      ingestingScans -= 1;
+      release();
+    };
   };
 
   // Express 4 does not catch async rejections: a storage error must not escape these handlers.
@@ -588,18 +599,18 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
       res.status(400).json({ error: 'Local SQLite restore is only available for file-backed SQLite databases.' });
       return;
     }
-    if (scanManager.getActiveScanCount() > 0) {
-      res.status(409).json({
-        error: 'Cannot restore a database backup while a scan is actively running. Cancel or wait for active scans first.',
-      });
-      return;
-    }
     const filename = typeof req.body?.filename === 'string' ? req.body.filename.trim() : '';
     if (!filename) {
       res.status(400).json({ error: 'Please specify a valid backup filename to restore.' });
       return;
     }
     if (!(await attachWorkspaceSession(req, res))) return;
+    if (hasScanInFlight()) {
+      res.status(409).json({
+        error: 'Cannot restore a database backup while a scan is actively running. Cancel or wait for active scans first.',
+      });
+      return;
+    }
     const backupDir = resolveDefaultBackupDir(dbPath);
     let safeBackupPath: string;
     try {
@@ -635,12 +646,12 @@ export async function createApp(options?: CreateAppOptions): Promise<express.Exp
   });
 
   app.post('/api/storage/cleanup-temp', async (req, res) => {
+    if (!(await attachWorkspaceSession(req, res))) return;
     // Age 0 removes every sentinel temp dir, including the inputs of a scan still running.
-    if (scanManager.getActiveScanCount() > 0) {
+    if (hasScanInFlight()) {
       res.status(409).json({ error: 'Cannot clean temporary files while a scan is actively running.' });
       return;
     }
-    if (!(await attachWorkspaceSession(req, res))) return;
     const result = cleanupOrphanedSentinelTempDirs(0);
     res.json({ cleaned: result });
   });
