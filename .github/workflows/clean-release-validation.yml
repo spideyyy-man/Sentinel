@@ -122,6 +122,8 @@ jobs:
         run: |
           set -o pipefail
           npx --no-install tsx evaluation/grid/run.ts grid-failures.json | tee grid-js.txt
+          # Other names and sink/guard rotation: a pass that depends on seed 1 would show here.
+          GRID_SEED=7 npx --no-install tsx evaluation/grid/run.ts grid-failures-seed7.json | tee grid-js-seed7.txt
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,6 +132,8 @@ jobs:
           path: |
             grid-js.txt
             grid-failures.json
+            grid-js-seed7.txt
+            grid-failures-seed7.json
           retention-days: 14
 
   challenge-corpus:
