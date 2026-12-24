@@ -387,10 +387,15 @@ function makeSourceTaint(label: string, file: IngestedFile, line: number, snippe
 
 const SENSITIVE_KEY = /passw(?:or)?d|passwd|^pwd$|secret|token$|api_?key|^authorization$|^cookie$|^ssn$|^cvv$|card_?number|private_?key/i;
 
-/** The literal text a string expression starts with. */
-function literalHead(node: AstNode): string {
+/** The literal text a string expression starts with; `code` resolves a leading `const API = '...'`. */
+function literalHead(node: AstNode, code?: string): string {
   let head = node;
   while (head.type === 'BinaryExpression' && head.operator === '+') head = head.left as AstNode;
+  if (head.type === 'Identifier' && code && node !== head) {
+    const bound = new RegExp(`\\bconst\\s+${String(head.name)}\\s*=\\s*(['"\`])([a-z]+://[^'"\`$]+)\\1`, 'i').exec(code);
+    // The text after the constant supplies the separator that ends the host.
+    if (bound) return /^[a-z]+:\/\/[^/]+\//i.test(bound[2]) || /^\s*\S+\s*\+\s*['"`]\//.test(code.slice(node.start ?? 0, node.end ?? 0)) ? `${bound[2]}/` : bound[2];
+  }
   if (head.type === 'StringLiteral') return String(head.value);
   return head.type === 'TemplateLiteral' ? String((head.quasis as { value: { raw: string } }[])[0]?.value.raw) : '';
 }
@@ -446,6 +451,9 @@ function detectDirectUntrustedSource(
   requestAliases?: Set<string>,
 ): string | null {
   const text = nodeText(code, node).trim();
+  // Only a read is a source; `req.body.kind === 'png' ? 'png' : 'jpg'` merely starts with one.
+  if (!/^(?:Optional)?(?:Member|Call)Expression$|^NewExpression$/.test(node.type)) return null;
+  if (node.type === 'CallExpression' && getMemberName(node.callee as AstNode) === 'replace') return null;
 
   if (allowBackend) {
     // Koa: `ctx.request.body`, `ctx.query`
@@ -1232,6 +1240,9 @@ export function runLayer3SourceToSink(
             }
             return { value: null };
           }
+          if (calleeName === 'URL' && args.length >= 1 && /^(?:req|request)\.url$/.test(nodeText(curCode, args[0]))) {
+            return evaluateExpr(args[0], curEnv);
+          }
           if (calleeName === 'URLSearchParams' && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
             if (inner.value) return inner;
@@ -1549,9 +1560,14 @@ export function runLayer3SourceToSink(
             }
           }
 
-          if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && /^(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))) {
+          if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && /(?:^|\.)(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))) {
             const inner = evaluateExpr(callee.object as AstNode, curEnv);
             if (inner.value) return { value: inner.value };
+          }
+
+          if (/^Object\.(?:entries|keys|values)$/.test(calleeText) && args.length >= 1) {
+            const res = evaluateExpr(args[0], curEnv);
+            return { value: res.value ?? res.props?.values().next().value ?? null };
           }
 
           // Closure-aware local helper call (`const searchCriteria = () => ...; searchCriteria()`)
@@ -1767,9 +1783,7 @@ export function runLayer3SourceToSink(
                   const cbEnv = cloneEnv(curEnv);
                   if (isCollectionCallback && receiverEval.value) {
                     const firstP = ((fnArg.params as AstNode[] | undefined) || [])[0];
-                    if (firstP?.type === 'Identifier' && typeof firstP.name === 'string') {
-                      cbEnv.vars.set(firstP.name, cloneTaint(receiverEval.value));
-                    }
+                    bindPattern(firstP, { value: cloneTaint(receiverEval.value) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
                   }
                   const nextStack = new Set(callStack);
                   nextStack.add(cbId);
@@ -2389,7 +2403,7 @@ export function runLayer3SourceToSink(
               if (url) target = url.value as AstNode;
             }
             // `https://fixed.host/...` cannot be steered to another server by what follows.
-            const fixedHost = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(literalHead(target));
+            const fixedHost = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(literalHead(target, sCode));
             const evalRes = evaluateExpr(target, curEnv);
             const tainted = !fixedHost && isUnsanitizedFor(evalRes.value, 'ssrf') ? evalRes.value : null;
             if (tainted) {
@@ -2768,7 +2782,7 @@ export function runLayer3SourceToSink(
             });
           }
 
-          if (prop === 'href' && /(?:^|\.)location$/.test(objText) && isUnsanitizedFor(rightEval.value, 'redirect')) {
+          if (((prop === 'href' && /(?:^|\.)location$/.test(objText)) || (prop === 'location' && /^(?:window|document|self|top)$/.test(objText))) && isUnsanitizedFor(rightEval.value, 'redirect')) {
             const tv = rightEval.value;
             emitOnce({
               ruleId: 'TAINT-OPEN-REDIRECT',
@@ -3139,6 +3153,12 @@ export function runLayer3SourceToSink(
             stmt.type === 'WhileStatement'
           ) {
             const loopBody = stmt.body as AstNode | undefined;
+            if ((stmt.type === 'ForOfStatement' || stmt.type === 'ForInStatement') && stmt.right) {
+              const each = evaluateExpr(stmt.right as AstNode, curEnv).value;
+              const left = stmt.left as AstNode;
+              const target = left.type === 'VariableDeclaration' ? ((left.declarations as AstNode[])[0]?.id as AstNode) : left;
+              if (each) bindPattern(target, { value: each }, curEnv, nodeLine(stmt), nodeText(curCode, stmt).slice(0, 120));
+            }
             if (loopBody) {
               processStatements(
                 loopBody.type === 'BlockStatement' ? ((loopBody.body as AstNode[] | undefined) || []) : [loopBody],

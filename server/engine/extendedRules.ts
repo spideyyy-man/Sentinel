@@ -116,6 +116,16 @@ const RULES = {
     example: "const key = process.env.JWT_SECRET; if (!key) throw new Error('JWT_SECRET is required');",
     verify: 'Start without the variable and confirm the process refuses to run.',
   }),
+  'BE-JWT-HAND-DECODED': rule({
+    family: 'weak-jwt-verification', title: 'JWT Claims Read Without Verifying the Signature',
+    description: 'The token payload is base64-decoded and trusted without any signature check.',
+    category: 'Broken Authentication', cwe: 'CWE-347', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Critical',
+    attack: 'A caller writes any claims into a token and sends it.',
+    impact: 'Impersonation of any user.',
+    fix: 'Read claims only from the value returned by jwt.verify().',
+    example: "const claims = jwt.verify(token, key, { algorithms: ['HS256'] });",
+    verify: 'Send a token with an altered payload and confirm it is rejected.',
+  }),
   'BE-JWT-WEAK-OPTIONS': rule({
     family: 'weak-jwt-verification', title: 'JWT Verification Weakened by Its Options',
     description: 'jwt.verify() ignores expiry or permits the "none" algorithm.',

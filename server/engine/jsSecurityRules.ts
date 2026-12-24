@@ -228,28 +228,44 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
   });
 }
 
+/** Variables and functions whose object carries a password, token or key: `const creds = { password }`. */
+function secretHolders(p: Parsed) {
+  const names = new Set<string>();
+  const carries = (n: AstNode | undefined) => n?.type === 'ObjectExpression' && ((n.properties as AstNode[]) ?? []).some((x) =>
+    x.type === 'ObjectProperty' && SENSITIVE_NAME.test(keyName(x)) && /MemberExpression|Identifier/.test((x.value as AstNode).type));
+  walkAst(p.ast, (n) => {
+    if (n.type === 'VariableDeclarator' && carries(n.init as AstNode)) names.add(paramName(n.id as AstNode));
+    if (n.type === 'FunctionDeclaration' && ((n.body as AstNode).body as AstNode[]).some((s) => s.type === 'ReturnStatement' && carries(s.argument as AstNode))) {
+      names.add(`${paramName(n.id as AstNode)}()`);
+    }
+  });
+  return names;
+}
+
 /** Sensitive values named inside an expression that is actually evaluated into the output. */
-function namesSensitiveValue(p: Parsed, n: AstNode): boolean {
-  if (n.type === 'Identifier') return SENSITIVE_NAME.test(String(n.name));
+function namesSensitiveValue(p: Parsed, n: AstNode, held: Set<string>): boolean {
+  if (n.type === 'Identifier') return SENSITIVE_NAME.test(String(n.name)) || held.has(String(n.name));
+  if (n.type === 'CallExpression' && held.has(`${nodeText(p.code, n.callee as AstNode)}()`)) return true;
   if (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression') {
     if (/^process\.env\.\w*(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY|API_KEY)$/.test(nodeText(p.code, n))) return true;
     return SENSITIVE_NAME.test(getMemberName(n) ?? '') || /^(?:req|request)\.(?:body|headers)$/.test(nodeText(p.code, n));
   }
-  if (n.type === 'TemplateLiteral') return ((n.expressions as AstNode[]) ?? []).some((e) => namesSensitiveValue(p, e));
-  if (n.type === 'BinaryExpression') return n.operator === '+' && (namesSensitiveValue(p, n.left as AstNode) || namesSensitiveValue(p, n.right as AstNode));
-  if (n.type === 'LogicalExpression') return namesSensitiveValue(p, n.left as AstNode) || namesSensitiveValue(p, n.right as AstNode);
+  if (n.type === 'TemplateLiteral') return ((n.expressions as AstNode[]) ?? []).some((e) => namesSensitiveValue(p, e, held));
+  if (n.type === 'BinaryExpression') return n.operator === '+' && (namesSensitiveValue(p, n.left as AstNode, held) || namesSensitiveValue(p, n.right as AstNode, held));
+  if (n.type === 'LogicalExpression') return namesSensitiveValue(p, n.left as AstNode, held) || namesSensitiveValue(p, n.right as AstNode, held);
   if (n.type === 'ObjectExpression') {
-    return ((n.properties as AstNode[]) ?? []).some((x) => namesSensitiveValue(p, (x.type === 'SpreadElement' ? x.argument : x.value) as AstNode));
+    return ((n.properties as AstNode[]) ?? []).some((x) => namesSensitiveValue(p, (x.type === 'SpreadElement' ? x.argument : x.value) as AstNode, held));
   }
-  if (n.type === 'CallExpression') return /^JSON\.stringify$/.test(nodeText(p.code, n.callee as AstNode)) && args(n).some((a) => namesSensitiveValue(p, a));
+  if (n.type === 'CallExpression') return /^JSON\.stringify$/.test(nodeText(p.code, n.callee as AstNode)) && args(n).some((a) => namesSensitiveValue(p, a, held));
   return false;
 }
 
 function logging(p: Parsed, out: RawDetection[]) {
+  const held = secretHolders(p);
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || !LOG_CALL.test(nodeText(p.code, n.callee as AstNode))) return;
     const list = args(n);
-    if (list.some((a) => namesSensitiveValue(p, a))) report(p, 'BE-SENSITIVE-LOG', n, out);
+    if (list.some((a) => namesSensitiveValue(p, a, held))) report(p, 'BE-SENSITIVE-LOG', n, out);
     else if (list.some((a) => (a.type === 'TemplateLiteral' || (a.type === 'BinaryExpression' && a.operator === '+')) && REQUEST_TEXT.test(nodeText(p.code, a)))) {
       report(p, 'BE-LOG-INJECTION', n, out);
     }
@@ -340,7 +356,7 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
     const held = options.type === 'Identifier' ? objects.get(String(options.name)) : undefined;
     const text = held ?? nodeText(p.code, options);
     // An inline "none" list is reported by the Layer 2 algorithm rule; a variable is only visible here.
-    if (/ignoreExpiration\s*:\s*true/.test(text) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held))) {
+    if (/ignoreExpiration\s*:\s*true/.test(text) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
       report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
     }
   });
@@ -361,6 +377,21 @@ function requestRegExp(p: Parsed, out: RawDetection[]) {
       if (/escape/i.test(text)) return;
       if (REQUEST_TEXT.test(text) || (first.type === 'Identifier' && tainted.has(String(first.name)))) report(p, 'BE-REGEXP-INJECTION', n, out);
     }
+  });
+}
+
+/** Server code that reads claims by base64-decoding the payload segment, with no signature check. */
+function handDecodedJwt(p: Parsed, out: RawDetection[]) {
+  if (!/\b(?:req|request|ctx)\.(?:cookies|headers|get\()/.test(p.code)) return;
+  walkAst(p.ast, (n) => {
+    if (!isFunction(n)) return;
+    const body = nodeText(p.code, n);
+    if (/\.verify\s*\(|jwtVerify/.test(body)) return;
+    walkAst(n, (c) => {
+      if (c.type === 'CallExpression' && nodeText(p.code, c.callee as AstNode) === 'JSON.parse' && /\.split\(\s*['"`]\.['"`]\s*\)\s*\[\s*1\s*\][\s\S]*base64|base64[\s\S]*\.split\(\s*['"`]\.['"`]\s*\)\s*\[\s*1\s*\]|atob\([\s\S]*\.split\(\s*['"`]\.['"`]\s*\)\s*\[\s*1\s*\]/.test(nodeText(p.code, c))) {
+        report(p, 'BE-JWT-HAND-DECODED', c, out);
+      }
+    });
   });
 }
 
@@ -424,6 +455,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     logging(p, out);
     exposure(p, out);
     jwtOptions(p, out);
+    handDecodedJwt(p, out);
     requestRegExp(p, out);
   }
   return out;
