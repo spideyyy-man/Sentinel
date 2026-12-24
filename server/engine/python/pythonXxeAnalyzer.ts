@@ -1071,7 +1071,9 @@ class PythonXxeAnalyzer {
     }
 
     // The main engine follows far more constructs; take its verdict when this walk lost the value.
-    const traced = argTaints[0] ? undefined : this.tracedPayloads.get(call);
+    // Not for the stdlib Expat parsers: they fetch nothing external, and widening their DoS note is noise.
+    const expat = isElementTreeParse(resolvedDotted, shortName) || isMinidomParse(resolvedDotted, shortName) || isPulldomParse(resolvedDotted, shortName);
+    const traced = argTaints[0] || expat ? undefined : this.tracedPayloads.get(call);
     if (traced) {
       argTaints[0] = {
         certainty: traced.certainty === 'definite' ? 'definite' : 'branch_dependent',
