@@ -1049,6 +1049,15 @@ export function runLayer3SourceToSink(
   const emitPollution = (tv: TaintValue, sFile: IngestedFile, line: number, column: number, snippet: string, sink: string) =>
     emitFinding('TAINT-PROTOTYPE-POLLUTION', 'prototype-pollution', 'CWE-1321', 'High', `Prototype Pollution: Request Keys Reach \`${sink}\``, 'Reject `__proto__`, `constructor` and `prototype` keys, or store entries in a Map.', tv, sFile, line, column, snippet);
 
+  /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
+  const sendsImportedHtmlHeaders = (m: ParsedModule): boolean => {
+    const name = /\.writeHead\(\s*\w+\s*,\s*(\w+)\s*\)/.exec(m.file.content)?.[1];
+    if (!name) return false;
+    const declares = new RegExp(`\\b${name}\\s*=\\s*\\{[^}]*text/html`, 'i');
+    return graph.allModules.some((other) => declares.test(other.file.content)
+      && new RegExp(`['"][./\\w-]*/${other.file.path.split('/').pop()!.replace(/\.\w+$/, '')}(?:\\.\\w+)?['"]`).test(m.file.content));
+  };
+
   const fsImportCache = new Map<string, Set<string>>();
   /** Local names imported from `fs` / `fs/promises`: `import { readFile } from 'node:fs/promises'`. */
   const fsImports = (m: ParsedModule) => {
@@ -1102,6 +1111,11 @@ export function runLayer3SourceToSink(
 
       const evaluateExpr = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
         const result = evaluateExprRaw(expr, curEnv);
+        // The name of an uploaded file is the client's text, whatever the file object itself is.
+        if (result.value && /^req\.files\b/.test(result.value.sourceLabel) && /^(?:name|originalname)$/.test(getMemberName(expr) ?? '')) {
+          result.value = cloneTaint(result.value);
+          result.value.sanitizedFor.delete('html');
+        }
         const contexts = result.value && expr && curEnv.checked?.size ? curEnv.checked.get(nodeText(currentMod.file.content, unwrapTsExpr(expr)!)) : undefined;
         return contexts ? { ...result, value: seal(cloneTaint(result.value!), contexts) } : result;
       };
@@ -1255,16 +1269,19 @@ export function runLayer3SourceToSink(
 
         // 8. TemplateLiteral & BinaryExpression (`+`)
         // Built text is a string (no operator object), and a literal `/path` or `https://host/` head pins where it points.
-        const asText = (tv: TaintValue): TaintValue => {
-          const head = literalHead(expr);
+        const asText = (tv: TaintValue, head = literalHead(expr)): TaintValue => {
           const pinned: SanitizerContext[] = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
           return seal(cloneTaint(tv), pinned);
         };
         if (expr.type === 'TemplateLiteral') {
-          for (const sub of (expr.expressions as AstNode[] | undefined) || []) {
+          // `${HOST}/path/${input}`: what comes before the input is the server's own text.
+          let before = '';
+          for (const [i, sub] of ((expr.expressions as AstNode[] | undefined) || []).entries()) {
             const r = evaluateExpr(sub, curEnv);
+            before += String(((expr.quasis as AstNode[])[i].value as { raw?: string }).raw ?? '');
+            if (!r.value) before += 'x';
             if (r.value) {
-              const value = asText(r.value);
+              const value = asText(r.value, before);
               // The text itself says it is an LDAP filter, whoever later runs the search.
               if (isBackendCtx && isUnsanitizedFor(r.value, 'sql') && /^\((?:[&|!]\(|(?:uid|cn|sAMAccountName|objectClass|mail)=)/.test(String(((expr.quasis as AstNode[])[0]?.value as { raw?: string } | undefined)?.raw ?? ''))) {
                 emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', r.value, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr));
@@ -1771,7 +1788,7 @@ export function runLayer3SourceToSink(
           }
 
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|jwt\.decode|qs\.parse|querystring\.parse)$/.test(calleeText) && args.length >= 1) {
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|jwt\.decode|qs\.parse|querystring\.parse|url\.parse)$/.test(calleeText) && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
             const value = inner.value ?? inner.props?.values().next().value ?? null;
             if (!value) return { value: null };
@@ -1779,6 +1796,15 @@ export function runLayer3SourceToSink(
             // Parsing rebuilds objects from text, so an earlier string-only proof no longer holds.
             if (calleeText !== 'JSON.stringify') next.sanitizedFor.delete('nosql');
             return { value: next };
+          }
+          // Rendering a template keeps the text of the template itself.
+          if (/^(?:ejs|pug|jade|nunjucks|[mM]ustache|Eta|eta)\.(?:render|renderString)$/.test(calleeText) && args.length >= 1) {
+            const value = evaluateExpr(args[0], curEnv).value;
+            return { value: value ? cloneTaint(value) : null };
+          }
+          if (calleeText === 'eval' && args.length >= 1) {
+            const value = evaluateExpr(args[0], curEnv).value;
+            return { value: value ? { ...cloneTaint(value), certainty: 'potential' } : null };
           }
           if (calleeText === 'Object.assign') {
             const value = args.map((a) => evaluateExpr(a, curEnv).value).find(Boolean);
@@ -2216,11 +2242,18 @@ export function runLayer3SourceToSink(
           if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-SQL-INJECTION', 'sql-injection', 'CWE-89', 'Critical', `SQL Injection: Untrusted Input Built Into .${mName}()`, 'Bind values with parameters and allowlist column names.', tv, sFile, line, col, fullSnippet);
         }
 
+        // Mail clients render the `html` part.
+        if (beCtx && mName === 'sendMail' && args[0]?.type === 'ObjectExpression') {
+          const html = (args[0].properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && (p.key as AstNode).name === 'html');
+          const tv = html ? evaluateExpr(html.value as AstNode, curEnv).value : null;
+          if (isUnsanitizedFor(tv, 'html')) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'Medium', 'Request Text Sent as the HTML Part of a Mail', 'Encode the value for HTML, or send it only in the text part.', tv, sFile, line, col, fullSnippet);
+        }
+
         // `res.render(view, req.body)` lets the caller set template locals and engine options.
         if (beCtx && mName === 'render' && isResponseReceiver && args.length >= 2 && /^(?:Identifier|MemberExpression)$/.test(args[1].type)) {
           const tv = evaluateExpr(args[1], curEnv).value;
           const picked = tv?.steps.some((s) => /^Destructured property/.test(s.label));
-          if (tv && !picked && /^req\.(?:body|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
+          if (tv && !picked && /^req\.(?:body(?:\.\w+)?|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
         }
 
         // Sensitive values that reach a logger through a variable or a helper.
@@ -2856,13 +2889,22 @@ export function runLayer3SourceToSink(
           const looksLikeHtmlResponse =
             /<[a-zA-Z][a-zA-Z0-9]*[\s>\/]/.test(bodyArgText) ||
             /text\/html/i.test(sCode) ||
+            sendsImportedHtmlHeaders(sinkMod) ||
             // Express serves a string as HTML unless a content type was set.
             (mName === 'send' && (bodyArg.type === 'TemplateLiteral' || bodyArg.type === 'BinaryExpression') && /['"`]/.test(bodyArgText) &&
               !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode));
           const evalRes = evaluateExpr(bodyArg, curEnv);
           // A query or path value sent as the whole body is served as HTML.
-          const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
-            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode);
+          // shortcut: a response type is looked for in the 15 lines above, track the response object if handlers get longer.
+          const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params|body)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
+            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode.split('\n').slice(Math.max(0, line - 15), line).join('\n'));
+          // `${callback}(${json})`: whatever the caller names runs in the page that loads the script.
+          const script = bodyArg.type === 'Identifier' ? new RegExp(`\\b${String(bodyArg.name)}\\s*=\\s*([^;]+)`).exec(sCode)?.[1] ?? '' : bodyArgText;
+          const name = /(?:^|\$\{)\s*([A-Za-z_$][\w$.]*)/.exec(script.trim())?.[1];
+          const checkedName = name && new RegExp(`\\.test\\(\\s*(?:String\\()?${name.replace(/[$.]/g, '\\$&')}\\b`).test(sCode);
+          if (!checkedName && /^`\s*(?:\/\*\*\/\s*)?\$\{[^}]+\}\s*\(|^[\w.]+\s*\+\s*['"]\(/.test(script.trim()) && isUnsanitizedFor(evalRes.value, 'html') && !looksLikeHtmlResponse) {
+            emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'JSONP Callback Name Taken From the Request', 'Accept only word characters in the callback name, use res.jsonp(), or answer with JSON and CORS.', evalRes.value, sFile, line, col, fullSnippet);
+          }
           if (looksLikeHtmlResponse || echoed || evalRes.value?.inHtml) {
             const tainted = isUnsanitizedFor(evalRes.value, 'html') ? evalRes.value : null;
             if (tainted) {
@@ -2876,7 +2918,8 @@ export function runLayer3SourceToSink(
                 cweId: 'CWE-79',
                 owaspCategory: 'A03:2021 Injection',
                 severity: 'High',
-                confidence: 'High',
+                // Reflecting a body needs a cross-site form post, and a JSON body may not be a string.
+                confidence: tainted.certainty === 'potential' || (echoed && /^req\.body/.test(tainted.sourceLabel) && !looksLikeHtmlResponse) ? 'Medium' : 'High',
                 verificationStatus: 'Strong Evidence',
                 verificationRationale: `Bounded inter-procedural taint trace confirmed untrusted input \`${tainted.sourceLabel}\` (${tainted.sourceFile}:${tainted.sourceLine}) interpolated directly into HTML response \`${objName}.${mName}()\` without HTML escaping.`,
                 engine: 'Layer 3 — Bounded Inter-Procedural Taint Engine',

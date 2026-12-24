@@ -29,6 +29,7 @@ import {
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 import { checkBrowserTrust } from './pythonBrowserTrust';
+import { checkHtmlOutput } from './pythonHtmlOutput';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
@@ -995,7 +996,9 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     return emit;
   };
   checkSecretResponses(graph, emitIn);
-  checkBrowserTrust([...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase())), emitIn);
+  const sources = [...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase()));
+  checkBrowserTrust(sources, emitIn);
+  checkHtmlOutput(sources, emitIn);
   const hashes = [...graph.modules.values()].some((m) => HASHING.test(m.parsed.content));
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast || TEST_FILE.test(mod.file.toLowerCase())) continue;

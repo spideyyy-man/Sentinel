@@ -1851,6 +1851,10 @@
    "verdict": "debatable",
    "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
   },
+  "dvws-node|index.html|24|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML escaping switched off, but the page binds only the own login name or a server error"
+  },
   "flask|examples/tutorial/flaskr/blog.py|115|csrf": {
    "verdict": "debatable",
    "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"

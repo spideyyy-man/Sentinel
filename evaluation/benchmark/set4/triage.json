@@ -63,6 +63,7 @@
     "Damn-Vulnerable-Blog|routes/posts.py|38|massassign,access": {"verdict": "fp", "why": "posts and comments are open to every signed-in user by design"},
     "Damn-Vulnerable-Blog|routes/posts.py|67|massassign,access": {"verdict": "fp", "why": "posts and comments are open to every signed-in user by design"},
     "Damn-Vulnerable-Blog|routes/posts.py|91|redirect": {"verdict": "fp", "why": "redirect pinned to the own host by a prefix check, or built with url_for"},
+    "Damn-Vulnerable-Blog|routes/misc.py|11|xss,xmlinj": {"verdict": "debatable", "why": "prints the output of a script the uploader wrote, already counted as code execution"},
     "Damn-Vulnerable-Blog|routes/posts.py|121|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
     "Damn-Vulnerable-Blog|templates/login.html|6|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
     "Damn-Vulnerable-Blog|templates/register.html|6|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
