@@ -181,7 +181,7 @@ jobs:
           sentinel="$PWD"
           bin="$RUNNER_TEMP/venv"
           codeql="$RUNNER_TEMP/codeql/codeql"
-          mkdir -p "$out"/{sentinel,sentinel-review,semgrep,codeql,codeql-extended,bandit,njsscan}
+          mkdir -p "$RUNNER_TEMP/db" "$out"/{sentinel,sentinel-review,semgrep,codeql,codeql-extended,bandit,njsscan}
           { "$bin/semgrep/bin/semgrep" --version; "$bin/bandit/bin/bandit" --version; "$bin/njsscan/bin/njsscan" --version; "$codeql" version; } > "$out/versions.txt" 2>&1
           run() { # tool project allowed-exit-codes command...
             local tool=$1 project=$2 allowed=$3 start code=0
