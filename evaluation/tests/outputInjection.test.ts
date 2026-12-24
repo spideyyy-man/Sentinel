@@ -78,6 +78,7 @@ test('markup built around a value and inserted into the DOM', () => {
   const page = (script: string) => ({ 'views/a.html': `<div></div>\n<script>\n${script}\n</script>` });
   pairs((script) => count(rules(page(script)), /RAW-HTML|DOM-XSS/), [
     [`fetch('/a').then((r) => r.json()).then((o) => { var title = o.title; $('#g').append(\`<i>\${title}</i>\`); });`, `fetch('/a').then((r) => r.json()).then((o) => { $('#g').append(\`<i></i>\`).text(o.title); });`],
+    [`socket.on('m', function (d) { $('#log').append('<br>' + d.text); });`, `socket.on('m', function (d) { $('#log').append('<br>' + $('<div/>').text(d.text).html()); });`],
     [`var c = $('#in').val();\n$list.append('<li>' + c + '</li>');`, `var c = $('#in').val();\n$list.append('<li>' + escapeHtml(c) + '</li>');`],
     [`$.get('/a', function (d) { document.getElementById('x').innerHTML = '<b>' + d.name + '</b>'; });`, `$.get('/a', function (d) { document.getElementById('x').innerHTML = '<b>saved</b>'; });`],
     [`var u = new URLSearchParams(location.search).get('next');\nif (u) window.location = u;`, `var u = '/home';\nif (u) window.location = u;`],
