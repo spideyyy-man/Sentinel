@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -51,6 +52,58 @@ function serverProcesses() {
     .filter((line) => /dist[\\/]server\.mjs/.test(line));
 }
 
+const VIEWPORTS = [['desktop', 1440, 900, false], ['narrow', 390, 844, true]];
+const visible = (selector, text = '') => `[...document.querySelectorAll(${JSON.stringify(selector)})]
+  .find((el) => el.getClientRects().length && !el.disabled && new RegExp(${JSON.stringify(text)}, 'i').test(el.textContent))`;
+
+/** Minimal DevTools protocol client for one page target. */
+async function connect(browser, profile, onEvent) {
+  const child = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  child.on('error', () => { /* reported as a DevTools timeout below */ });
+  try {
+    let target;
+    for (let attempt = 0; !target && attempt < 150; attempt++) {
+      await sleep(200);
+      try {
+        const port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+        const list = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) })).json();
+        target = list.find((t) => t.type === 'page');
+      } catch { /* browser still starting */ }
+    }
+    assert.ok(target, 'DevTools endpoint did not appear.');
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = () => reject(new Error('DevTools socket failed.'));
+      setTimeout(() => reject(new Error('DevTools socket timed out.')), 10_000).unref();
+    });
+    const pending = new Map();
+    let id = 0;
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(data);
+      if (!message.id) return onEvent(message.method, message.params);
+      pending.get(message.id)?.(message);
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const callId = ++id;
+      const timer = setTimeout(() => reject(new Error(`${method} timed out.`)), 30_000);
+      pending.set(callId, ({ result, error }) => {
+        clearTimeout(timer);
+        pending.delete(callId);
+        if (error) reject(new Error(`${method}: ${error.message}`));
+        else resolve(result);
+      });
+      socket.send(JSON.stringify({ id: callId, method, params }));
+    });
+    return { send, close: () => { socket.close(); child.kill(); } };
+  } catch (err) {
+    child.kill();
+    throw err;
+  }
+}
+
+/** Clicks through the real UI once per viewport. Never throws: failures are recorded per shot. */
 async function screenshots(url, scratch) {
   const candidates = process.platform === 'win32'
     ? [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']].flatMap((base) => base
@@ -58,22 +111,97 @@ async function screenshots(url, scratch) {
       : [])
     : ['/usr/bin/google-chrome', '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
   const browser = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!browser) return { browser: null, shots: [] };
   const shots = [];
-  for (const [name, width, height] of [['desktop', 1440, 900], ['narrow', 390, 844]]) {
-    const file = path.join(OUT, `home-${name}.png`);
+  for (const [viewport, width, height, mobile] of browser ? VIEWPORTS : []) {
+    let consoleErrors = [];
+    let page;
     try {
-      const { code } = await run(browser, ['--headless=new', '--disable-gpu', '--no-first-run',
-        `--user-data-dir=${path.join(scratch, 'browser-' + name)}`, `--window-size=${width},${height}`,
-        '--virtual-time-budget=8000', `--screenshot=${file}`, url], scratch, 60_000);
-      // Browsers may enforce a minimum window width, so record what was actually captured (PNG IHDR).
-      const png = fs.readFileSync(file);
-      shots.push({ name, requested: `${width}x${height}`, captured: `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, exitCode: code });
+      page = await connect(browser, path.join(scratch, 'browser-' + viewport), (method, params) => {
+        if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+          consoleErrors.push(params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
+        } else if (method === 'Runtime.exceptionThrown') {
+          consoleErrors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+        } else if (method === 'Log.entryAdded' && params.entry.level === 'error') {
+          consoleErrors.push(`${params.entry.text} ${params.entry.url ?? ''}`.trim());
+        }
+      });
+      const { send } = page;
+      const evaluate = async (expression) =>
+        (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+      // A broken UI must not run the CI step into its own timeout, so each viewport has one overall budget.
+      const deadline = Date.now() + 150_000;
+      const waitFor = async (expression) => {
+        for (const end = Math.min(Date.now() + 30_000, deadline); Date.now() < end; await sleep(100)) {
+          if (await evaluate(`Boolean(${expression})`)) return;
+        }
+        throw new Error(`Timed out waiting for ${expression}`);
+      };
+      const click = async (expression) => {
+        await waitFor(expression);
+        await evaluate(`(${expression}).click()`);
+      };
+      for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+
+      const shot = async (name, steps, settleMs = 1500) => {
+        const entry = { name, viewport, size: `${width}x${height}` };
+        try {
+          await steps();
+          await sleep(settleMs);
+          const { data } = await send('Page.captureScreenshot', { format: 'png' });
+          entry.file = `${name}-${viewport}.png`;
+          fs.writeFileSync(path.join(OUT, entry.file), Buffer.from(data, 'base64'));
+          entry.path = await evaluate('location.pathname');
+          entry.scrollWidth = await evaluate('document.scrollingElement.scrollWidth');
+          entry.horizontalOverflow = entry.scrollWidth > width;
+        } catch (err) {
+          entry.error = err.message;
+        }
+        entry.consoleErrors = consoleErrors.splice(0);
+        shots.push(entry);
+      };
+
+      await shot('home', async () => {
+        await send('Page.navigate', { url });
+        await waitFor(visible('[data-testid="intake-form"]'));
+      });
+      await shot('sample-library', async () => {
+        await waitFor(visible('button[aria-label^="Scan this sample"]'));
+        await evaluate(`document.getElementById('sample-projects').scrollIntoView({ behavior: 'instant' })`);
+      });
+      // No settle: a built-in sample scan leaves the overlay quickly.
+      await shot('scanning-overlay', async () => {
+        await click(visible('button[aria-label^="Scan this sample"]'));
+        await waitFor(visible('[data-testid="scanning-overlay-card"]'));
+      }, 100);
+      await shot('security-overview', async () => {
+        await waitFor(`${visible('[data-testid="global-metrics-bar"]')} || ${visible('[data-testid="open-overview-now-button"]')}`);
+        await evaluate(`(${visible('[data-testid="open-overview-now-button"]')})?.click()`);
+        await waitFor(visible('[data-testid="global-metrics-bar"]'));
+      });
+      await shot('finding-registry', async () => {
+        await click(visible('button', 'findings'));
+        await waitFor(visible('main article > button'));
+      });
+      await shot('finding-detail', async () => {
+        await click(visible('main article > button'));
+        await waitFor(`location.pathname.includes('/finding/') && !document.querySelector('#sentinel-main[role="status"]')`);
+      });
+      await shot('command-center', async () => {
+        // The Command Center button is only in the home top bar.
+        await send('Page.navigate', { url });
+        await click(visible('button[title^="Open Command Center"]'));
+        await waitFor(visible('[aria-labelledby="local-status-privacy-title"]'));
+      });
+      await send('Browser.close').catch(() => {});
     } catch (err) {
-      shots.push({ name, error: err.message });
+      shots.push({ viewport, error: err.message, consoleErrors });
+    } finally {
+      page?.close();
     }
   }
-  return { browser, shots };
+  writeJson('screens.json', { browser: browser ?? null, shots });
+  return { browser: browser ?? null, shots };
 }
 
 async function smoke() {
@@ -108,7 +236,9 @@ async function smoke() {
       assert.equal((await health.json()).status, 'ok');
       assert.equal((await ctl('status')).running, true);
       assert.equal((await ctl('start')).action, 'already_running');
-      if (cycle === 1) report.screenshots = await screenshots(url, scratch);
+      if (cycle === 1) {
+        report.screenshots = await screenshots(url, scratch).catch((err) => ({ error: err.message }));
+      }
 
       const stoppedAt = performance.now();
       assert.equal((await ctl('stop')).action, 'stopped');
