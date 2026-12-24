@@ -68,6 +68,17 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/release-integrity.mjs verify evaluation/results/clean-release/build-inventory.json | tee evaluation/results/clean-release/verification.json
+      - name: Production start, health, status, stop and port-conflict smoke
+        timeout-minutes: 8
+        run: node scripts/ci-evidence.mjs smoke
+      - name: Offline synthetic scanner evaluation
+        timeout-minutes: 8
+        env:
+          SENTINEL_OFFLINE_MODE: 'true'
+        run: |
+          set -euo pipefail
+          npm run eval -- --profile fixtures --label ci-clean-release
+          node scripts/ci-evidence.mjs eval
       - name: Retain validation evidence
         if: always()
         uses: actions/upload-artifact@v4
