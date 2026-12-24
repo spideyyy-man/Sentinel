@@ -1335,6 +1335,15 @@
      48
     ]
    ]
+  },
+  "next-025": {
+   "locations": [
+    [
+     "pages/api/posts/[id].js",
+     38,
+     38
+    ]
+   ]
   }
  },
  "verdicts": {

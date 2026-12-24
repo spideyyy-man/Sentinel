@@ -570,6 +570,19 @@
      13
     ]
    ]
+  },
+  {
+   "id": "add-auth-01",
+   "project": "vulnerable-node",
+   "class": "session",
+   "note": "identity written into the existing session at registration",
+   "locations": [
+    [
+     "routes/auth.js",
+     57,
+     60
+    ]
+   ]
   }
  ],
  "aliases": {
@@ -633,6 +646,11 @@
      "bad/templates/welcome.html",
      7,
      7
+    ],
+    [
+     "bad/mod_mfa.py",
+     14,
+     14
     ]
    ]
   },
@@ -642,6 +660,16 @@
      "good/templates/welcome.html",
      7,
      7
+    ],
+    [
+     "good/mod_mfa.py",
+     15,
+     15
+    ],
+    [
+     "good/mod_welcome1.py",
+     21,
+     21
     ]
    ]
   },
@@ -805,6 +833,24 @@
      "db/init.js",
      34,
      34
+    ]
+   ]
+  },
+  "dvws-node-02": {
+   "locations": [
+    [
+     "src/controllers/users.js",
+     116,
+     117
+    ]
+   ]
+  },
+  "nodejs-goof-09": {
+   "locations": [
+    [
+     "routes/index.js",
+     23,
+     23
     ]
    ]
   }
@@ -1785,6 +1831,18 @@
   "vulpy|good/mod_api.py|50|massassign,access": {
    "verdict": "debatable",
    "why": "posts listed by username on a blog where posts are public"
+  },
+  "flask|examples/tutorial/flaskr/blog.py|62|csrf": {
+   "verdict": "debatable",
+   "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
+  },
+  "flask|examples/tutorial/flaskr/blog.py|88|csrf": {
+   "verdict": "debatable",
+   "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
+  },
+  "flask|examples/tutorial/flaskr/blog.py|115|csrf": {
+   "verdict": "debatable",
+   "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
   }
  }
 }

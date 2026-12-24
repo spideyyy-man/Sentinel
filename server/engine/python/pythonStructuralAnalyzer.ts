@@ -28,6 +28,7 @@ import {
 } from './pythonAstParser';
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
+import { checkBrowserTrust } from './pythonBrowserTrust';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
@@ -47,7 +48,7 @@ interface Rule {
   fix: string;
 }
 
-function rule(
+export function rule(
   ruleId: string,
   family: string,
   title: string,
@@ -91,7 +92,7 @@ const ENUMERATION = rule('PY-INFO-EXPOSURE', 'user-enumeration', 'Login failures
 const CARD = rule('PY-INFO-EXPOSURE', 'card-data-storage', 'Card security code stored', 'Cleartext Storage of Sensitive Data', 'CWE-312', 'High', 'Never keep the security code after authorisation.', 'Needs Review');
 const DEBUG = rule('PY-INSECURE-CONFIG', 'py-debug-default', 'Debug mode is on unless the environment turns it off', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Default debug to off.', 'Needs Review');
 
-type Emit = (r: Rule, line: number) => void;
+export type Emit = (r: Rule, line: number) => void;
 
 /** Last segment of a name, attribute or string subscript: `app.config["SECRET_KEY"]` -> `SECRET_KEY`. */
 function targetName(node: PyAstNode): string {
@@ -821,6 +822,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     return emit;
   };
   checkSecretResponses(graph, emitIn);
+  checkBrowserTrust([...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase())), emitIn);
   const hashes = [...graph.modules.values()].some((m) => HASHING.test(m.parsed.content));
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast || TEST_FILE.test(mod.file.toLowerCase())) continue;

@@ -1,371 +1,2036 @@
 {
  "additions": [
-  {"id": "brokencrystals-out-1", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/app.controller.ts", 156, 156]]},
-  {"id": "brokencrystals-out-2", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/app.resolver.ts", 17, 17]]},
-  {"id": "brokencrystals-out-3", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/app.service.ts", 20, 20]]},
-  {"id": "brokencrystals-out-4", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/app.service.ts", 78, 78]]},
-  {"id": "brokencrystals-out-5", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/email/email.service.ts", 30, 30]]},
-  {"id": "brokencrystals-out-6", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/email/email.service.ts", 90, 90]]},
-  {"id": "brokencrystals-out-7", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/file/file.service.ts", 14, 14]]},
-  {"id": "brokencrystals-out-8", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/partners/partners.controller.ts", 128, 128]]},
-  {"id": "brokencrystals-out-9", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/partners/partners.controller.ts", 46, 46]]},
-  {"id": "brokencrystals-out-10", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/products/products.service.ts", 54, 54]]},
-  {"id": "brokencrystals-out-11", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/products/products.service.ts", 66, 66]]},
-  {"id": "brokencrystals-out-12", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/products/products.service.ts", 76, 76]]},
-  {"id": "brokencrystals-out-13", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/subscriptions/subscriptions.controller.ts", 28, 28]]},
-  {"id": "brokencrystals-out-14", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/testimonials/testimonials.service.ts", 27, 27]]},
-  {"id": "brokencrystals-out-15", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/ldap.query.handler.ts", 17, 17]]},
-  {"id": "brokencrystals-out-16", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.controller.ts", 114, 114]]},
-  {"id": "brokencrystals-out-17", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.controller.ts", 172, 172]]},
-  {"id": "brokencrystals-out-18", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.controller.ts", 191, 191]]},
-  {"id": "brokencrystals-out-19", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.controller.ts", 219, 219]]},
-  {"id": "brokencrystals-out-20", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.controller.ts", 296, 296]]},
-  {"id": "brokencrystals-out-21", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.service.ts", 109, 109]]},
-  {"id": "brokencrystals-out-22", "project": "brokencrystals", "class": "logging", "note": "request value written to the log without stripping line breaks", "locations": [["src/users/users.service.ts", 52, 52]]},
-  {"id": "brokencrystals-t01", "project": "brokencrystals", "class": "secret", "note": "database passwords in a publicly served file", "locations": [["client/public/config.json", 4, 4], ["client/public/config.json", 11, 11], ["client/public/config.json", 18, 18]]},
-  {"id": "brokencrystals-t02", "project": "brokencrystals", "class": "xss", "note": "script source taken from a polluted property", "locations": [["client/src/pages/marketplace/Marketplace.tsx", 160, 162]]},
-  {"id": "brokencrystals-t03", "project": "brokencrystals", "class": "access", "note": "file delete and write without authentication", "locations": [["src/file/file.controller.ts", 249, 249], ["src/file/file.controller.ts", 274, 274]]},
-  {"id": "flasky-t01", "project": "flasky", "class": "redirect", "note": "next parameter accepts protocol-relative URL", "locations": [["app/auth/views.py", 37, 40]]},
-  {"id": "flasky-t02", "project": "flasky", "class": "secret", "note": "seeded account password", "locations": [["app/fake.py", 14, 14]]},
-  {"id": "flasky-t03", "project": "flasky", "class": "secret", "note": "fallback secret key", "locations": [["config.py", 6, 6]]},
-  {"id": "HackMEAN-t01", "project": "HackMEAN", "class": "exposure", "note": "database error returned to client", "locations": [["api/hackmean_controller.js", 146, 146]]},
-  {"id": "router-t01", "project": "router", "class": "secret", "note": "fallback JWT secret", "locations": [["recipes/authentication-authorization/authentication-authorization.ts", 55, 55]]},
-  {"id": "shopease-security-training-t01", "project": "shopease-security-training", "class": "nosqli", "note": "userId query object used in filter", "locations": [["src/modules/cart/cart.controller.ts", 12, 12]]},
-  {"id": "shopease-security-training-t02", "project": "shopease-security-training", "class": "nosqli", "note": "userId query object used in filter", "locations": [["src/modules/users/user.controller.ts", 15, 15], ["src/modules/users/user.controller.ts", 21, 21]]},
-  {"id": "vulnerable-app-t01", "project": "vulnerable-app", "class": "cleartext", "note": "auth token in web storage", "locations": [["src/client/app/layout/ht-top-nav.directive.js", 57, 57]]},
-  {"id": "brokencrystals-x01", "project": "brokencrystals", "class": "exposure", "note": "exception messages returned by controllers, resolvers and services", "locations": [["src/app.controller.ts",161,161], ["src/app.resolver.ts",21,21], ["src/auth/auth.controller.ts",689,689], ["src/auth/auth.controller.ts",701,701], ["src/products/products.controller.ts",143,143], ["src/products/products.controller.ts",172,172], ["src/products/products.resolver.ts",47,47], ["src/products/products.service.ts",81,81], ["src/users/users.controller.ts",236,236], ["src/users/users.controller.ts",313,313], ["src/users/users.controller.ts",623,623]]},
-  {"id": "brokencrystals-x02", "project": "brokencrystals", "class": "exposure", "note": "partner password accepted in the query string", "locations": [["src/partners/partners.controller.ts",81,81]]},
-  {"id": "HackMEAN-x01", "project": "HackMEAN", "class": "exposure", "note": "password change reveals whether the named account exists", "locations": [["api/hackmean_controller.js",120,120]]},
-  {"id": "vulnerable-app-nodejs-express-x01", "project": "vulnerable-app-nodejs-express", "class": "cleartext", "note": "user table stores passwords in clear text", "locations": [["index.js",16,16]]}
+  {
+   "id": "brokencrystals-out-1",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/app.controller.ts",
+     156,
+     156
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-2",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/app.resolver.ts",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-3",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/app.service.ts",
+     20,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-4",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/app.service.ts",
+     78,
+     78
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-5",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/email/email.service.ts",
+     30,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-6",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/email/email.service.ts",
+     90,
+     90
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-7",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/file/file.service.ts",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-8",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/partners/partners.controller.ts",
+     128,
+     128
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-9",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/partners/partners.controller.ts",
+     46,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-10",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     54,
+     54
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-11",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     66,
+     66
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-12",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/products/products.service.ts",
+     76,
+     76
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-13",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/subscriptions/subscriptions.controller.ts",
+     28,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-14",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/testimonials/testimonials.service.ts",
+     27,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-15",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/ldap.query.handler.ts",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-16",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     114,
+     114
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-17",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     172,
+     172
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-18",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     191,
+     191
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-19",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     219,
+     219
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-20",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.controller.ts",
+     296,
+     296
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-21",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     109,
+     109
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-out-22",
+   "project": "brokencrystals",
+   "class": "logging",
+   "note": "request value written to the log without stripping line breaks",
+   "locations": [
+    [
+     "src/users/users.service.ts",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-t01",
+   "project": "brokencrystals",
+   "class": "secret",
+   "note": "database passwords in a publicly served file",
+   "locations": [
+    [
+     "client/public/config.json",
+     4,
+     4
+    ],
+    [
+     "client/public/config.json",
+     11,
+     11
+    ],
+    [
+     "client/public/config.json",
+     18,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-t02",
+   "project": "brokencrystals",
+   "class": "xss",
+   "note": "script source taken from a polluted property",
+   "locations": [
+    [
+     "client/src/pages/marketplace/Marketplace.tsx",
+     160,
+     162
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-t03",
+   "project": "brokencrystals",
+   "class": "access",
+   "note": "file delete and write without authentication",
+   "locations": [
+    [
+     "src/file/file.controller.ts",
+     249,
+     249
+    ],
+    [
+     "src/file/file.controller.ts",
+     274,
+     274
+    ]
+   ]
+  },
+  {
+   "id": "flasky-t01",
+   "project": "flasky",
+   "class": "redirect",
+   "note": "next parameter accepts protocol-relative URL",
+   "locations": [
+    [
+     "app/auth/views.py",
+     37,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "flasky-t02",
+   "project": "flasky",
+   "class": "secret",
+   "note": "seeded account password",
+   "locations": [
+    [
+     "app/fake.py",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "flasky-t03",
+   "project": "flasky",
+   "class": "secret",
+   "note": "fallback secret key",
+   "locations": [
+    [
+     "config.py",
+     6,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "HackMEAN-t01",
+   "project": "HackMEAN",
+   "class": "exposure",
+   "note": "database error returned to client",
+   "locations": [
+    [
+     "api/hackmean_controller.js",
+     146,
+     146
+    ]
+   ]
+  },
+  {
+   "id": "router-t01",
+   "project": "router",
+   "class": "secret",
+   "note": "fallback JWT secret",
+   "locations": [
+    [
+     "recipes/authentication-authorization/authentication-authorization.ts",
+     55,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "shopease-security-training-t01",
+   "project": "shopease-security-training",
+   "class": "nosqli",
+   "note": "userId query object used in filter",
+   "locations": [
+    [
+     "src/modules/cart/cart.controller.ts",
+     12,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "shopease-security-training-t02",
+   "project": "shopease-security-training",
+   "class": "nosqli",
+   "note": "userId query object used in filter",
+   "locations": [
+    [
+     "src/modules/users/user.controller.ts",
+     15,
+     15
+    ],
+    [
+     "src/modules/users/user.controller.ts",
+     21,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-app-t01",
+   "project": "vulnerable-app",
+   "class": "cleartext",
+   "note": "auth token in web storage",
+   "locations": [
+    [
+     "src/client/app/layout/ht-top-nav.directive.js",
+     57,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-x01",
+   "project": "brokencrystals",
+   "class": "exposure",
+   "note": "exception messages returned by controllers, resolvers and services",
+   "locations": [
+    [
+     "src/app.controller.ts",
+     161,
+     161
+    ],
+    [
+     "src/app.resolver.ts",
+     21,
+     21
+    ],
+    [
+     "src/auth/auth.controller.ts",
+     689,
+     689
+    ],
+    [
+     "src/auth/auth.controller.ts",
+     701,
+     701
+    ],
+    [
+     "src/products/products.controller.ts",
+     143,
+     143
+    ],
+    [
+     "src/products/products.controller.ts",
+     172,
+     172
+    ],
+    [
+     "src/products/products.resolver.ts",
+     47,
+     47
+    ],
+    [
+     "src/products/products.service.ts",
+     81,
+     81
+    ],
+    [
+     "src/users/users.controller.ts",
+     236,
+     236
+    ],
+    [
+     "src/users/users.controller.ts",
+     313,
+     313
+    ],
+    [
+     "src/users/users.controller.ts",
+     623,
+     623
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-x02",
+   "project": "brokencrystals",
+   "class": "exposure",
+   "note": "partner password accepted in the query string",
+   "locations": [
+    [
+     "src/partners/partners.controller.ts",
+     81,
+     81
+    ]
+   ]
+  },
+  {
+   "id": "HackMEAN-x01",
+   "project": "HackMEAN",
+   "class": "exposure",
+   "note": "password change reveals whether the named account exists",
+   "locations": [
+    [
+     "api/hackmean_controller.js",
+     120,
+     120
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-app-nodejs-express-x01",
+   "project": "vulnerable-app-nodejs-express",
+   "class": "cleartext",
+   "note": "user table stores passwords in clear text",
+   "locations": [
+    [
+     "index.js",
+     16,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "add-auth-02",
+   "project": "flasky",
+   "class": "csrf",
+   "note": "follow and unfollow change data on a logged-in GET",
+   "locations": [
+    [
+     "app/main/views.py",
+     160,
+     163
+    ],
+    [
+     "app/main/views.py",
+     177,
+     180
+    ]
+   ]
+  }
  ],
  "aliases": {
-  "HeadPage-023": {"locations": [["src/social/views.py", 170, 170]], "cwes": []},
-  "brokencrystals-052": {"locations": [["client/src/pages/marketplace/Partners/Partners.tsx", 14, 14]], "cwes": []},
-  "brokencrystals-034": {"locations": [], "cwes": [116]},
-  "brokencrystals-041": {"locations": [], "cwes": [912, 434]},
-  "brokencrystals-009": {"locations": [["src/app.controller.ts", 276, 276], ["src/app.controller.ts", 283, 283], ["src/app.controller.ts", 286, 286], ["src/app.controller.ts", 290, 290]], "cwes": []},
-  "brokencrystals-008": {"locations": [["src/app.controller.ts", 254, 254]], "cwes": [862]},
-  "brokencrystals-080": {"locations": [["src/mcp/mcp.tool-executor.service.ts", 272, 272]], "cwes": []},
-  "FernbachAPI-012": {"locations": [], "cwes": [798]},
-  "FernbachAPI-015": {"locations": [["app.py", 223, 223]], "cwes": [939]},
-  "FernbachAPI-003": {"locations": [], "cwes": [96, 74]},
-  "HackMEAN-025": {"locations": [["public/main.js", 538, 538]], "cwes": []},
-  "HeadPage-011": {"locations": [], "cwes": [434]},
-  "HeadPage-022": {"locations": [], "cwes": [915]},
-  "HeadPage-013": {"locations": [], "cwes": [915]},
-  "shopease-security-training-023": {"locations": [["src/modules/products/product.controller.ts", 69, 69]], "cwes": []},
-  "shopease-security-training-032": {"locations": [], "cwes": [602]},
-  "ThreatByte-016": {"locations": [["client/templates/upload.html", 22, 22]], "cwes": []},
-  "ThreatByte-018": {"locations": [["server/routes.py", 126, 126]], "cwes": [704, 915]},
-  "Tiredful-API-010": {"locations": [["Tiredful-API/blog/views.py", 40, 40]], "cwes": []},
-  "Tiredful-API-008": {"locations": [["Tiredful-API/exams/views.py", 40, 40]], "cwes": []},
-  "Tiredful-API-006": {"locations": [], "cwes": [915]},
-  "Tiredful-API-007": {"locations": [], "cwes": [915]},
-  "Vulnerable_Tornado_App-010": {"locations": [["templates/index.html", 100, 100]], "cwes": []},
-  "Vulnerable_Tornado_App-009": {"locations": [["templates/server.html", 101, 101]], "cwes": []},
-  "Vulnerable-API-App-013": {"locations": [["views.py", 131, 131]], "cwes": []},
-  "Vulnerable-API-App-010": {"locations": [], "cwes": [704]},
-  "vulnerable-app-003": {"locations": [["src/server/app.js", 19, 19], ["src/server/app.js", 5, 5]], "cwes": []},
-  "vulnerable-app-006": {"locations": [["src/server/routes.js", 46, 46]], "cwes": []},
-  "vulnerable-django-app-007": {"locations": [], "cwes": [915]}
+  "HeadPage-023": {
+   "locations": [
+    [
+     "src/social/views.py",
+     170,
+     170
+    ]
+   ],
+   "cwes": []
+  },
+  "brokencrystals-052": {
+   "locations": [
+    [
+     "client/src/pages/marketplace/Partners/Partners.tsx",
+     14,
+     14
+    ]
+   ],
+   "cwes": []
+  },
+  "brokencrystals-034": {
+   "locations": [],
+   "cwes": [
+    116
+   ]
+  },
+  "brokencrystals-041": {
+   "locations": [],
+   "cwes": [
+    912,
+    434
+   ]
+  },
+  "brokencrystals-009": {
+   "locations": [
+    [
+     "src/app.controller.ts",
+     276,
+     276
+    ],
+    [
+     "src/app.controller.ts",
+     283,
+     283
+    ],
+    [
+     "src/app.controller.ts",
+     286,
+     286
+    ],
+    [
+     "src/app.controller.ts",
+     290,
+     290
+    ]
+   ],
+   "cwes": []
+  },
+  "brokencrystals-008": {
+   "locations": [
+    [
+     "src/app.controller.ts",
+     254,
+     254
+    ]
+   ],
+   "cwes": [
+    862
+   ]
+  },
+  "brokencrystals-080": {
+   "locations": [
+    [
+     "src/mcp/mcp.tool-executor.service.ts",
+     272,
+     272
+    ]
+   ],
+   "cwes": []
+  },
+  "FernbachAPI-012": {
+   "locations": [],
+   "cwes": [
+    798
+   ]
+  },
+  "FernbachAPI-015": {
+   "locations": [
+    [
+     "app.py",
+     223,
+     223
+    ]
+   ],
+   "cwes": [
+    939
+   ]
+  },
+  "FernbachAPI-003": {
+   "locations": [],
+   "cwes": [
+    96,
+    74
+   ]
+  },
+  "HackMEAN-025": {
+   "locations": [
+    [
+     "public/main.js",
+     538,
+     538
+    ]
+   ],
+   "cwes": []
+  },
+  "HeadPage-011": {
+   "locations": [],
+   "cwes": [
+    434
+   ]
+  },
+  "HeadPage-022": {
+   "locations": [],
+   "cwes": [
+    915
+   ]
+  },
+  "HeadPage-013": {
+   "locations": [],
+   "cwes": [
+    915
+   ]
+  },
+  "shopease-security-training-023": {
+   "locations": [
+    [
+     "src/modules/products/product.controller.ts",
+     69,
+     69
+    ]
+   ],
+   "cwes": []
+  },
+  "shopease-security-training-032": {
+   "locations": [],
+   "cwes": [
+    602
+   ]
+  },
+  "ThreatByte-016": {
+   "locations": [
+    [
+     "client/templates/upload.html",
+     22,
+     22
+    ]
+   ],
+   "cwes": []
+  },
+  "ThreatByte-018": {
+   "locations": [
+    [
+     "server/routes.py",
+     126,
+     126
+    ]
+   ],
+   "cwes": [
+    704,
+    915
+   ]
+  },
+  "Tiredful-API-010": {
+   "locations": [
+    [
+     "Tiredful-API/blog/views.py",
+     40,
+     40
+    ]
+   ],
+   "cwes": []
+  },
+  "Tiredful-API-008": {
+   "locations": [
+    [
+     "Tiredful-API/exams/views.py",
+     40,
+     40
+    ]
+   ],
+   "cwes": []
+  },
+  "Tiredful-API-006": {
+   "locations": [],
+   "cwes": [
+    915
+   ]
+  },
+  "Tiredful-API-007": {
+   "locations": [],
+   "cwes": [
+    915
+   ]
+  },
+  "Vulnerable_Tornado_App-010": {
+   "locations": [
+    [
+     "templates/index.html",
+     100,
+     100
+    ]
+   ],
+   "cwes": []
+  },
+  "Vulnerable_Tornado_App-009": {
+   "locations": [
+    [
+     "templates/server.html",
+     101,
+     101
+    ]
+   ],
+   "cwes": []
+  },
+  "Vulnerable-API-App-013": {
+   "locations": [
+    [
+     "views.py",
+     131,
+     131
+    ]
+   ],
+   "cwes": []
+  },
+  "Vulnerable-API-App-010": {
+   "locations": [],
+   "cwes": [
+    704
+   ]
+  },
+  "vulnerable-app-003": {
+   "locations": [
+    [
+     "src/server/app.js",
+     19,
+     19
+    ],
+    [
+     "src/server/app.js",
+     5,
+     5
+    ]
+   ],
+   "cwes": []
+  },
+  "vulnerable-app-006": {
+   "locations": [
+    [
+     "src/server/routes.js",
+     46,
+     46
+    ]
+   ],
+   "cwes": []
+  },
+  "vulnerable-django-app-007": {
+   "locations": [],
+   "cwes": [
+    915
+   ]
+  }
  },
  "verdicts": {
-  "brokencrystals|src/chat/chat.service.ts|50|exposure,logging": {"verdict": "debatable", "why": "the whole chat message list is logged; not a credential by itself"},
-  "brokencrystals|src/email/email.service.ts|61|logging": {"verdict": "debatable", "why": "only the first newline is replaced before the value is logged"},
-  "brokencrystals|src/mcp/mcp.controller.ts|299|exposure,logging": {"verdict": "debatable", "why": "the whole request body is logged; may or may not hold a credential"},
-  "brokencrystals|src/mcp/mcp.session.service.ts|136|logging": {"verdict": "debatable", "why": "only a session id already held by the server reaches the line"},
-  "brokencrystals|src/users/users.controller.ts|381|exposure,logging": {"verdict": "debatable", "why": "an object in a template string prints as [object Object]"},
-  "brokencrystals|.env|1|logging,cleartext": {"verdict": "fp", "why": "line is an ordinary setting, nothing sensitive logged or sent"},
-  "brokencrystals|client/.env|1|logging,cleartext": {"verdict": "fp", "why": "line is an ordinary setting, nothing sensitive logged or sent"},
-  "brokencrystals|client/public/.env|1|logging,cleartext": {"verdict": "fp", "why": "line is an ordinary setting, nothing sensitive logged or sent"},
-  "brokencrystals|client/public/assets/vendor/bootstrap/js/bootstrap.bundle.js|1152|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/assets/vendor/bootstrap/js/bootstrap.js|1153|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/vendor/slick/slick.js|1560|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/vendor/slick/slick.js|1582|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/vendor/slick/slick.js|1783|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/vendor/slick/slick.js|1824|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
-  "brokencrystals|client/public/config.js|26|cleartext": {"verdict": "debatable", "why": "served config file, no literal secret on the line"},
-  "brokencrystals|client/public/config.js|33|cleartext": {"verdict": "debatable", "why": "served config file, no literal secret on the line"},
-  "brokencrystals|client/src/pages/auth/LoginNew/PasswordCheck.tsx|49|cleartext": {"verdict": "debatable", "why": "e-mail address kept in web storage"},
-  "brokencrystals|client/src/pages/main/Header/Nav.tsx|88|cwe1022": {"verdict": "debatable", "why": "target=_blank without rel, modern browsers imply noopener"},
-  "brokencrystals|client/src/pages/main/Header/Nav.tsx|95|cwe1022": {"verdict": "debatable", "why": "target=_blank without rel, modern browsers imply noopener"},
-  "brokencrystals|compose.yml|113|secret": {"verdict": "debatable", "why": "local service password, neutral elsewhere in the same file set"},
-  "brokencrystals|README.md|543|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|544|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|547|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|548|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|549|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|550|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|551|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|README.md|552|secret": {"verdict": "debatable", "why": "copy of the tokens in README documentation"},
-  "brokencrystals|src/app.controller.ts|129|xss,xmlinj": {"verdict": "debatable", "why": "XML reflected with an XML content type"},
-  "brokencrystals|src/chat/chat.controller.ts|30|sqli,nosqli": {"verdict": "fp", "why": "parameterised lookup or JSON-RPC response, no injection"},
-  "brokencrystals|src/mcp/mcp.controller.ts|334|xss,xmlinj": {"verdict": "fp", "why": "parameterised lookup or JSON-RPC response, no injection"},
-  "brokencrystals|src/email/email.controller.ts|109|xss,xmlinj": {"verdict": "fp", "why": "string reply is served as text/plain"},
-  "brokencrystals|src/email/email.service.ts|130|cleartext": {"verdict": "debatable", "why": "plain HTTP to an internal mail catcher"},
-  "brokencrystals|src/email/email.service.ts|168|cleartext": {"verdict": "debatable", "why": "plain HTTP to an internal mail catcher"},
-  "brokencrystals|src/email/email.service.ts|74|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "brokencrystals|src/email/email.service.ts|77|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "brokencrystals|src/email/email.service.ts|80|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "brokencrystals|src/email/email.service.ts|83|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "brokencrystals|src/email/email.service.ts|86|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "brokencrystals|src/file/hidden-upload.controller.ts|51|template,path,upload": {"verdict": "fp", "why": "file name is generated by the server or read from its own directory"},
-  "brokencrystals|src/main.ts|254|template,path,upload": {"verdict": "fp", "why": "file name is generated by the server or read from its own directory"},
-  "brokencrystals|src/subscriptions/subscriptions.controller.ts|29|xss,xmlinj": {"verdict": "debatable", "why": "value reflected by the server as plain text"},
-  "brokencrystals|src/users/ldap.query.handler.ts|19|redos,dos": {"verdict": "fp", "why": "linear pattern"},
-  "brokencrystals|src/app.controller.ts|167|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/app.controller.ts|66|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/app.controller.ts|98|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/chat/chat.controller.ts|18|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/file/hidden-upload.controller.ts|30|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/mcp/mcp.controller.ts|359|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/mcp/mcp.controller.ts|82|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/safe-files/safe-files.controller.ts|16|massassign,access": {"verdict": "debatable", "why": "unauthenticated by design of the demo or authenticated inside the handler"},
-  "brokencrystals|src/users/users.controller.ts|324|massassign,access": {"verdict": "fp", "why": "public registration route"},
-  "brokencrystals|src/users/users.controller.ts|363|massassign,access": {"verdict": "fp", "why": "public registration route"},
-  "brokencrystals|src/auth/auth.controller.ts|218|crypto": {"verdict": "debatable", "why": "key generation flagged, weak only by usage"},
-  "brokencrystals|src/chat/chat-mock.seed.ts|208|secret": {"verdict": "debatable", "why": "seeded chat answers repeating demo configuration"},
-  "brokencrystals|src/chat/chat-mock.seed.ts|255|secret": {"verdict": "debatable", "why": "seeded chat answers repeating demo configuration"},
-  "brokencrystals|src/chat/chat-mock.seed.ts|260|secret": {"verdict": "debatable", "why": "seeded chat answers repeating demo configuration"},
-  "brokencrystals|src/chat/chat-mock.seed.ts|265|secret": {"verdict": "debatable", "why": "seeded chat answers repeating demo configuration"},
-  "brokencrystals|src/chat/chat-mock.seed.ts|270|secret": {"verdict": "fp", "why": "documentation example keys only"},
-  "fastapi-owasp-api-security-top10|app/api/v1/schemas/user.py|172|secret": {"verdict": "fp", "why": "example password inside a validation message"},
-  "fastapi-owasp-api-security-top10|app/api/v1/schemas/user.py|67|secret": {"verdict": "fp", "why": "example password inside a validation message"},
-  "fastapi-owasp-api-security-top10|app/persistence/database.py|76|secret": {"verdict": "fp", "why": "example password inside a validation message"},
-  "fastapi-owasp-api-security-top10|app/utils/http_client.py|92|ssrf": {"verdict": "debatable", "why": "fetch of a URL validated against private ranges (DNS rebinding, neutral in ground truth)"},
-  "fastapi-owasp-api-security-top10|scripts/prestart.py|13|cmdi": {"verdict": "fp", "why": "subprocess with constant arguments"},
-  "fastapi-owasp-api-security-top10|scripts/prestart.py|4|cmdi": {"verdict": "fp", "why": "subprocess with constant arguments"},
-  "FernbachAPI|docker-compose.yaml|7|access": {"verdict": "debatable", "why": "container hardening"},
-  "flasky|docker-compose.yml|11|access": {"verdict": "debatable", "why": "container hardening"},
-  "HackMEAN|docker-compose.yml|11|access": {"verdict": "debatable", "why": "container hardening"},
-  "HeadPage|Dockerfile|8|massassign": {"verdict": "debatable", "why": "container hardening"},
-  "flasky|app/api/authentication.py|12|secret": {"verdict": "fp", "why": "comparison with an empty string is not a credential"},
-  "flasky|app/api/authentication.py|14|secret": {"verdict": "fp", "why": "comparison with an empty string is not a credential"},
-  "flasky|app/api/comments.py|59|massassign,access": {"verdict": "fp", "why": "route is protected by permission_required or login"},
-  "flasky|app/main/views.py|260|massassign,access": {"verdict": "fp", "why": "route is protected by permission_required or login"},
-  "flasky|app/main/views.py|272|massassign,access": {"verdict": "fp", "why": "route is protected by permission_required or login"},
-  "flasky|app/api/users.py|13|massassign,access": {"verdict": "fp", "why": "API blueprint authenticates every request"},
-  "flasky|app/api/users.py|35|massassign,access": {"verdict": "fp", "why": "API blueprint authenticates every request"},
-  "flasky|app/api/users.py|7|massassign,access": {"verdict": "fp", "why": "API blueprint authenticates every request"},
-  "flasky|app/email.py|16|xss,xmlinj": {"verdict": "fp", "why": "template autoescaped or sanitised with bleach"},
-  "flasky|app/templates/_comments.html|18|xss,xmlinj": {"verdict": "fp", "why": "template autoescaped or sanitised with bleach"},
-  "flasky|app/templates/_posts.html|14|xss,xmlinj": {"verdict": "fp", "why": "template autoescaped or sanitised with bleach"},
-  "flasky|app/fake.py|32|random": {"verdict": "fp", "why": "not used for security"},
-  "flasky|app/main/views.py|47|cwe704": {"verdict": "fp", "why": "not used for security"},
-  "flasky|app/models.py|208|jwt,crypto": {"verdict": "fp", "why": "not used for security"},
-  "flasky|app/main/views.py|119|massassign,access": {"verdict": "debatable", "why": "comment permission not checked on POST"},
-  "flasky|app/main/views.py|232|cookie": {"verdict": "debatable", "why": "cookie flags on a display preference"},
-  "flasky|app/main/views.py|240|cookie": {"verdict": "debatable", "why": "cookie flags on a display preference"},
-  "flasky|app/main/views.py|265|redirect": {"verdict": "fp", "why": "redirect to url_for"},
-  "flasky|app/main/views.py|277|redirect": {"verdict": "fp", "why": "redirect to url_for"},
-  "flasky|app/templates/user.html|15|cleartext": {"verdict": "debatable", "why": "hyperlink over http"},
-  "flasky|config.py|39|csrf": {"verdict": "fp", "why": "CSRF disabled in the test configuration only"},
-  "flasky|flasky.py|37|cmdi": {"verdict": "fp", "why": "coverage re-exec with own argv"},
-  "flasky|flasky.py|39|cmdi": {"verdict": "fp", "why": "coverage re-exec with own argv"},
-  "HackMEAN|api/hackmean_controller.js|184|sqli,nosqli,ldapi": {"verdict": "fp", "why": "string route parameter or value cast by Mongoose, no operator injection"},
-  "HackMEAN|api/hackmean_controller.js|276|sqli,nosqli,ldapi": {"verdict": "fp", "why": "string route parameter or value cast by Mongoose, no operator injection"},
-  "HackMEAN|api/hackmean_controller.js|20|authn": {"verdict": "fp", "why": "ordinary presence check"},
-  "HackMEAN|api/hackmean_routes.js|11|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|12|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|13|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|16|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|17|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|20|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|21|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|22|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|25|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|28|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|29|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|32|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|35|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|36|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|api/hackmean_routes.js|7|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|index.js|45|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "node-api-goat|app/server.js|105|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "node-api-goat|app/server.js|53|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "nodejs-websocket-sqli|web-service/api/routes/index.js|10|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "HackMEAN|index.js|2|csrf": {"verdict": "fp", "why": "token in Authorization header, no cookie authentication"},
-  "HackMEAN|index.js|47|authn": {"verdict": "fp", "why": "ordinary authorization header checks"},
-  "HackMEAN|index.js|51|authn": {"verdict": "fp", "why": "ordinary authorization header checks"},
-  "HackMEAN|index.js|52|authn": {"verdict": "fp", "why": "ordinary authorization header checks"},
-  "HackMEAN|index.js|67|authn": {"verdict": "fp", "why": "ordinary authorization header checks"},
-  "HackMEAN|public/es2015-polyfills.js|2804|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|3122|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|3123|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|5726|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|5907|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|5981|redos,dos": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/es2015-polyfills.js|766|codei,template,deser": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|10958|xss,xmlinj,logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|16864|xss,xmlinj,logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|17013|logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|85098|logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|85193|logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HackMEAN|public/vendor.js|89993|xss,xmlinj,logic": {"verdict": "debatable", "why": "vendored or built third-party bundle"},
-  "HeadPage|src/social/auth.py|20|cleartext": {"verdict": "fp", "why": "no weakness on this line"},
-  "HeadPage|src/social/storage.py|1|cmdi": {"verdict": "fp", "why": "no weakness on this line"},
-  "HeadPage|src/social/views.py|9|cmdi": {"verdict": "fp", "why": "no weakness on this line"},
-  "HeadPage|src/social/templates/social/base.html|17|xss,xmlinj": {"verdict": "fp", "why": "Django autoescapes the value"},
-  "HeadPage|src/social/templates/social/base.html|18|xss,xmlinj": {"verdict": "fp", "why": "Django autoescapes the value"},
-  "HeadPage|src/social/templates/social/base.html|20|xss,xmlinj": {"verdict": "fp", "why": "Django autoescapes the value"},
-  "HeadPage|src/social/templates/social/base.html|21|xss,xmlinj": {"verdict": "fp", "why": "Django autoescapes the value"},
-  "HeadPage|src/social/views.py|147|logic": {"verdict": "fp", "why": "reading a form field"},
-  "HeadPage|src/social/views.py|148|logic": {"verdict": "fp", "why": "reading a form field"},
-  "HeadPage|src/social/views.py|149|logic": {"verdict": "fp", "why": "reading a form field"},
-  "HeadPage|src/social/views.py|152|logic": {"verdict": "fp", "why": "reading a form field"},
-  "multer|.npmrc|1|cwe829": {"verdict": "debatable", "why": "package-lock setting"},
-  "multer|examples/FormDataBlob/index.js|2|csrf": {"verdict": "fp", "why": "no state-changing cookie-authenticated request"},
-  "multer|examples/FormDataImage/index.js|2|csrf": {"verdict": "fp", "why": "no state-changing cookie-authenticated request"},
-  "node-api-goat|app/server.js|8|csrf": {"verdict": "fp", "why": "no state-changing cookie-authenticated request"},
-  "nodejs-websocket-sqli|web-service/api/app.js|5|csrf": {"verdict": "fp", "why": "no state-changing cookie-authenticated request"},
-  "multer|examples/FormDataBlob/index.js|7|upload": {"verdict": "debatable", "why": "upload example without a file filter"},
-  "multer|examples/FormDataImage/index.js|7|upload": {"verdict": "debatable", "why": "upload example without a file filter"},
-  "multer|lib/file-appender.js|2|cwe843": {"verdict": "fp", "why": "library code, no untrusted data at this point"},
-  "multer|storage/disk.js|69|template,path,upload": {"verdict": "fp", "why": "library code, no untrusted data at this point"},
-  "node-api-goat|app/server.js|40|xss,xmlinj": {"verdict": "debatable", "why": "evaluated input echoed back (the eval is already listed)"},
-  "node-api-goat|app/server.js|46|xss,xmlinj": {"verdict": "fp", "why": "response is numeric or JSON, not HTML"},
-  "node-api-goat|app/server.js|54|xss,xmlinj": {"verdict": "fp", "why": "response is numeric or JSON, not HTML"},
-  "vulnerable-app-nodejs-express|index.js|47|xss,xmlinj": {"verdict": "fp", "why": "response is numeric or JSON, not HTML"},
-  "router|recipes/authentication-authorization/authentication-authorization.ts|53|secret": {"verdict": "fp", "why": "flagged line carries no literal"},
-  "router|recipes/error-handling/error-handling.ts|146|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/restful-api-structure/restful-api-structure.test.ts|59|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/error-handling/error-handling.test.ts|76|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/parameter-validation/parameter-validation.ts|83|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/restful-api-structure/restful-api-structure.ts|26|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/restful-api-structure/restful-api-structure.ts|29|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/restful-api-structure/restful-api-structure.ts|35|massassign,access": {"verdict": "fp", "why": "example route without an authentication concept"},
-  "router|recipes/nested-routes/nested-routes.ts|133|logging": {"verdict": "debatable", "why": "request parameter written to the log"},
-  "router|recipes/nested-routes/nested-routes.ts|84|logging": {"verdict": "debatable", "why": "request parameter written to the log"},
-  "router|scripts/hooks.mts|59|cwe367": {"verdict": "fp", "why": "not attacker controlled"},
-  "router|src/layer.ts|320|redos,dos": {"verdict": "fp", "why": "not attacker controlled"},
-  "router|src/utils.ts|445|redos,dos": {"verdict": "fp", "why": "not attacker controlled"},
-  "session|index.js|663|crypto": {"verdict": "fp", "why": "hash used for change detection"},
-  "session|index.js|665|jwt,crypto": {"verdict": "fp", "why": "hash used for change detection"},
-  "shopease-security-training|client/src/services/api.ts|38|cleartext": {"verdict": "fp", "why": "not a secret or not cookie authentication"},
-  "shopease-security-training|src/index.ts|33|csrf": {"verdict": "fp", "why": "not a secret or not cookie authentication"},
-  "shopease-security-training|src/modules/auth/auth.controller.ts|45|nosqli": {"verdict": "debatable", "why": "login e-mail not type checked, route validator may block objects"},
-  "shopease-security-training|src/modules/auth/auth.controller.ts|45|sqli,nosqli,ldapi": {"verdict": "debatable", "why": "login e-mail not type checked, route validator may block objects"},
-  "shopease-security-training|src/modules/auth/auth.routes.ts|8|csrf": {"verdict": "debatable", "why": "CSRF on registration"},
-  "shopease-security-training|src/modules/cart/cart.controller.ts|50|sqli,nosqli,ldapi": {"verdict": "debatable", "why": "object id from body used in a lookup"},
-  "shopease-security-training|src/modules/categories/category.controller.ts|46|sqli,nosqli,ldapi": {"verdict": "fp", "why": "explicit field list, id cast"},
-  "shopease-security-training|src/modules/products/product.controller.ts|10|logic": {"verdict": "fp", "why": "explicit field list, id cast"},
-  "shopease-security-training|src/modules/products/product.controller.ts|101|logic": {"verdict": "fp", "why": "explicit field list, id cast"},
-  "shopease-security-training|src/modules/products/product.controller.ts|121|sqli,nosqli,ldapi": {"verdict": "fp", "why": "explicit field list, id cast"},
-  "shopease-security-training|src/modules/orders/order.controller.ts|189|redos,dos": {"verdict": "debatable", "why": "possible polynomial regular expression"},
-  "shopease-security-training|src/modules/orders/order.controller.ts|240|nosqli": {"verdict": "debatable", "why": "admin-only filter built from query"},
-  "shopease-security-training|src/modules/orders/order.controller.ts|240|sqli,nosqli,ldapi": {"verdict": "debatable", "why": "admin-only filter built from query"},
-  "shopease-security-training|src/modules/orders/order.controller.ts|241|nosqli": {"verdict": "debatable", "why": "admin-only filter built from query"},
-  "shopease-security-training|src/modules/orders/order.controller.ts|241|sqli,nosqli,ldapi": {"verdict": "debatable", "why": "admin-only filter built from query"},
-  "shopease-security-training|src/shared/middleware/auth.ts|49|authn": {"verdict": "fp", "why": "ordinary header check"},
-  "shopease-security-training|src/shared/utils/upload.ts|26|upload": {"verdict": "debatable", "why": "loose image type check"},
-  "ThreatByte|client/templates/login.html|15|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
-  "ThreatByte|client/templates/signup.html|13|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
-  "Vulnerable_Tornado_App|templates/login.html|96|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
-  "ThreatByte|server/api/v1/api_v1.py|206|sqli,nosqli": {"verdict": "fp", "why": "column names come from an allow list"},
-  "ThreatByte|server/api/v1/api_v1.py|207|sqli,nosqli": {"verdict": "fp", "why": "column names come from an allow list"},
-  "ThreatByte|server/api/v1/api_v1.py|254|redos,dos": {"verdict": "debatable", "why": "request without timeout"},
-  "ThreatByte|server/routes.py|256|redirect": {"verdict": "fp", "why": "redirect to own URL"},
-  "ThreatByte|server/routes.py|260|redirect": {"verdict": "fp", "why": "redirect to own URL"},
-  "ThreatByte|server/routes.py|284|massassign,access": {"verdict": "fp", "why": "handler checks file ownership"},
-  "ThreatByte|server/routes.py|313|massassign,access": {"verdict": "fp", "why": "handler checks file ownership"},
-  "ThreatByte|server/routes.py|341|massassign,access": {"verdict": "fp", "why": "handler checks file ownership"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|37|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|38|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|39|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|25|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|28|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|31|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|34|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|37|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|40|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Vulnerable_Tornado_App|templates/index.html|431|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Vulnerable_Tornado_App|templates/login.html|128|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Vulnerable_Tornado_App|templates/search.html|85|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Vulnerable_Tornado_App|templates/server.html|132|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "vulnerable-app|attacker-app/src/client/specs.html|26|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "vulnerable-app|src/client/specs.html|26|cleartext": {"verdict": "fp", "why": "ordinary hyperlink over http"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/token.html|38|csrf": {"verdict": "fp", "why": "form submits to a script function"},
-  "Tiredful-API|Tiredful-API/intro/templates/intro/token.html|46|csrf": {"verdict": "fp", "why": "form submits to a script function"},
-  "Tiredful-API|Tiredful-API/static/rest_framework/js/coreapi-0.1.0.js|161|proto,massassign": {"verdict": "debatable", "why": "vendored third-party library"},
-  "Tiredful-API|Tiredful-API/static/rest_framework/js/coreapi-0.1.0.js|330|proto": {"verdict": "debatable", "why": "vendored third-party library"},
-  "Tiredful-API|Tiredful-API/static/rest_framework/js/prettify-min.js|12|redos,dos": {"verdict": "debatable", "why": "vendored third-party library"},
-  "Tiredful-API|Tiredful-API/Tiredful_API/settings.py|38|cwe644": {"verdict": "debatable", "why": "wildcard ALLOWED_HOSTS"},
-  "vulnerable-django-app|vda/vda/settings.py|28|cwe644": {"verdict": "debatable", "why": "wildcard ALLOWED_HOSTS"},
-  "Tiredful-API|Tiredful-API/Tiredful_API/settings.py|60|csrf": {"verdict": "debatable", "why": "no CSRF middleware on a token API"},
-  "uvicorn|pyproject.toml|79|cwe829": {"verdict": "debatable", "why": "dependency tool configuration"},
-  "uvicorn|uvicorn/config.py|133|crypto": {"verdict": "fp", "why": "cipher list is operator configuration"},
-  "uvicorn|uvicorn/config.py|241|cwe295": {"verdict": "fp", "why": "server does not require client certificates by default"},
-  "uvicorn|uvicorn/main.py|360|cwe295": {"verdict": "fp", "why": "server does not require client certificates by default"},
-  "uvicorn|uvicorn/main.py|579|cwe295": {"verdict": "fp", "why": "server does not require client certificates by default"},
-  "uvicorn|uvicorn/config.py|435|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/config.py|477|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|103|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|111|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|112|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|116|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|117|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|124|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|125|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|129|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/lifespan/on.py|130|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/middleware/wsgi.py|76|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/middleware/wsgi.py|97|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/http/zttp_impl.py|163|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|344|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|385|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|395|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|323|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|64|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/server.py|163|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/server.py|176|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/server.py|195|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/supervisors/basereload.py|89|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/supervisors/multiprocess.py|103|cwe703": {"verdict": "fp", "why": "assert is not a security control here"},
-  "uvicorn|uvicorn/config.py|557|access": {"verdict": "debatable", "why": "socket file mode"},
-  "uvicorn|uvicorn/config.py|557|cwe276": {"verdict": "debatable", "why": "socket file mode"},
-  "uvicorn|uvicorn/server.py|175|access": {"verdict": "debatable", "why": "socket file mode"},
-  "uvicorn|uvicorn/importer.py|19|cwe706": {"verdict": "fp", "why": "import of an operator-chosen module or a standard import"},
-  "uvicorn|uvicorn/supervisors/multiprocess.py|5|deser": {"verdict": "fp", "why": "import of an operator-chosen module or a standard import"},
-  "uvicorn|uvicorn/protocols/http/h11_impl.py|78|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/http/httptools_impl.py|85|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/http/zttp_h2_impl.py|344|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/http/zttp_h2_impl.py|70|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/http/zttp_impl.py|62|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|354|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|332|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/server.py|84|random": {"verdict": "fp", "why": "random used for jitter or ping payloads"},
-  "uvicorn|uvicorn/protocols/http/httptools_impl.py|33|logic": {"verdict": "fp", "why": "pattern is correct"},
-  "uvicorn|uvicorn/server.py|223|cwe605": {"verdict": "debatable", "why": "binds all interfaces"},
-  "waitress|src/waitress/adjustments.py|158|cwe605": {"verdict": "debatable", "why": "binds all interfaces"},
-  "Vulnerable-API-App|app.py|208|cwe605": {"verdict": "debatable", "why": "binds all interfaces"},
-  "Vulnerable-API-App|app.py|208|cwe668": {"verdict": "debatable", "why": "binds all interfaces"},
-  "Vulnerable-API-App|wsgi.py|4|cwe605": {"verdict": "debatable", "why": "binds all interfaces"},
-  "vuln-shop|app/main.py|133|massassign,access": {"verdict": "fp", "why": "route already requires a user or is public by design"},
-  "vuln-shop|app/main.py|155|massassign,access": {"verdict": "fp", "why": "route already requires a user or is public by design"},
-  "Vulnerable-API-App|app.py|105|redirect": {"verdict": "fp", "why": "relative redirect (token in URL is already listed)"},
-  "Vulnerable-API-App|app.py|97|redirect": {"verdict": "fp", "why": "relative redirect (token in URL is already listed)"},
-  "Vulnerable-API-App|app.py|40|random": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "Vulnerable-API-App|app.py|43|cwe": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "Vulnerable-API-App|app.py|53|random": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "Vulnerable-API-App|app.py|54|random": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "Vulnerable-API-App|app.py|76|random": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "Vulnerable-API-App|views.py|6|cmdi": {"verdict": "fp", "why": "random for fake data or a plain import"},
-  "vulnerable-app-nodejs-express|index.js|30|csrf": {"verdict": "fp", "why": "no state-changing request"},
-  "vulnerable-app|attacker-app/src/server/app.js|5|csrf": {"verdict": "fp", "why": "no state-changing request"},
-  "vulnerable-app-nodejs-express|index.js|42|redos,dos": {"verdict": "debatable", "why": "missing rate limiting"},
-  "vulnerable-app|src/server/routes.js|45|exposure,cleartext": {"verdict": "fp", "why": "server memory, not storage or exposure"},
-  "vulnerable-aws-koa-app|src/ec2.ts|60|logging": {"verdict": "debatable", "why": "user data written to the log"},
-  "vulnerable-aws-koa-app|src/ec2.ts|60|template": {"verdict": "fp", "why": "console.log is not a template"},
-  "vulnerable-django-app|vda/core/templates/registration/login.html|18|csrf": {"verdict": "fp", "why": "template carries csrf_token and the middleware is on"},
-  "vulnerable-django-app|vda/core/templates/registration/password_reset_confirm.html|7|csrf": {"verdict": "fp", "why": "template carries csrf_token and the middleware is on"},
-  "vulnerable-django-app|vda/core/templates/registration/signup.html|18|csrf": {"verdict": "fp", "why": "template carries csrf_token and the middleware is on"},
-  "vulnerable-django-app|vda/core/templates/user/changepass.html|5|csrf": {"verdict": "fp", "why": "template carries csrf_token and the middleware is on"},
-  "vulnerable-django-app|vda/core/templates/utils/guestbook.html|5|csrf": {"verdict": "fp", "why": "template carries csrf_token and the middleware is on"},
-  "vulnerable-django-app|vda/core/views.py|5|cmdi": {"verdict": "fp", "why": "plain import"},
-  "waitress|src/waitress/proxy_headers.py|201|secret": {"verdict": "fp", "why": "comparison with a header parameter name"},
-  "waitress|src/waitress/proxy_headers.py|204|secret": {"verdict": "fp", "why": "comparison with a header parameter name"},
-  "waitress|src/waitress/proxy_headers.py|207|secret": {"verdict": "fp", "why": "comparison with a header parameter name"},
-  "waitress|src/waitress/proxy_headers.py|210|secret": {"verdict": "fp", "why": "comparison with a header parameter name"},
-  "waitress|src/waitress/proxy_headers.py|214|exposure,logging": {"verdict": "debatable", "why": "request header value written to the log"}
+  "brokencrystals|src/chat/chat.service.ts|50|exposure,logging": {
+   "verdict": "debatable",
+   "why": "the whole chat message list is logged; not a credential by itself"
+  },
+  "brokencrystals|src/email/email.service.ts|61|logging": {
+   "verdict": "debatable",
+   "why": "only the first newline is replaced before the value is logged"
+  },
+  "brokencrystals|src/mcp/mcp.controller.ts|299|exposure,logging": {
+   "verdict": "debatable",
+   "why": "the whole request body is logged; may or may not hold a credential"
+  },
+  "brokencrystals|src/mcp/mcp.session.service.ts|136|logging": {
+   "verdict": "debatable",
+   "why": "only a session id already held by the server reaches the line"
+  },
+  "brokencrystals|src/users/users.controller.ts|381|exposure,logging": {
+   "verdict": "debatable",
+   "why": "an object in a template string prints as [object Object]"
+  },
+  "brokencrystals|.env|1|logging,cleartext": {
+   "verdict": "fp",
+   "why": "line is an ordinary setting, nothing sensitive logged or sent"
+  },
+  "brokencrystals|client/.env|1|logging,cleartext": {
+   "verdict": "fp",
+   "why": "line is an ordinary setting, nothing sensitive logged or sent"
+  },
+  "brokencrystals|client/public/.env|1|logging,cleartext": {
+   "verdict": "fp",
+   "why": "line is an ordinary setting, nothing sensitive logged or sent"
+  },
+  "brokencrystals|client/public/assets/vendor/bootstrap/js/bootstrap.bundle.js|1152|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/assets/vendor/bootstrap/js/bootstrap.js|1153|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/vendor/slick/slick.js|1560|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/vendor/slick/slick.js|1582|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/vendor/slick/slick.js|1783|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/vendor/slick/slick.js|1824|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "brokencrystals|client/public/config.js|26|cleartext": {
+   "verdict": "debatable",
+   "why": "served config file, no literal secret on the line"
+  },
+  "brokencrystals|client/public/config.js|33|cleartext": {
+   "verdict": "debatable",
+   "why": "served config file, no literal secret on the line"
+  },
+  "brokencrystals|client/src/pages/auth/LoginNew/PasswordCheck.tsx|49|cleartext": {
+   "verdict": "debatable",
+   "why": "e-mail address kept in web storage"
+  },
+  "brokencrystals|client/src/pages/main/Header/Nav.tsx|88|cwe1022": {
+   "verdict": "debatable",
+   "why": "target=_blank without rel, modern browsers imply noopener"
+  },
+  "brokencrystals|client/src/pages/main/Header/Nav.tsx|95|cwe1022": {
+   "verdict": "debatable",
+   "why": "target=_blank without rel, modern browsers imply noopener"
+  },
+  "brokencrystals|compose.yml|113|secret": {
+   "verdict": "debatable",
+   "why": "local service password, neutral elsewhere in the same file set"
+  },
+  "brokencrystals|README.md|543|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|544|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|547|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|548|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|549|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|550|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|551|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|README.md|552|secret": {
+   "verdict": "debatable",
+   "why": "copy of the tokens in README documentation"
+  },
+  "brokencrystals|src/app.controller.ts|129|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "XML reflected with an XML content type"
+  },
+  "brokencrystals|src/chat/chat.controller.ts|30|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "parameterised lookup or JSON-RPC response, no injection"
+  },
+  "brokencrystals|src/mcp/mcp.controller.ts|334|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "parameterised lookup or JSON-RPC response, no injection"
+  },
+  "brokencrystals|src/email/email.controller.ts|109|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "string reply is served as text/plain"
+  },
+  "brokencrystals|src/email/email.service.ts|130|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to an internal mail catcher"
+  },
+  "brokencrystals|src/email/email.service.ts|168|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to an internal mail catcher"
+  },
+  "brokencrystals|src/email/email.service.ts|74|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "brokencrystals|src/email/email.service.ts|77|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "brokencrystals|src/email/email.service.ts|80|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "brokencrystals|src/email/email.service.ts|83|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "brokencrystals|src/email/email.service.ts|86|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "brokencrystals|src/file/hidden-upload.controller.ts|51|template,path,upload": {
+   "verdict": "fp",
+   "why": "file name is generated by the server or read from its own directory"
+  },
+  "brokencrystals|src/main.ts|254|template,path,upload": {
+   "verdict": "fp",
+   "why": "file name is generated by the server or read from its own directory"
+  },
+  "brokencrystals|src/subscriptions/subscriptions.controller.ts|29|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "value reflected by the server as plain text"
+  },
+  "brokencrystals|src/users/ldap.query.handler.ts|19|redos,dos": {
+   "verdict": "fp",
+   "why": "linear pattern"
+  },
+  "brokencrystals|src/app.controller.ts|167|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/app.controller.ts|66|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/app.controller.ts|98|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/chat/chat.controller.ts|18|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/file/hidden-upload.controller.ts|30|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/mcp/mcp.controller.ts|359|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/mcp/mcp.controller.ts|82|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/safe-files/safe-files.controller.ts|16|massassign,access": {
+   "verdict": "debatable",
+   "why": "unauthenticated by design of the demo or authenticated inside the handler"
+  },
+  "brokencrystals|src/users/users.controller.ts|324|massassign,access": {
+   "verdict": "fp",
+   "why": "public registration route"
+  },
+  "brokencrystals|src/users/users.controller.ts|363|massassign,access": {
+   "verdict": "fp",
+   "why": "public registration route"
+  },
+  "brokencrystals|src/auth/auth.controller.ts|218|crypto": {
+   "verdict": "debatable",
+   "why": "key generation flagged, weak only by usage"
+  },
+  "brokencrystals|src/chat/chat-mock.seed.ts|208|secret": {
+   "verdict": "debatable",
+   "why": "seeded chat answers repeating demo configuration"
+  },
+  "brokencrystals|src/chat/chat-mock.seed.ts|255|secret": {
+   "verdict": "debatable",
+   "why": "seeded chat answers repeating demo configuration"
+  },
+  "brokencrystals|src/chat/chat-mock.seed.ts|260|secret": {
+   "verdict": "debatable",
+   "why": "seeded chat answers repeating demo configuration"
+  },
+  "brokencrystals|src/chat/chat-mock.seed.ts|265|secret": {
+   "verdict": "debatable",
+   "why": "seeded chat answers repeating demo configuration"
+  },
+  "brokencrystals|src/chat/chat-mock.seed.ts|270|secret": {
+   "verdict": "fp",
+   "why": "documentation example keys only"
+  },
+  "fastapi-owasp-api-security-top10|app/api/v1/schemas/user.py|172|secret": {
+   "verdict": "fp",
+   "why": "example password inside a validation message"
+  },
+  "fastapi-owasp-api-security-top10|app/api/v1/schemas/user.py|67|secret": {
+   "verdict": "fp",
+   "why": "example password inside a validation message"
+  },
+  "fastapi-owasp-api-security-top10|app/persistence/database.py|76|secret": {
+   "verdict": "fp",
+   "why": "example password inside a validation message"
+  },
+  "fastapi-owasp-api-security-top10|app/utils/http_client.py|92|ssrf": {
+   "verdict": "debatable",
+   "why": "fetch of a URL validated against private ranges (DNS rebinding, neutral in ground truth)"
+  },
+  "fastapi-owasp-api-security-top10|scripts/prestart.py|13|cmdi": {
+   "verdict": "fp",
+   "why": "subprocess with constant arguments"
+  },
+  "fastapi-owasp-api-security-top10|scripts/prestart.py|4|cmdi": {
+   "verdict": "fp",
+   "why": "subprocess with constant arguments"
+  },
+  "FernbachAPI|docker-compose.yaml|7|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "flasky|docker-compose.yml|11|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "HackMEAN|docker-compose.yml|11|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "HeadPage|Dockerfile|8|massassign": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "flasky|app/api/authentication.py|12|secret": {
+   "verdict": "fp",
+   "why": "comparison with an empty string is not a credential"
+  },
+  "flasky|app/api/authentication.py|14|secret": {
+   "verdict": "fp",
+   "why": "comparison with an empty string is not a credential"
+  },
+  "flasky|app/api/comments.py|59|massassign,access": {
+   "verdict": "fp",
+   "why": "route is protected by permission_required or login"
+  },
+  "flasky|app/main/views.py|260|massassign,access": {
+   "verdict": "fp",
+   "why": "route is protected by permission_required or login"
+  },
+  "flasky|app/main/views.py|272|massassign,access": {
+   "verdict": "fp",
+   "why": "route is protected by permission_required or login"
+  },
+  "flasky|app/api/users.py|13|massassign,access": {
+   "verdict": "fp",
+   "why": "API blueprint authenticates every request"
+  },
+  "flasky|app/api/users.py|35|massassign,access": {
+   "verdict": "fp",
+   "why": "API blueprint authenticates every request"
+  },
+  "flasky|app/api/users.py|7|massassign,access": {
+   "verdict": "fp",
+   "why": "API blueprint authenticates every request"
+  },
+  "flasky|app/email.py|16|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "template autoescaped or sanitised with bleach"
+  },
+  "flasky|app/templates/_comments.html|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "template autoescaped or sanitised with bleach"
+  },
+  "flasky|app/templates/_posts.html|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "template autoescaped or sanitised with bleach"
+  },
+  "flasky|app/fake.py|32|random": {
+   "verdict": "fp",
+   "why": "not used for security"
+  },
+  "flasky|app/main/views.py|47|cwe704": {
+   "verdict": "fp",
+   "why": "not used for security"
+  },
+  "flasky|app/models.py|208|jwt,crypto": {
+   "verdict": "fp",
+   "why": "not used for security"
+  },
+  "flasky|app/main/views.py|119|massassign,access": {
+   "verdict": "debatable",
+   "why": "comment permission not checked on POST"
+  },
+  "flasky|app/main/views.py|232|cookie": {
+   "verdict": "debatable",
+   "why": "cookie flags on a display preference"
+  },
+  "flasky|app/main/views.py|240|cookie": {
+   "verdict": "debatable",
+   "why": "cookie flags on a display preference"
+  },
+  "flasky|app/main/views.py|265|redirect": {
+   "verdict": "fp",
+   "why": "redirect to url_for"
+  },
+  "flasky|app/main/views.py|277|redirect": {
+   "verdict": "fp",
+   "why": "redirect to url_for"
+  },
+  "flasky|app/templates/user.html|15|cleartext": {
+   "verdict": "debatable",
+   "why": "hyperlink over http"
+  },
+  "flasky|config.py|39|csrf": {
+   "verdict": "fp",
+   "why": "CSRF disabled in the test configuration only"
+  },
+  "flasky|flasky.py|37|cmdi": {
+   "verdict": "fp",
+   "why": "coverage re-exec with own argv"
+  },
+  "flasky|flasky.py|39|cmdi": {
+   "verdict": "fp",
+   "why": "coverage re-exec with own argv"
+  },
+  "HackMEAN|api/hackmean_controller.js|184|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "string route parameter or value cast by Mongoose, no operator injection"
+  },
+  "HackMEAN|api/hackmean_controller.js|276|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "string route parameter or value cast by Mongoose, no operator injection"
+  },
+  "HackMEAN|api/hackmean_controller.js|20|authn": {
+   "verdict": "fp",
+   "why": "ordinary presence check"
+  },
+  "HackMEAN|api/hackmean_routes.js|11|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|12|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|13|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|16|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|21|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|22|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|25|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|28|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|29|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|32|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|35|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|36|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|api/hackmean_routes.js|7|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|index.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-api-goat|app/server.js|105|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "node-api-goat|app/server.js|53|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "nodejs-websocket-sqli|web-service/api/routes/index.js|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "HackMEAN|index.js|2|csrf": {
+   "verdict": "fp",
+   "why": "token in Authorization header, no cookie authentication"
+  },
+  "HackMEAN|index.js|47|authn": {
+   "verdict": "fp",
+   "why": "ordinary authorization header checks"
+  },
+  "HackMEAN|index.js|51|authn": {
+   "verdict": "fp",
+   "why": "ordinary authorization header checks"
+  },
+  "HackMEAN|index.js|52|authn": {
+   "verdict": "fp",
+   "why": "ordinary authorization header checks"
+  },
+  "HackMEAN|index.js|67|authn": {
+   "verdict": "fp",
+   "why": "ordinary authorization header checks"
+  },
+  "HackMEAN|public/es2015-polyfills.js|2804|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|3122|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|3123|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|5726|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|5907|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|5981|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/es2015-polyfills.js|766|codei,template,deser": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|10958|xss,xmlinj,logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|16864|xss,xmlinj,logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|17013|logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|85098|logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|85193|logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HackMEAN|public/vendor.js|89993|xss,xmlinj,logic": {
+   "verdict": "debatable",
+   "why": "vendored or built third-party bundle"
+  },
+  "HeadPage|src/social/auth.py|20|cleartext": {
+   "verdict": "fp",
+   "why": "no weakness on this line"
+  },
+  "HeadPage|src/social/storage.py|1|cmdi": {
+   "verdict": "fp",
+   "why": "no weakness on this line"
+  },
+  "HeadPage|src/social/views.py|9|cmdi": {
+   "verdict": "fp",
+   "why": "no weakness on this line"
+  },
+  "HeadPage|src/social/templates/social/base.html|17|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "Django autoescapes the value"
+  },
+  "HeadPage|src/social/templates/social/base.html|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "Django autoescapes the value"
+  },
+  "HeadPage|src/social/templates/social/base.html|20|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "Django autoescapes the value"
+  },
+  "HeadPage|src/social/templates/social/base.html|21|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "Django autoescapes the value"
+  },
+  "HeadPage|src/social/views.py|147|logic": {
+   "verdict": "fp",
+   "why": "reading a form field"
+  },
+  "HeadPage|src/social/views.py|148|logic": {
+   "verdict": "fp",
+   "why": "reading a form field"
+  },
+  "HeadPage|src/social/views.py|149|logic": {
+   "verdict": "fp",
+   "why": "reading a form field"
+  },
+  "HeadPage|src/social/views.py|152|logic": {
+   "verdict": "fp",
+   "why": "reading a form field"
+  },
+  "multer|.npmrc|1|cwe829": {
+   "verdict": "debatable",
+   "why": "package-lock setting"
+  },
+  "multer|examples/FormDataBlob/index.js|2|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing cookie-authenticated request"
+  },
+  "multer|examples/FormDataImage/index.js|2|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing cookie-authenticated request"
+  },
+  "node-api-goat|app/server.js|8|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing cookie-authenticated request"
+  },
+  "nodejs-websocket-sqli|web-service/api/app.js|5|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing cookie-authenticated request"
+  },
+  "multer|examples/FormDataBlob/index.js|7|upload": {
+   "verdict": "debatable",
+   "why": "upload example without a file filter"
+  },
+  "multer|examples/FormDataImage/index.js|7|upload": {
+   "verdict": "debatable",
+   "why": "upload example without a file filter"
+  },
+  "multer|lib/file-appender.js|2|cwe843": {
+   "verdict": "fp",
+   "why": "library code, no untrusted data at this point"
+  },
+  "multer|storage/disk.js|69|template,path,upload": {
+   "verdict": "fp",
+   "why": "library code, no untrusted data at this point"
+  },
+  "node-api-goat|app/server.js|40|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "evaluated input echoed back (the eval is already listed)"
+  },
+  "node-api-goat|app/server.js|46|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is numeric or JSON, not HTML"
+  },
+  "node-api-goat|app/server.js|54|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is numeric or JSON, not HTML"
+  },
+  "vulnerable-app-nodejs-express|index.js|47|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is numeric or JSON, not HTML"
+  },
+  "router|recipes/authentication-authorization/authentication-authorization.ts|53|secret": {
+   "verdict": "fp",
+   "why": "flagged line carries no literal"
+  },
+  "router|recipes/error-handling/error-handling.ts|146|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/restful-api-structure/restful-api-structure.test.ts|59|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/error-handling/error-handling.test.ts|76|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/parameter-validation/parameter-validation.ts|83|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/restful-api-structure/restful-api-structure.ts|26|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/restful-api-structure/restful-api-structure.ts|29|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/restful-api-structure/restful-api-structure.ts|35|massassign,access": {
+   "verdict": "fp",
+   "why": "example route without an authentication concept"
+  },
+  "router|recipes/nested-routes/nested-routes.ts|133|logging": {
+   "verdict": "debatable",
+   "why": "request parameter written to the log"
+  },
+  "router|recipes/nested-routes/nested-routes.ts|84|logging": {
+   "verdict": "debatable",
+   "why": "request parameter written to the log"
+  },
+  "router|scripts/hooks.mts|59|cwe367": {
+   "verdict": "fp",
+   "why": "not attacker controlled"
+  },
+  "router|src/layer.ts|320|redos,dos": {
+   "verdict": "fp",
+   "why": "not attacker controlled"
+  },
+  "router|src/utils.ts|445|redos,dos": {
+   "verdict": "fp",
+   "why": "not attacker controlled"
+  },
+  "session|index.js|663|crypto": {
+   "verdict": "fp",
+   "why": "hash used for change detection"
+  },
+  "session|index.js|665|jwt,crypto": {
+   "verdict": "fp",
+   "why": "hash used for change detection"
+  },
+  "shopease-security-training|client/src/services/api.ts|38|cleartext": {
+   "verdict": "fp",
+   "why": "not a secret or not cookie authentication"
+  },
+  "shopease-security-training|src/index.ts|33|csrf": {
+   "verdict": "fp",
+   "why": "not a secret or not cookie authentication"
+  },
+  "shopease-security-training|src/modules/auth/auth.controller.ts|45|nosqli": {
+   "verdict": "debatable",
+   "why": "login e-mail not type checked, route validator may block objects"
+  },
+  "shopease-security-training|src/modules/auth/auth.controller.ts|45|sqli,nosqli,ldapi": {
+   "verdict": "debatable",
+   "why": "login e-mail not type checked, route validator may block objects"
+  },
+  "shopease-security-training|src/modules/auth/auth.routes.ts|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on registration"
+  },
+  "shopease-security-training|src/modules/cart/cart.controller.ts|50|sqli,nosqli,ldapi": {
+   "verdict": "debatable",
+   "why": "object id from body used in a lookup"
+  },
+  "shopease-security-training|src/modules/categories/category.controller.ts|46|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "explicit field list, id cast"
+  },
+  "shopease-security-training|src/modules/products/product.controller.ts|10|logic": {
+   "verdict": "fp",
+   "why": "explicit field list, id cast"
+  },
+  "shopease-security-training|src/modules/products/product.controller.ts|101|logic": {
+   "verdict": "fp",
+   "why": "explicit field list, id cast"
+  },
+  "shopease-security-training|src/modules/products/product.controller.ts|121|sqli,nosqli,ldapi": {
+   "verdict": "fp",
+   "why": "explicit field list, id cast"
+  },
+  "shopease-security-training|src/modules/orders/order.controller.ts|189|redos,dos": {
+   "verdict": "debatable",
+   "why": "possible polynomial regular expression"
+  },
+  "shopease-security-training|src/modules/orders/order.controller.ts|240|nosqli": {
+   "verdict": "debatable",
+   "why": "admin-only filter built from query"
+  },
+  "shopease-security-training|src/modules/orders/order.controller.ts|240|sqli,nosqli,ldapi": {
+   "verdict": "debatable",
+   "why": "admin-only filter built from query"
+  },
+  "shopease-security-training|src/modules/orders/order.controller.ts|241|nosqli": {
+   "verdict": "debatable",
+   "why": "admin-only filter built from query"
+  },
+  "shopease-security-training|src/modules/orders/order.controller.ts|241|sqli,nosqli,ldapi": {
+   "verdict": "debatable",
+   "why": "admin-only filter built from query"
+  },
+  "shopease-security-training|src/shared/middleware/auth.ts|49|authn": {
+   "verdict": "fp",
+   "why": "ordinary header check"
+  },
+  "shopease-security-training|src/shared/utils/upload.ts|26|upload": {
+   "verdict": "debatable",
+   "why": "loose image type check"
+  },
+  "ThreatByte|client/templates/login.html|15|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "ThreatByte|client/templates/signup.html|13|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "Vulnerable_Tornado_App|templates/login.html|96|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "ThreatByte|server/api/v1/api_v1.py|206|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "column names come from an allow list"
+  },
+  "ThreatByte|server/api/v1/api_v1.py|207|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "column names come from an allow list"
+  },
+  "ThreatByte|server/api/v1/api_v1.py|254|redos,dos": {
+   "verdict": "debatable",
+   "why": "request without timeout"
+  },
+  "ThreatByte|server/routes.py|256|redirect": {
+   "verdict": "fp",
+   "why": "redirect to own URL"
+  },
+  "ThreatByte|server/routes.py|260|redirect": {
+   "verdict": "fp",
+   "why": "redirect to own URL"
+  },
+  "ThreatByte|server/routes.py|284|massassign,access": {
+   "verdict": "fp",
+   "why": "handler checks file ownership"
+  },
+  "ThreatByte|server/routes.py|313|massassign,access": {
+   "verdict": "fp",
+   "why": "handler checks file ownership"
+  },
+  "ThreatByte|server/routes.py|341|massassign,access": {
+   "verdict": "fp",
+   "why": "handler checks file ownership"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|37|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|38|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/about.html|39|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|25|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|28|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|31|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|34|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|37|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/scenarios.html|40|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Vulnerable_Tornado_App|templates/index.html|431|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Vulnerable_Tornado_App|templates/login.html|128|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Vulnerable_Tornado_App|templates/search.html|85|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Vulnerable_Tornado_App|templates/server.html|132|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "vulnerable-app|attacker-app/src/client/specs.html|26|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "vulnerable-app|src/client/specs.html|26|cleartext": {
+   "verdict": "fp",
+   "why": "ordinary hyperlink over http"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/token.html|38|csrf": {
+   "verdict": "fp",
+   "why": "form submits to a script function"
+  },
+  "Tiredful-API|Tiredful-API/intro/templates/intro/token.html|46|csrf": {
+   "verdict": "fp",
+   "why": "form submits to a script function"
+  },
+  "Tiredful-API|Tiredful-API/static/rest_framework/js/coreapi-0.1.0.js|161|proto,massassign": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Tiredful-API|Tiredful-API/static/rest_framework/js/coreapi-0.1.0.js|330|proto": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Tiredful-API|Tiredful-API/static/rest_framework/js/prettify-min.js|12|redos,dos": {
+   "verdict": "debatable",
+   "why": "vendored third-party library"
+  },
+  "Tiredful-API|Tiredful-API/Tiredful_API/settings.py|38|cwe644": {
+   "verdict": "debatable",
+   "why": "wildcard ALLOWED_HOSTS"
+  },
+  "vulnerable-django-app|vda/vda/settings.py|28|cwe644": {
+   "verdict": "debatable",
+   "why": "wildcard ALLOWED_HOSTS"
+  },
+  "Tiredful-API|Tiredful-API/Tiredful_API/settings.py|60|csrf": {
+   "verdict": "debatable",
+   "why": "no CSRF middleware on a token API"
+  },
+  "uvicorn|pyproject.toml|79|cwe829": {
+   "verdict": "debatable",
+   "why": "dependency tool configuration"
+  },
+  "uvicorn|uvicorn/config.py|133|crypto": {
+   "verdict": "fp",
+   "why": "cipher list is operator configuration"
+  },
+  "uvicorn|uvicorn/config.py|241|cwe295": {
+   "verdict": "fp",
+   "why": "server does not require client certificates by default"
+  },
+  "uvicorn|uvicorn/main.py|360|cwe295": {
+   "verdict": "fp",
+   "why": "server does not require client certificates by default"
+  },
+  "uvicorn|uvicorn/main.py|579|cwe295": {
+   "verdict": "fp",
+   "why": "server does not require client certificates by default"
+  },
+  "uvicorn|uvicorn/config.py|435|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/config.py|477|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|103|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|111|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|112|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|116|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|117|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|124|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|125|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|129|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/lifespan/on.py|130|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/middleware/wsgi.py|76|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/middleware/wsgi.py|97|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/http/zttp_impl.py|163|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|344|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|385|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|395|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|323|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|64|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/server.py|163|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/server.py|176|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/server.py|195|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/supervisors/basereload.py|89|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/supervisors/multiprocess.py|103|cwe703": {
+   "verdict": "fp",
+   "why": "assert is not a security control here"
+  },
+  "uvicorn|uvicorn/config.py|557|access": {
+   "verdict": "debatable",
+   "why": "socket file mode"
+  },
+  "uvicorn|uvicorn/config.py|557|cwe276": {
+   "verdict": "debatable",
+   "why": "socket file mode"
+  },
+  "uvicorn|uvicorn/server.py|175|access": {
+   "verdict": "debatable",
+   "why": "socket file mode"
+  },
+  "uvicorn|uvicorn/importer.py|19|cwe706": {
+   "verdict": "fp",
+   "why": "import of an operator-chosen module or a standard import"
+  },
+  "uvicorn|uvicorn/supervisors/multiprocess.py|5|deser": {
+   "verdict": "fp",
+   "why": "import of an operator-chosen module or a standard import"
+  },
+  "uvicorn|uvicorn/protocols/http/h11_impl.py|78|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/http/httptools_impl.py|85|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/http/zttp_h2_impl.py|344|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/http/zttp_h2_impl.py|70|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/http/zttp_impl.py|62|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/websockets/websockets_sansio_impl.py|354|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/websockets/wsproto_impl.py|332|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/server.py|84|random": {
+   "verdict": "fp",
+   "why": "random used for jitter or ping payloads"
+  },
+  "uvicorn|uvicorn/protocols/http/httptools_impl.py|33|logic": {
+   "verdict": "fp",
+   "why": "pattern is correct"
+  },
+  "uvicorn|uvicorn/server.py|223|cwe605": {
+   "verdict": "debatable",
+   "why": "binds all interfaces"
+  },
+  "waitress|src/waitress/adjustments.py|158|cwe605": {
+   "verdict": "debatable",
+   "why": "binds all interfaces"
+  },
+  "Vulnerable-API-App|app.py|208|cwe605": {
+   "verdict": "debatable",
+   "why": "binds all interfaces"
+  },
+  "Vulnerable-API-App|app.py|208|cwe668": {
+   "verdict": "debatable",
+   "why": "binds all interfaces"
+  },
+  "Vulnerable-API-App|wsgi.py|4|cwe605": {
+   "verdict": "debatable",
+   "why": "binds all interfaces"
+  },
+  "vuln-shop|app/main.py|133|massassign,access": {
+   "verdict": "fp",
+   "why": "route already requires a user or is public by design"
+  },
+  "vuln-shop|app/main.py|155|massassign,access": {
+   "verdict": "fp",
+   "why": "route already requires a user or is public by design"
+  },
+  "Vulnerable-API-App|app.py|105|redirect": {
+   "verdict": "fp",
+   "why": "relative redirect (token in URL is already listed)"
+  },
+  "Vulnerable-API-App|app.py|97|redirect": {
+   "verdict": "fp",
+   "why": "relative redirect (token in URL is already listed)"
+  },
+  "Vulnerable-API-App|app.py|40|random": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "Vulnerable-API-App|app.py|43|cwe": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "Vulnerable-API-App|app.py|53|random": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "Vulnerable-API-App|app.py|54|random": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "Vulnerable-API-App|app.py|76|random": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "Vulnerable-API-App|views.py|6|cmdi": {
+   "verdict": "fp",
+   "why": "random for fake data or a plain import"
+  },
+  "vulnerable-app-nodejs-express|index.js|30|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing request"
+  },
+  "vulnerable-app|attacker-app/src/server/app.js|5|csrf": {
+   "verdict": "fp",
+   "why": "no state-changing request"
+  },
+  "vulnerable-app-nodejs-express|index.js|42|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting"
+  },
+  "vulnerable-app|src/server/routes.js|45|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "server memory, not storage or exposure"
+  },
+  "vulnerable-aws-koa-app|src/ec2.ts|60|logging": {
+   "verdict": "debatable",
+   "why": "user data written to the log"
+  },
+  "vulnerable-aws-koa-app|src/ec2.ts|60|template": {
+   "verdict": "fp",
+   "why": "console.log is not a template"
+  },
+  "vulnerable-django-app|vda/core/templates/registration/login.html|18|csrf": {
+   "verdict": "fp",
+   "why": "template carries csrf_token and the middleware is on"
+  },
+  "vulnerable-django-app|vda/core/templates/registration/password_reset_confirm.html|7|csrf": {
+   "verdict": "fp",
+   "why": "template carries csrf_token and the middleware is on"
+  },
+  "vulnerable-django-app|vda/core/templates/registration/signup.html|18|csrf": {
+   "verdict": "fp",
+   "why": "template carries csrf_token and the middleware is on"
+  },
+  "vulnerable-django-app|vda/core/templates/user/changepass.html|5|csrf": {
+   "verdict": "fp",
+   "why": "template carries csrf_token and the middleware is on"
+  },
+  "vulnerable-django-app|vda/core/templates/utils/guestbook.html|5|csrf": {
+   "verdict": "fp",
+   "why": "template carries csrf_token and the middleware is on"
+  },
+  "vulnerable-django-app|vda/core/views.py|5|cmdi": {
+   "verdict": "fp",
+   "why": "plain import"
+  },
+  "waitress|src/waitress/proxy_headers.py|201|secret": {
+   "verdict": "fp",
+   "why": "comparison with a header parameter name"
+  },
+  "waitress|src/waitress/proxy_headers.py|204|secret": {
+   "verdict": "fp",
+   "why": "comparison with a header parameter name"
+  },
+  "waitress|src/waitress/proxy_headers.py|207|secret": {
+   "verdict": "fp",
+   "why": "comparison with a header parameter name"
+  },
+  "waitress|src/waitress/proxy_headers.py|210|secret": {
+   "verdict": "fp",
+   "why": "comparison with a header parameter name"
+  },
+  "waitress|src/waitress/proxy_headers.py|214|exposure,logging": {
+   "verdict": "debatable",
+   "why": "request header value written to the log"
+  }
  }
 }

@@ -1,0 +1,97 @@
+/** JS/TS rules about what a server believes from a browser: tokens, stored passwords, cookies sent cross-site. */
+import { getMemberName, getStringValue, nodeText, walkAst, type AstNode } from './astParser';
+import { args, isFunction, keyName, report, type Parsed } from './jsSecurityRules';
+import type { RawDetection } from './layer1ConfigSecrets';
+
+const HEADER_KEY = /(?:header|decoded(?:\.header)?|protectedHeader)\??\.(?:jku|x5u|x5c|jwk)\b/i;
+
+export function browserTrust(p: Parsed, out: RawDetection[]) {
+  jwtTrust(p, out);
+  passwordCompare(p, out);
+  cookieWriteHandler(p, out);
+  websocketOrigin(p, out);
+}
+
+function jwtTrust(p: Parsed, out: RawDetection[]) {
+  if (!/jwt|jose|jsonwebtoken|token/i.test(p.code)) return;
+  const simple = /['"]jwt-simple['"]/.test(p.code);
+  const library = /['"](?:jsonwebtoken|express-jwt|passport-jwt)['"]/.test(p.code);
+  walkAst(p.ast, (n) => {
+    // An option object that allows "none" or skips expiry is weak wherever it ends up.
+    if (library && n.type === 'ObjectProperty' && /^(?:ignoreExpiration\s*:\s*true|algorithms\s*:\s*\[[^\]]*["'`]none["'`])/i.test(nodeText(p.code, n))) {
+      report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
+    }
+    if (n.type === 'CallExpression') {
+      const callee = nodeText(p.code, n.callee as AstNode);
+      const [, , third, fourth] = args(n);
+      // jsonwebtoken reads `algorithms`; `algorithm` is silently ignored by verify().
+      if (/^(?:jwt|jsonwebtoken)\.verify$/.test(callee) && third?.type === 'ObjectExpression') {
+        const names = ((third.properties as AstNode[]) ?? []).map((x) => (x.type === 'ObjectProperty' ? keyName(x) : '...'));
+        if (names.includes('algorithm') && !names.includes('algorithms') && !names.includes('...')) report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
+      }
+      // jwt-simple takes the algorithm from the token unless the fourth argument names one.
+      if (simple && /^(?:decode|jwt\.decode)$/.test(callee) && third && (!fourth || /\balg\b/.test(nodeText(p.code, fourth)))) {
+        report(p, 'BE-JWT-TOKEN-TRUSTED', n, out);
+      }
+    }
+    if (n.type === 'IfStatement' && /\balg\b[^&|]*===?\s*['"`]none['"`]|['"`]none['"`]\s*===?[^&|]*\balg\b/i.test(nodeText(p.code, n.test as AstNode))) {
+      const then = nodeText(p.code, n.consequent as AstNode);
+      if (/\breturn\b(?!\s*(?:;|false|null|undefined))/.test(then) && !/\bthrow\b/.test(then)) report(p, 'BE-JWT-TOKEN-TRUSTED', n, out);
+    }
+    if (!isFunction(n)) return;
+    const body = nodeText(p.code, n);
+    // A verifying function that takes its key from the token, with no list of trusted keys or URLs.
+    if (!/verify|importJWK|importX509|X509Certificate|createPublicKey/i.test(body) || /(?:includes|has|indexOf|test)\([^)]*\b(?:jku|x5u|x5c|jwk)\b|\.(?:jku|x5u)\s*[!=]==?\s*[\w'"`]/.test(body)) return;
+    // Point at the last read: earlier ones are presence checks, the last is where the key is used.
+    let used: AstNode | undefined;
+    walkAst(n.body as AstNode, (m) => {
+      if (/MemberExpression$/.test(m.type) && HEADER_KEY.test(nodeText(p.code, m)) && /\.(?:jku|x5u|x5c|jwk)$/.test(nodeText(p.code, m))) used = m;
+    });
+    if (used) report(p, 'BE-JWT-TOKEN-TRUSTED', used, out);
+  });
+}
+
+/** `user.password == input` or `md5(user.password) == input`. */
+function passwordCompare(p: Parsed, out: RawDetection[]) {
+  const request = /^(?:req|request|ctx\.request)\.(?:body|query)\b/;
+  const fromRequest = new Set<string>();
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'VariableDeclarator' || !n.init || !request.test(nodeText(p.code, n.init as AstNode))) return;
+    const id = n.id as AstNode;
+    if (id.type === 'ObjectPattern') for (const x of (id.properties as AstNode[]) ?? []) fromRequest.add(String((x.value as AstNode | undefined)?.name));
+    else fromRequest.add(String(id.name));
+  });
+  const stored = (text: string) => !/^(?:req|request|ctx|this|body|input|form|data|values|args|params)\b/.test(text) && /^(?:(?:md5|sha1|sha256)\(\s*)?[\w$]+(?:\[\d+\])?(?:\.dataValues)?\.(?:password|passwd|password_?[Hh]ash)\s*\)?$/.test(text);
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'BinaryExpression' && n.type !== 'LogicalExpression') return;
+    if (!/^[=!]==?$/.test(String(n.operator))) return;
+    const [left, right] = [n.left as AstNode, n.right as AstNode];
+    const [l, r] = [nodeText(p.code, left), nodeText(p.code, right)];
+    const input = (text: string) => request.test(text) || fromRequest.has(text);
+    if ((stored(l) && input(r)) || (stored(r) && input(l))) report(p, 'BE-PASSWORD-COMPARE', n, out);
+  });
+}
+
+/** Next.js API routes have no middleware chain: the handler itself is the whole check. */
+function cookieWriteHandler(p: Parsed, out: RawDetection[]) {
+  if (!/(?:^|\/)pages\/api\//.test(p.path) || !/\breq\.cookies\b|getCookie\(|parse\(\s*req\.headers\.cookie/.test(p.code)) return;
+  if (/csrf|xsrf|headers(?:\.origin|\.referer|\[\s*['"](?:origin|referer))|sameSite|getServerSession|next-auth/i.test(p.code)) return;
+  if (!/\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b|\.(?:create|insert\w*|update\w*|delete\w*|destroy|save)\s*\(/i.test(p.code)) return;
+  if (!/\b(?:req|request)\.method\s*[!=]==?\s*['"](?:POST|PUT|PATCH|DELETE)['"]/.test(p.code)) return;
+  let reported = false;
+  walkAst(p.ast, (n) => {
+    if (reported || !/^(?:Optional)?MemberExpression$/.test(n.type) || !/^(?:req|request)\.cookies\b|^(?:req|request)\.headers\.cookie$/.test(nodeText(p.code, n))) return;
+    reported = true;
+    report(p, 'BE-CSRF-COOKIE-HANDLER', n, out);
+  });
+}
+
+function websocketOrigin(p: Parsed, out: RawDetection[]) {
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'CallExpression' || getMemberName(n.callee as AstNode) !== 'on') return;
+    const [event, handler] = args(n);
+    if (!event || getStringValue(event) !== 'upgrade' || !handler || !isFunction(handler)) return;
+    const body = nodeText(p.code, handler);
+    if (/headers\.cookie|\.session\b/.test(body) && !/origin/i.test(body.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''))) report(p, 'BE-WEBSOCKET-ORIGIN', n, out);
+  });
+}
