@@ -631,7 +631,8 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean)
     // `p!= value` and `!{value}` are Pug's unescaped forms.
     for (const m of file.content.matchAll(/^[ \t]*(?:[\w#.-]+(?:\([^)\n]*\))?)?!=[ \t]*(.+)$|!\{([^}\n]+)\}/gm)) {
       const expr = (m[1] ?? m[2]).replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '');
-      if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr)) flag(m.index);
+      // As in the EJS rule, serialisation is not judged.
+      if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr) && !/^\s*JSON\.stringify\(/.test(expr)) flag(m.index);
     }
     return out;
   }

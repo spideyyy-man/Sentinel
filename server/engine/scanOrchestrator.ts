@@ -286,7 +286,7 @@ export async function runScanPipeline(
   } else {
     astResult = {
       // A Python project's HTML pages still run script and use template tags.
-      detections: runJsSecurityRules(ingestion.files.filter((f) => /\.(?:html?|pug|jade)$/i.test(f.path)), { backend: false, frontend: mode !== 'backend' }),
+      detections: runJsSecurityRules(ingestion.files.filter((f) => !/\.[cm]?[jt]sx?$/i.test(f.path)), { backend: false, frontend: mode !== 'backend' }),
       codeQualitySignals: [],
       frontendFilesAnalyzed: 0,
       backendFilesAnalyzed: 0,

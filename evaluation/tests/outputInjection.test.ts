@@ -87,7 +87,7 @@ test('markup built around a value and inserted into the DOM', () => {
 
 test('raw output in template languages', () => {
   const one = (path: string) => (content: string) => count(rules({ [path]: content }), /RAW-HTML|EJS/);
-  pairs(one('views/a.pug'), [[`p!= 'Hello, ' + name`, `p= 'Hello, ' + name`], [`p Hello !{name}`, `p Hello #{name}`]]);
+  pairs(one('views/a.pug'), [[`p!= 'Hello, ' + name`, `p= 'Hello, ' + name`], [`script!= html`, `script!= JSON.stringify(data)`], [`p Hello !{name}`, `p Hello #{name}`]]);
   pairs(one('templates/a.html'), [
     [`<h2>{% raw query %}</h2>`, `<h2>{% raw xsrf_form_html() %}</h2>`],
     [`{% autoescape off %}\n{% block content %}{% endblock %}\n{% endautoescape %}`, `{% autoescape on %}\n{% block content %}{% endblock %}\n{% endautoescape %}`],
