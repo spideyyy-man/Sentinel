@@ -31,7 +31,7 @@ import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type P
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
-const SECURITY_CONTEXT = /token|session|sess_?id|passw|pwd|secret|otp|nonce|salt|api_?key|reset|csrf|auth|captcha|verif|pin_?code|cookie/i;
+const SECURITY_CONTEXT = /token|session|sess_?id|passw|pwd|secret|otp|nonce|salt|api_?key|reset|csrf|auth|captcha|verif|pin_?code|cookie|referr|invite|coupon|voucher/i;
 const PASSWORD_CONTEXT = /passw|pwd|passphrase/i;
 const BROAD_EXCEPTIONS = /^(?:|Exception|BaseException)$|(?:Database|Operational|Programming|Integrity|SQLAlchemy)Error$|^(?:sqlite3|psycopg2|pymysql)\.Error$/;
 

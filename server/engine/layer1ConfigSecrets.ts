@@ -122,6 +122,17 @@ const SECRET_PATTERNS: SecretPattern[] = [
     envVarExample: 'PRIVATE_KEY_PEM',
   },
   {
+    id: 'SEC-SIGNED-TOKEN',
+    name: 'Hardcoded Signed Token (JWT)',
+    regex: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}/,
+    severity: 'High',
+    confidence: 'High',
+    cwe: 'CWE-798',
+    attackScenario: 'An attacker replays the committed token against the service and acts as the account it names.',
+    potentialImpact: 'Account takeover for as long as the token or its signing key stays valid.',
+    envVarExample: 'API_TOKEN',
+  },
+  {
     id: 'SEC-DB-CONN',
     name: 'Database Connection String with Embedded Password',
     regex: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^:\s/]+:[^@\s/${}]{4,}@[^\s"'`]+/i,
@@ -248,7 +259,7 @@ export function runLayer1ConfigAndSecrets(
       lines.forEach((rawLine, idx) => {
         const lineNum = idx + 1;
         for (const pattern of SECRET_PATTERNS) {
-          if (isDocFile && (pattern.id === 'SEC-DB-CONN' || pattern.id === 'SEC-JWT-LITERAL')) {
+          if (isDocFile && (pattern.id === 'SEC-DB-CONN' || pattern.id === 'SEC-JWT-LITERAL' || pattern.id === 'SEC-SIGNED-TOKEN')) {
             continue;
           }
           if (pattern.regex.test(rawLine)) {
@@ -376,8 +387,8 @@ export function runLayer1ConfigAndSecrets(
       });
     }
 
-    if (!isExampleEnv && !isDocFile) {
-      const reported = new Set(detections.filter((d) => d.file === file.path && d.vulnFamily.startsWith('secret-')).map((d) => d.line));
+    if (!isExampleEnv && !lowerPath.endsWith('.md')) {
+      const reported = new Set(detections.filter((d) => d.file === file.path && (d.vulnFamily.startsWith('secret-') || d.ruleId === 'CFG-COMMITTED-ENV')).map((d) => d.line));
       detections.push(...findHardcodedCredentials(file, reported));
     }
 

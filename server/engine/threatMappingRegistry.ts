@@ -293,6 +293,9 @@ export function getRulePerspectives(
 
     case 'BE-INSECURE-RANDOM':
     case 'PY-INSECURE-RANDOM':
+    case 'BE-WEAK-KEY-SIZE':
+    case 'BE-SHORT-SECRET':
+    case 'BE-TIMING-COMPARE':
     case 'PY-WEAK-HASH':
       return [tm('user', 'UT-01'), tm('hacker', 'HT-02'), tm('hacker', 'HT-11'), tm('data', 'DT-04')];
 

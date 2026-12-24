@@ -67,6 +67,8 @@ export const TEXT_EXTENSIONS = new Set([
   '.sql', '.graphql', '.gql', '.prisma',
   '.py', '.rb', '.go', '.java', '.kt', '.kts', '.php', '.rs', '.cs', '.swift',
   '.sh', '.bash', '.zsh',
+  // Private keys are committed under these names.
+  '.key', '.pem',
   '.md', '.txt', '.npmrc', '.yarnrc', '.tf', '.hcl',
 ]);
 

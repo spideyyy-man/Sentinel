@@ -236,6 +236,36 @@ const RULES = {
     example: "const key = process.env.JWT_SECRET; if (!key) throw new Error('JWT_SECRET is required');",
     verify: 'Confirm no signing key is present in the repository.',
   }),
+  'BE-WEAK-KEY-SIZE': rule({
+    family: 'weak-key-size', title: 'RSA Key Shorter Than 2048 Bits',
+    description: 'An RSA or DSA key is generated with a modulus small enough to be factored.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-326', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
+    attack: 'An attacker factors the public key and recovers the private key.',
+    impact: 'Forged signatures and decrypted data.',
+    fix: 'Generate keys of at least 2048 bits.',
+    example: "crypto.generateKeyPairSync('rsa', { modulusLength: 3072 });",
+    verify: 'Confirm every generated key is 2048 bits or longer.',
+  }),
+  'BE-SHORT-SECRET': rule({
+    family: 'short-security-value', title: 'Security Code Too Short To Resist Guessing',
+    description: 'A reset code, one-time code or identifier has so few possible values that it can be tried exhaustively.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-326', owasp: 'A02:2021 Cryptographic Failures', severity: 'Medium',
+    attack: 'An attacker requests a code and submits every value until one is accepted.',
+    impact: 'Account takeover.',
+    fix: 'Use at least 128 random bits, or limit attempts and lifetime strictly.',
+    example: 'const code = crypto.randomBytes(16).toString("hex");',
+    verify: 'Confirm the value space and the attempt limit.',
+  }),
+  'BE-TIMING-COMPARE': rule({
+    family: 'timing-unsafe-comparison', title: 'Signature Compared With A Timing-Unsafe Operator',
+    description: 'A computed HMAC is compared with == or ===, which stops at the first differing character.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-208', owasp: 'A02:2021 Cryptographic Failures', severity: 'Medium',
+    attack: 'An attacker measures response times to learn a valid signature one character at a time.',
+    impact: 'Forged webhooks or tokens.',
+    fix: 'Compare with crypto.timingSafeEqual() or hmac.compare_digest().',
+    example: 'crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));',
+    verify: 'Confirm every signature comparison is constant time.',
+  }),
   'BE-INSECURE-RANDOM': rule({
     family: 'insecure-randomness', title: 'Security Token Generated With Math.random()',
     description: 'A token, secret or one-time code is derived from Math.random(), which is not cryptographically secure.',
@@ -352,6 +382,8 @@ export function extendedFinding(ruleId: ExtendedRuleId, line: number) {
 // --- JavaScript / TypeScript (AST) ---
 
 const SECRET_NAME = /(?:token|secret|password|passwd|otp|nonce|salt|sessionid|apikey|resetcode|csrf)$/i;
+/** Values from a generator that can be predicted, including test-data libraries built on Math.random(). */
+const WEAK_RANDOM = /\bMath\.random\(\)|\b_\.random\(|\bfaker\.(?:random\.(?:number|alphaNumeric)|datatype\.(?:number|uuid)|number\.int|string\.(?:alphanumeric|numeric))\(/;
 const SESSION_COOKIE = /sess|token|auth|jwt|^sid$/i;
 
 const nameOf = (n: unknown): string => {
@@ -438,6 +470,7 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
       node.type === 'VariableDeclarator' ? [node.id, node.init]
         : node.type === 'AssignmentExpression' ? [node.left, node.right]
           : node.type === 'ObjectProperty' ? [node.key, node.value]
+            : node.type === 'FunctionDeclaration' ? [node.id, node]
             : null;
     if (named && named[1] && SECRET_NAME.test(nameOf(named[0]).replace(/_/g, ''))) {
       const value = named[1] as AstNode;
@@ -446,7 +479,16 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
       const bound = !/Function/.test(value.type) ? [value]
         : (value.body as AstNode).type !== 'BlockStatement' ? [value.body as AstNode]
           : ((value.body as AstNode).body as AstNode[]).filter((s) => s.type === 'ReturnStatement' && s.argument).map((s) => s.argument as AstNode);
-      if (value.type !== 'ObjectExpression' && bound.some((v) => /\bMath\.random\(\)/.test(textOf(code, v)))) {
+      if (value.type !== 'ObjectExpression' && bound.some((v) => WEAK_RANDOM.test(textOf(code, v)))) {
+        // A function declaration points at the value it returns; a binding at itself.
+        hits.push({ ruleId: 'BE-INSECURE-RANDOM', node: node.type === 'FunctionDeclaration' ? bound.find((v) => WEAK_RANDOM.test(textOf(code, v)))! : node });
+      }
+    }
+
+    // express-session ids must be unguessable; a genid built from the user or the clock is not.
+    if ((node.type === 'ObjectProperty' || node.type === 'ObjectMethod') && nameOf(node.key) === 'genid') {
+      const fn = (node.type === 'ObjectMethod' ? node : node.value) as AstNode;
+      if (/Function|ObjectMethod/.test(fn.type) && !/random(?:Bytes|UUID|Int|FillSync)|uuid|nanoid|uid2|cuid|ulid|crypto/i.test(textOf(code, fn))) {
         hits.push({ ruleId: 'BE-INSECURE-RANDOM', node });
       }
     }
@@ -501,6 +543,35 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
 const UNTRUSTED_EVENT =
   /\$\{\{\s*(?:github\.head_ref\b|github\.event\.(?:issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|pages)\b[^}]*\.(?:title|body|ref|label|message|name|email|page_name)\b)/;
 
+/** Weak keys, short codes, unhashed password checks and timing-unsafe signature checks in JS/TS and Python. */
+function cryptoLineHits(path: string, lines: string[], add: (ruleId: ExtendedRuleId, idx: number) => void): void {
+  if (!/\.(?:[cm]?[jt]sx?|py)$/.test(path) || /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks|examples?)\/|\.(?:test|spec)\.|(?:^|\/)test_/.test(path)) return;
+  if (lines.some((l) => l.length > 2000)) return;
+  const code = lines.join('\n');
+  const hashes = /bcrypt|argon2|scrypt|pbkdf|createHash|createHmac|hashlib|hash_?password|password_?hash|\.compare(?:Sync)?\(|verify_?password|check_?password/i.test(code);
+  const digests = [...code.matchAll(/\b(\w+)\s*=\s*[^=\n;]*(?:createHmac\(|hmac\.new\()/g)].map((m) => m[1]);
+  const compared = digests.length ? new RegExp(`(?:[!=]==?\\s*(?:${digests.join('|')})\\b(?![.\\[(])|\\b(?:${digests.join('|')})\\s*[!=]==?(?!\\s*(?:null|undefined|None)))`) : undefined;
+  let fn = '';
+  lines.forEach((l, i) => {
+    if (/^\s*(?:#|\/\/|\*)/.test(l)) return;
+    fn = /\b(?:def|function)\s+(\w+)/.exec(l)?.[1] ?? fn;
+    const size = /new\s+NodeRSA\(\s*\{\s*b\s*:\s*(\d+)|\bmodulusLength\s*:\s*(\d+)|\bRSA\.generate\(\s*(\d+)|\bgenerate_private_key\([^)]*\bkey_size\s*=\s*(\d+)/.exec(l);
+    if (size && Number(size.slice(1).find(Boolean)) < 2048) add('BE-WEAK-KEY-SIZE', i);
+    if (/\bgenerate_password_hash\(.*\bmethod\s*=\s*["'](?:md5|sha1|plain)\b/.test(l)) add('PY-WEAK-HASH', i);
+    if (
+      /(?:reset|otp|verification|recovery|confirm)\w*(?:code|token|pin)\b.*(?:randbelow\(\s*10\s*\)|randint\(\s*0\s*,\s*9\s*\)|digits).*range\(\s*[1-5]\s*\)/i.test(l) ||
+      /(?:token|code|otp|pin)\w*\s*=\s*faker\.(?:random|datatype)\.number\(\s*\d{1,6}\s*\)/i.test(l) ||
+      (/uuid\w*(?:\(\))?\)?(?:\.hex)?\[\s*0?\s*:\s*[1-9]\s*\]|randomUUID\(\)\.(?:slice|substring)\(\s*0\s*,\s*[1-9]\s*\)/.test(l) &&
+        /token|secret|session|passw|otp|uuid|reset|key|code/i.test(`${fn} ${l.split('=')[0]}`))
+    ) add('BE-SHORT-SECRET', i);
+    if (!hashes && (
+      /\b(?:user|account|admin|member|row|record|found|existing)\w*(?:\.password|\[["']password["']\])\s*(?:===|!==|==|!=)\s*(?:[\w.]+\.)?(?:password|passwd|pwd|pass)\b/i.test(l) ||
+      /\.find(?:One|_one)?\(\s*\{[^}]*["']?\bpassword["']?\s*:\s*(?:req\.body\.\w+|pass\b|pwd\b|password\b)/.test(l)
+    )) add('BE-CLEARTEXT-PASSWORD', i);
+    if (compared?.test(l)) add('BE-TIMING-COMPARE', i);
+  });
+}
+
 export function findExtendedTextHits(path: string, lines: string[]): { ruleId: ExtendedRuleId; line: number }[] {
   const hits: { ruleId: ExtendedRuleId; line: number }[] = [];
   const add = (ruleId: ExtendedRuleId, idx: number) => hits.push({ ruleId, line: idx + 1 });
@@ -522,6 +593,7 @@ export function findExtendedTextHits(path: string, lines: string[]): { ruleId: E
     return hits;
   }
 
+  cryptoLineHits(lower, lines, add);
   if (!lower.endsWith('.py')) return hits;
   const code = lines.join('\n');
   const usesHttp = /^\s*(?:import|from)\s+(?:requests|httpx)\b/m.test(code);
