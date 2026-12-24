@@ -648,6 +648,19 @@
      409
     ]
    ]
+  },
+  {
+   "id": "add-py-001",
+   "project": "InsecureGram",
+   "class": "exposure",
+   "locations": [
+    [
+     "app/admin.py",
+     53,
+     53
+    ]
+   ],
+   "note": "exception text returned in HTTPException detail"
   }
  ],
  "aliases": {
@@ -2601,6 +2614,10 @@
   "vulnerable-nextjs-app|pages/posts/[id].js|48|ssrf": {
    "verdict": "fp",
    "why": "browser code calling its own API"
+  },
+  "bakerydemo|bakerydemo/settings/production.py|236|secret": {
+   "verdict": "debatable",
+   "why": "fallback password for an opt-in staging basic-auth gate, in a demo project"
   }
  }
 }

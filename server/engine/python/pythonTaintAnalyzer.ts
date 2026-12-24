@@ -1779,7 +1779,7 @@ class PythonTaintSession {
       return built ? { ...cloneTaint(built), objectClass: resolved.cls } : null;
     }
 
-    const wrapper = found ? this.sinkWrapper(found) : null;
+    const wrapper = found && found.id !== fn.id ? this.sinkWrapper(found) : null;
     if (wrapper) {
       const name = found!.params.filter((p) => p !== 'self' && p !== 'cls')[wrapper.index];
       const taint = argTaints[wrapper.index] ?? kwTaints.get(name) ?? null;

@@ -268,7 +268,8 @@ function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
 function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit): void {
   const line = call.lineno || 1;
   const raw = getDottedName(call.func) || '';
-  const d = resolve(mod, raw);
+  // `from jose import jwt` has the same decode/encode contract as PyJWT.
+  const d = resolve(mod, raw).replace(/^jose\.jwt\./, 'jwt.');
   const attr = call.func._type === 'Attribute' ? (call.func as unknown as { attr: string }).attr : raw.split('.').pop() || '';
 
   for (const kw of call.keywords) {
