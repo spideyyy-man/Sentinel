@@ -93,3 +93,17 @@ test('Python: Tornado URL groups, flask-restx payload and a redirect target kept
   assert.ok(await python(login("request.GET.get('next')"), 'CWE-601'));
   assert.ok(!(await python(login("'/home'"), 'CWE-601')));
 });
+
+test('a match that takes anything keeps the input; a digit match does not', () => {
+  const app = (pattern: string) => route(`const m = req.body.text.match(${pattern});\n  exec('identify ' + m[1]);`, "const { exec } = require('child_process');");
+  assert.equal(flows(app('/img (http.*)/'), 'CWE-78'), 1);
+  assert.equal(flows(app('/img (\\d+)/'), 'CWE-78'), 0);
+});
+
+test('zip extraction of an upload and whole request objects as view locals', () => {
+  const zip = (from: string) => route(`const zip = new AdmZip(${from});\n  zip.extractAllTo('/srv/x', true);`, "const AdmZip = require('adm-zip');");
+  assert.equal(flows(zip('req.body.archive'), 'CWE-22'), 1);
+  assert.equal(flows(zip("'/srv/bundled.zip'"), 'CWE-22'), 0);
+  assert.equal(flows(route("res.render('a', req.body);"), 'CWE-73'), 1);
+  assert.equal(flows(route("res.render('a', { name: req.body.name });"), 'CWE-73'), 0);
+});

@@ -92,7 +92,7 @@ PY2_EXCEPT = re.compile(r"(?m)^([ \t]*except[ \t]+[\w.]+)[ \t]*,[ \t]*(\w+)[ \t]
 
 
 def recover_tree(content, path):
-    """One bad line must not hide a whole file: rewrite Python 2 statements, then blank the lines that still fail.
+    """One bad line must not hide a whole file: rewrite Python 2 statements, then indent or blank what still fails.
 
     Line numbers are preserved. Returns None when more than a tenth of the file would have to go.
     """
@@ -113,7 +113,16 @@ def recover_tree(content, path):
             indent = re.match(r"[ \t]*", lines[at]).group()
             previous = next((line for line in reversed(lines[:at]) if line.strip()), "")
             if previous.rstrip().endswith(":"):
-                indent = re.match(r"[ \t]*", previous).group() + "    "
+                body = re.match(r"[ \t]*", previous).group() + "    "
+                # An under-indented line is moved into its block, which keeps what it says.
+                if "expected an indented block" in (exc.msg or "") and len(indent) < len(body) and lines[at].strip() != "pass":
+                    lines[at] = body + lines[at].lstrip()
+                    dropped += 1
+                    continue
+                indent = body
+            # Blanking one end of a string would turn commented-out text into code.
+            if (lines[at].count('"""') + lines[at].count("'''")) % 2:
+                return None
             lines[at] = indent + "pass" if indent else ""
             dropped += 1
 

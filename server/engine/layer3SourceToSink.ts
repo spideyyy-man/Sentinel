@@ -170,6 +170,12 @@ const FS_SINKS = new Set([
   'open',
   'readdir',
   'readdirSync',
+  'readJson',
+  'readJsonSync',
+  'writeJson',
+  'writeJsonSync',
+  'outputFile',
+  'outputFileSync',
 ]);
 
 const NAMED_YAML_LOAD =
@@ -435,7 +441,8 @@ export function backtracksExponentially(pattern: string): boolean {
       const body = open.pop()!;
       const required = body.filter((a) => a.required);
       const risky = !alternated.pop() && required.length === 1 && required[0].repeated;
-      open[open.length - 1].push({ required: true, repeated: false, ...(risky ? { risky } : {}) });
+      // Unquantified, such a group still only repeats: an outer group wrapping it is judged the same way.
+      open[open.length - 1].push({ required: true, repeated: risky, ...(risky ? { risky } : {}) });
     } else if (t === '|') {
       alternated[alternated.length - 1] = true;
     } else if (/^[*+?{]/.test(t)) {
@@ -1364,6 +1371,7 @@ export function runLayer3SourceToSink(
         if (expr.type === 'NewExpression') {
           const calleeName = nodeText(curCode, expr.callee as AstNode);
           const args = (expr.arguments as AstNode[] | undefined) || [];
+          if (calleeName === 'AdmZip' && args[0]) return { value: evaluateExpr(args[0], curEnv).value };
           if (calleeName === 'Promise' && args.length >= 1) {
             const executor = unwrapTsExpr(args[0]);
             if (
@@ -1440,6 +1448,8 @@ export function runLayer3SourceToSink(
           const callee = expr.callee as AstNode | undefined;
           const args = (expr.arguments as AstNode[] | undefined) || [];
           const calleeText = nodeText(curCode, callee);
+          // `compile(source)(data)`: the inner call is a sink of its own.
+          if (callee?.type === 'CallExpression') evaluateExpr(callee, curEnv);
           const isMember = callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression';
           const mName = isMember ? getMemberName(callee) : null;
 
@@ -1740,6 +1750,12 @@ export function runLayer3SourceToSink(
               if (mName === 'join') return { value: seal(cloneTaint(objEval.value), ['nosql']) };
               return { value: objEval.value };
             }
+          }
+
+          // A match whose pattern takes anything (`.*`, `[^...]`) hands the input on; `\d+` does not.
+          if (mName === 'match' && args[0]?.type === 'RegExpLiteral' && /(?<!\\)(?:\.|\[\^[^\]]*\])[*+]/.test(String(args[0].pattern))) {
+            const value = evaluateExpr((callee as AstNode).object as AstNode, curEnv).value;
+            if (value) return { value: cloneTaint(value) };
           }
 
           // Parsers and copies hand the same untrusted data on.
@@ -2660,6 +2676,19 @@ export function runLayer3SourceToSink(
               affectedComponents: ['Filesystem Access Handler'],
             });
           }
+        }
+
+        // Unpacking an uploaded archive: entry names inside it may climb out of the target directory.
+        if (beCtx && mName === 'extractAllTo' && /['"]adm-zip['"]/.test(sCode)) {
+          const archive = (callee as AstNode).object as AstNode;
+          const tv = evaluateExpr(archive, curEnv).value;
+          if (tv) emitFinding('TAINT-PATH-TRAVERSAL', 'path-traversal', 'CWE-22', 'High', 'Zip Slip: Uploaded Archive Extracted Without Checking Entry Names', 'Resolve every entry path and reject those outside the target directory.', tv, sFile, line, col, fullSnippet);
+        }
+
+        // The whole request object as view locals: Express view options such as `layout` or `settings` become the caller's.
+        if (beCtx && mName === 'render' && /^(?:res|response|reply)$/.test(objName) && args.length >= 2 && /^(?:req|request)\.(?:body|query)$/.test(nodeText(sCode, args[1]))) {
+          const tv = evaluateExpr(args[1], curEnv).value;
+          if (tv) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-injection', 'CWE-73', 'High', 'Request Object Passed Whole as Template Locals', 'Pass only the named fields the view needs.', tv, sFile, line, col, fullSnippet);
         }
 
         // express-fileupload: `upload.mv(dir + upload.name)` stores whatever name and type the client chose.
