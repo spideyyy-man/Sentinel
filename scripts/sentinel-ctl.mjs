@@ -145,11 +145,11 @@ function isPidAlive(pid) {
 }
 
 // AbortSignal.timeout is unref'd, so a fetch that never settles would let node exit 0 silently.
-async function fetchWithDeadline(url, timeoutMs, read) {
+async function fetchWithDeadline(url, timeoutMs, read, init = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await read(await fetch(url, { signal: controller.signal }));
+    return await read(await fetch(url, { ...init, signal: controller.signal }));
   } finally {
     clearTimeout(timer);
   }
@@ -632,13 +632,11 @@ async function handleStop(flags) {
         .createHmac('sha256', localSecret)
         .update('sentinel-local-shutdown-v1')
         .digest('hex');
-      const resp = await fetch(`http://${host}:${port}/api/local/shutdown`, {
+      gracefulRequested = await fetchWithDeadline(`http://${host}:${port}/api/local/shutdown`, 2500, (r) => r.status === 202, {
         method: 'POST',
         headers: { 'X-Sentinel-Local-Control': sig },
         redirect: 'error',
-        signal: AbortSignal.timeout(2500),
       });
-      gracefulRequested = resp.status === 202;
     } catch {
       // No OS signal fallback: only the authenticated server may stop itself.
     }
