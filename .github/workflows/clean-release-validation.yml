@@ -184,6 +184,7 @@ jobs:
         include:
           - { id: set1, set: '.' }
           - { id: set2, set: set2 }
+          - { id: set3, set: set3 }
     env:
       BENCH_SET: ${{ matrix.set }}
     steps:
