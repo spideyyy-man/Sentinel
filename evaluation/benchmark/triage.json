@@ -380,6 +380,163 @@
      32
     ]
    ]
+  },
+  {
+   "id": "add-x01",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "exception messages returned to the client by the other handlers",
+   "locations": [
+    [
+     "src/controllers/integrations.js",
+     125,
+     125
+    ],
+    [
+     "src/controllers/integrations.js",
+     195,
+     195
+    ],
+    [
+     "src/controllers/passphrase.js",
+     90,
+     90
+    ],
+    [
+     "src/controllers/users.js",
+     406,
+     406
+    ],
+    [
+     "src/controllers/users.js",
+     463,
+     463
+    ],
+    [
+     "src/controllers/users.js",
+     476,
+     476
+    ],
+    [
+     "src/controllers/users.js",
+     496,
+     496
+    ],
+    [
+     "src/controllers/users.js",
+     517,
+     517
+    ],
+    [
+     "src/controllers/users.js",
+     526,
+     526
+    ],
+    [
+     "src/controllers/users.js",
+     544,
+     544
+    ],
+    [
+     "src/controllers/users.js",
+     569,
+     569
+    ],
+    [
+     "src/controllers/users.js",
+     646,
+     646
+    ],
+    [
+     "src/middleware/auth.js",
+     55,
+     55
+    ],
+    [
+     "src/routes/notes.js",
+     28,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "add-x02",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "whole user document returned on login",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     182,
+     182
+    ],
+    [
+     "src/controllers/users.js",
+     195,
+     195
+    ]
+   ]
+  },
+  {
+   "id": "add-x03",
+   "project": "vulnerable-node",
+   "class": "exposure",
+   "note": "exception messages returned or rendered to the client",
+   "locations": [
+    [
+     "middleware/auth.js",
+     33,
+     33
+    ],
+    [
+     "routes/auth.js",
+     63,
+     63
+    ],
+    [
+     "routes/shop.js",
+     44,
+     44
+    ],
+    [
+     "routes/shop.js",
+     61,
+     61
+    ],
+    [
+     "routes/tools.js",
+     31,
+     31
+    ],
+    [
+     "routes/tools.js",
+     48,
+     48
+    ],
+    [
+     "routes/tools.js",
+     62,
+     62
+    ],
+    [
+     "sast/seeds/deserialization.js",
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "add-x04",
+   "project": "DSVW",
+   "class": "cleartext",
+   "note": "seed table stores passwords in clear text",
+   "locations": [
+    [
+     "dsvw.py",
+     13,
+     13
+    ]
+   ]
   }
  ],
  "aliases": {
@@ -606,6 +763,39 @@
      "bad/libuser.py",
      53,
      53
+    ]
+   ]
+  },
+  "add-03": {
+   "locations": [
+    [
+     "src/controllers/users.js",
+     100,
+     100
+    ],
+    [
+     "src/controllers/users.js",
+     213,
+     213
+    ],
+    [
+     "src/controllers/users.js",
+     225,
+     225
+    ],
+    [
+     "src/controllers/users.js",
+     276,
+     276
+    ]
+   ]
+  },
+  "vulnerable-node-19": {
+   "locations": [
+    [
+     "db/init.js",
+     34,
+     34
     ]
    ]
   }

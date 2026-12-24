@@ -661,6 +661,190 @@
     ]
    ],
    "note": "exception text returned in HTTPException detail"
+  },
+  {
+   "id": "add-x01",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "exception messages returned by the other controllers",
+   "locations": [
+    [
+     "src/config/config.controller.ts",
+     173,
+     173
+    ],
+    [
+     "src/config/config.controller.ts",
+     298,
+     298
+    ],
+    [
+     "src/products/products.controller.ts",
+     170,
+     170
+    ],
+    [
+     "src/products/products.controller.ts",
+     203,
+     203
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     139,
+     139
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     279,
+     279
+    ],
+    [
+     "src/upload/upload.controller.ts",
+     312,
+     312
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     128,
+     128
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     163,
+     163
+    ]
+   ]
+  },
+  {
+   "id": "add-x02",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "export and log secrets accepted in the query string",
+   "locations": [
+    [
+     "src/orders/orders.controller.ts",
+     150,
+     150
+    ],
+    [
+     "src/webhook/webhook.controller.ts",
+     138,
+     138
+    ]
+   ]
+  },
+  {
+   "id": "add-x03",
+   "project": "damn-vulnerable-nestjs",
+   "class": "exposure",
+   "note": "SQL statement echoed in response metadata",
+   "locations": [
+    [
+     "src/products/products.controller.ts",
+     23,
+     23
+    ],
+    [
+     "src/users/users.controller.ts",
+     201,
+     201
+    ]
+   ]
+  },
+  {
+   "id": "add-x04",
+   "project": "node.nV",
+   "class": "exposure",
+   "note": "exception text flashed to the user by the other routes",
+   "locations": [
+    [
+     "app/routes/employeeRoutes.js",
+     33,
+     33
+    ],
+    [
+     "app/routes/employeeRoutes.js",
+     60,
+     60
+    ],
+    [
+     "app/routes/employerRoutes.js",
+     13,
+     13
+    ],
+    [
+     "app/routes/UIRoutes.js",
+     70,
+     70
+    ]
+   ]
+  },
+  {
+   "id": "add-x05",
+   "project": "Pixi",
+   "class": "cleartext",
+   "note": "profile update stores the new password unhashed",
+   "locations": [
+    [
+     "api/api.js",
+     529,
+     529
+    ],
+    [
+     "app/server.js",
+     573,
+     573
+    ],
+    [
+     "app/server.js",
+     1235,
+     1235
+    ]
+   ]
+  },
+  {
+   "id": "add-x06",
+   "project": "Pixi",
+   "class": "exposure",
+   "note": "updated user document returned by the balance route",
+   "locations": [
+    [
+     "app/server.js",
+     1016,
+     1016
+    ]
+   ]
+  },
+  {
+   "id": "add-x07",
+   "project": "vuln-node.js-express.js-app",
+   "class": "exposure",
+   "note": "exception text returned by admin routes",
+   "locations": [
+    [
+     "src/router/routes/admin.js",
+     64,
+     64
+    ],
+    [
+     "src/router/routes/admin.js",
+     111,
+     111
+    ]
+   ]
+  },
+  {
+   "id": "add-x08",
+   "project": "Vulnerable-API",
+   "class": "cleartext",
+   "note": "user table stores passwords in clear text",
+   "locations": [
+    [
+     "custom_db.py",
+     15,
+     15
+    ]
+   ]
   }
  ],
  "aliases": {
@@ -1007,6 +1191,66 @@
    ],
    "cwes": [
     90
+   ]
+  },
+  "nest-042": {
+   "cwes": [
+    598
+   ]
+  },
+  "vuln-express-021": {
+   "cwes": [
+    598
+   ]
+  },
+  "vuln-express-026": {
+   "cwes": [
+    598
+   ]
+  },
+  "nest-071": {
+   "locations": [
+    [
+     "src/admin/admin.service.ts",
+     9,
+     9
+    ]
+   ]
+  },
+  "nest-095": {
+   "locations": [
+    [
+     "src/orders/orders.service.ts",
+     132,
+     132
+    ]
+   ]
+  },
+  "next-015": {
+   "locations": [
+    [
+     "lib/auth.js",
+     28,
+     28
+    ]
+   ]
+  },
+  "next-003": {
+   "locations": [
+    [
+     "lib/db.js",
+     25,
+     25
+    ]
+   ]
+  },
+  "pixi-069": {
+   "locations": [
+    [
+     "app/server.js",
+     48,
+     48
+    ]
    ]
   }
  },
@@ -2618,6 +2862,30 @@
   "bakerydemo|bakerydemo/settings/production.py|236|secret": {
    "verdict": "debatable",
    "why": "fallback password for an opt-in staging basic-auth gate, in a demo project"
+  },
+  "hackathon-starter|controllers/ai.js|529|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "hackathon-starter|controllers/ai.js|650|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "hackathon-starter|controllers/ai.js|782|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "hackathon-starter|controllers/ai.js|827|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "hackathon-starter|controllers/api.js|526|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "hackathon-starter|controllers/api.js|555|debug,exposure": {
+   "verdict": "debatable",
+   "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
   }
  }
 }
