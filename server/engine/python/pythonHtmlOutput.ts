@@ -31,7 +31,7 @@ function htmlValues(n: Node): Node[] | null {
   }
   if (n._type === 'BinOp' && n.op === 'Add') {
     const parts: Node[] = [];
-    const flatten = (v: Node) => (v._type === 'BinOp' && v.op === 'Add' ? (flatten(v.left as Node), flatten(v.right as Node)) : parts.push(v));
+    const flatten = (v: Node): void => { if (v._type === 'BinOp' && v.op === 'Add') { flatten(v.left as Node); flatten(v.right as Node); } else parts.push(v); };
     flatten(n);
     return parts.some(literal) ? parts.filter((v) => v._type !== 'Constant') : null;
   }
