@@ -39,7 +39,7 @@ interface Source { path: string; size: number; read: () => Buffer }
 export interface ReviewOutcome { code: 0 | 1 | 2 | 3; markdown: string; sarif?: string }
 
 /** Turns a list of source files into an ingestion, recording everything that should have been read but was not. */
-function ingest(sources: Source[], projectName: string): { ingestion: IngestionResult; gaps: string[] } {
+export function ingest(sources: Source[], projectName: string): { ingestion: IngestionResult; gaps: string[] } {
   const files: IngestedFile[] = [];
   const gaps: string[] = [];
   let skipped = 0;
@@ -64,7 +64,7 @@ function ingest(sources: Source[], projectName: string): { ingestion: IngestionR
 }
 
 /** Lists a local folder without following symlinks. */
-function folderSources(root: string): { sources: Source[]; gaps: string[] } {
+export function folderSources(root: string): { sources: Source[]; gaps: string[] } {
   const sources: Source[] = [];
   const gaps: string[] = [];
   let seen = 0;

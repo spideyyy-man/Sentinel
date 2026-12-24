@@ -1,0 +1,9 @@
+# name repo commit language
+nodejs-goof snyk-labs/nodejs-goof add14ba59e98240d9e00a235dd7d42cd61ae9912 javascript
+vulnerable-node cr0hn/vulnerable-node d68f2a3c9277ece2c2feb9976052033bdecd7fbe javascript
+dvws-node snoopysecurity/dvws-node 4221c04f132960a0ccca4bf5aa5f3a9f53172778 javascript
+koa koajs/koa 87a110705c2e108d30cc87bb8e4468eb34904e45 javascript
+vulpy fportantier/vulpy 5249cc8b05a1c37f6b2f757b1cf16a509c327122 python
+VAmPI erev0s/VAmPI 9d79f9dc3cdab2ed27028d52586bf2368cff3aa6 python
+DSVW stamparm/DSVW 9ca3c9acf3defa0a6148d40e5f5cebeb5dcbb908 python
+flask pallets/flask 49943b5a94413a530761350f04e896f76e8d620e python

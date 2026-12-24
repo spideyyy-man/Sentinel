@@ -1,0 +1,3191 @@
+{
+ "entries": [
+  {
+   "id": "nodejs-goof-01",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "hard-coded session secret",
+   "locations": [
+    [
+     "app.js",
+     43,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-02",
+   "project": "nodejs-goof",
+   "class": "cookie",
+   "note": "session cookie without httpOnly/secure settings",
+   "locations": [
+    [
+     "app.js",
+     42,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-03",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "hard-coded token",
+   "locations": [
+    [
+     "app.js",
+     83,
+     83
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-04",
+   "project": "nodejs-goof",
+   "class": "logging",
+   "note": "token written to the log",
+   "locations": [
+    [
+     "app.js",
+     84,
+     84
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-05",
+   "project": "nodejs-goof",
+   "class": "csrf",
+   "note": "no CSRF protection on cookie-authenticated routes",
+   "locations": [
+    [
+     "app.js",
+     55,
+     68
+    ],
+    [
+     "app.js",
+     42,
+     46
+    ],
+    [
+     "app.js",
+     28,
+     28
+    ],
+    [
+     "routes/index.js",
+     50,
+     311
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-06",
+   "project": "nodejs-goof",
+   "class": "access",
+   "note": "edit/update/delete routes without authentication",
+   "locations": [
+    [
+     "app.js",
+     61,
+     63
+    ],
+    [
+     "routes/index.js",
+     203,
+     245
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-07",
+   "project": "nodejs-goof",
+   "class": "nosqli",
+   "note": "operator injection in login query",
+   "locations": [
+    [
+     "routes/index.js",
+     50,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-08",
+   "project": "nodejs-goof",
+   "class": "redirect",
+   "note": "redirect target from the request body",
+   "locations": [
+    [
+     "routes/index.js",
+     67,
+     74
+    ],
+    [
+     "routes/index.js",
+     54,
+     54
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-09",
+   "project": "nodejs-goof",
+   "class": "session",
+   "note": "session not regenerated at login",
+   "locations": [
+    [
+     "routes/index.js",
+     67,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-10",
+   "project": "nodejs-goof",
+   "class": "logging",
+   "note": "log injection of the username",
+   "locations": [
+    [
+     "routes/index.js",
+     67,
+     71
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-11",
+   "project": "nodejs-goof",
+   "class": "xss",
+   "note": "redirect parameter rendered unescaped",
+   "locations": [
+    [
+     "views/admin.ejs",
+     17,
+     17
+    ],
+    [
+     "routes/index.js",
+     84,
+     84
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-12",
+   "project": "nodejs-goof",
+   "class": "xss",
+   "note": "stored todo rendered unescaped",
+   "locations": [
+    [
+     "views/index.ejs",
+     20,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-13",
+   "project": "nodejs-goof",
+   "class": "template",
+   "note": "request body used as template locals",
+   "locations": [
+    [
+     "routes/index.js",
+     102,
+     120
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-14",
+   "project": "nodejs-goof",
+   "class": "cmdi",
+   "note": "shell command built from the todo content",
+   "locations": [
+    [
+     "routes/index.js",
+     168,
+     174
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-15",
+   "project": "nodejs-goof",
+   "class": "path",
+   "note": "zip extraction of an uploaded archive (zip slip)",
+   "locations": [
+    [
+     "routes/index.js",
+     260,
+     270
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-16",
+   "project": "nodejs-goof",
+   "class": "codei",
+   "note": "template condition evaluates a query parameter",
+   "locations": [
+    [
+     "views/about_new.dust",
+     4,
+     4
+    ],
+    [
+     "routes/index.js",
+     311,
+     317
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-17",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "hard-coded chat user password",
+   "locations": [
+    [
+     "routes/index.js",
+     328,
+     328
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-18",
+   "project": "nodejs-goof",
+   "class": "random",
+   "note": "password from Math.random",
+   "locations": [
+    [
+     "routes/index.js",
+     330,
+     330
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-19",
+   "project": "nodejs-goof",
+   "class": "proto",
+   "note": "deep merge of request body",
+   "locations": [
+    [
+     "routes/index.js",
+     360,
+     363
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-20",
+   "project": "nodejs-goof",
+   "class": "massassign",
+   "note": "role taken from the request body",
+   "locations": [
+    [
+     "routes/users.js",
+     26,
+     36
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-21",
+   "project": "nodejs-goof",
+   "class": "access",
+   "note": "user list/create routes without authentication",
+   "locations": [
+    [
+     "routes/users.js",
+     8,
+     26
+    ],
+    [
+     "app.js",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-22",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "hard-coded seeded admin password",
+   "locations": [
+    [
+     "mongoose-db.js",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-23",
+   "project": "nodejs-goof",
+   "class": "logging",
+   "note": "environment and database URI written to the log",
+   "locations": [
+    [
+     "mongoose-db.js",
+     21,
+     21
+    ],
+    [
+     "mongoose-db.js",
+     43,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-24",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "hard-coded database root password",
+   "locations": [
+    [
+     "typeorm-db.js",
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "nodejs-goof-25",
+   "project": "nodejs-goof",
+   "class": "secret",
+   "note": "database root password in compose file",
+   "locations": [
+    [
+     "docker-compose.yml",
+     24,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-01",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "default session secret in source",
+   "locations": [
+    [
+     "config.js",
+     9,
+     9
+    ],
+    [
+     "server.js",
+     57,
+     57
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-02",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "default JWT secret in source",
+   "locations": [
+    [
+     "config.js",
+     16,
+     16
+    ],
+    [
+     "middleware/auth.js",
+     30,
+     30
+    ],
+    [
+     "routes/account.js",
+     59,
+     59
+    ],
+    [
+     "routes/api/v1.js",
+     21,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-03",
+   "project": "vulnerable-node",
+   "class": "cookie",
+   "note": "session cookie not Secure and long lived",
+   "locations": [
+    [
+     "config.js",
+     13,
+     13
+    ],
+    [
+     "server.js",
+     60,
+     60
+    ],
+    [
+     "server.js",
+     55,
+     61
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-04",
+   "project": "vulnerable-node",
+   "class": "debug",
+   "note": "raw error object rendered to users",
+   "locations": [
+    [
+     "config.js",
+     24,
+     24
+    ],
+    [
+     "server.js",
+     90,
+     94
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-05",
+   "project": "vulnerable-node",
+   "class": "csrf",
+   "note": "no CSRF protection anywhere",
+   "locations": [
+    [
+     "server.js",
+     19,
+     83
+    ],
+    [
+     "routes/orders.js",
+     22,
+     22
+    ],
+    [
+     "routes/account.js",
+     28,
+     53
+    ],
+    [
+     "routes/auth.js",
+     20,
+     50
+    ],
+    [
+     "routes/shop.js",
+     35,
+     80
+    ],
+    [
+     "routes/extras.js",
+     31,
+     31
+    ],
+    [
+     "routes/tools.js",
+     19,
+     40
+    ],
+    [
+     "routes/pages.js",
+     24,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-06",
+   "project": "vulnerable-node",
+   "class": "logging",
+   "note": "password written to the log",
+   "locations": [
+    [
+     "routes/auth.js",
+     23,
+     23
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-07",
+   "project": "vulnerable-node",
+   "class": "logging",
+   "note": "log injection from the contact form",
+   "locations": [
+    [
+     "routes/pages.js",
+     26,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-08",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "login query concatenation",
+   "locations": [
+    [
+     "model/db.js",
+     12,
+     14
+    ],
+    [
+     "routes/auth.js",
+     25,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-09",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "search query concatenation",
+   "locations": [
+    [
+     "model/db.js",
+     23,
+     26
+    ],
+    [
+     "routes/shop.js",
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-10",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "ORDER BY interpolation",
+   "locations": [
+    [
+     "model/db.js",
+     100,
+     101
+    ],
+    [
+     "routes/orders.js",
+     51,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-11",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "column names from request keys interpolated into UPDATE",
+   "locations": [
+    [
+     "model/db.js",
+     107,
+     114
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-12",
+   "project": "vulnerable-node",
+   "class": "massassign",
+   "note": "any profile column including role is writable",
+   "locations": [
+    [
+     "routes/account.js",
+     28,
+     31
+    ],
+    [
+     "model/db.js",
+     107,
+     114
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-13",
+   "project": "vulnerable-node",
+   "class": "massassign",
+   "note": "role accepted at registration",
+   "locations": [
+    [
+     "routes/auth.js",
+     52,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-14",
+   "project": "vulnerable-node",
+   "class": "proto",
+   "note": "recursive merge of request JSON",
+   "locations": [
+    [
+     "model/merge.js",
+     8,
+     17
+    ],
+    [
+     "routes/account.js",
+     45,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-15",
+   "project": "vulnerable-node",
+   "class": "redirect",
+   "note": "return URL from request",
+   "locations": [
+    [
+     "routes/auth.js",
+     34,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-16",
+   "project": "vulnerable-node",
+   "class": "access",
+   "note": "order readable by any logged-in user",
+   "locations": [
+    [
+     "routes/orders.js",
+     66,
+     68
+    ],
+    [
+     "model/db.js",
+     86,
+     89
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-17",
+   "project": "vulnerable-node",
+   "class": "access",
+   "note": "API orders of any user via user_id",
+   "locations": [
+    [
+     "routes/api/v1.js",
+     42,
+     43
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-18",
+   "project": "vulnerable-node",
+   "class": "logic",
+   "note": "order amount taken from the client",
+   "locations": [
+    [
+     "routes/orders.js",
+     28,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-19",
+   "project": "vulnerable-node",
+   "class": "cleartext",
+   "note": "card number and CVV stored in clear",
+   "locations": [
+    [
+     "model/db.js",
+     77,
+     80
+    ],
+    [
+     "model/db.js",
+     54,
+     57
+    ],
+    [
+     "routes/orders.js",
+     35,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-20",
+   "project": "vulnerable-node",
+   "class": "cleartext",
+   "note": "passwords stored in plain text",
+   "locations": [
+    [
+     "db/init.js",
+     19,
+     19
+    ],
+    [
+     "routes/auth.js",
+     52,
+     55
+    ],
+    [
+     "model/db.js",
+     12,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-21",
+   "project": "vulnerable-node",
+   "class": "xss",
+   "note": "stored review rendered unescaped",
+   "locations": [
+    [
+     "views/product_detail.ejs",
+     71,
+     71
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-22",
+   "project": "vulnerable-node",
+   "class": "xss",
+   "note": "search term rendered unescaped",
+   "locations": [
+    [
+     "views/products.ejs",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-23",
+   "project": "vulnerable-node",
+   "class": "cleartext",
+   "note": "bearer token kept in localStorage",
+   "locations": [
+    [
+     "public/js/app.js",
+     16,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-24",
+   "project": "vulnerable-node",
+   "class": "nosqli",
+   "note": "raw JSON value in Mongo filter",
+   "locations": [
+    [
+     "routes/shop.js",
+     35,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-25",
+   "project": "vulnerable-node",
+   "class": "nosqli",
+   "note": "query object in Mongo filter",
+   "locations": [
+    [
+     "routes/shop.js",
+     51,
+     58
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-26",
+   "project": "vulnerable-node",
+   "class": "path",
+   "note": "file parameter joined to a directory",
+   "locations": [
+    [
+     "routes/extras.js",
+     14,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-27",
+   "project": "vulnerable-node",
+   "class": "cmdi",
+   "note": "host concatenated into shell command",
+   "locations": [
+    [
+     "routes/extras.js",
+     32,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-28",
+   "project": "vulnerable-node",
+   "class": "ssrf",
+   "note": "user URL fetched server side",
+   "locations": [
+    [
+     "routes/tools.js",
+     19,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-29",
+   "project": "vulnerable-node",
+   "class": "redos",
+   "note": "user-supplied regular expression",
+   "locations": [
+    [
+     "routes/tools.js",
+     41,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-30",
+   "project": "vulnerable-node",
+   "class": "access",
+   "note": "vault secrets returned to any logged-in user",
+   "locations": [
+    [
+     "routes/tools.js",
+     53,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-31",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "seed: concatenated query",
+   "locations": [
+    [
+     "sast/seeds/sqli-concat.js",
+     6,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-32",
+   "project": "vulnerable-node",
+   "class": "sqli",
+   "note": "seed: template query",
+   "locations": [
+    [
+     "sast/seeds/sqli-concat.js",
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-33",
+   "project": "vulnerable-node",
+   "class": "nosqli",
+   "note": "seed: request object as filter",
+   "locations": [
+    [
+     "sast/seeds/nosql-operator.js",
+     4,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-34",
+   "project": "vulnerable-node",
+   "class": "nosqli",
+   "note": "seed: request values as filter",
+   "locations": [
+    [
+     "sast/seeds/nosql-operator.js",
+     16,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-35",
+   "project": "vulnerable-node",
+   "class": "xss",
+   "note": "seed: reflected name",
+   "locations": [
+    [
+     "sast/seeds/xss-raw-echo.js",
+     6,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-36",
+   "project": "vulnerable-node",
+   "class": "xss",
+   "note": "seed: unescaped placeholder renderer",
+   "locations": [
+    [
+     "sast/seeds/xss-raw-echo.js",
+     10,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-37",
+   "project": "vulnerable-node",
+   "class": "path",
+   "note": "seed: join with user path",
+   "locations": [
+    [
+     "sast/seeds/path-traversal.js",
+     5,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-38",
+   "project": "vulnerable-node",
+   "class": "path",
+   "note": "seed: file name from query",
+   "locations": [
+    [
+     "sast/seeds/path-traversal.js",
+     10,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-39",
+   "project": "vulnerable-node",
+   "class": "ssrf",
+   "note": "seed: fetch of request URL",
+   "locations": [
+    [
+     "sast/seeds/ssrf-fetch.js",
+     6,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-40",
+   "project": "vulnerable-node",
+   "class": "codei",
+   "note": "seed: eval",
+   "locations": [
+    [
+     "sast/seeds/eval-code.js",
+     6,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-41",
+   "project": "vulnerable-node",
+   "class": "codei",
+   "note": "seed: Function constructor",
+   "locations": [
+    [
+     "sast/seeds/eval-code.js",
+     16,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-42",
+   "project": "vulnerable-node",
+   "class": "crypto",
+   "note": "seed: MD5 password hash",
+   "locations": [
+    [
+     "sast/seeds/crypto-weak.js",
+     5,
+     5
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-43",
+   "project": "vulnerable-node",
+   "class": "random",
+   "note": "seed: Math.random token",
+   "locations": [
+    [
+     "sast/seeds/crypto-weak.js",
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-44",
+   "project": "vulnerable-node",
+   "class": "crypto",
+   "note": "seed: DES-ECB",
+   "locations": [
+    [
+     "sast/seeds/crypto-weak.js",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-45",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "seed: hard-coded credentials",
+   "locations": [
+    [
+     "sast/seeds/hardcoded-secret.js",
+     4,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-46",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "seed: hard-coded JWT secret",
+   "locations": [
+    [
+     "sast/seeds/hardcoded-secret.js",
+     17,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-47",
+   "project": "vulnerable-node",
+   "class": "redos",
+   "note": "seed: user-supplied pattern",
+   "locations": [
+    [
+     "sast/seeds/redos-nested.js",
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-48",
+   "project": "vulnerable-node",
+   "class": "redos",
+   "note": "seed: backtracking e-mail regex",
+   "locations": [
+    [
+     "sast/seeds/redos-nested.js",
+     7,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-49",
+   "project": "vulnerable-node",
+   "class": "proto",
+   "note": "seed: unguarded deep merge",
+   "locations": [
+    [
+     "sast/seeds/prototype-pollution.js",
+     2,
+     16
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-50",
+   "project": "vulnerable-node",
+   "class": "redirect",
+   "note": "seed: redirect",
+   "locations": [
+    [
+     "sast/seeds/open-redirect.js",
+     6,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-51",
+   "project": "vulnerable-node",
+   "class": "redirect",
+   "note": "seed: Location header",
+   "locations": [
+    [
+     "sast/seeds/open-redirect.js",
+     12,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-52",
+   "project": "vulnerable-node",
+   "class": "deser",
+   "note": "seed: node-serialize",
+   "locations": [
+    [
+     "sast/seeds/deserialization.js",
+     9,
+     15
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-node-53",
+   "project": "vulnerable-node",
+   "class": "cmdi",
+   "note": "seed: exec with query value",
+   "locations": [
+    [
+     "sast/seeds/deserialization.js",
+     21,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-01",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/server.js",
+     40,
+     41
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-02",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     17,
+     18
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-03",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     11,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-04",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     33,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-05",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     26,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-06",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/services/websocket-notifications.js",
+     8,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-07",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "JWT verification allows alg none and ignores expiry",
+   "locations": [
+    [
+     "src/middleware/auth.js",
+     43,
+     44
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-08",
+   "project": "dvws-node",
+   "class": "cors",
+   "note": "any origin reflected with credentials",
+   "locations": [
+    [
+     "src/server.js",
+     45,
+     51
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-09",
+   "project": "dvws-node",
+   "class": "cors",
+   "note": "origin reflected with credentials (notes)",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     18,
+     26
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-10",
+   "project": "dvws-node",
+   "class": "cors",
+   "note": "origin reflected with credentials (passphrase)",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     12,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-11",
+   "project": "dvws-node",
+   "class": "debug",
+   "note": "GraphQL introspection/playground/debug enabled",
+   "locations": [
+    [
+     "src/server.js",
+     91,
+     97
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-12",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "TRACE diagnostics returns accounts without auth",
+   "locations": [
+    [
+     "src/server.js",
+     65,
+     72
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-13",
+   "project": "dvws-node",
+   "class": "csrf",
+   "note": "no CSRF protection with cookie authentication",
+   "locations": [
+    [
+     "src/server.js",
+     23,
+     57
+    ],
+    [
+     "src/routes/users.js",
+     44,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-14",
+   "project": "dvws-node",
+   "class": "secret",
+   "note": "JWT and database secrets committed in .env",
+   "locations": [
+    [
+     ".env",
+     4,
+     4
+    ],
+    [
+     ".env",
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-15",
+   "project": "dvws-node",
+   "class": "secret",
+   "note": "database password in compose file",
+   "locations": [
+    [
+     "docker-compose.yml",
+     14,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-16",
+   "project": "dvws-node",
+   "class": "massassign",
+   "note": "new account built from whole request body",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     90,
+     90
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-17",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "password hash returned on registration",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     96,
+     96
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-18",
+   "project": "dvws-node",
+   "class": "redirect",
+   "note": "logout redirects to a path parameter",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     138,
+     138
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-19",
+   "project": "dvws-node",
+   "class": "logging",
+   "note": "log injection into login log",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     160,
+     160
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-20",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "login lookup accepts operator objects",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     144,
+     163
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-21",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "legacy login issues a token without a password",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     231,
+     252
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-22",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "user list with password hashes for any user",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     263,
+     272
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-23",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "login logs readable by any user",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     281,
+     284
+    ],
+    [
+     "src/routes/users.js",
+     56,
+     56
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-24",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "authenticated profile cached by URL only",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     415,
+     438
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-25",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "profile details authorised by target role",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     444,
+     458
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-26",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "recovery lookup discloses account id",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     469,
+     474
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-27",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "password reset by user id without proof",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     482,
+     493
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-28",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "recovery lookup accepts operator objects",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     471,
+     471
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-29",
+   "project": "dvws-node",
+   "class": "xmlinj",
+   "note": "bio inserted into signed XML without escaping",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     311,
+     316
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-30",
+   "project": "dvws-node",
+   "class": "massassign",
+   "note": "unauthenticated XML import sets admin flag",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     365,
+     389
+    ],
+    [
+     "src/routes/users.js",
+     76,
+     77
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-31",
+   "project": "dvws-node",
+   "class": "cors",
+   "note": "JSONP shares profile without origin check",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     572,
+     594
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-32",
+   "project": "dvws-node",
+   "class": "massassign",
+   "note": "text/plain body sets admin on user creation",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     638,
+     638
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-33",
+   "project": "dvws-node",
+   "class": "ldapi",
+   "note": "LDAP filter built from input",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     654,
+     659
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-34",
+   "project": "dvws-node",
+   "class": "proto",
+   "note": "merge of uploaded metadata",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     15,
+     33
+    ],
+    [
+     "src/controllers/files.js",
+     51,
+     51
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-35",
+   "project": "dvws-node",
+   "class": "upload",
+   "note": "allowed extensions controllable; unrestricted upload",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     71,
+     81
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-36",
+   "project": "dvws-node",
+   "class": "path",
+   "note": "upload file name used in path",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     78,
+     81
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-37",
+   "project": "dvws-node",
+   "class": "path",
+   "note": "download file name from body",
+   "locations": [
+    [
+     "src/controllers/files.js",
+     93,
+     94
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-38",
+   "project": "dvws-node",
+   "class": "deser",
+   "note": "YAML tag builds executable functions from upload",
+   "locations": [
+    [
+     "src/controllers/integrations.js",
+     11,
+     21
+    ],
+    [
+     "src/controllers/integrations.js",
+     76,
+     108
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-39",
+   "project": "dvws-node",
+   "class": "path",
+   "note": "report period joined into file path",
+   "locations": [
+    [
+     "src/controllers/integrations.js",
+     137,
+     139
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-40",
+   "project": "dvws-node",
+   "class": "massassign",
+   "note": "Object.assign of request body onto account",
+   "locations": [
+    [
+     "src/controllers/integrations.js",
+     185,
+     185
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-41",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "per-user report marked publicly cacheable",
+   "locations": [
+    [
+     "src/routes/integrations.js",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-42",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "process environment returned without auth",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     54,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-43",
+   "project": "dvws-node",
+   "class": "cmdi",
+   "note": "route parameter executed",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     69,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-44",
+   "project": "dvws-node",
+   "class": "xpath",
+   "note": "XPath built from route parameter",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     79,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-45",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "note read without ownership check",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     123,
+     123
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-46",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "note update without ownership check",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     133,
+     133
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-47",
+   "project": "dvws-node",
+   "class": "massassign",
+   "note": "whole body applied to note update",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     133,
+     133
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-48",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "note delete without ownership check",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     143,
+     143
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-49",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "$where built from request body",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     161,
+     166
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-50",
+   "project": "dvws-node",
+   "class": "xxe",
+   "note": "XML import expands external entities",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     219,
+     219
+    ],
+    [
+     "src/utils/vulnerable-xml.js",
+     61,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-51",
+   "project": "dvws-node",
+   "class": "sqli",
+   "note": "INSERT built from body",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     44,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-52",
+   "project": "dvws-node",
+   "class": "sqli",
+   "note": "SELECT built from path parameter",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     58,
+     59
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-53",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "passphrases readable without authentication",
+   "locations": [
+    [
+     "src/routes/passphrase.js",
+     16,
+     17
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-54",
+   "project": "dvws-node",
+   "class": "deser",
+   "note": "node-serialize on request data",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     95,
+     96
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-55",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "database error message returned",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     65,
+     65
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-56",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "support ticket readable by any user",
+   "locations": [
+    [
+     "src/controllers/support-tickets.js",
+     27,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-57",
+   "project": "dvws-node",
+   "class": "random",
+   "note": "time-based UUIDv1 for ticket ids",
+   "locations": [
+    [
+     "src/services/uuid-v1.js",
+     11,
+     21
+    ],
+    [
+     "src/controllers/support-tickets.js",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-58",
+   "project": "dvws-node",
+   "class": "logic",
+   "note": "negative quantity adds credits",
+   "locations": [
+    [
+     "src/routes/resource-store.js",
+     141,
+     151
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-59",
+   "project": "dvws-node",
+   "class": "timing",
+   "note": "voucher prefix timing oracle",
+   "locations": [
+    [
+     "src/routes/resource-store.js",
+     75,
+     81
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-60",
+   "project": "dvws-node",
+   "class": "ssrf",
+   "note": "JWKS fetched from token header URL",
+   "locations": [
+    [
+     "src/middleware/auth.js",
+     11,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-61",
+   "project": "dvws-node",
+   "class": "jwt",
+   "note": "verification key chosen by token jku",
+   "locations": [
+    [
+     "src/middleware/auth.js",
+     8,
+     21
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-62",
+   "project": "dvws-node",
+   "class": "path",
+   "note": "kid used as key file path",
+   "locations": [
+    [
+     "src/middleware/auth.js",
+     27,
+     28
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-63",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "user lookup by id without auth, includes password",
+   "locations": [
+    [
+     "src/graphql/schema.js",
+     77,
+     78
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-64",
+   "project": "dvws-node",
+   "class": "access",
+   "note": "note lookup by id without auth",
+   "locations": [
+    [
+     "src/graphql/schema.js",
+     85,
+     86
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-65",
+   "project": "dvws-node",
+   "class": "path",
+   "note": "file path argument joined and written",
+   "locations": [
+    [
+     "src/graphql/schema.js",
+     123,
+     124
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-66",
+   "project": "dvws-node",
+   "class": "xxe",
+   "note": "SOAP body parsed with external entities",
+   "locations": [
+    [
+     "src/services/soap/user-service.js",
+     36,
+     36
+    ],
+    [
+     "src/utils/vulnerable-xml.js",
+     7,
+     64
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-67",
+   "project": "dvws-node",
+   "class": "xmlinj",
+   "note": "username reflected into XML response",
+   "locations": [
+    [
+     "src/services/soap/user-service.js",
+     58,
+     73
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-68",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "error text returned by SOAP handler",
+   "locations": [
+    [
+     "src/services/soap/user-service.js",
+     78,
+     78
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-69",
+   "project": "dvws-node",
+   "class": "ssrf",
+   "note": "uptime check fetches a supplied URL",
+   "locations": [
+    [
+     "src/services/xml-rpc/server.js",
+     28,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-70",
+   "project": "dvws-node",
+   "class": "codei",
+   "note": "query value compiled with Function",
+   "locations": [
+    [
+     "src/routes/notes.js",
+     22,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-71",
+   "project": "dvws-node",
+   "class": "csrf",
+   "note": "WebSocket handshake ignores Origin",
+   "locations": [
+    [
+     "src/services/websocket-notifications.js",
+     28,
+     45
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-72",
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "note body rendered as HTML",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/search/+page.svelte",
+     94,
+     94
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-73",
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "second note body HTML sink",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/search/+page.svelte",
+     128,
+     128
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-74",
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "user fields rendered as HTML",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/admin/users/status/+page.svelte",
+     104,
+     106
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-75",
+   "project": "dvws-node",
+   "class": "postmessage",
+   "note": "session token posted to any origin",
+   "locations": [
+    [
+     "frontend/src/lib/components/vulnerable/ReceiverIframe.svelte",
+     57,
+     59
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-76",
+   "project": "dvws-node",
+   "class": "postmessage",
+   "note": "message listener without origin check",
+   "locations": [
+    [
+     "frontend/src/lib/components/vulnerable/ReceiverIframe.svelte",
+     34,
+     44
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-77",
+   "project": "dvws-node",
+   "class": "cleartext",
+   "note": "session token kept in localStorage",
+   "locations": [
+    [
+     "frontend/src/lib/stores/auth.ts",
+     23,
+     23
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-01",
+   "project": "vulpy",
+   "class": "sqli",
+   "note": "login query format",
+   "locations": [
+    [
+     "bad/libuser.py",
+     12,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-02",
+   "project": "vulpy",
+   "class": "sqli",
+   "note": "insert with percent format",
+   "locations": [
+    [
+     "bad/libuser.py",
+     20,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-03",
+   "project": "vulpy",
+   "class": "sqli",
+   "note": "password update format",
+   "locations": [
+    [
+     "bad/libuser.py",
+     53,
+     53
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-04",
+   "project": "vulpy",
+   "class": "cleartext",
+   "note": "passwords stored in plain text",
+   "locations": [
+    [
+     "bad/libuser.py",
+     20,
+     25
+    ],
+    [
+     "bad/db_init.py",
+     20,
+     20
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-05",
+   "project": "vulpy",
+   "class": "authn",
+   "note": "session cookie is unsigned client data",
+   "locations": [
+    [
+     "bad/libsession.py",
+     5,
+     24
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-06",
+   "project": "vulpy",
+   "class": "authn",
+   "note": "API key header used as glob pattern",
+   "locations": [
+    [
+     "bad/libapi.py",
+     31,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-07",
+   "project": "vulpy",
+   "class": "random",
+   "note": "API key from Mersenne Twister",
+   "locations": [
+    [
+     "bad/libapi.py",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-08",
+   "project": "vulpy",
+   "class": "massassign",
+   "note": "request JSON overrides authenticated username",
+   "locations": [
+    [
+     "bad/mod_api.py",
+     57,
+     69
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-09",
+   "project": "vulpy",
+   "class": "access",
+   "note": "password change without current password or session check",
+   "locations": [
+    [
+     "bad/mod_user.py",
+     65,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-10",
+   "project": "vulpy",
+   "class": "xss",
+   "note": "stored post rendered with safe filter",
+   "locations": [
+    [
+     "bad/templates/posts.view.html",
+     23,
+     23
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-11",
+   "project": "vulpy",
+   "class": "xss",
+   "note": "stored post rendered with safe filter (fixed variant still has it)",
+   "locations": [
+    [
+     "good/templates/posts.view.html",
+     23,
+     23
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-12",
+   "project": "vulpy",
+   "class": "secret",
+   "note": "hard-coded Flask secret key",
+   "locations": [
+    [
+     "bad/vulpy.py",
+     16,
+     16
+    ],
+    [
+     "bad/vulpy-ssl.py",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-13",
+   "project": "vulpy",
+   "class": "debug",
+   "note": "Flask debug mode",
+   "locations": [
+    [
+     "bad/vulpy.py",
+     55,
+     55
+    ],
+    [
+     "bad/vulpy-ssl.py",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-14",
+   "project": "vulpy",
+   "class": "secret",
+   "note": "hard-coded Flask secret key",
+   "locations": [
+    [
+     "good/vulpy.py",
+     17,
+     17
+    ],
+    [
+     "good/vulpy-ssl.py",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-15",
+   "project": "vulpy",
+   "class": "debug",
+   "note": "Flask debug mode",
+   "locations": [
+    [
+     "good/vulpy.py",
+     53,
+     53
+    ],
+    [
+     "good/vulpy-ssl.py",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-16",
+   "project": "vulpy",
+   "class": "csrf",
+   "note": "forms without CSRF protection",
+   "locations": [
+    [
+     "bad/vulpy.py",
+     15,
+     23
+    ],
+    [
+     "bad/vulpy-ssl.py",
+     12,
+     18
+    ],
+    [
+     "bad/mod_mfa.py",
+     35,
+     63
+    ],
+    [
+     "bad/mod_posts.py",
+     24,
+     35
+    ],
+    [
+     "bad/mod_user.py",
+     65,
+     80
+    ],
+    [
+     "bad/templates/posts.view.html",
+     13,
+     13
+    ],
+    [
+     "bad/templates/user.chpasswd.html",
+     8,
+     8
+    ],
+    [
+     "bad/templates/mfa.enable.html",
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-17",
+   "project": "vulpy",
+   "class": "csrf",
+   "note": "forms without CSRF tokens (fixed variant)",
+   "locations": [
+    [
+     "good/vulpy.py",
+     16,
+     24
+    ],
+    [
+     "good/vulpy-ssl.py",
+     12,
+     18
+    ],
+    [
+     "good/mod_mfa.py",
+     36,
+     67
+    ],
+    [
+     "good/mod_posts.py",
+     24,
+     35
+    ],
+    [
+     "good/mod_user.py",
+     64,
+     85
+    ],
+    [
+     "good/templates/posts.view.html",
+     13,
+     13
+    ],
+    [
+     "good/templates/user.chpasswd.html",
+     8,
+     8
+    ],
+    [
+     "good/templates/mfa.enable.html",
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-18",
+   "project": "vulpy",
+   "class": "secret",
+   "note": "hard-coded JWT signing key",
+   "locations": [
+    [
+     "good/libapi.py",
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-19",
+   "project": "vulpy",
+   "class": "secret",
+   "note": "hard-coded cookie encryption key",
+   "locations": [
+    [
+     "good/libsession.py",
+     9,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-20",
+   "project": "vulpy",
+   "class": "random",
+   "note": "OTP chain seeded from Mersenne Twister",
+   "locations": [
+    [
+     "utils/skey.py",
+     9,
+     9
+    ]
+   ]
+  },
+  {
+   "id": "vulpy-21",
+   "project": "vulpy",
+   "class": "crypto",
+   "note": "SHA-1 one-time password chain",
+   "locations": [
+    [
+     "utils/skey.py",
+     6,
+     11
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-01",
+   "project": "VAmPI",
+   "class": "sqli",
+   "note": "f-string query on username",
+   "locations": [
+    [
+     "models/user_model.py",
+     70,
+     73
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-02",
+   "project": "VAmPI",
+   "class": "secret",
+   "note": "hard-coded SECRET_KEY",
+   "locations": [
+    [
+     "config.py",
+     13,
+     13
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-03",
+   "project": "VAmPI",
+   "class": "debug",
+   "note": "debug server enabled",
+   "locations": [
+    [
+     "app.py",
+     19,
+     19
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-04",
+   "project": "VAmPI",
+   "class": "exposure",
+   "note": "debug endpoint returns all passwords",
+   "locations": [
+    [
+     "api_views/users.py",
+     24,
+     25
+    ],
+    [
+     "models/user_model.py",
+     58,
+     59
+    ],
+    [
+     "models/user_model.py",
+     66,
+     67
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-05",
+   "project": "VAmPI",
+   "class": "massassign",
+   "note": "admin flag accepted at registration",
+   "locations": [
+    [
+     "api_views/users.py",
+     60,
+     66
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-06",
+   "project": "VAmPI",
+   "class": "exposure",
+   "note": "distinct login errors reveal accounts",
+   "locations": [
+    [
+     "api_views/users.py",
+     101,
+     106
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-07",
+   "project": "VAmPI",
+   "class": "access",
+   "note": "book secret readable by any user",
+   "locations": [
+    [
+     "api_views/books.py",
+     50,
+     56
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-08",
+   "project": "VAmPI",
+   "class": "access",
+   "note": "password of another user can be changed",
+   "locations": [
+    [
+     "api_views/users.py",
+     186,
+     190
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-09",
+   "project": "VAmPI",
+   "class": "redos",
+   "note": "backtracking e-mail regex",
+   "locations": [
+    [
+     "api_views/users.py",
+     143,
+     146
+    ]
+   ]
+  },
+  {
+   "id": "VAmPI-10",
+   "project": "VAmPI",
+   "class": "cleartext",
+   "note": "passwords stored and compared in plain text",
+   "locations": [
+    [
+     "models/user_model.py",
+     15,
+     15
+    ],
+    [
+     "api_views/users.py",
+     93,
+     93
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-01",
+   "project": "DSVW",
+   "class": "sqli",
+   "note": "id parameter",
+   "locations": [
+    [
+     "dsvw.py",
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-02",
+   "project": "DSVW",
+   "class": "xss",
+   "note": "version parameter reflected",
+   "locations": [
+    [
+     "dsvw.py",
+     25,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-03",
+   "project": "DSVW",
+   "class": "deser",
+   "note": "pickle of a parameter",
+   "locations": [
+    [
+     "dsvw.py",
+     27,
+     27
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-04",
+   "project": "DSVW",
+   "class": "path",
+   "note": "path parameter opened",
+   "locations": [
+    [
+     "dsvw.py",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-05",
+   "project": "DSVW",
+   "class": "ssrf",
+   "note": "path parameter fetched",
+   "locations": [
+    [
+     "dsvw.py",
+     29,
+     29
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-06",
+   "project": "DSVW",
+   "class": "cmdi",
+   "note": "domain parameter in shell",
+   "locations": [
+    [
+     "dsvw.py",
+     31,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-07",
+   "project": "DSVW",
+   "class": "xxe",
+   "note": "XML parser with entities and network",
+   "locations": [
+    [
+     "dsvw.py",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-08",
+   "project": "DSVW",
+   "class": "xpath",
+   "note": "name parameter in XPath",
+   "locations": [
+    [
+     "dsvw.py",
+     35,
+     35
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-09",
+   "project": "DSVW",
+   "class": "dos",
+   "note": "unbounded size parameter",
+   "locations": [
+    [
+     "dsvw.py",
+     37,
+     38
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-10",
+   "project": "DSVW",
+   "class": "sqli",
+   "note": "comment insert",
+   "locations": [
+    [
+     "dsvw.py",
+     42,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-11",
+   "project": "DSVW",
+   "class": "xss",
+   "note": "stored comments rendered",
+   "locations": [
+    [
+     "dsvw.py",
+     45,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-12",
+   "project": "DSVW",
+   "class": "csrf",
+   "note": "state change through GET without token",
+   "locations": [
+    [
+     "dsvw.py",
+     40,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-13",
+   "project": "DSVW",
+   "class": "path",
+   "note": "include parameter opened",
+   "locations": [
+    [
+     "dsvw.py",
+     48,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-14",
+   "project": "DSVW",
+   "class": "ssrf",
+   "note": "include parameter fetched",
+   "locations": [
+    [
+     "dsvw.py",
+     48,
+     48
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-15",
+   "project": "DSVW",
+   "class": "codei",
+   "note": "included content executed",
+   "locations": [
+    [
+     "dsvw.py",
+     48,
+     49
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-16",
+   "project": "DSVW",
+   "class": "redirect",
+   "note": "redir parameter as Location",
+   "locations": [
+    [
+     "dsvw.py",
+     70,
+     70
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-17",
+   "project": "DSVW",
+   "class": "template",
+   "note": "format string from parameter",
+   "locations": [
+    [
+     "dsvw.py",
+     55,
+     55
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-18",
+   "project": "DSVW",
+   "class": "xss",
+   "note": "JSONP callback reflected",
+   "locations": [
+    [
+     "dsvw.py",
+     58,
+     59
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-19",
+   "project": "DSVW",
+   "class": "sqli",
+   "note": "login password concatenation",
+   "locations": [
+    [
+     "dsvw.py",
+     61,
+     61
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-20",
+   "project": "DSVW",
+   "class": "cookie",
+   "note": "session cookie without flags",
+   "locations": [
+    [
+     "dsvw.py",
+     62,
+     63
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-21",
+   "project": "DSVW",
+   "class": "random",
+   "note": "session id from random module",
+   "locations": [
+    [
+     "dsvw.py",
+     62,
+     62
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-22",
+   "project": "DSVW",
+   "class": "headerinj",
+   "note": "charset parameter in response header",
+   "locations": [
+    [
+     "dsvw.py",
+     74,
+     74
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-23",
+   "project": "DSVW",
+   "class": "exposure",
+   "note": "traceback returned to the client",
+   "locations": [
+    [
+     "dsvw.py",
+     67,
+     67
+    ]
+   ]
+  },
+  {
+   "id": "DSVW-24",
+   "project": "DSVW",
+   "class": "xss",
+   "note": "DOM XSS from location hash in inline script",
+   "locations": [
+    [
+     "dsvw.py",
+     8,
+     8
+    ]
+   ]
+  }
+ ],
+ "neutral": [
+  {
+   "project": "nodejs-goof",
+   "class": "redirect",
+   "note": "unused helper with the same open redirect",
+   "locations": [
+    [
+     "routes/index.js",
+     22,
+     31
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/routes/+page.svelte",
+     118,
+     118
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/routes/+page.svelte",
+     124,
+     124
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/admin/+page.svelte",
+     105,
+     105
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/admin/users/create/+page.svelte",
+     71,
+     71
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/routes/(app)/notes/+page.svelte",
+     147,
+     147
+    ]
+   ]
+  },
+  {
+   "project": "dvws-node",
+   "class": "xss",
+   "note": "HTML sink fed by own input or server messages only",
+   "locations": [
+    [
+     "frontend/src/lib/components/vulnerable/UnsafeHTML.svelte",
+     14,
+     14
+    ]
+   ]
+  },
+  {
+   "project": "vulpy",
+   "class": "sqli",
+   "note": "string-built SQL over constants only",
+   "locations": [
+    [
+     "bad/db.py",
+     19,
+     19
+    ],
+    [
+     "bad/db_init.py",
+     20,
+     20
+    ],
+    [
+     "good/libuser.py",
+     61,
+     61
+    ]
+   ]
+  },
+  {
+   "project": "vulpy",
+   "class": "logging",
+   "note": "SQL trace callback prints statements",
+   "locations": [
+    [
+     "bad/libuser.py",
+     8,
+     8
+    ],
+    [
+     "good/libuser.py",
+     18,
+     18
+    ]
+   ]
+  },
+  {
+   "project": "DSVW",
+   "class": "secret",
+   "note": "lab accounts embedded as data",
+   "locations": [
+    [
+     "dsvw.py",
+     9,
+     9
+    ]
+   ]
+  }
+ ]
+}

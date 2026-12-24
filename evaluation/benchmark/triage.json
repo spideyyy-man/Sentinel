@@ -1,0 +1,1323 @@
+{
+ "additions": [
+  {
+   "id": "add-01",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "database error objects returned to the client (notes)",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     51,
+     51
+    ],
+    [
+     "src/controllers/notes.js",
+     116,
+     116
+    ],
+    [
+     "src/controllers/notes.js",
+     126,
+     126
+    ],
+    [
+     "src/controllers/notes.js",
+     136,
+     136
+    ],
+    [
+     "src/controllers/notes.js",
+     146,
+     146
+    ],
+    [
+     "src/controllers/notes.js",
+     172,
+     172
+    ],
+    [
+     "src/controllers/notes.js",
+     194,
+     194
+    ],
+    [
+     "src/controllers/notes.js",
+     254,
+     254
+    ]
+   ]
+  },
+  {
+   "id": "add-02",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "database error objects returned to the client (passphrase)",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     49,
+     49
+    ]
+   ]
+  },
+  {
+   "id": "add-03",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "database error object returned to the client (users)",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     105,
+     105
+    ]
+   ]
+  },
+  {
+   "id": "add-04",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "password accepted in the query string of a GET login",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     145,
+     145
+    ]
+   ]
+  },
+  {
+   "id": "add-05",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "request body applied as an update document",
+   "locations": [
+    [
+     "src/controllers/notes.js",
+     133,
+     133
+    ]
+   ]
+  },
+  {
+   "id": "add-06",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "operator object accepted as username at registration",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     80,
+     80
+    ]
+   ]
+  },
+  {
+   "id": "add-07",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "operator object accepted as username on user creation",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     630,
+     630
+    ]
+   ]
+  },
+  {
+   "id": "add-08",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "operator object accepted as username at export",
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     85,
+     85
+    ]
+   ]
+  },
+  {
+   "id": "add-09",
+   "project": "dvws-node",
+   "class": "nosqli",
+   "note": "operator object accepted as user id at password reset",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     489,
+     489
+    ]
+   ]
+  },
+  {
+   "id": "add-10",
+   "project": "dvws-node",
+   "class": "cors",
+   "note": "origin reflected with credentials (users controller)",
+   "locations": [
+    [
+     "src/controllers/users.js",
+     45,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "add-11",
+   "project": "nodejs-goof",
+   "class": "logging",
+   "note": "user content written to the log (image URL)",
+   "locations": [
+    [
+     "routes/index.js",
+     172,
+     172
+    ]
+   ]
+  },
+  {
+   "id": "add-12",
+   "project": "nodejs-goof",
+   "class": "logging",
+   "note": "uploaded file lines written to the log",
+   "locations": [
+    [
+     "routes/index.js",
+     284,
+     284
+    ],
+    [
+     "routes/index.js",
+     291,
+     291
+    ]
+   ]
+  },
+  {
+   "id": "add-13",
+   "project": "nodejs-goof",
+   "class": "redos",
+   "note": "backtracking image regex over request content",
+   "locations": [
+    [
+     "routes/index.js",
+     169,
+     171
+    ]
+   ]
+  },
+  {
+   "id": "add-14",
+   "project": "vulnerable-node",
+   "class": "secret",
+   "note": "database password and signing secrets in the compose file",
+   "locations": [
+    [
+     "docker-compose.yml",
+     46,
+     46
+    ],
+    [
+     "docker-compose.yml",
+     51,
+     51
+    ],
+    [
+     "docker-compose.yml",
+     52,
+     52
+    ]
+   ]
+  },
+  {
+   "id": "add-15",
+   "project": "vulnerable-node",
+   "class": "session",
+   "note": "session not regenerated at login",
+   "locations": [
+    [
+     "routes/auth.js",
+     20,
+     31
+    ]
+   ]
+  },
+  {
+   "id": "add-16",
+   "project": "DSVW",
+   "class": "headerinj",
+   "note": "redirect parameter written into a response header",
+   "locations": [
+    [
+     "dsvw.py",
+     70,
+     70
+    ]
+   ]
+  }
+ ],
+ "aliases": {
+  "DSVW-05": {
+   "locations": [
+    [
+     "dsvw.py",
+     7,
+     7
+    ]
+   ],
+   "cwes": [
+    22,
+    939
+   ]
+  },
+  "dvws-node-14": {
+   "locations": [
+    [
+     ".env",
+     1,
+     1
+    ]
+   ],
+   "cwes": [
+    312,
+    532
+   ]
+  },
+  "dvws-node-49": {
+   "cwes": [
+    94
+   ]
+  },
+  "dvws-node-53": {
+   "locations": [
+    [
+     "src/controllers/passphrase.js",
+     58,
+     59
+    ]
+   ]
+  },
+  "VAmPI-09": {
+   "locations": [
+    [
+     "api_views/users.py",
+     162,
+     163
+    ]
+   ]
+  },
+  "vulpy-05": {
+   "cwes": [
+    20
+   ]
+  },
+  "vulpy-16": {
+   "locations": [
+    [
+     "bad/templates/welcome.html",
+     7,
+     7
+    ]
+   ]
+  },
+  "vulpy-17": {
+   "locations": [
+    [
+     "good/templates/welcome.html",
+     7,
+     7
+    ]
+   ]
+  },
+  "vulpy-18": {
+   "locations": [
+    [
+     "good/libapi.py",
+     20,
+     20
+    ]
+   ],
+   "cwes": [
+    522
+   ]
+  },
+  "vulnerable-node-04": {
+   "locations": [
+    [
+     "routes/shop.js",
+     26,
+     26
+    ]
+   ],
+   "cwes": [
+    209,
+    497
+   ]
+  }
+ },
+ "verdicts": {
+  "DSVW|dsvw.py|10|deser": {
+   "verdict": "fp",
+   "why": "literal text in a data table or constant XML input"
+  },
+  "DSVW|dsvw.py|10|xxe": {
+   "verdict": "fp",
+   "why": "literal text in a data table or constant XML input"
+  },
+  "DSVW|dsvw.py|13|xxe": {
+   "verdict": "fp",
+   "why": "literal text in a data table or constant XML input"
+  },
+  "DSVW|dsvw.py|2|deser": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "DSVW|dsvw.py|59|xxe": {
+   "verdict": "fp",
+   "why": "literal text in a data table or constant XML input"
+  },
+  "dvws-node|CHALLENGES.md|603|secret": {
+   "verdict": "debatable",
+   "why": "documentation or deliberately example value"
+  },
+  "dvws-node|docker-compose.yml|11|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "dvws-node|docker-compose.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "dvws-node|frontend/.npmrc|1|cwe829": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "dvws-node|index.html|37|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "sandbox escaping disabled; reachability not shown"
+  },
+  "dvws-node|src/controllers/integrations.js|60|template,path,upload": {
+   "verdict": "fp",
+   "why": "period is validated or the name is encoded before the path is built"
+  },
+  "dvws-node|src/controllers/integrations.js|65|template,path,upload": {
+   "verdict": "fp",
+   "why": "period is validated or the name is encoded before the path is built"
+  },
+  "dvws-node|src/controllers/integrations.js|66|cwe377,378": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "dvws-node|src/controllers/integrations.js|66|template,path,upload": {
+   "verdict": "fp",
+   "why": "period is validated or the name is encoded before the path is built"
+  },
+  "dvws-node|src/controllers/notes.js|136|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "errors are sent as JSON objects"
+  },
+  "dvws-node|src/controllers/notes.js|143|nosqli": {
+   "verdict": "fp",
+   "why": "query values are route strings, constants or token claims"
+  },
+  "dvws-node|src/controllers/notes.js|167|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "dvws-node|src/controllers/notes.js|189|nosqli": {
+   "verdict": "fp",
+   "why": "query values are route strings, constants or token claims"
+  },
+  "dvws-node|src/controllers/notes.js|254|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "errors are sent as JSON objects"
+  },
+  "dvws-node|src/controllers/passphrase.js|34|authn": {
+   "verdict": "fp",
+   "why": "presence check or parsing of server data, not a bypass or type confusion"
+  },
+  "dvws-node|src/controllers/passphrase.js|49|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "errors are sent as JSON objects"
+  },
+  "dvws-node|src/controllers/passphrase.js|62|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "dvws-node|src/controllers/passphrase.js|65|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "error text sent as HTML; exploitability unclear"
+  },
+  "dvws-node|src/controllers/passphrase.js|90|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "error text sent as HTML; exploitability unclear"
+  },
+  "dvws-node|src/controllers/users.js|105|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "errors are sent as JSON objects"
+  },
+  "dvws-node|src/controllers/users.js|406|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "error text sent as HTML; exploitability unclear"
+  },
+  "dvws-node|src/controllers/users.js|440|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "error text sent as HTML; exploitability unclear"
+  },
+  "dvws-node|src/controllers/users.js|461|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "dvws-node|src/controllers/users.js|84|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "dvws-node|src/graphql/schema.js|5|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/middleware/auth.js|38|authn": {
+   "verdict": "fp",
+   "why": "presence check or parsing of server data, not a bypass or type confusion"
+  },
+  "dvws-node|src/routes/files.js|11|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/files.js|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/files.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/integrations.js|11|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/integrations.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/integrations.js|25|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/integrations.js|29|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/integrations.js|8|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/routes/integrations.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|33|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|36|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|37|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|40|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|41|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|42|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|45|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|48|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/notes.js|51|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/passphrase.js|11|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/passphrase.js|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/resource-store.js|112|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/resource-store.js|133|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/resource-store.js|39|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/resource-store.js|56|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/routes/resource-store.js|56|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/support-tickets.js|6|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/support-tickets.js|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|18|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|21|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|24|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|26|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "dvws-node|src/routes/users.js|26|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|29|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|32|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|35|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|38|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|41|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|44|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|46|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|49|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|50|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|53|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|56|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|62|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|64|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|66|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|74|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|77|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/routes/users.js|80|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/server.js|61|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/server.js|65|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/server.js|81|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/services/account-directory.js|78|redos,dos": {
+   "verdict": "fp",
+   "why": "pattern is escaped before compilation"
+  },
+  "dvws-node|src/services/monthly-report-cache.js|12|template,path,upload": {
+   "verdict": "fp",
+   "why": "period is validated or the name is encoded before the path is built"
+  },
+  "dvws-node|src/services/notifications.js|22|nosqli": {
+   "verdict": "fp",
+   "why": "query values are route strings, constants or token claims"
+  },
+  "dvws-node|src/services/soap/user-service.js|34|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/services/soap/user-service.js|34|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "dvws-node|src/services/soap/user-service.js|78|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "error text sent as HTML; exploitability unclear"
+  },
+  "dvws-node|src/services/xml-rpc/server.js|38|csrf": {
+   "verdict": "fp",
+   "why": "route authenticates with a bearer header or has no session to forge"
+  },
+  "dvws-node|src/utils/vulnerable-xml.js|17|cwe843": {
+   "verdict": "fp",
+   "why": "presence check or parsing of server data, not a bypass or type confusion"
+  },
+  "dvws-node|src/utils/vulnerable-xml.js|35|cwe843": {
+   "verdict": "fp",
+   "why": "presence check or parsing of server data, not a bypass or type confusion"
+  },
+  "dvws-node|src/utils/vulnerable-xml.js|45|cwe843": {
+   "verdict": "fp",
+   "why": "presence check or parsing of server data, not a bypass or type confusion"
+  },
+  "flask|examples/celery/src/task_app/templates/index.html|14|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|examples/celery/src/task_app/templates/index.html|24|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|examples/celery/src/task_app/templates/index.html|32|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|examples/tutorial/flaskr/__init__.py|11|secret": {
+   "verdict": "debatable",
+   "why": "documentation or deliberately example value"
+  },
+  "flask|examples/tutorial/flaskr/blog.py|115|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource or ownership is checked"
+  },
+  "flask|examples/tutorial/flaskr/blog.py|88|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource or ownership is checked"
+  },
+  "flask|examples/tutorial/flaskr/templates/auth/login.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "flask|examples/tutorial/flaskr/templates/auth/register.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "flask|examples/tutorial/flaskr/templates/blog/create.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|examples/tutorial/flaskr/templates/blog/update.html|16|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|examples/tutorial/flaskr/templates/blog/update.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "tutorial or demo form; relies on SameSite default"
+  },
+  "flask|pyproject.toml|103|cwe829": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "flask|src/flask/app.py|209|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flask|src/flask/app.py|210|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flask|src/flask/app.py|350|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask|src/flask/cli.py|1022|codei,template,deser": {
+   "verdict": "fp",
+   "why": "library runs the file the developer asked it to run"
+  },
+  "flask|src/flask/config.py|163|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask|src/flask/config.py|209|codei,template,deser": {
+   "verdict": "fp",
+   "why": "library runs the file the developer asked it to run"
+  },
+  "flask|src/flask/config.py|66|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "flask|src/flask/debughelpers.py|59|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask|src/flask/json/tag.py|188|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, SHA-1 is used as HMAC, or the key size is adequate"
+  },
+  "flask|src/flask/sansio/scaffold.py|713|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask|src/flask/sessions.py|281|jwt,crypto": {
+   "verdict": "fp",
+   "why": "value is escaped, SHA-1 is used as HMAC, or the key size is adequate"
+  },
+  "flask|src/flask/testing.py|59|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "flask|src/flask/views.py|190|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "nodejs-goof|app.js|42|exposure,cleartext": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "nodejs-goof|app.js|53|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|60|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|62|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|63|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|64|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "nodejs-goof|app.js|86|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to a local lab server"
+  },
+  "nodejs-goof|docker-compose.yml|15|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "nodejs-goof|docker-compose.yml|20|access": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "nodejs-goof|Dockerfile|13|massassign": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "nodejs-goof|routes/index.js|345|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "nodejs-goof|routes/users.js|26|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "nodejs-goof|views/layout.ejs|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "layout body slot holds already-rendered markup"
+  },
+  "nodejs-goof|views/layout.hbs|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "layout body slot holds already-rendered markup"
+  },
+  "VAmPI|api_views/users.py|122|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "VAmPI|api_views/users.py|124|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "VAmPI|api_views/users.py|199|secret": {
+   "verdict": "fp",
+   "why": "not a secret"
+  },
+  "VAmPI|app.py|19|cwe605": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "VAmPI|Dockerfile|16|massassign": {
+   "verdict": "debatable",
+   "why": "container or supply-chain hardening"
+  },
+  "VAmPI|models/user_model.py|86|random": {
+   "verdict": "fp",
+   "why": "seed data or fixed argument list"
+  },
+  "vulnerable-node|model/db.js|13|exposure": {
+   "verdict": "fp",
+   "why": "no excess data reaches a client here"
+  },
+  "vulnerable-node|model/db.js|18|exposure": {
+   "verdict": "fp",
+   "why": "no excess data reaches a client here"
+  },
+  "vulnerable-node|public/js/app.js|71|ssrf": {
+   "verdict": "fp",
+   "why": "same-origin browser request"
+  },
+  "vulnerable-node|routes/api/v1.js|14|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|routes/api/v1.js|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/api/v1.js|17|exposure": {
+   "verdict": "fp",
+   "why": "no excess data reaches a client here"
+  },
+  "vulnerable-node|routes/api/v1.js|29|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/api/v1.js|38|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/api/v1.js|48|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/auth.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/auth.js|50|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/extras.js|14|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/extras.js|31|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/pages.js|24|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/progress.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/progress.js|62|massassign,access": {
+   "verdict": "fp",
+   "why": "file or view name comes from a constant allow-list"
+  },
+  "vulnerable-node|routes/progress.js|66|template,path,upload": {
+   "verdict": "fp",
+   "why": "file or view name comes from a constant allow-list"
+  },
+  "vulnerable-node|routes/progress.js|67|template,path,upload": {
+   "verdict": "fp",
+   "why": "file or view name comes from a constant allow-list"
+  },
+  "vulnerable-node|routes/shop.js|35|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/shop.js|51|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|routes/shop.js|67|massassign,access": {
+   "verdict": "fp",
+   "why": "public resource or ownership is checked"
+  },
+  "vulnerable-node|sast/seeds/clean-escaped.js|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "vulnerable-node|sast/seeds/clean-escaped.js|23|redirect": {
+   "verdict": "debatable",
+   "why": "published-clean redirect that a backslash bypasses"
+  },
+  "vulnerable-node|sast/seeds/clean-escaped.js|4|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/clean-parameterized.js|7|exposure": {
+   "verdict": "fp",
+   "why": "no excess data reaches a client here"
+  },
+  "vulnerable-node|sast/seeds/deserialization.js|14|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/deserialization.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limiting is hardening advice"
+  },
+  "vulnerable-node|sast/seeds/deserialization.js|4|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/eval-code.js|10|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/eval-code.js|17|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "response is JSON, plain text, escaped or server-built"
+  },
+  "vulnerable-node|sast/seeds/eval-code.js|3|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/hardcoded-secret.js|17|exposure,cleartext": {
+   "verdict": "debatable",
+   "why": "documentation or deliberately example value"
+  },
+  "vulnerable-node|sast/seeds/open-redirect.js|3|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/sqli-concat.js|6|exposure": {
+   "verdict": "fp",
+   "why": "no excess data reaches a client here"
+  },
+  "vulnerable-node|sast/seeds/ssrf-fetch.js|10|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/ssrf-fetch.js|3|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|sast/seeds/xss-raw-echo.js|3|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF in the seeds or on a login route"
+  },
+  "vulnerable-node|server.js|37|template,path,upload": {
+   "verdict": "fp",
+   "why": "file or view name comes from a constant allow-list"
+  },
+  "vulnerable-node|server.js|55|exposure,cleartext": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "vulnerable-node|views/layout.ejs|35|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "layout body slot holds already-rendered markup"
+  },
+  "vulnerable-node|views/layout.ejs|36|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "layout body slot holds already-rendered markup"
+  },
+  "vulpy|bad/api_list.py|10|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to a local lab server"
+  },
+  "vulpy|bad/api_list.py|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|bad/api_post.py|16|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to a local lab server"
+  },
+  "vulpy|bad/api_post.py|16|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|bad/api_post.py|24|exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "lab client prints or stores its own API key"
+  },
+  "vulpy|bad/api_post.py|27|cookie,exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "lab client prints or stores its own API key"
+  },
+  "vulpy|bad/api_post.py|30|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to a local lab server"
+  },
+  "vulpy|bad/api_post.py|30|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|bad/api_post.py|6|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|bad/brute.py|21|cmdi": {
+   "verdict": "fp",
+   "why": "seed data or fixed argument list"
+  },
+  "vulpy|bad/brute.py|23|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|bad/brute.py|3|cmdi": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "vulpy|bad/libapi.py|16|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|bad/libapi.py|20|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|bad/libapi.py|22|template,path,upload": {
+   "verdict": "debatable",
+   "why": "file name built from a username; traversal needs an existing folder"
+  },
+  "vulpy|bad/libapi.py|33|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|bad/libsession.py|21|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "vulpy|bad/templates/user.create.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|bad/templates/user.login.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|bad/templates/user.login.mfa.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|bad/vulpy-ssl.py|29|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|bad/vulpy-ssl.py|29|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "vulpy|bad/vulpy.py|55|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "vulpy|good/cutpasswd.py|20|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|good/cutpasswd.py|3|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|good/httpbrute.py|22|cleartext": {
+   "verdict": "debatable",
+   "why": "plain HTTP to a local lab server"
+  },
+  "vulpy|good/httpbrute.py|22|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|good/httpbrute.py|24|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|good/libsession.py|22|cwe703": {
+   "verdict": "fp",
+   "why": "assert, bare except or import is a code note, not a vulnerability"
+  },
+  "vulpy|good/templates/user.create.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|good/templates/user.login.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|good/templates/user.login.mfa.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "CSRF on login or registration"
+  },
+  "vulpy|good/vulpy-ssl.py|29|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|good/vulpy-ssl.py|29|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "vulpy|good/vulpy.py|53|cwe668": {
+   "verdict": "debatable",
+   "why": "server binding or cookie scoping hardening"
+  },
+  "vulpy|utils/ca-create.py|14|crypto": {
+   "verdict": "fp",
+   "why": "value is escaped, SHA-1 is used as HMAC, or the key size is adequate"
+  },
+  "vulpy|utils/ca-create.py|31|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-create.py|34|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-create.py|58|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-create.py|12|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-create.py|35|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-load.py|13|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-load.py|16|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-load.py|19|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/ca-csr-load.py|35|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/crack-cvv.py|17|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|utils/generate_bad_passwords.py|21|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|utils/httpbrute.py|25|redos,dos": {
+   "verdict": "debatable",
+   "why": "outbound request without timeout is hardening advice"
+  },
+  "vulpy|utils/httpbrute.py|26|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|utils/httpbrute.py|28|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "the script exists to print what it cracked"
+  },
+  "vulpy|utils/rsa-decrypt.py|14|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/rsa-encrypt.py|14|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/rsa-keygen.py|26|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/rsa-keygen.py|29|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/rsa-keygen.py|9|crypto": {
+   "verdict": "fp",
+   "why": "value is escaped, SHA-1 is used as HMAC, or the key size is adequate"
+  },
+  "vulpy|utils/rsa-sign.py|15|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  },
+  "vulpy|utils/rsa-verify.py|16|cwe377": {
+   "verdict": "debatable",
+   "why": "predictable temporary file path"
+  }
+ }
+}
