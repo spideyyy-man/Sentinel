@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
 import { runAppSecurityContextAnalysis } from '../../server/engine/appSecurityContext';
 import { runJsSecurityRules } from '../../server/engine/jsSecurityRules';
+import { runSecurityConfigAnalysis } from '../../server/engine/securityConfigAnalyzer';
 
 type Files = Record<string, string>;
 const ingest = (files: Files) => Object.entries(files).map(([path, content]) => ({ path, content, size: Buffer.byteLength(content) }));
@@ -69,7 +70,59 @@ const jsPairs: [string, string, Files, Files][] = [
   ['stored password compared with the request', 'CWE-287',
     one("app.post('/login', async (req, res) => { const pw = req.body.password; const user = await find(); if (user[0].password == pw) req.session.regenerate(ok); });"),
     one("app.post('/reset', (req, res) => { const pw = req.body.password; if (pw === req.body.confirmPassword) save(); if (user.password === undefined) stop(); });")],
+  ['POST whose guard sits in a helper module, and the same routes without a login', 'CWE-352',
+    { 'src/guards.js': "module.exports = { members: (req, res, next) => { if (!req.session.accountId) return res.redirect('/hello'); next(); } };",
+      'src/app.js': express + "const g = require('./guards');\napp.post('/address', g.members, (req, res) => { store.put(req.body); res.end(); });" },
+    { 'src/guards.js': "module.exports = { slow: (req, res, next) => { setTimeout(next, 5); } };",
+      'src/app.js': express + "const g = require('./guards');\napp.post('/address', g.slow, (req, res) => { store.put(req.body); res.end(); });" }],
+  ['identity read by a helper that gets the request', 'CWE-352',
+    one("const app = require('fastify')();\nfunction who(req) { return sessions.get(req.cookies.sid); }\napp.post('/notes', async (req, reply) => { const me = who(req); await notes.add(me, req.body); });"),
+    one("const app = require('fastify')();\nfunction lang(req) { return req.cookies.lang; }\napp.post('/notes', async (req, reply) => { const l = lang(req); await notes.add(l, req.body); });")],
+  ['GET delete by a signed-in user, and a payment provider returning the visitor', 'CWE-352',
+    one(express + "app.get('/addresses/:id/remove', (req, res) => { Address.deleteOne({ _id: req.params.id, owner: req.session.userId }).then(() => res.redirect('/')); });"),
+    one(express + "app.get('/pay/return', (req, res) => { provider.lookup(req.session.payment).then((p) => { db.orders.updateOne({ _id: p.order }, { $set: { paid: true } }); res.redirect('/'); }); });")],
+  ['GET that writes with no login: a chosen record, and a visit counter', 'CWE-352',
+    one(express + "app.get('/remove', (req, res) => { Item.deleteOne({ _id: req.query.id }).then(() => res.end()); });"),
+    one(express + "app.get('/page/:slug', (req, res) => { Page.updateOne({ slug: req.params.slug }, { $inc: { views: 1 } }).then(() => res.end()); });")],
+  ['Socket.IO connection authenticated by cookie', 'CWE-1385',
+    one("const { Server } = require('socket.io');\nconst io = new Server(http);\nio.use((sock, next) => { const c = parse(sock.handshake.headers.cookie); check(c.sid, next); });"),
+    one("const { Server } = require('socket.io');\nconst io = new Server(http, { allowRequest: (r, cb) => cb(null, r.headers.origin === APP) });\nio.use((sock, next) => { const c = parse(sock.handshake.headers.cookie); check(c.sid, next); });")],
+  ['session id that counts up', 'CWE-338',
+    one("let last = 0;\nfunction begin(res, user) { const id = `${++last}`; open.set(id, user); res.cookie('sessionId', id, { httpOnly: true, secure: true }); }"),
+    one("let last = 0;\nfunction begin(res, user) { const row = ++last; const id = crypto.randomUUID(); open.set(id, row); res.cookie('sessionId', id, { httpOnly: true, secure: true }); }")],
+  ['logout that only clears the cookie of a stored session', 'CWE-613',
+    one("sessions.set(id, user);\napp.post('/logout', (req, res) => { res.clearCookie('sid'); res.redirect('/'); });"),
+    one("sessions.set(id, user);\napp.post('/logout', (req, res) => { sessions.delete(req.cookies.sid); res.clearCookie('sid'); res.redirect('/'); });")],
+  ['login flag in a session with and without a server-side id', 'CWE-384',
+    one("const session = require('express-session');\napp.post('/in', (req, res) => { req.session.userId = row.id; });"),
+    one("const session = require('cookie-session');\napp.post('/in', (req, res) => { req.session.userId = row.id; });")],
+  ['HttpOnly decided by the request', 'CWE-614',
+    one("app.post('/in', (req, res) => { const httpOnly = req.query.safe === '1'; res.cookie('authToken', t, { httpOnly }); });"),
+    one("app.post('/in', (req, res) => { const httpOnly = process.env.INSECURE !== '1'; res.cookie('authToken', t, { httpOnly, secure: true }); });")],
 ];
+
+const echo = (body: string): Files => one(`const app = require('express')();\napp.use((req, res, next) => {\n${body}\n  next();\n});`);
+const credentials = "  res.setHeader('Access-Control-Allow-Credentials', 'true');";
+test('CORS: an echoed origin with credentials, unless the function has a list to compare it with', () => {
+  const cors = (files: Files) => runSecurityConfigAnalysis(ingest(files), 'fullstack').detections.filter((d) => d.ruleId === 'CFG-CTX-CORS');
+  const set = "  res.setHeader('Access-Control-Allow-Origin', origin);\n" + credentials;
+  assert.equal(cors(echo('  const origin = req.headers.origin;\n' + set)).length, 1);
+  assert.equal(cors(echo("  const { origin } = req.headers;\n  if (origin !== undefined) {\n" + set + '\n  }')).length, 1);
+  assert.equal(cors(echo("  res.set({ 'Access-Control-Allow-Origin': req.header('Origin'), 'Access-Control-Allow-Credentials': 'true' });")).length, 1);
+  const twice = echo('  const origin = req.headers.origin;\n' + set)['src/app.js'];
+  assert.equal(cors(one(twice + '\n' + twice.replace('const app', 'const other').replace('app.use', 'other.use'))).length, 2, 'one per function');
+  assert.equal(cors(echo("  const origin = req.headers.origin;\n  if (ALLOWED.includes(origin)) {\n" + set + '\n  }')).length, 0);
+  assert.equal(cors(echo("  const origin = req.headers.origin;\n  if (origin === APP) {\n" + set + '\n  }')).length, 0);
+  assert.equal(cors(echo("  const origin = req.headers.origin;\n  res.setHeader('Access-Control-Allow-Origin', origin);")).length, 0, 'no credentials');
+  const wildcard = cors(echo("  res.header('Access-Control-Allow-Origin', '*');\n" + credentials));
+  assert.deepEqual(wildcard.map((d) => d.confidence), ['Medium'], 'browsers refuse the pair');
+});
+
+test('CSRF switched off in a config, but not in the one tests use', () => {
+  const off = (name: string) => runSecurityConfigAnalysis(ingest({ 'config.py': `class ${name}:\n    WTF_CSRF_ENABLED = False\n` }), 'fullstack').detections.some((d) => d.ruleId === 'CFG-CTX-CSRF');
+  assert.ok(off('Config'));
+  assert.ok(!off('TestingConfig'));
+});
 
 for (const [name, cwe, bad, good] of jsPairs) {
   test(`JS: ${name}`, () => {
@@ -78,7 +131,7 @@ for (const [name, cwe, bad, good] of jsPairs) {
   });
 }
 
-const flask = (body: string): Files => ({ 'app.py': `from flask import Flask, request, session, g\napp = Flask(__name__)\n${body}\n` });
+const flask = (body: string): Files => ({ 'app.py': `import re, json, base64, hmac, secrets\nfrom flask import Flask, request, session, g\napp = Flask(__name__)\n${body}\n` });
 const post = (body: string, head = '') => flask(`${head}@app.route('/profile', methods=['POST'])\ndef profile():\n${body}`);
 const write = "    if 'user' not in session:\n        return 'no'\n    db.execute('UPDATE u SET e=? WHERE id=?', (request.form['email'], session['user']))\n    return 'ok'\n";
 const view = (decorator: string, body: string): Files => ({ 'views.py': `from django.views.decorators.csrf import csrf_exempt\n${decorator}def change(request):\n${body}` });
@@ -131,6 +184,51 @@ const pyPairs: [string, string, Files, Files][] = [
   ['hand-written session cookie header', 'CWE-1004',
     { 's.py': "def do_GET(self):\n    cookie = 'SESSIONID=%s; path=/' % sid\n    self.send_header('Set-Cookie', cookie)\n" },
     { 's.py': "def do_GET(self):\n    self.send_header('Set-Cookie', 'SESSIONID=%s; HttpOnly; Secure' % sid)\n" }],
+  ['auth object made in another module', 'CWE-352', post(write),
+    { 'auth.py': "from flask_httpauth import HTTPTokenAuth\nbearer = HTTPTokenAuth()\n",
+      'app.py': "from flask import Flask, session, request\nfrom auth import bearer\napp = Flask(__name__)\n@app.route('/t', methods=['POST'])\n@bearer.login_required\ndef t():\n    db.session.commit()\n    return session['user']\n" }],
+  ['POST that writes a file, and one that only shows a page', 'CWE-352',
+    post("    me = session['user']\n    open('notes/' + me, 'w').write(request.form['note'])\n    return 'ok'\n"),
+    post("    me = session['user']\n    resp = make_response(render_template('p.html', me=me, note=request.form['note']))\n    resp.set_cookie('seen', '1')\n    return resp\n")],
+  ['GET delete with a value from the query, and a link with its own secret', 'CWE-352',
+    flask("@app.route('/remove')\ndef remove():\n    db.execute('DELETE FROM notes WHERE id=? AND owner=?', (request.args.get('id'), session['user']))\n    return 'ok'"),
+    flask("@app.route('/remove')\ndef remove():\n    db.execute('DELETE FROM notes WHERE secret=? AND owner=?', (request.args.get('token'), session['user']))\n    return 'ok'")],
+  ['http.server handler that trusts the session cookie', 'CWE-352',
+    { 'h.py': "from http.server import BaseHTTPRequestHandler\nclass H(BaseHTTPRequestHandler):\n    def do_POST(self):\n        sid = self.cookies.get('session')\n        cur.execute('INSERT INTO posts VALUES (?, ?)', (sid, self.body))\n" },
+    { 'h.py': "from http.server import BaseHTTPRequestHandler\nclass H(BaseHTTPRequestHandler):\n    def do_POST(self):\n        sid = self.cookies.get('session')\n        if self.headers.get('Origin') != APP:\n            return\n        cur.execute('INSERT INTO posts VALUES (?, ?)', (sid, self.body))\n" }],
+  ['reflected origin with credentials', 'CWE-942',
+    flask("@app.after_request\ndef add(resp):\n    who = request.headers.get('Origin')\n    if who is not None:\n        resp.headers.add('Access-Control-Allow-Origin', who)\n        resp.headers.add('Access-Control-Allow-Credentials', 'true')\n    return resp"),
+    flask("@app.after_request\ndef add(resp):\n    who = request.headers.get('Origin')\n    if who in ALLOWED:\n        resp.headers.add('Access-Control-Allow-Origin', who)\n        resp.headers.add('Access-Control-Allow-Credentials', 'true')\n    return resp")],
+  ['reset token that is a hash of the address', 'CWE-340',
+    { 'a.py': "import hashlib\ndef forgot(user):\n    user.reset_token = hashlib.sha256(user.email.encode()).hexdigest()\n" },
+    { 'a.py': "import hashlib, secrets\ndef forgot(user):\n    user.reset_token = hashlib.sha256((user.email + secrets.token_hex(16)).encode()).hexdigest()\n" }],
+  ['session token that is a hash of the clock', 'CWE-340',
+    { 'a.py': "import hashlib, time\ndef make_token():\n    stamp = str(time.time())\n    return hashlib.md5(stamp.encode()).hexdigest()\n" },
+    { 'a.py': "import hashlib, time\ndef make_token(key):\n    stamp = str(time.time())\n    return hashlib.md5((key + stamp).encode()).hexdigest()\ndef etag():\n    return hashlib.md5(str(time.time()).encode()).hexdigest()\n" }],
+  ['obsolete TLS switched back on', 'CWE-326',
+    { 't.py': "import ssl\nctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)\nctx.options &= ~ssl.OP_NO_TLSv1\n" },
+    { 't.py': "import ssl\nctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)\nctx.options |= ssl.OP_NO_TLSv1\nctx.minimum_version = ssl.TLSVersion.TLSv1_2\n" }],
+  ['session id picked by the link', 'CWE-384',
+    flask("@app.route('/in')\ndef enter():\n    sid = request.args.get('sid')\n    resp = make_response('ok')\n    resp.set_cookie('session_id', sid, httponly=True)\n    return resp"),
+    flask("@app.route('/in')\ndef enter():\n    sid = secrets.token_hex(16)\n    resp = make_response(request.args.get('sid'))\n    resp.set_cookie('session_id', sid, httponly=True)\n    return resp")],
+  ['remember-me cookie flag', 'CWE-1004',
+    { 'config.py': "class Config:\n    REMEMBER_COOKIE_HTTPONLY = False\n" },
+    { 'config.py': "class Config:\n    REMEMBER_COOKIE_HTTPONLY = True\n" }],
+  ['password from the random module, and a pick from ready-made words', 'CWE-338',
+    { 'a.py': "import random, string\ndef invite():\n    password = ''.join(random.choice(string.ascii_letters) for _ in range(8))\n    return password\n" },
+    { 'seed.py': "import random\nfrom faker import Faker\nfake = Faker()\nWORDS = ['password', 'letmein']\ndef random_password():\n    return random.choice(WORDS)\ndef person():\n    password = fake.password(length=random.randint(8, 20))\n    return password\n" }],
+  ['token without exp, jwt imported beside other modules', 'CWE-613',
+    { 'a.py': "import os, jwt, json\ndef issue(u):\n    return jwt.encode({'sub': u}, KEY, algorithm='HS256')\n" },
+    { 'a.py': "import os, jwt, json\ndef issue(u):\n    return jwt.encode({'sub': u, 'exp': later()}, KEY, algorithm='HS256')\n" }],
+  ['debug set on the app object', 'CWE-489',
+    { 'a.py': "from flask import Flask\nsite = Flask(__name__)\nif __name__ == '__main__':\n    site.debug = True\n    site.run()\n" },
+    { 'a.py': "from flask import Flask\nsite = Flask(__name__)\nif __name__ == '__main__':\n    site.debug = False\n    options.debug = True\n    site.run()\n" }],
+  ['repeated group in a named pattern', 'CWE-1333',
+    flask("@app.route('/find')\ndef find():\n    shape = '^([a-z]+)*$'\n    return str(re.match(shape, request.args.get('q')))"),
+    flask("@app.route('/find')\ndef find():\n    shape = '^[a-z]+$'\n    return str(re.match(shape, request.args.get('q')))")],
+  ['unsigned cookie, and one checked against its signature', 'CWE-565',
+    flask("@app.route('/')\ndef home():\n    data = json.loads(base64.b64decode(request.cookies.get('state')))\n    return data['name']"),
+    flask("@app.route('/')\ndef home():\n    raw, mac = request.cookies.get('state').split('.')\n    want = hmac.new(KEY, raw.encode(), 'sha256').hexdigest()\n    if mac != want:\n        abort(400)\n    data = json.loads(base64.b64decode(raw))\n    return data['name']")],
 ];
 
 for (const [name, cwe, bad, good] of pyPairs) {

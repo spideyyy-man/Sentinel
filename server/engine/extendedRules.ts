@@ -166,6 +166,16 @@ const RULES = {
     example: 'if (request.headers.origin !== APP_ORIGIN) return socket.destroy();',
     verify: 'Connect with a foreign Origin and confirm the handshake fails.',
   }),
+  'BE-LOGOUT-SESSION-KEPT': { ...rule({
+    family: 'logout-session-kept', title: 'Logout Leaves the Session Valid on the Server',
+    description: 'Sessions are stored on the server, but logging out only clears the browser\'s cookie and nothing ever removes the stored session.',
+    category: 'Session Management Misconfiguration', cwe: 'CWE-613', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Medium',
+    attack: 'A copied session id keeps working after the user signs out.',
+    impact: 'Account access after logout.',
+    fix: 'Delete the stored session when the user signs out.',
+    example: "sessions.delete(req.cookies.sid);",
+    verify: 'Sign out, replay the old cookie and confirm it is refused.',
+  }), ...HEURISTIC },
   'BE-SESSION-FIXATION': rule({
     family: 'session-fixation', title: 'Session Kept Across Login',
     description: 'The login handler writes the identity into the session without regenerating the session id.',
