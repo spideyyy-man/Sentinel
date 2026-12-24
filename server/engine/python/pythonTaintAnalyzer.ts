@@ -773,6 +773,25 @@ class PythonTaintSession {
 
   private readonly lambdas = new Map<string, Map<string, PyLambda>>();
 
+  private everyInterpolationClean(node: PyAstNode | undefined, fn: PyFunctionSymbol, env: Map<string, PyTaintState>): boolean {
+    if (node?._type === 'Call' && (node as PyCall).args.length === 1) node = (node as PyCall).args[0];
+    if (node?._type === 'Name') {
+      const name = (node as PyName).id;
+      walkPyAst(fn.node, (n) => {
+        if (n._type === 'Assign' && (n as PyAssign).targets.some((t) => getDottedName(t) === name)) node = (n as PyAssign).value;
+        return;
+      });
+    }
+    let clean = true;
+    walkPyAst(node, (n) => {
+      if (n._type !== 'FormattedValue') return;
+      const name = getDottedName((n as PyFormattedValue).value);
+      const tags = name ? env.get(name)?.sanitizers : undefined;
+      if (name && !tags?.has('int_cast') && !tags?.has('strict_allowlist')) clean = false;
+    });
+    return clean;
+  }
+
   private lambdaFor(fn: PyFunctionSymbol, mod: PyModuleInfo, name: string): PyLambda | undefined {
     let local = this.lambdas.get(fn.id);
     if (!local) {
@@ -1730,7 +1749,7 @@ class PythonTaintSession {
     if (payload) this.tracedPayloads.set(call, payload);
 
     // ── Check All Vulnerability Sinks (Rules A–K) ───────────────────────────
-    this.checkAllSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx);
+    this.checkAllSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx, env);
     this.checkProtocolSinks(call, rawDotted, resolvedDotted, shortName, argTaints, kwTaints, receiverTaint, mod, fn, ctx.framework);
     if (resolvedDotted === 're.escape') return null;
 
@@ -2234,6 +2253,7 @@ class PythonTaintSession {
     mod: PyModuleInfo,
     fn: PyFunctionSymbol,
     ctx: { framework: PythonFrameworkKind },
+    env: Map<string, PyTaintState>,
   ): void {
     const line = call.lineno || fn.line;
     const fw = ctx.framework;
@@ -2352,7 +2372,8 @@ class PythonTaintSession {
 
       if (activeTaint) {
         if (activeTaint.sanitizers.has('int_cast') || activeTaint.sanitizers.has('strict_allowlist')) {
-          this.clearedSql.add(`${mod.file}::${line}`);
+          // One cleaned value says nothing about the others formatted into the same text.
+          if (this.everyInterpolationClean(call.args[0], fn, env)) this.clearedSql.add(`${mod.file}::${line}`);
           this.findingsSuppressedBySanitizer++;
           return;
         }

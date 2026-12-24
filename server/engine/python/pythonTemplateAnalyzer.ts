@@ -225,6 +225,8 @@ function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
   const parts = expr.fullVarPath.split('.');
   if (cleaned.has(parts[parts.length - 1])) return false;
+  // `get_full_path` is percent-encoded and `*_id` values are keys, so neither carries markup.
+  if (parts[0] === 'request' && /^get_full_path$|_id$/.test(parts[parts.length - 1])) return false;
   if (parts.length < 2 || !/^[A-Za-z_]\w*$/.test(parts[0])) return false;
   if (/^(?:form|formset|csrf_token|static|settings|config|block|forloop|loop|messages)$/.test(parts[0])) return false;
   return !/^(?:id|pk|help_text|label|label_tag|as_p|as_table|as_ul)$/.test(parts[parts.length - 1]);
