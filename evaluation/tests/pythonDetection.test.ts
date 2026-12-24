@@ -218,7 +218,7 @@ test('committed fallbacks and module constants', async () => {
 test('unsigned cookie sessions, operator injection and nested-repetition patterns', async () => {
   const code = 'import base64, json, re\nimport pymongo\nfrom flask import Flask, request\napp = Flask(__name__)\n\n@app.route("/a", methods=["POST"])\ndef a():\n    session = json.loads(base64.b64decode(request.cookies.get("s")))\n    query = request.get_json()\n    users.find(query)\n    re.search(r"^([a-z]*[0-9])*@x$", request.args.get("e"))\n    return "ok"\n';
   for (const cwe of ['CWE-565', 'CWE-943', 'CWE-1333']) assert.equal((await found({ 'app.py': code }, cwe)).length, 1, cwe);
-  const safe = code.replace('users.find(query)', 'users.find({"name": query.get("name")})').replace('^([a-z]*[0-9])*@x$', '^([a-z]+\\\\.)*x$').replace('base64.b64decode(request.cookies.get("s"))', 'signer.loads(request.cookies.get("s"))');
+  const safe = code.replace('users.find(query)', 'users.find({"name": str(query.get("name"))})').replace('^([a-z]*[0-9])*@x$', '^([a-z]+\\\\.)*x$').replace('base64.b64decode(request.cookies.get("s"))', 'signer.loads(request.cookies.get("s"))');
   for (const cwe of ['CWE-565', 'CWE-943', 'CWE-1333']) assert.equal((await found({ 'app.py': safe }, cwe)).length, 0, cwe);
 });
 
