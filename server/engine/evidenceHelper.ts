@@ -10,6 +10,7 @@ export function redactSecretsInText(input: string): string {
     .replace(/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, (m) => `${m.slice(0, 6)}**********${m.slice(-2)}`)
     // GitHub tokens
     .replace(/\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g, (m) => `${m.slice(0, 8)}********`)
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{22,}\b/g, 'github_pat_********')
     // Generic URL credentials postgres://user:pass@host
     .replace(/([a-zA-Z]+:\/\/[^:\s/]+:)([^@\s/]+)(@)/g, '$1********$3')
     // Long quoted secrets on secret-named assignments

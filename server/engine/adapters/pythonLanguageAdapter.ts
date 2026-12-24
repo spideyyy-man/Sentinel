@@ -117,6 +117,22 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         Boolean(ctx.onlinePyPiOsvLookup) && process.env.SENTINEL_OFFLINE_MODE !== 'true',
     });
 
+    // A requested advisory lookup that failed must surface as a failed engine, not as "no advisories".
+    const lookup = depInventory?.advisoryLookup;
+    const advisoryFailure: EngineExecutionRecord[] =
+      lookup?.mode === 'online_osv' && !lookup.completed
+        ? [{
+            id: 'python-pypi-osv',
+            name: 'OSV.dev PyPI Advisory Lookup',
+            layer: 'Python Adapter (Dependencies)',
+            status: 'failed',
+            filesAnalyzed: 0,
+            findingsProduced: 0,
+            durationMs: 0,
+            notes: lookup.error || 'PyPI advisory lookup did not complete.',
+          }]
+        : [];
+
     if (pyFiles.length === 0) {
       const completeness: LanguageCompletenessReport = {
         language: this.capabilities.displayName,
@@ -155,7 +171,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         adapterId: this.capabilities.adapterId,
         languageId: this.capabilities.languageId,
         detections: [],
-        engineRecords: [],
+        engineRecords: [...advisoryFailure],
         completeness,
         detectedFrameworks: [],
         detectedDatabases: [],
@@ -513,6 +529,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     }
 
     const engineRecords: EngineExecutionRecord[] = [
+      ...advisoryFailure,
       {
         id: 'python-ast-taint',
         name: 'Python AST & Cross-File Taint Engine',
