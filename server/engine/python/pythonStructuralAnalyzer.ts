@@ -11,6 +11,7 @@ import { buildCodeEvidence } from '../evidenceHelper';
 import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
+  type PyCompare,
   extractConstBool,
   extractConstString,
   extractTargetIdentifiers,
@@ -125,6 +126,7 @@ function resolve(mod: PyModuleInfo, dotted: string): string {
 
 /** True when a formatted value sits where SQL expects data (inside quotes or after a comparison). */
 function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): boolean {
+  // `numeric` also holds names only ever bound to values that cannot carry SQL (see `harmlessNames`).
   const literals: string[] = [];
   let dynamic = 0;
   const isSafeValue = (v: PyAstNode): boolean => {
@@ -180,6 +182,68 @@ function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): bool
   );
 }
 
+/** Numbers, entries of a constant table and operator configuration: nothing a client wrote. */
+function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string, boolean>): boolean {
+  if (value._type === 'Constant') return true;
+  // `limit.strip()` and `limit.replace(...)` stay as harmless as `limit`.
+  if (value._type === 'Call' && (value as PyCall).func._type === 'Attribute') {
+    const receiver = (value as PyCall).func as unknown as { value: PyAstNode; attr: string };
+    if (/^(?:strip|lstrip|rstrip|lower|upper|replace)$/.test(receiver.attr) && known.get(getDottedName(receiver.value) || '') &&
+        (value as PyCall).args.every((a) => a._type === 'Constant')) return true;
+  }
+  const constantTable = (node: PyAstNode | undefined) => {
+    const table = node?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(node)!)?.value : undefined;
+    return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
+  };
+  if (value._type === 'Subscript') {
+    const base = (value as unknown as { value: PyAstNode }).value;
+    return constantTable(base) || resolve(mod, getDottedName(base) || '') === 'os.environ';
+  }
+  if (value._type !== 'Call') return false;
+  const call = value as PyCall;
+  const d = resolve(mod, getDottedName(call.func) || '');
+  if (/^(?:int|float|len)$/.test(d) || d === 'os.getenv' || d === 'os.environ.get') return true;
+  if (d === 'str') return !!call.args[0] && isHarmlessValue(mod, call.args[0], known);
+  return call.func._type === 'Attribute' && (call.func as unknown as { attr: string }).attr === 'get' &&
+    constantTable((call.func as unknown as { value: PyAstNode }).value) && (!call.args[1] || call.args[1]._type === 'Constant');
+}
+
+/** Names whose latest assignment in the scope is harmless. */
+function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
+  const state = new Map<string, boolean>();
+  // `{k: v for k, v in data.items() if k in ALLOWED}` can only hold the listed keys.
+  const lists = new Set<string>();
+  const literalList = (node: PyAstNode | undefined) => !!node && /^(?:List|Set|Tuple)$/.test(node._type) &&
+    (node as unknown as { elts: PyAstNode[] }).elts.every((e) => e._type === 'Constant');
+  const allowedKeys = (node: PyAstNode): boolean => {
+    if (node._type !== 'DictComp') return false;
+    const comp = node as unknown as { key: PyAstNode; generators: { ifs: PyAstNode[] }[] };
+    const key = getDottedName(comp.key);
+    return !!key && comp.generators.some((g) => g.ifs.some((test) => {
+      const cmp = test as PyCompare;
+      if (test._type !== 'Compare' || cmp.ops?.[0] !== 'In' || getDottedName(cmp.left) !== key) return false;
+      const right = cmp.comparators[0];
+      return literalList(right) || lists.has(getDottedName(right) || '') || literalList(mod.topLevelAssigns.get(getDottedName(right) || '')?.value);
+    }));
+  };
+  walkPyAst(scope, (n) => {
+    if (n !== scope && (n._type === 'FunctionDef' || n._type === 'AsyncFunctionDef' || n._type === 'ClassDef')) return false;
+    if (n._type === 'Call') {
+      const [name, method] = (getDottedName((n as PyCall).func) || '').split('.');
+      if (method === 'update' && state.get(name) && !(n as PyCall).args.every(allowedKeys)) state.set(name, false);
+    }
+    if (n._type === 'Assign') {
+      const a = n as unknown as PyAssign;
+      for (const t of a.targets) for (const name of extractTargetIdentifiers(t)) {
+        if (literalList(a.value)) lists.add(name);
+        state.set(name, isHarmlessValue(mod, a.value, state) || allowedKeys(a.value));
+      }
+    }
+    return;
+  });
+  return [...state].filter(([, safe]) => safe).map(([name]) => name);
+}
+
 /** The module-level constant a name stands for, with the line that defines it. */
 function moduleConstant(mod: PyModuleInfo, node: PyAstNode | null | undefined): { node: PyAstNode; line: number } | null {
   if (node?._type !== 'Name') return null;
@@ -202,14 +266,50 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
   const ast = mod.parsed.ast!;
   const isLiteralName = (name: string) => SECRET_NAME.test(name);
 
+  const sessions = new Set<string>();
+  walkPyAst(ast, (n) => {
+    if (n._type !== 'Assign') return;
+    const a = n as unknown as PyAssign;
+    if (a.value._type === 'Call' && /^(?:requests\.(?:S|s)ession|httpx\.Client)$/.test(resolve(mod, getDottedName((a.value as PyCall).func) || ''))) {
+      for (const t of a.targets) sessions.add(getDottedName(t) || '');
+    }
+  });
+
+  // A request's own Origin echoed back with credentials, with nothing comparing it first.
+  for (const fn of mod.allFunctions) {
+    const origins = new Set<string>();
+    let echo = 0;
+    let credentials = false;
+    let compared = false;
+    const isOrigin = (node: PyAstNode | undefined): boolean => !!node && (origins.has(getDottedName(node) || '') ||
+      contains(node, (x) => /^origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.headers/.test(getDottedName(x) || '')));
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'If') {
+        const test = (n as unknown as { test: PyAstNode }).test;
+        if (contains(test, (x) => x._type === 'Compare' || x._type === 'Call') && contains(test, (x) => origins.has(getDottedName(x) || ''))) compared = true;
+      }
+      if (n._type !== 'Assign') return;
+      const a = n as unknown as PyAssign;
+      for (const t of a.targets) {
+        if (t._type === 'Name') { if (isOrigin(a.value)) origins.add(getDottedName(t)!); continue; }
+        const header = t._type === 'Subscript' ? extractConstString((t as unknown as { slice: PyAstNode }).slice) || '' : '';
+        if (/^access-control-allow-origin$/i.test(header) && isOrigin(a.value)) echo = n.lineno || fn.line;
+        if (/^access-control-allow-credentials$/i.test(header) && /^true$/i.test(extractConstString(a.value) || '')) credentials = true;
+      }
+    });
+    if (echo && credentials && !compared) emit(CORS, echo);
+  }
+
   const visitScope = (scope: PyAstNode, scopeName: string) => {
     const builtSql = new Set<string>();
+    const locals = new Map<string, PyAstNode>();
     const params = (scope as unknown as { args?: { args?: PyArg[]; kwonlyargs?: PyArg[] } }).args;
     const numeric = new Set(
       [...(params?.args || []), ...(params?.kwonlyargs || [])]
         .filter((a) => /^(?:int|float|bool)$/.test(getDottedName(a.annotation) || ''))
         .map((a) => a.arg),
     );
+    for (const name of harmlessNames(mod, scope)) numeric.add(name);
     walkPyAst(scope, (node) => {
       if (node !== scope && (node._type === 'FunctionDef' || node._type === 'AsyncFunctionDef')) {
         visitScope(node, (node as unknown as { name: string }).name);
@@ -219,10 +319,22 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
 
       if (node._type === 'Assign' || node._type === 'AnnAssign') {
         const assign = node as unknown as PyAssign & { target?: PyAstNode };
+        // A context that stops checking the peer. A server context (CLIENT_AUTH, TLS_SERVER) never had one to check.
+        if (assign.value && resolve(mod, getDottedName(assign.value) || '') === 'ssl.CERT_NONE') {
+          for (const t of assign.targets || []) {
+            const [context, field] = (getDottedName(t) || '').split(/\.(?=verify_mode$)/);
+            if (field && !isServerContext(mod, scope, context)) emit(TLS, line);
+          }
+        }
+        for (const t of assign.targets || []) {
+          const [session, field] = (getDottedName(t) || '').split(/\.(?=verify$)/);
+          if (field && extractConstBool(assign.value) === false && sessions.has(session)) emit(TLS, line);
+        }
         const targets = assign.targets || (assign.target ? [assign.target] : []);
         if (!assign.value) return;
         for (const t of targets) {
           const name = targetName(t);
+          if (t._type === 'Name') locals.set(name, assign.value);
           if (isLiteralName(name) && literalSecret(assign.value, name)) emit(SECRET, line);
           if (formatsSqlData(assign.value, numeric)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
           if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(RANDOM, line);
@@ -240,9 +352,8 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         });
       } else if (node._type === 'Attribute') {
         if (/(?:^|\.)MODE_ECB$/.test(getDottedName(node) || '')) emit(CIPHER, line);
-        if (resolve(mod, getDottedName(node) || '') === 'ssl.CERT_NONE') emit(TLS, line);
       } else if (node._type === 'Call') {
-        checkCall(mod, node as PyCall, scopeName, builtSql, numeric, emit);
+        checkCall(mod, node as PyCall, scopeName, builtSql, numeric, emit, locals);
       } else if (node._type === 'ClassDef') {
         const cls = node as unknown as { bases: PyAstNode[]; body: (PyAstNode & { target?: PyAstNode; value?: PyAstNode })[] };
         if (cls.bases.some((b) => /BaseSettings$/.test(getDottedName(b) || ''))) {
@@ -257,6 +368,24 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
   visitScope(ast, '');
 }
 
+function isServerContext(mod: PyModuleInfo, scope: PyAstNode, name: string): boolean {
+  return contains(scope, (n) => {
+    if (n._type !== 'Assign') return false;
+    const a = n as unknown as PyAssign;
+    return a.value._type === 'Call' && a.targets.some((t) => getDottedName(t) === name) &&
+      contains(a.value, (x) => /(?:Purpose\.CLIENT_AUTH|PROTOCOL_TLS_SERVER)$/.test(resolve(mod, getDottedName(x) || '')));
+  });
+}
+
+function calledNames(node: PyAstNode): string[] {
+  const names: string[] = [];
+  walkPyAst(node, (n) => {
+    if (n._type === 'Call') names.push(getDottedName((n as PyCall).func) || '');
+    return;
+  });
+  return names;
+}
+
 function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
   return contains(node, (n) => {
     if (n._type !== 'Call') return false;
@@ -265,7 +394,7 @@ function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
   });
 }
 
-function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit): void {
+function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit, locals: Map<string, PyAstNode>): void {
   const line = call.lineno || 1;
   const raw = getDottedName(call.func) || '';
   // `from jose import jwt` has the same decode/encode contract as PyJWT.
@@ -297,20 +426,32 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   }
   if (/^(?:requests|httpx)\./.test(d) && extractConstBool(getKeywordArg(call, 'verify')) === false) emit(TLS, line);
   if (d === 'ssl._create_unverified_context') emit(TLS, line);
+  const requirement = getKeywordArg(call, 'cert_reqs');
+  if (requirement && resolve(mod, getDottedName(requirement) || '') === 'ssl.CERT_NONE' && extractConstBool(getKeywordArg(call, 'server_side')) !== true) emit(TLS, line);
 
   if (d === 'jwt.decode') {
-    const options = getKeywordArg(call, 'options');
+    const local = (node: PyAstNode | undefined) => (node?._type === 'Name' ? locals.get(getDottedName(node)!) ?? node : node);
+    const options = local(getKeywordArg(call, 'options') ?? undefined);
     const unsigned =
       options?._type === 'Dict' &&
       (options as PyDict).keys.some((k, i) => {
         const value = (options as PyDict).values[i];
         return extractConstString(k) === 'verify_signature' && extractConstBool(moduleConstant(mod, value)?.node ?? value) === false;
       });
-    const algorithms = getKeywordArg(call, 'algorithms');
+    const algorithms = local(getKeywordArg(call, 'algorithms') ?? undefined);
     const allowsNone = contains(algorithms, (n) => /^none$/i.test(extractConstString(n) || ''));
-    if (unsigned || allowsNone || extractConstBool(getKeywordArg(call, 'verify')) === false) emit(JWT, line);
+    // `algorithms=[header["alg"]]` lets the token pick how it is checked.
+    const chosenByToken = contains(algorithms, (n) =>
+      n._type === 'Subscript' && extractConstString((n as unknown as { slice: PyAstNode }).slice) === 'alg' ||
+      n._type === 'Call' && /\.get$/.test(getDottedName((n as PyCall).func) || '') && extractConstString((n as PyCall).args[0]) === 'alg');
+    if (unsigned || allowsNone || chosenByToken || extractConstBool(getKeywordArg(call, 'verify')) === false) emit(JWT, line);
   }
-  if (attr === 'set_cookie' && /sess|token|auth|sid|jwt/i.test(extractConstString(call.args[0]) || '') && extractConstBool(getKeywordArg(call, 'httponly')) !== true) {
+  const spread = call.keywords.find((k) => !k.arg)?.value;
+  const flags = spread?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(spread)!)?.value : spread;
+  const httpOnly = getKeywordArg(call, 'httponly') ??
+    (flags?._type === 'Dict' ? (flags as PyDict).values[(flags as PyDict).keys.findIndex((k) => !!k && extractConstString(k) === 'httponly')] : undefined);
+  const clears = ['expires', 'max_age'].some((k) => (getKeywordArg(call, k) as unknown as { value?: unknown } | undefined)?.value === 0);
+  if (attr === 'set_cookie' && !clears && /sess|token|auth|sid|jwt/i.test(extractConstString(call.args[0]) || '') && extractConstBool(httpOnly) !== true) {
     emit(COOKIE, line);
   }
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {
@@ -333,7 +474,9 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     walkPyAst(fn.node, (n) => {
       if (n._type !== 'ExceptHandler') return;
       const handler = n as unknown as { type?: PyAstNode | null; name?: string | null };
-      if (handler.name && BROAD_EXCEPTIONS.test(getDottedName(handler.type) || '')) errorNames.add(handler.name);
+      // A narrow exception's text is often a deliberate message, except when the response calls it a server fault.
+      const serverFault = contains(n, (x) => x._type === 'Return' && contains(x, (c) => (c as unknown as { value?: unknown }).value === 500));
+      if (handler.name && (serverFault || BROAD_EXCEPTIONS.test(getDottedName(handler.type) || ''))) errorNames.add(handler.name);
     });
 
     const tainted = new Set<string>();
@@ -460,6 +603,19 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
         if (a.value._type === 'Dict' && (a.value as PyDict).keys.some((k, i) => /^(?:user(?:name|_id)?|owner(?:_id)?|role|is_admin)$/.test((k && extractConstString(k)) || '') && (a.value as PyDict).values[i]._type !== 'Constant')) identity.add(name);
       }
     });
+    const bodies = new Set<string>();
+    const isWholeBody = (node: PyAstNode): boolean =>
+      node._type === 'Name'
+        ? bodies.has(getDottedName(node)!)
+        : /^(?:flask\.)?request\.(?:json|form|data|POST|get_json)$/.test(getDottedName(node._type === 'Call' ? (node as PyCall).func : node) || '') && !(node._type === 'Call' && (node as PyCall).args.length);
+    walkPyAst(fn.node, (n) => {
+      if (n._type !== 'Assign') return;
+      const a = n as unknown as PyAssign;
+      for (const t of a.targets) if (t._type === 'Name') {
+        if (isWholeBody(a.value)) bodies.add(getDottedName(t)!);
+        else bodies.delete(getDottedName(t)!);
+      }
+    });
     const rawPassword = (node: PyAstNode): boolean => {
       if (node._type === 'Name') return PASSWORD_FIELD.test(getDottedName(node)!) && !assigned.has(getDottedName(node)!);
       if (node._type === 'Subscript') return PASSWORD_FIELD.test(extractConstString((node as unknown as { slice: PyAstNode }).slice) || '');
@@ -481,10 +637,24 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
         const cmp = node as unknown as { left: PyAstNode; ops: string[]; comparators: PyAstNode[] };
         const sides = [cmp.left, cmp.comparators[0]];
         if (cmp.ops.some((op) => /^(?:Eq|NotEq)$/.test(op)) && sides.some(storedPassword) && sides.some(rawPassword)) emit(PLAINTEXT, line);
+      } else if (node._type === 'Assign' && isRoute) {
+        // `current_user.is_admin = request.form.get("is_admin")`
+        const a = node as unknown as PyAssign;
+        const fromClient = contains(a.value, (n) => /^request\.(?:json|form|args|data|POST|GET|get_json)\b/.test(getDottedName(n) || ''));
+        if (fromClient && a.value._type !== 'Compare' && a.targets.some((t) => t._type === 'Attribute' && PRIVILEGE_FIELD.test((t as unknown as { attr: string }).attr))) emit(MASS_ASSIGN, line);
       } else if (node._type === 'Call') {
         const call = node as PyCall;
         const raw = getDottedName(call.func) || '';
         const attr = raw.split('.').pop() || '';
+        // The whole request body spread into a model constructor, or handed to a query update.
+        const spread = call.keywords.find((k) => !k.arg)?.value;
+        const model = /^[A-Z]\w*$/.test(attr) ? resolvePythonCallable(graph, mod.file, raw).cls : undefined;
+        const imported = mod.imports.get(raw.split('.')[0]);
+        const isModel = model ? model.bases.some((b) => /(?:^|\.)(?:Model|Base|Document)$/.test(b)) : /models?(?:\.|$)/i.test(imported?.rawModule || '') && /^[A-Z]/.test(attr);
+        if (isRoute && spread && isModel && isWholeBody(spread)) emit(MASS_ASSIGN, line);
+        const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode }).value : undefined;
+        if (isRoute && attr === 'update' && receiver && contains(receiver, (n) => /\.(?:query|objects)(?:\.|$)/.test(getDottedName(n) || '')) &&
+            [call.args[0], spread].some((v) => !!v && isWholeBody(v))) emit(MASS_ASSIGN, line);
         for (const kw of call.keywords) {
           if (!kw.arg) continue;
           if (/^(?:filter_by|filter|get)$/.test(attr) && /(?:query|objects)/.test(raw) && PASSWORD_FIELD.test(kw.arg) && rawPassword(kw.value)) emit(PLAINTEXT, line);
@@ -531,9 +701,10 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
   });
 }
 
-export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFound: RawDetection[]): RawDetection[] {
-  // A traced flow is stronger evidence than the pattern at the same line.
+export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFound: RawDetection[], clearedSql: ReadonlySet<string> = new Set()): RawDetection[] {
+  // A traced flow is stronger evidence than the pattern at the same line, and so is a traced sanitiser.
   const seen = new Set(alreadyFound.map((d) => `${d.file}::${d.vulnFamily}::${d.line}`));
+  for (const key of clearedSql) seen.add(key.replace('::', '::sql-injection::'));
   const detections: RawDetection[] = [];
 
   const emitIn = (mod: PyModuleInfo): Emit => {
@@ -704,7 +875,13 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
     const cls = fn.className ? mod.classes.get(fn.className) : undefined;
     const loginRequired =
       decoratorNames(fn).includes('login_required') || !!cls?.bases.some((b) => /LoginRequiredMixin$/.test(b));
-    const unscoped = loginRequired && !contains(fn.node, (n) => USER_REFERENCE.test(getDottedName(n) || ''));
+    // A project helper or decorator that looks at the user and refuses is the owner check, moved out of line.
+    const checkedElsewhere = [...fn.decorators.map((d) => d.rawName), ...calledNames(fn.node)].some((name) => {
+      const helper = resolvePythonCallable(graph, mod.file, name).fn;
+      return !!helper && contains(helper.node, (n) => USER_REFERENCE.test(getDottedName(n) || '')) &&
+        contains(helper.node, (n) => n._type === 'Raise' || (n._type === 'Call' && /(?:^|\.)abort$/.test(getDottedName((n as PyCall).func) || '')));
+    });
+    const unscoped = loginRequired && !checkedElsewhere && !contains(fn.node, (n) => USER_REFERENCE.test(getDottedName(n) || ''));
     const openView = fn.decorators.some((d) => d.rawName === 'permission_classes' && isAllowAny(d.callNode));
     const isArgument = (n: PyAstNode | null | undefined) => contains(n, (x) => x._type === 'Name' && fn.params.includes(getDottedName(x)!) && getDottedName(x) !== 'self');
 

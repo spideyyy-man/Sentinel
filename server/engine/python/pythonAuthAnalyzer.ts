@@ -60,7 +60,7 @@ const IDENTITY_EXPR_RE =
   /(?:current_user|request\.user|req\.user|g\.user|g\.current_user|session\[|session\.get|auth_user|logged_in_user|caller|actor|principal|user\.id|user\.pk|user\.tenant_id|user\.org_id|user_id|tenant_id|org_id)/i;
 
 const PRIVILEGED_ROLE_RE =
-  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission)/i;
+  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|permission_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission)/i;
 
 const PRIVILEGED_ROLE_STRING_RE = /^(?:admin|administrator|superadmin|superuser|staff|root|owner|system_admin)$/i;
 
@@ -292,6 +292,12 @@ function inspectRouteAuthorization(
     }
   }
 
+  // A decorator of the project's own that can refuse the request counts for what it checks, whatever it is called.
+  for (const dec of fn.decorators) {
+    const target = resolvePythonCallable(graph, fn.file, dec.rawName).fn;
+    if (target) creditRefusingHelper(graph, target, result);
+  }
+
   // 2. Inspect FastAPI Depends() / Security() callables cross-file
   for (const dep of route.dependencyCallables) {
     const depLower = dep.name.toLowerCase();
@@ -329,6 +335,21 @@ function inspectRouteAuthorization(
   );
 
   return result;
+}
+
+/** `helper(row)` that compares the owner or role and aborts is an authorization check. */
+function creditRefusingHelper(graph: PythonProjectGraph, fn: PyFunctionSymbol, acc: AuthInspection): void {
+  let refuses = false;
+  walkPyAst(fn.node, (n) => {
+    if (n._type === 'Raise' || (n._type === 'Call' && /(?:^|\.)abort$/.test(getDottedName((n as PyCall).func) || ''))) refuses = true;
+  });
+  if (!refuses) return;
+  walkPyAst(fn.node, (n) => {
+    if (n._type !== 'Compare' && n._type !== 'If') return;
+    const test = (n._type === 'If' ? (n as unknown as { test: PyAstNode }).test : n) as PyCompare;
+    if (test._type === 'Compare' && compareEnforcesOwnership(test)) acc.hasOwnershipOrTenantCheck = true;
+    if (/(?:is_admin|is_staff|is_superuser)/.test(JSON.stringify(test))) acc.hasPrivilegedAdminRole = true;
+  });
 }
 
 function inspectHelperForAuthAndRole(
@@ -419,7 +440,13 @@ function inspectFunctionForResourceAndAuth(
         }
       }
 
+      const helper = dotted ? resolvePythonCallable(graph, fn.file, dotted, fn.className).fn : undefined;
+      if (helper) creditRefusingHelper(graph, helper, acc);
+
       // Check if call is a DB / ORM / Repository resource lookup or mutation
+      // `SELECT 1 FROM ...` only asks whether a row exists; none of its contents leave.
+      if (/^\s*SELECT\s+1\s+FROM\b/i.test(extractConstString(call.args[0]) || '')) return;
+
       const isOrmOrDbCall =
         short === 'get' ||
         short === 'get_object_or_404' ||
@@ -441,7 +468,7 @@ function inspectFunctionForResourceAndAuth(
       const callUsesId = callReferencesAnyVar(call, idVars);
 
       if (isOrmOrDbCall && callUsesId) {
-        const scoped = callHasOwnershipOrTenantScoping(call, snippet);
+        const scoped = callHasOwnershipOrTenantScoping(call, snippet) || queryTextIsScoped(fn, call);
         const isWrite =
           short === 'delete_one' ||
           short === 'update_one' ||
@@ -563,6 +590,24 @@ function compareEnforcesPrivilegedRole(cmp: PyCompare): boolean {
     }
   }
   return false;
+}
+
+/** `query = "... AND user_id = ?"; cursor.execute(query, ...)`: the latest assignment before the call decides. */
+function queryTextIsScoped(fn: PyFunctionSymbol, call: PyCall): boolean {
+  const name = call.args[0]?._type === 'Name' ? getDottedName(call.args[0]) : null;
+  if (!name) return false;
+  let text = '';
+  let at = 0;
+  walkPyAst(fn.node, (n) => {
+    if (n._type !== 'Assign') return;
+    const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode; lineno?: number };
+    const line = a.lineno || 0;
+    if (line <= (call.lineno || 0) && line >= at && a.targets.some((t) => getDottedName(t) === name)) {
+      at = line;
+      text = extractConstString(a.value) || '';
+    }
+  });
+  return /\b(?:WHERE|AND)\s+(?:[a-z_]+\.)?(?:owner|owner_id|user_id|tenant_id|org_id|account_id|created_by)\s*=/i.test(text);
 }
 
 function callHasOwnershipOrTenantScoping(call: PyCall, snippet: string): boolean {

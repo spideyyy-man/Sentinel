@@ -344,7 +344,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
     const authResult = runPythonAuthAnalysis(graph);
 
     // Rules that need no request flow (secrets, weak crypto, built SQL, secrets in logs, access defaults)
-    const structural = runPythonStructuralAnalysis(graph, [...taintResult.detections, ...authResult.detections]);
+    const structural = runPythonStructuralAnalysis(graph, [...taintResult.detections, ...authResult.detections], taintResult.clearedSql);
 
     // Step 5 (Phase 10): Dedicated Python Template Security Analyzer (Jinja2 & Django Templates)
     let templateResult: ReturnType<typeof runPythonTemplateAnalysis> = {
@@ -382,7 +382,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
       budgetExhaustionReasons: [] as string[],
     };
     try {
-      xxeResult = runPythonXxeAnalysis(graph);
+      xxeResult = runPythonXxeAnalysis(graph, taintResult.tracedPayloads);
     } catch (err) {
       xxeResult.budgetExhaustionReasons.push(
         `XXE analyzer recovered from an unexpected error: ${(err as Error).message}`,

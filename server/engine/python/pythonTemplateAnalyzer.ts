@@ -207,11 +207,26 @@ function hasTemplateDelimiters(content: string): boolean {
   return content.includes('{{') || content.includes('{%');
 }
 
+/** Fields the project fills with sanitiser output, e.g. `target.body_html = bleach.clean(...)`. */
+function sanitisedFields(graph: PythonProjectGraph): Set<string> {
+  const fields = new Set<string>();
+  for (const mod of graph.modules.values()) {
+    for (const line of mod.parsed.lines) {
+      const hit = /\.(\w+)\s*=\s*(?:(?:bleach|nh3)\.(?:clean|linkify)\b|\w*saniti[sz]e\w*\()/.exec(line);
+      if (hit) fields.add(hit[1]);
+    }
+  }
+  return fields;
+}
+
 /** `obj.attr|safe`, leaving out framework-generated and already-cleaned values. */
-function isUntracedSafeAttribute(expr: ParsedTemplateExpr): boolean {
+function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<string>): boolean {
   if (expr.macroCall || !(expr.filters.includes('safe') || expr.autoescapeOverride === 'off')) return false;
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
   const parts = expr.fullVarPath.split('.');
+  if (cleaned.has(parts[parts.length - 1])) return false;
+  // `get_full_path` is percent-encoded and `*_id` values are keys, so neither carries markup.
+  if (parts[0] === 'request' && /^get_full_path$|_id$/.test(parts[parts.length - 1])) return false;
   if (parts.length < 2 || !/^[A-Za-z_]\w*$/.test(parts[0])) return false;
   if (/^(?:form|formset|csrf_token|static|settings|config|block|forloop|loop|messages)$/.test(parts[0])) return false;
   return !/^(?:id|pk|help_text|label|label_tag|as_p|as_table|as_ul)$/.test(parts[parts.length - 1]);
@@ -497,10 +512,12 @@ function classifyTemplateContextAtOffset(
           attrName === 'xlink:href'
         ) {
           const trimmedVal = valuePrefix.trim();
-          const hasSafeUrlPrefix = isUnquotedAttr
+          // After `?` or `#`, or behind a `{% url %}` / `url_for()` prefix, the value cannot choose the scheme.
+          const fixedPrefix = !isUnquotedAttr && /^\{(?:%\s*(?:url|static)\b|\{\s*url_for\b)|[?#]/.test(trimmedVal);
+          const hasSafeUrlPrefix = fixedPrefix || (isUnquotedAttr
             ? /^(?:https?:\/\/|\/[^/]|#|\?)/i.test(trimmedVal)
             : /^(?:https?:\/\/|\/[^/]|#|\?|mailto:|tel:)/i.test(trimmedVal) ||
-              trimmedVal.includes('/');
+              trimmedVal.includes('/'));
           return {
             context: 'url_attribute',
             attributeName: attrName,
@@ -2456,10 +2473,11 @@ export function runPythonTemplateAnalysis(
 
   // 4. `|safe` on an object attribute with no traceable Python value: typically a stored model field
   // (`{{ task.title|safe }}`) or a context-processor `user`. Flagged for review, not as confirmed.
+  const cleaned = sanitisedFields(graph);
   for (const tmpl of parsedByPath.values()) {
     if (!isInTemplatesDir(tmpl.file) && !tmpl.lines.some((l) => l.includes('{%'))) continue;
     for (const expr of tmpl.expressions) {
-      if (!isUntracedSafeAttribute(expr) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
+      if (!isUntracedSafeAttribute(expr, cleaned) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
       const key = `${tmpl.file}:${expr.line}:raw_html:${expr.baseVar}`;
       if (emittedKeys.has(key)) continue;
       emittedKeys.add(key);

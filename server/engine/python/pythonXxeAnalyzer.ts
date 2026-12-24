@@ -60,6 +60,7 @@ import {
   type PythonFrameworkKind,
   type PythonProjectGraph,
 } from './pythonModuleGraph';
+import type { PyTaintState } from './pythonTaintAnalyzer';
 
 function resolveDottedSymbol(mod: PyModuleInfo, dotted: string): string {
   const parts = dotted.split('.');
@@ -361,8 +362,11 @@ class PythonXxeAnalyzer {
   unresolvedXmlConfigs = 0;
   findingsSuppressedBySanitizer = 0;
 
-  constructor(graph: PythonProjectGraph) {
+  private readonly tracedPayloads: ReadonlyMap<PyCall, PyTaintState>;
+
+  constructor(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState>) {
     this.graph = graph;
+    this.tracedPayloads = tracedPayloads;
   }
 
   run(): PythonXxeAnalysisResult {
@@ -1066,6 +1070,21 @@ class PythonXxeAnalyzer {
       if (t && kw.arg) kwTaints.set(kw.arg, t);
     }
 
+    // The main engine follows far more constructs; take its verdict when this walk lost the value.
+    // Not for the stdlib Expat parsers: they fetch nothing external, and widening their DoS note is noise.
+    const expat = isElementTreeParse(resolvedDotted, shortName) || isMinidomParse(resolvedDotted, shortName) || isPulldomParse(resolvedDotted, shortName);
+    const traced = argTaints[0] || expat ? undefined : this.tracedPayloads.get(call);
+    if (traced) {
+      argTaints[0] = {
+        certainty: traced.certainty === 'definite' ? 'definite' : 'branch_dependent',
+        sourceLabel: traced.sourceLabel,
+        sourceFile: traced.sourceFile,
+        sourceLine: traced.sourceLine,
+        sourceSnippet: traced.sourceSnippet,
+        steps: traced.steps.slice(0, MAX_TAINT_STEPS),
+      };
+    }
+
     // 1. Direct request/network XML input calls
     const cleanRaw = rawDotted.replace(/^self\./, '');
     if (
@@ -1522,6 +1541,6 @@ class PythonXxeAnalyzer {
   }
 }
 
-export function runPythonXxeAnalysis(graph: PythonProjectGraph): PythonXxeAnalysisResult {
-  return new PythonXxeAnalyzer(graph).run();
+export function runPythonXxeAnalysis(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState> = new Map()): PythonXxeAnalysisResult {
+  return new PythonXxeAnalyzer(graph, tracedPayloads).run();
 }
