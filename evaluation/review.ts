@@ -24,6 +24,7 @@ export const REVIEW_USAGE = `Usage: sentinel review <folder> [options]
   --suppressions <file>  Use this suppression file instead of the baseline's .sentinel.json
   --markdown <file>      Write the markdown report (default: stdout)
   --sarif <file>         Write a SARIF 2.1.0 report of new findings
+  --strict               Report and gate on high-confidence findings only (fewer false alarms, more misses)
   --online               Query OSV.dev for dependency advisories (default: offline)
 Exit codes: 0 pass, 1 new findings at or above --fail-on, 2 scan incomplete, 3 usage or setup error`;
 
@@ -242,7 +243,7 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
     options: {
       base: { type: 'string' }, baseline: { type: 'string' }, save: { type: 'string' }, 'fail-on': { type: 'string' },
       suppressions: { type: 'string' }, markdown: { type: 'string' }, sarif: { type: 'string' },
-      online: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      online: { type: 'boolean' }, strict: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
   if (values.help) return { code: 0, markdown: REVIEW_USAGE + '\n' };
@@ -318,7 +319,10 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
   const items = toItems(result, head.ingestion.files);
   for (const item of items) item.suppression = suppressions.find((s) => !expired(s) && matches(s, item));
   const { added, unchanged, fixed } = compareKeys(items, baseline);
-  const open = added.filter((i) => !i.suppression);
+  const unsuppressed = added.filter((i) => !i.suppression);
+  // Applied to the report only, so saved baselines stay comparable between strict and normal runs.
+  const open = values.strict ? unsuppressed.filter((i) => i.finding.confidence === 'High') : unsuppressed;
+  if (values.strict) notes.push(`Strict mode: ${unsuppressed.length - open.length} new lower-confidence finding(s) not shown or gated.`);
   const suppressed = items.filter((i) => i.suppression);
   const blocking = threshold < 0 ? [] : open.filter((i) => SEVERITY_ORDER.indexOf(i.severity) <= threshold);
   const code = incomplete.length > 0 ? 2 : blocking.length > 0 ? 1 : 0;

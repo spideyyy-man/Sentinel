@@ -69,6 +69,22 @@ test('a suppression file added by the change under review does not hide new find
   }
 });
 
+test('--strict hides lower-confidence findings without changing what is saved', async () => {
+  const p = project();
+  try {
+    p.app(APP + "const token = Math.random().toString(36);\n");
+    const normal = await runReview(['repo', '--fail-on', 'low', '--save', 'all.json'], p.dir);
+    const strict = await runReview(['repo', '--fail-on', 'low', '--strict', '--save', 'strict.json'], p.dir);
+    const count = (markdown: string) => Number(/New: (\d+)/.exec(markdown)?.[1]);
+    const hidden = Number(/Strict mode: (\d+)/.exec(strict.markdown)?.[1]);
+    assert.equal(count(strict.markdown) + hidden, count(normal.markdown), strict.markdown);
+    assert.ok(count(strict.markdown) > 0, strict.markdown);
+    assert.equal(fs.readFileSync(path.join(p.dir, 'strict.json'), 'utf8'), fs.readFileSync(path.join(p.dir, 'all.json'), 'utf8'));
+  } finally {
+    p.cleanup();
+  }
+});
+
 test('an incomplete scan or a setup error never passes', async () => {
   const p = project();
   try {

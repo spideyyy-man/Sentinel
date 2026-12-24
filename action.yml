@@ -4,6 +4,9 @@ inputs:
   fail-on:
     description: 'critical | high | medium | low | none'
     default: high
+  strict:
+    description: 'true reports only high-confidence findings'
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -23,5 +26,6 @@ runs:
       working-directory: ${{ github.action_path }}
       env:
         SENTINEL_FAIL_ON: ${{ inputs.fail-on }}
+        SENTINEL_STRICT: ${{ inputs.strict }}
         SENTINEL_GITHUB_TOKEN: ${{ github.token }}
       run: node scripts/pr-review.mjs

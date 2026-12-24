@@ -4,7 +4,7 @@ Scans a local folder and reports findings that are **new** compared with a basel
 
 ```
 npm run sentinel -- review <folder> [--base <git-ref> | --baseline <file>] [--save <file>]
-    [--fail-on critical|high|medium|low|none] [--suppressions <file>]
+    [--fail-on critical|high|medium|low|none] [--suppressions <file>] [--strict]
     [--markdown <file>] [--sarif <file>] [--online]
 ```
 
@@ -91,6 +91,7 @@ jobs:
       - uses: spideyyy-man/Sentinel@<full commit SHA that contains action.yml>
         with:
           fail-on: high   # critical | high | medium | low | none
+          strict: false   # true: high-confidence findings only
 ```
 
 `ref` and `fetch-depth: 0` are required; the action refuses to run otherwise.
@@ -111,3 +112,17 @@ jobs:
 - An incomplete scan (exit 2), including a repository with a language Sentinel does not analyze, fails the check even with `fail-on: none`.
 - Inline comments are not removed or resolved when a finding is fixed; the summary lists it as fixed.
 - Dependency advisories are not queried (no `--online`).
+
+## Strict mode
+
+`--strict` reports and gates on high-confidence findings only. Saved baselines still hold every finding.
+
+On benchmark set 4 (31 projects no rule was tuned on; the filter was chosen on sets 1-3):
+
+| | Precision | False positives | Recall |
+|---|---|---|---|
+| Normal | 87% | 27 | 55% |
+| Strict | 91% | 13 | 41% |
+| CodeQL security-extended | 92% | 9 | 32% |
+
+Strict mode is not 100% accurate, and it misses more real issues than normal mode.

@@ -149,6 +149,7 @@ export async function run(env = process.env, fetchImpl = fetch) {
   const result = spawnSync(process.execPath, [
     path.join(ROOT, 'evaluation', 'bin', 'sentinel.mjs'), 'review', workspace, '--base', mergeBase,
     `--fail-on=${env.SENTINEL_FAIL_ON || 'high'}`, '--markdown', markdownFile, '--sarif', sarifFile,
+    ...(env.SENTINEL_STRICT === 'true' ? ['--strict'] : []),
   ], { cwd: ROOT, env: childEnv, stdio: 'inherit' });
   console.log(`\n::${stop}::`);
   const status = result.status ?? 3;
