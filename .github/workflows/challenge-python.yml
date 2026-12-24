@@ -27,3 +27,9 @@ jobs:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
       - run: npx --no-install tsx evaluation/challenge/pythonChallenge.ts
+      - if: always()
+        run: npm run lint
+      - if: always()
+        run: npm test
+        env:
+          SENTINEL_OFFLINE_MODE: 'false'
