@@ -88,6 +88,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  challenge-corpus:
+    name: Challenge corpus (JS/TS)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Score the challenge corpus (scanned as data, never executed)
+        env:
+          SENTINEL_OFFLINE_MODE: 'true'
+        run: npx --no-install tsx evaluation/challenge/js/score.ts | tee challenge-js.txt
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: challenge-js-${{ github.run_id }}-${{ github.run_attempt }}
+          path: challenge-js.txt
+          retention-days: 14
+
   real-project-accuracy:
     name: Real-project accuracy
     if: github.event_name == 'workflow_dispatch'
