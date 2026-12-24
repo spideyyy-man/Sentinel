@@ -9,6 +9,8 @@ export interface FrameworkEntry {
   seeds: EntrySeed[];
   /** A protected handler that never looks at who is calling: a lookup by id alone inside it is an IDOR. */
   unowned: boolean;
+  /** `@Redirect()` handler. */
+  redirects?: boolean;
 }
 
 /** The handler compares or filters by the caller: a bare `if (!session)` does not count. */
@@ -65,7 +67,7 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   }
 
   // Messages: a socket, broker or job handler receives what a client or another service sent.
-  const sockets = /['"](?:ws|socket\.io|uWebSockets\.js)['"]/.test(code);
+  const sockets = /['"](?:ws|socket\.io|uWebSockets\.js)['"]|\.ws\(\s*['"]\//.test(code);
   const brokers = /['"](?:amqplib|amqp-connection-manager|kafkajs|bullmq|bull|bee-queue|mqtt|nats|sqs-consumer|redis|ioredis)['"]/.test(code);
   const message = (fn: AstNode | undefined, index: number) => {
     if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], 'req.body (message)', false);
@@ -110,7 +112,7 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
         const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');
         const signature = params(m).map((p) => nodeText(code, p)).join(' ');
         const identified = IDENTITY.test(nodeText(code, m.body as AstNode)) || /@(?:Req|User|CurrentUser|Request)\b/.test(signature);
-        entries.set(m, { seeds, unowned: protectedHere && !identified });
+        entries.set(m, { seeds, unowned: protectedHere && !identified, redirects: decorators(m).some((d) => decoratorName(d) === 'Redirect') });
       }
     }
     // graphql-js field config: `{ args: {...}, resolve(parent, args, context) {...} }`

@@ -10,6 +10,7 @@ SECURITY INVARIANTS:
 
 import ast
 import json
+import re
 import sys
 
 MAX_SERIALIZATION_DEPTH = 140
@@ -86,12 +87,59 @@ def serialize_node(node, depth, state):
     return serialize_constant(node)
 
 
+PY2_PRINT = re.compile(r"(?m)^([ \t]*)print[ \t]+(?![(=])(.*?),?[ \t]*$")
+PY2_EXCEPT = re.compile(r"(?m)^([ \t]*except[ \t]+[\w.]+)[ \t]*,[ \t]*(\w+)[ \t]*:")
+
+
+def recover_tree(content, path):
+    """One bad line must not hide a whole file: rewrite Python 2 statements, then indent or blank what still fails.
+
+    Line numbers are preserved. Returns None when more than a tenth of the file would have to go.
+    """
+    lines = PY2_EXCEPT.sub(r"\1 as \2:", PY2_PRINT.sub(r"\1print(\2)", content)).split("\n")
+    nonblank = sum(1 for line in lines if line.strip())
+    budget = min(40, max(2, nonblank // 10))
+    dropped = 0
+    while True:
+        try:
+            tree = ast.parse("\n".join(lines), filename=path, type_comments=False)
+            return tree if dropped * 2 < nonblank else None
+        except SyntaxError as exc:
+            if dropped >= budget:
+                return None
+            at = min(exc.lineno or 1, len(lines)) - 1
+            while at > 0 and lines[at].strip() in ("", "pass"):
+                at -= 1
+            indent = re.match(r"[ \t]*", lines[at]).group()
+            previous = next((line for line in reversed(lines[:at]) if line.strip()), "")
+            if previous.rstrip().endswith(":"):
+                body = re.match(r"[ \t]*", previous).group() + "    "
+                # An under-indented line is moved into its block, which keeps what it says.
+                if "expected an indented block" in (exc.msg or "") and len(indent) < len(body) and lines[at].strip() != "pass":
+                    lines[at] = body + lines[at].lstrip()
+                    dropped += 1
+                    continue
+                indent = body
+            # Blanking one end of a string would turn commented-out text into code.
+            if (lines[at].count('"""') + lines[at].count("'''")) % 2:
+                return None
+            lines[at] = indent + "pass" if indent else ""
+            dropped += 1
+
+
 def parse_single_file(path, content):
     try:
         # Remove UTF-8 BOM if present to avoid spurious SyntaxError on line 1
         if content.startswith("\ufeff"):
             content = content[1:]
-        tree = ast.parse(content, filename=path, type_comments=False)
+        recovered = False
+        try:
+            tree = ast.parse(content, filename=path, type_comments=False)
+        except SyntaxError:
+            tree = recover_tree(content, path)
+            if tree is None:
+                raise
+            recovered = True
         state = {"truncated": False}
         serialized = serialize_node(tree, 0, state)
         return {
@@ -99,6 +147,7 @@ def parse_single_file(path, content):
             "ok": True,
             "ast": serialized,
             "depthTruncated": state["truncated"],
+            "recovered": recovered,
         }
     except SyntaxError as exc:
         return {

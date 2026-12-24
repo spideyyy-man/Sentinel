@@ -524,6 +524,10 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
         `${parsedFailed.length} Python file(s) failed AST parsing (e.g., Python 2 syntax or malformed source) and were skipped safely without crashing the scan.`,
       );
     }
+    const recovered = parseResult.parsedFiles.filter((f) => f.recovered).length;
+    if (recovered > 0) {
+      limitations.push(`${recovered} Python file(s) have lines that do not parse (e.g., Python 2 syntax); those lines were skipped and the rest analyzed.`);
+    }
     if (graph.dynamicImportsUnresolved > 0) {
       limitations.push(
         `${graph.dynamicImportsUnresolved} dynamic Python import(s) (importlib/__import__) could not be statically resolved.`,

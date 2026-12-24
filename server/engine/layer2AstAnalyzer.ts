@@ -1095,6 +1095,41 @@ export function runLayer2AstAnalysis(
             }
           }
 
+          // A stored name taken from the client decides the extension the server will later serve.
+          if (/(?:^|\.)diskStorage$/.test(callee ? nodeText(file.content, callee) : '') && args[0]) {
+            const options = nodeText(file.content, args[0]);
+            const kept = /\b(\w+)\s*=\s*[^;\n]*\boriginalname\b(?!\s*\))/.exec(options)?.[1];
+            const storesClientName = new RegExp(`\\b(?:cb|callback|done)\\(\\s*null\\s*,[^)\\n]*(?:\\boriginalname\\b${kept ? `|\\b${kept}\\b` : ''})`).test(options);
+            // A filter that can say no (an error or `false`) is taken as the type check.
+            const filtered = /fileFilter/.test(file.content) && /\b(?:cb|callback|done)\(\s*(?:new\s+\w*(?:Error|Exception)\b|\w*(?:err|error)\w*\s*[),]|[^,()]+,\s*false\b)/i.test(file.content);
+            if (storesClientName && !filtered) {
+              addDetection({
+                node,
+                ruleId: 'BE-UNRESTRICTED-UPLOAD',
+                vulnFamily: 'unrestricted-file-upload',
+                title: 'Upload Stored Under the Client-Supplied File Name Without a Type Check',
+                description: 'The storage `filename` callback keeps `originalname`, and no file filter rejects anything.',
+                vulnerabilityCategory: 'Unrestricted File Upload',
+                cweId: 'CWE-434',
+                owaspCategory: 'A04:2021 Insecure Design',
+                severity: 'High',
+                confidence: 'High',
+                verificationStatus: 'Strong Evidence',
+                verificationRationale: 'AST located a `diskStorage` filename callback that returns the uploaded name.',
+                line: nodeLine(node),
+                perspectives: getRulePerspectives('BE-UNRESTRICTED-UPLOAD'),
+                userFriendlyExplanation: 'Uploaders choose the name and type of the file your server stores.',
+                technicalExplanation: 'An uploaded `.html` or `.svg` is later served as active content, and equal names overwrite each other.',
+                attackScenario: 'An attacker uploads `page.html` and sends victims to it on your origin.',
+                potentialImpact: 'Stored cross-site scripting and overwritten files.',
+                recommendedRemediation: 'Generate the name on the server and reject types outside an allow-list.',
+                verificationMethod: 'Upload an `.html` file and confirm it is refused.',
+                references: [{ standard: 'CWE', id: 'CWE-434', label: 'Unrestricted Upload of File with Dangerous Type' }],
+                affectedComponents: ['File Upload Endpoint'],
+              });
+            }
+          }
+
           // 5. Unrestricted file upload via multer
           if (callee?.type === 'Identifier' && callee.name === 'multer') {
             const argText = args[0] ? nodeText(file.content, args[0]) : '';
@@ -1627,7 +1662,7 @@ export function runLayer2AstAnalysis(
           // XML parsed with external entity substitution switched on (libxmljs).
           if (
             node.type === 'CallExpression' &&
-            /^parseXml(?:String)?$/.test(memberName || '') &&
+            /^parseXml(?:String)?$/.test(memberName || calleeName) &&
             args[0] && !isConstantLiteralExpr(args[0]) &&
             args[1]?.type === 'ObjectExpression' &&
             ((args[1].properties as AstNode[]) || []).some(

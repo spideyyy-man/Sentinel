@@ -97,6 +97,8 @@ interface TaintEnv {
   promiseResolveCapture?: { paramName: string; resolved: EvalResult | null };
   /** Inside a protected handler that never looks at who is calling */
   unowned?: boolean;
+  /** Set inside a `@Redirect()` handler: the returned `url` is where the client is sent. */
+  redirects?: boolean;
   /** Parameter names of the function being analyzed */
   params?: Set<string>;
   /** Contexts proven safe for an expression checked in place: `if (!ok(req.query.x)) return` */
@@ -168,6 +170,12 @@ const FS_SINKS = new Set([
   'open',
   'readdir',
   'readdirSync',
+  'readJson',
+  'readJsonSync',
+  'writeJson',
+  'writeJsonSync',
+  'outputFile',
+  'outputFileSync',
 ]);
 
 const NAMED_YAML_LOAD =
@@ -242,6 +250,7 @@ function cloneEnv(env: TaintEnv): TaintEnv {
     localRegexes: new Map(env.localRegexes),
     promiseResolveCapture: env.promiseResolveCapture,
     unowned: env.unowned,
+    redirects: env.redirects,
     params: env.params,
     checked: new Map(env.checked),
   };
@@ -413,6 +422,42 @@ function literalHead(node: AstNode, code?: string): string {
   }
   if (head.type === 'StringLiteral') return String(head.value);
   return head.type === 'TemplateLiteral' ? String((head.quasis as { value: { raw: string } }[])[0]?.value.raw) : '';
+}
+
+/**
+ * A repeated group whose only required part is itself repeated, `(a+)*` or `(-?[a-z]+)*`, can split one run of
+ * text exponentially many ways. A required separator, `(\w+\.)*`, leaves only one.
+ */
+export function backtracksExponentially(pattern: string): boolean {
+  const open: { required: boolean; repeated: boolean }[][] = [[]];
+  const alternated: boolean[] = [false];
+  const token = /\\.|\[(?:\\.|[^\]\\])*\]|\((?:\?(?:[:=!]|<[=!]|<\w+>))?|\)|\||(?:[*+?]|\{\d+(?:,\d*)?\})\??|[\s\S]/g;
+  for (const [t] of pattern.matchAll(token)) {
+    const atoms = open[open.length - 1];
+    if (t[0] === '(') {
+      open.push([]);
+      alternated.push(false);
+    } else if (t === ')' && open.length > 1) {
+      const body = open.pop()!;
+      const required = body.filter((a) => a.required);
+      const risky = !alternated.pop() && required.length === 1 && required[0].repeated;
+      // Unquantified, such a group still only repeats: an outer group wrapping it is judged the same way.
+      open[open.length - 1].push({ required: true, repeated: risky, ...(risky ? { risky } : {}) });
+    } else if (t === '|') {
+      alternated[alternated.length - 1] = true;
+    } else if (/^[*+?{]/.test(t)) {
+      const atom = atoms[atoms.length - 1] as { required: boolean; repeated: boolean; risky?: boolean } | undefined;
+      if (!atom) continue;
+      const unbounded = /^[*+]|^\{\d+,\}/.test(t);
+      if (unbounded && atom.risky) return true;
+      atom.required = !/^(?:\?|\*|\{0[,}])/.test(t);
+      const range = /^\{(\d+),(\d+)\}/.exec(t);
+      atom.repeated = unbounded || Boolean(range && Number(range[2]) > Number(range[1]));
+    } else if (t !== '^' && t !== '$') {
+      atoms.push({ required: true, repeated: false });
+    }
+  }
+  return false;
 }
 
 function classifyFileLayer(file: IngestedFile): 'frontend' | 'backend' | 'shared' {
@@ -1085,6 +1130,10 @@ export function runLayer3SourceToSink(
           const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
           return { value };
         }
+        // `req.files.field` (express-fileupload) matters only when stored; multer keeps server paths there, so no other sink sees it.
+        if (isBackendCtx && /^req\.files\.[\w$]+$/.test(nodeText(curCode, expr))) {
+          return { value: seal(makeSourceTaint(nodeText(curCode, expr), curFile, nodeLine(expr), nodeText(curCode, expr))) };
+        }
 
         // 3. Unwrap TypeScript type assertions / await / parens
         if (
@@ -1322,6 +1371,7 @@ export function runLayer3SourceToSink(
         if (expr.type === 'NewExpression') {
           const calleeName = nodeText(curCode, expr.callee as AstNode);
           const args = (expr.arguments as AstNode[] | undefined) || [];
+          if (calleeName === 'AdmZip' && args[0]) return { value: evaluateExpr(args[0], curEnv).value };
           if (calleeName === 'Promise' && args.length >= 1) {
             const executor = unwrapTsExpr(args[0]);
             if (
@@ -1398,6 +1448,8 @@ export function runLayer3SourceToSink(
           const callee = expr.callee as AstNode | undefined;
           const args = (expr.arguments as AstNode[] | undefined) || [];
           const calleeText = nodeText(curCode, callee);
+          // `compile(source)(data)`: the inner call is a sink of its own.
+          if (callee?.type === 'CallExpression') evaluateExpr(callee, curEnv);
           const isMember = callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression';
           const mName = isMember ? getMemberName(callee) : null;
 
@@ -1698,6 +1750,14 @@ export function runLayer3SourceToSink(
               if (mName === 'join') return { value: seal(cloneTaint(objEval.value), ['nosql']) };
               return { value: objEval.value };
             }
+          }
+
+          // A match whose pattern takes anything (`.*`, `[^...]`) hands the input on; `\d+` does not.
+          const matched = mName !== 'match' ? '' : args[0]?.type === 'RegExpLiteral' ? String(args[0].pattern)
+            : args[0]?.type === 'Identifier' ? curEnv.localRegexes.get(String(args[0].name)) ?? getModRegexes(currentMod).get(String(args[0].name)) ?? '' : '';
+          if (/(?<!\\)(?:\.|\[\^[^\]]*\])[*+]/.test(matched)) {
+            const value = evaluateExpr((callee as AstNode).object as AstNode, curEnv).value;
+            if (value) return { value: cloneTaint(value) };
           }
 
           // Parsers and copies hand the same untrusted data on.
@@ -2115,6 +2175,18 @@ export function runLayer3SourceToSink(
           if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', tv, sFile, line, col, fullSnippet);
         }
 
+        if (beCtx && isMember && mName && /^(?:test|exec|match|matchAll|replace|split|search)$/.test(mName)) {
+          const onRegex = mName === 'test' || mName === 'exec';
+          const regex = unwrapTsExpr((onRegex ? callee.object : args[0]) as AstNode | undefined);
+          const pattern = regex?.type === 'RegExpLiteral' ? String(regex.pattern)
+            : regex?.type === 'Identifier' ? curEnv.localRegexes.get(String(regex.name)) ?? getModRegexes(currentMod).get(String(regex.name)) : undefined;
+          const subject = (onRegex ? args[0] : callee.object) as AstNode | undefined;
+          if (pattern && subject && backtracksExponentially(pattern)) {
+            const tv = evaluateExpr(subject, curEnv).value;
+            if (tv) emitFinding('TAINT-REDOS', 'redos', 'CWE-1333', 'Medium', 'Regular Expression That Backtracks Exponentially Runs on Request Input', 'Rewrite the pattern so each repetition needs a separator, or limit the input length first.', tv, sFile, line, col, fullSnippet);
+          }
+        }
+
         if (beCtx && calleeName === 'RegExp' && args.length >= 1 && !/escape/i.test(nodeText(sCode, args[0]))) {
           const tv = evaluateExpr(args[0], curEnv).value;
           if (tv && !isUnsanitizedFor(tv, 'code')) provenSafeSinks.add(`${sFile.path}:${line}`);
@@ -2192,6 +2264,7 @@ export function runLayer3SourceToSink(
               sCode,
             ) &&
             !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(sCode) &&
+            !/\b(?:mongoose|mongodb)\b/.test(graph.modulesByPath.get(sinkMod.imports.get(objName)?.targetFilePath ?? '')?.file.content ?? '') &&
             !/\$where\b/.test(nodeText(sCode, filterArg));
           const isSqlOrmWhereQuery =
             hasSqlOrmFileContext ||
@@ -2406,7 +2479,10 @@ export function runLayer3SourceToSink(
             node.type === 'CallExpression' &&
             (((mName === 'render' || mName === 'compile') && /^(?:ejs|pug)$/.test(objName)) ||
               (mName === 'compile' && /^handlebars$/i.test(objName)) ||
-              (mName === 'renderString' && objName === 'nunjucks'));
+              (mName === 'renderString' && objName === 'nunjucks') ||
+              (mName === 'template' && /^(?:_|lodash)$/.test(objName)) ||
+              // `import * as dotT from 'dot'`: the local name is the project's choice.
+              (mName === 'compile' && /^\w+$/.test(objName) && new RegExp(`(?:\\bimport\\s+(?:\\*\\s+as\\s+)?${objName}\\s+from\\s*|\\b${objName}\\s*=\\s*require\\(\\s*)['"](?:dot|ejs|pug|handlebars)['"]`).test(sCode)));
 
           if (isEval || isFuncCtor || isVmExec || isDynImport || isTemplateCompile) {
             for (const arg of isTemplateCompile ? args.slice(0, 1) : args) {
@@ -2602,6 +2678,25 @@ export function runLayer3SourceToSink(
               affectedComponents: ['Filesystem Access Handler'],
             });
           }
+        }
+
+        // Unpacking an uploaded archive: entry names inside it may climb out of the target directory.
+        if (beCtx && mName === 'extractAllTo' && /['"]adm-zip['"]/.test(sCode)) {
+          const archive = (callee as AstNode).object as AstNode;
+          const tv = evaluateExpr(archive, curEnv).value;
+          if (tv) emitFinding('TAINT-PATH-TRAVERSAL', 'path-traversal', 'CWE-22', 'High', 'Zip Slip: Uploaded Archive Extracted Without Checking Entry Names', 'Resolve every entry path and reject those outside the target directory.', tv, sFile, line, col, fullSnippet);
+        }
+
+        // The whole request object as view locals: Express view options such as `layout` or `settings` become the caller's.
+        if (beCtx && mName === 'render' && /^(?:res|response|reply)$/.test(objName) && args.length >= 2 && /^(?:req|request)\.(?:body|query)$/.test(nodeText(sCode, args[1]))) {
+          const tv = evaluateExpr(args[1], curEnv).value;
+          if (tv) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-injection', 'CWE-73', 'High', 'Request Object Passed Whole as Template Locals', 'Pass only the named fields the view needs.', tv, sFile, line, col, fullSnippet);
+        }
+
+        // express-fileupload: `upload.mv(dir + upload.name)` stores whatever name and type the client chose.
+        if (beCtx && mName === 'mv' && args.length >= 1 && !/\b(\w+)\s*=\s*(?:new Set\(\s*)?\[\s*['"`][\s\S]*\b\1\.(?:includes|has)\(/.test(sCode)) {
+          const tv = evaluateExpr(args[0], curEnv).value;
+          if (tv && /^req\.files\b/.test(tv.sourceLabel) && !tv.pathState.usedBasenameOnly) emitFinding('BE-UNRESTRICTED-UPLOAD', 'unrestricted-file-upload', 'CWE-434', 'High', 'Uploaded File Stored Under the Name the Client Chose', 'Generate the file name on the server and accept only an allow-listed set of types.', tv, sFile, line, col, fullSnippet);
         }
 
         // ── SINK 7: SSRF ──────────────────────────────────────────────────────
@@ -3407,6 +3502,8 @@ export function runLayer3SourceToSink(
             const arg = stmt.argument as AstNode | undefined;
             if (arg) {
               const retEval = evaluateExpr(arg, curEnv);
+              const target = curEnv.redirects ? retEval.props?.get('url') : undefined;
+              if (target && isUnsanitizedFor(target, 'redirect')) emitFinding('TAINT-OPEN-REDIRECT', 'open-redirect', 'CWE-601', 'Medium', 'Server-Side Open Redirect via @Redirect()', 'Allow only relative paths or an explicit host allow-list.', target, curFile, nodeLine(stmt), nodeCol(stmt), nodeText(curCode, stmt));
               const isSafeHtmlRet = Boolean(
                 retEval.provenHtmlSanitized || retEval.value?.sanitizedFor.has('html'),
               );
@@ -3569,6 +3666,7 @@ export function runLayer3SourceToSink(
             scopeEnv.vars.set(seed.name, makeSourceTaint(seed.label, file, seed.line, `${seed.label} → ${seed.name}`));
           }
           scopeEnv.unowned = entry.unowned;
+          scopeEnv.redirects = entry.redirects;
         }
         scopeEnv.params = new Set(((node.params as AstNode[] | undefined) || []).filter((p) => p.type === 'Identifier').map((p) => String(p.name)));
 
