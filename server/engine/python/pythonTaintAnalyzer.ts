@@ -521,7 +521,7 @@ class PythonTaintSession {
       if (n._type === 'Attribute') {
         const d = getDottedName(n) || '';
         if (
-          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url)\b/.test(
+          /^request\.(?:args|form|values|json|get_json|data|get_data|headers|cookies|files|GET|POST|body|META|COOKIES|FILES|query_params|full_path|path|url|post|multipart|match_info|query|rel_url)\b/.test(
             d,
           )
         ) {
