@@ -45,6 +45,12 @@ const cases: [string, string, Record<string, string>, Record<string, string>][] 
   ['session cookie never marked secure', 'BE-INSECURE-COOKIE',
     { 'src/a.js': "const session = require('express-session');\napp.use(session({ secret: s }));" },
     { 'src/a.js': "const session = require('express-session');\napp.use(session({ secret: s, cookie: { secure: true } }));" }],
+  ['password read from a GET query', 'BE-PASSWORD-IN-QUERY',
+    { 'src/a.js': "app.get('/login', (req, res) => check(req.query.password));" },
+    { 'src/a.js': "app.post('/login', (req, res) => check(req.body.password));" }],
+  ['unescaped Nunjucks output', 'FE-RAW-HTML-TEMPLATE',
+    { 'templates/a.html': '<p>{{ user.address | safe }}</p>' },
+    { 'templates/a.html': '<p>{{ user.address }}</p>' }],
 ];
 
 for (const [name, rule, unsafe, safe] of cases) {

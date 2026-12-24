@@ -156,6 +156,16 @@ const RULES = {
     example: 'const hash = await bcrypt.hash(password, 12);',
     verify: 'Confirm stored hashes are salted adaptive hashes.',
   }),
+  'BE-PASSWORD-IN-QUERY': rule({
+    family: 'password-in-query', title: 'Password Accepted in the Query String',
+    description: 'A GET route reads a password from the URL.',
+    category: 'Sensitive Information Exposure', cwe: 'CWE-598', owasp: 'A04:2021 Insecure Design', severity: 'Medium',
+    attack: 'The password is read from server logs, proxy logs or browser history.',
+    impact: 'Credential disclosure.',
+    fix: 'Accept credentials only in a POST body.',
+    example: "app.post('/login', (req, res) => check(req.body.password));",
+    verify: 'Confirm no GET route reads a password.',
+  }),
   'BE-JWT-HAND-DECODED': rule({
     family: 'weak-jwt-verification', title: 'JWT Claims Read Without Verifying the Signature',
     description: 'The token payload is base64-decoded and trusted without any signature check.',
@@ -368,7 +378,8 @@ function computedWrite(fn: AstNode): AstNode | undefined {
 }
 
 function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): boolean {
-  if (/__proto__|['"`](?:constructor|prototype)['"`]/.test(textOf(code, fn))) return false;
+  // A comment that mentions `__proto__` is not a guard.
+  if (/__proto__|['"`](?:constructor|prototype)['"`]/.test(textOf(code, fn).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''))) return false;
   const params = ((fn.params as AstNode[] | undefined) || []).map(nameOf);
   const loopKeys = new Set<string>();
   const writtenKeys = new Set<string>();

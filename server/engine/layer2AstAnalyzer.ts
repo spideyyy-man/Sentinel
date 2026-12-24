@@ -995,7 +995,12 @@ export function runLayer2AstAnalysis(
 
           // 3. Permissive CORS with wildcard (`*`) or reflected arbitrary origin (`origin: true`) + credentials
           if (callee?.type === 'Identifier' && callee.name === 'cors' && args.length >= 1) {
-            const argText = nodeText(file.content, args[0]);
+            // `cors(corsOptions)`: read the object the name was declared with.
+            let options = args[0];
+            if (options.type === 'Identifier') walkAst(ast, (n) => {
+              if (n.type === 'VariableDeclarator' && (n.id as AstNode).name === args[0].name && (n.init as AstNode | undefined)?.type === 'ObjectExpression') options = n.init as AstNode;
+            });
+            const argText = nodeText(file.content, options);
             if (/origin\s*:\s*(?:["'`]\*["'`]|true\b)/.test(argText) && /credentials\s*:\s*true\b/.test(argText)) {
               const isReflectedTrue = /origin\s*:\s*true\b/.test(argText);
               addDetection({

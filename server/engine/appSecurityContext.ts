@@ -672,7 +672,7 @@ export function runAppSecurityContextAnalysis(
     // Check for CSRF registered AFTER routes in the same file
     for (const route of mutationRoutes) {
       const csrfLine = globalCsrfMinLineByFile.get(route.file.path);
-      if (csrfLine !== undefined && route.line < csrfLine && !route.hasRouteCsrfMiddleware && !route.hasOriginCheckInHandler) {
+      if (csrfLine !== undefined && route.line < csrfLine && !route.hasRouteCsrfMiddleware && !route.hasOriginCheckInHandler && !route.bearerOnly) {
         detections.push({
           ruleId: 'BE-CSRF-MISCONFIGURED',
           vulnFamily: 'csrf-middleware-order',

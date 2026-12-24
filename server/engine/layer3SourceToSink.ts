@@ -1059,6 +1059,8 @@ export function runLayer3SourceToSink(
             } else if (p.type === 'ObjectProperty') {
               const keyName = String((p.key as AstNode | undefined)?.name || getStringValue(p.key as AstNode) || '');
               const valEval = evaluateExpr(p.value as AstNode, curEnv);
+              // `{ $eq: x }` compares literally and `$search` accepts only a string.
+              if (/^\$(?:eq|search)$/.test(keyName) && valEval.value) valEval.value.sanitizedFor.add('nosql');
               if (keyName) {
                 if (valEval.value) {
                   propMap.set(
@@ -1568,7 +1570,7 @@ export function runLayer3SourceToSink(
           }
 
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|qs\.parse|querystring\.parse)$/.test(calleeText) && args.length >= 1) {
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|jwt\.decode|qs\.parse|querystring\.parse)$/.test(calleeText) && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
             const value = inner.value ?? inner.props?.values().next().value ?? null;
             if (!value) return { value: null };
@@ -1582,9 +1584,10 @@ export function runLayer3SourceToSink(
             return { value: value ? cloneTaint(value) : null };
           }
           // `list.push(input)` makes the list carry the input.
-          if (isMember && (mName === 'push' || mName === 'unshift') && (callee.object as AstNode).type === 'Identifier') {
+          const pushed = isMember && (mName === 'push' || mName === 'unshift') ? unwrapTsExpr(callee.object as AstNode) : undefined;
+          if (pushed?.type === 'Identifier') {
             const value = args.map((a) => evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv).value).find(Boolean);
-            if (value) curEnv.vars.set(String((callee.object as AstNode).name), cloneTaint(value));
+            if (value) curEnv.vars.set(String(pushed.name), cloneTaint(value));
             return { value: null };
           }
 
@@ -1788,7 +1791,7 @@ export function runLayer3SourceToSink(
                     return { value: null, provenHtmlSanitized: true };
                   }
                 }
-              } else if (curEnv.vars.size > 0 && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
+              } else if ((curEnv.vars.size > 0 || mName === 'forEach' || mName === 'map') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
                 // Propagate enclosing tainted closure into inline callbacks (setTimeout, nextTick, forEach/map, custom wrappers)
                 const isCollectionCallback =
                   isMember && mName !== null && ['forEach', 'map', 'flatMap', 'filter'].includes(mName);
@@ -1828,7 +1831,7 @@ export function runLayer3SourceToSink(
                   if (isCollectionCallback) {
                     walkAst(fnArg.body as AstNode, (n) => {
                       if (n.type !== 'CallExpression' || !/^(?:push|unshift)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
-                      const list = (n.callee as AstNode).object as AstNode;
+                      const list = unwrapTsExpr((n.callee as AstNode).object as AstNode)!;
                       const held = list.type === 'Identifier' ? cbEnv.vars.get(String(list.name)) : undefined;
                       if (held) curEnv.vars.set(String(list.name), held);
                     });

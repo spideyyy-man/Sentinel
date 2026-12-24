@@ -23,7 +23,7 @@ const DB_MUTATION = /\.(?:delete|deleteOne|deleteMany|destroy|remove|update|upda
 const DB_ACCESS = /\.(?:find\w*|query|execute|create|insert\w*|save|select|aggregate)\s*\(|\bSELECT\s|\bINSERT\s+INTO\b/i;
 
 const PRIVILEGED_FIELD = /^(?:role|roles|isAdmin|is_admin|admin|permissions|isStaff|isSuperuser|isVerified|balance|credits)$/;
-const SENSITIVE_NAME = /^(?:pass|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
+const SENSITIVE_NAME = /^(?:pass|(?:new|old|current|confirm)_?[Pp]assword|\w+_secret|\w+Secret|password|passwd|pwd|passwordHash|password_hash|secret|clientSecret|token|accessToken|refreshToken|authToken|apiKey|api_key|authorization|cardNumber|creditCard|creditCardNumber|cvv|ssn|privateKey)$/i;
 const LOG_CALL = /^(?:console|logger|log|winston|pino|bunyan|fastify\.log|req\.log)\.(?:log|info|warn|warning|error|debug|trace|fatal|verbose)$/;
 const REQUEST_TEXT = /\b(?:req|request|ctx\.request|ctx)\??\.(?:body|query|params)\b/;
 const BUILTIN_CONSTRUCTORS = /^(?:Array|ArrayBuffer|Blob|Boolean|Buffer|Date|Error|TypeError|FormData|Headers|Map|Set|WeakMap|Number|Object|Promise|Proxy|RegExp|Request|Response|String|URL|URLSearchParams|Uint8Array|TextEncoder|TextDecoder|File)$/;
@@ -303,8 +303,9 @@ function isRawError(p: Parsed, n: AstNode): boolean {
 function fullUserRecords(p: Parsed) {
   const names = new Set<string>();
   if (/select\s*:\s*false|toJSON\s*[(:=]|delete\s+\w+(?:\.\w+)*\.password|\.password\s*=\s*undefined/.test(p.code)) return names;
-  const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findById|findByPk|findUnique|findFirst)\s*\(/;
-  const projected = /\.select\s*\(|\battributes\b|\bprojection\b|\bselect\s*:|-password/;
+  // Model calls, and the native MongoDB driver's `collection('users')`.
+  const loads = /\b(?:User|Users|Account|Member|Admin|UserModel|db\.user|prisma\.user)\w*\.(?:findOne|findById|findByPk|findUnique|findFirst)\s*\(|\bcollection\(\s*['"]users['"]\s*\)\s*\.\s*(?:findOne|find\([^()]*\)(?:\s*\.\s*\w+\([^()]*\))*\s*\.\s*toArray)\s*\(/;
+  const projected = /\.select\s*\(|\battributes\b|\bprojection\b|\bselect\s*:|-password|password['"]?\s*:\s*(?:0|false)\b/;
   walkAst(p.ast, (n) => {
     if (n.type === 'VariableDeclarator') {
       const text = nodeText(p.code, n.init as AstNode);
@@ -368,9 +369,22 @@ function leaksInside(p: Parsed, body: AstNode, deep: boolean, out: RawDetection[
     if (SECRET_ENV.test(text) || (deep && text === 'process.env')) return report(p, 'BE-ENV-EXPOSURE', v, out);
     if (!deep) return;
     if (getMemberName(v) === 'stack' && ERROR_NAME.test(nodeText(p.code, v.object as AstNode))) return report(p, 'BE-ERROR-EXPOSURE', v, out);
-    if (/^\w*password(?:Hash)?$/i.test(key) && /MemberExpression/.test(v.type) && /password(?:Hash)?$/i.test(getMemberName(v) ?? '')) report(p, 'BE-USER-RECORD-EXPOSURE', v, out);
+    if (/^\w*password(?:Hash)?$/i.test(key) && /password(?:Hash)?$/i.test(v.type === 'Identifier' ? String(v.name) : getMemberName(v) ?? '')) report(p, 'BE-USER-RECORD-EXPOSURE', v, out);
   };
   visit(body, '');
+}
+
+function passwordInQuery(p: Parsed, out: RawDetection[]) {
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'CallExpression' || getMemberName(n.callee as AstNode) !== 'get') return;
+    const [route, ...rest] = args(n);
+    if (!getStringValue(route)?.startsWith('/')) return;
+    const handler = rest[rest.length - 1];
+    if (!isFunction(handler)) return;
+    walkAst(handler, (m) => {
+      if (/MemberExpression$/.test(m.type) && /^(?:req|request)\.query\.(?:password|passwd|pwd)$/.test(nodeText(p.code, m))) report(p, 'BE-PASSWORD-IN-QUERY', m, out);
+    });
+  });
 }
 
 function exposure(p: Parsed, out: RawDetection[]) {
@@ -425,7 +439,7 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
     const options = args(n)[2];
     if (!options) return;
     const held = options.type === 'Identifier' ? objects.get(String(options.name)) : undefined;
-    const text = held ?? nodeText(p.code, options);
+    const text = (held ?? nodeText(p.code, options)).replace(/\.\.\.(\w+)/g, (all, name: string) => objects.get(name) ?? all);
     // An inline "none" list is reported by the Layer 2 algorithm rule; a variable is only visible here.
     if (/ignoreExpiration\s*:\s*true/.test(text) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
       report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
@@ -540,7 +554,7 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
 const DOM_SOURCE = /\blocation\.(?:hash|search|href|pathname)\b|\bdocument\.(?:URL|documentURI|referrer)\b|\bURLSearchParams\b|\bevent\.data\b/;
 const SANITIZED = /sanitiz|purify|escape|encodeURI/i;
 
-function templateDetections(file: IngestedFile, path: string): RawDetection[] {
+function templateDetections(file: IngestedFile, path: string, nunjucks: boolean): RawDetection[] {
   const out: RawDetection[] = [];
   const lineAt = (index: number) => file.content.slice(0, index).split('\n').length;
   if (path.endsWith('.svelte') || path.endsWith('.vue')) {
@@ -555,6 +569,11 @@ function templateDetections(file: IngestedFile, path: string): RawDetection[] {
   }
   // .html views rendered by EJS use the same raw-output tag.
   if (!path.endsWith('.ejs') && file.content.includes('<%-')) out.push(...findEjsUnescapedOutput(file));
+  if (nunjucks) {
+    for (const m of file.content.matchAll(/\{\{[^{}]*\|\s*safe\b[^{}]*\}\}/g)) {
+      if (!SANITIZED.test(m[0]) && !/\b(?:tojson|dump)\b|^\{\{\s*['"]/.test(m[0])) report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
+    }
+  }
   for (const m of file.content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
     if (!DOM_SOURCE.test(m[1])) continue;
     const ast = parseSourceAst(m[1], `${path}.js`);
@@ -578,10 +597,12 @@ function templateDetections(file: IngestedFile, path: string): RawDetection[] {
 export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boolean; frontend: boolean }): RawDetection[] {
   const out: RawDetection[] = [];
   const parsed: Parsed[] = [];
+  // `|safe` in a project without Python is Nunjucks or Swig; Python templates have their own rules.
+  const nunjucks = !files.some((f) => f.path.endsWith('.py'));
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
     if (TEST_PATH.test(path)) continue;
-    if (checks.frontend && /\.(?:svelte|vue|html?|ejs)$/i.test(path)) out.push(...templateDetections(file, path));
+    if (checks.frontend && /\.(?:svelte|vue|html?|ejs)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks));
     if (!checks.backend || !JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (ast) parsed.push({ file, path, ast, code: file.content });
@@ -600,6 +621,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     massAssignment(p, out);
     logging(p, out);
     exposure(p, out);
+    passwordInQuery(p, out);
     jwtOptions(p, out);
     handDecodedJwt(p, out);
     requestRegExp(p, out);
