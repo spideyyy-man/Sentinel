@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Run one job only ('grid'); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-3); empty runs everything"
         required: false
         default: ''
 
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   clean-release:
     name: Clean release (${{ matrix.os }})
-    if: inputs.only != 'grid'
+    if: ${{ !inputs.only }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -138,7 +138,7 @@ jobs:
 
   challenge-corpus:
     name: Challenge corpus (JS/TS)
-    if: github.event_name == 'workflow_dispatch' && inputs.only != 'grid'
+    if: github.event_name == 'workflow_dispatch' && !inputs.only
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -170,7 +170,7 @@ jobs:
 
   real-project-accuracy:
     name: Real-project accuracy
-    if: github.event_name == 'workflow_dispatch' && inputs.only != 'grid'
+    if: github.event_name == 'workflow_dispatch' && !inputs.only
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -223,7 +223,7 @@ jobs:
 
   held-out-benchmark:
     name: Held-out benchmark (${{ matrix.id }})
-    if: github.event_name == 'workflow_dispatch' && inputs.only != 'grid'
+    if: github.event_name == 'workflow_dispatch' && !inputs.only
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -310,3 +310,51 @@ jobs:
           name: held-out-benchmark-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: benchmark-reports/
           retention-days: 90
+
+  quick:
+    name: Quick score (tests, sets 1-3, Sentinel only)
+    if: inputs.only == 'quick'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bun install --frozen-lockfile
+      - name: Typecheck and test
+        run: npm run lint && npm test
+      - name: Scan sets 1-3 and score (read only; nothing fetched is installed or run)
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          for set in . set2 set3; do
+            id=${set/./set1}
+            out="$PWD/quick-reports/$id"
+            mkdir -p "$out/sentinel"
+            while read -r name repo sha _; do
+              case "$name" in ''|'#'*) continue ;; esac
+              dir="$RUNNER_TEMP/targets/$id/$name"
+              git init -q "$dir"
+              git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha" || exit 1
+              git -C "$dir" -c core.symlinks=false checkout -q FETCH_HEAD || exit 1
+              npx --no-install tsx evaluation/benchmark/sentinel-dump.ts "$dir" "$out/sentinel/$name.json" > "$out/$name.log" 2>&1 || { tail -20 "$out/$name.log"; exit 1; }
+            done < "evaluation/benchmark/$set/targets.txt"
+            BENCH_SET=$set node evaluation/benchmark/score.mjs "$out" --unlabelled > "$out/unlabelled.txt"
+            BENCH_SET=$set node evaluation/benchmark/score.mjs "$out" > "$out/scoreboard.md"
+            echo "== $id"; sed -n '/### Both languages/,/^### Recall on/p' "$out/scoreboard.md" | grep '| sentinel'; tail -1 "$out/unlabelled.txt"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quick-${{ github.run_id }}-${{ github.run_attempt }}
+          path: quick-reports/
+          retention-days: 14
