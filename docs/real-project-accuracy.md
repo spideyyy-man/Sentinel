@@ -81,14 +81,30 @@ Each has a minimal synthetic test in `evaluation/tests/realProjectAccuracy.test.
 Trade-off of the first fix: first-party code that looks like a library build is not checked by Layer 2
 rules. Secret, dependency and taint analysis still read those files.
 
+## Template follow-up
+
+`.ejs` files are now ingested and `<%- %>` output of a variable is reported; Django `|safe` is now caught
+on model attributes, `{% for k, v %}` pairs and URL attributes. Run:
+https://github.com/spideyyy-man/Sentinel/actions/runs/51520294665.
+
+| Project | total / TP / debatable / FP | Change |
+|---|---|---|
+| DVNA | 20 / 19 / 1 / 0 | five `<%- %>` outputs in the product list |
+| django.nV | 12 / 12 / 0 / 0 | four more `\|safe` outputs |
+| express | 13 / 0 / 4 / 9 | `<%- message %>` in an example, markup built by the server |
+| **All** | **74 / 58 / 5 / 11** | precision 84% (in-sample, as above) |
+
+Listed recall is **36/56 (64%)**: the DVNA EJS XSS and the three django.nV `|safe` misses above are found.
+
+The `<%- %>` and untraced `|safe` results are Medium "Needs Review": the value's origin is not traced from
+the route into the template.
+
 ## Still open, by value
 
-1. `.ejs` templates are not ingested at all (`shared/ingestionFilter.ts`), so EJS XSS cannot be found.
-2. Django `|safe` is missed where the value comes from a model object or an `href` attribute.
-3. Template autoescaping disabled in Node (swig) and `aiohttp_jinja2` is not reported.
-4. Django settings gaps: weak password hasher, pickle serializer.
-5. `requests` ends as "incomplete" (Python engine partial) without the report saying why.
-6. Express example apps still draw CSRF/IDOR findings: cookie authentication is judged per repository,
+1. Template autoescaping disabled in Node (swig) and `aiohttp_jinja2` is not reported.
+2. Django settings gaps: weak password hasher, pickle serializer.
+3. `requests` ends as "incomplete" (Python engine partial) without the report saying why.
+4. Express example apps still draw CSRF/IDOR findings: cookie authentication is judged per repository,
    not per application.
 
 ## Not triaged
