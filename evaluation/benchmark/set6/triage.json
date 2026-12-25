@@ -1,0 +1,3199 @@
+{
+ "additions": [
+  {
+   "id": "DumbDrop-t01",
+   "project": "DumbDrop",
+   "class": "redos",
+   "note": "regular expression for trailing dots takes quadratic time on a long file name, seconds per request",
+   "locations": [
+    [
+     "src/utils/fileUtils.js",
+     182,
+     182
+    ]
+   ]
+  },
+  {
+   "id": "flatnotes-t02",
+   "project": "flatnotes",
+   "class": "logging",
+   "note": "note title from the request written to the debug log",
+   "locations": [
+    [
+     "server/notes/file_system/file_system.py",
+     385,
+     385
+    ],
+    [
+     "server/notes/file_system/file_system.py",
+     392,
+     392
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-web-app-t03",
+   "project": "vulnerable-web-app",
+   "class": "logging",
+   "note": "request line written to the log unchanged",
+   "locations": [
+    [
+     "webapp.py",
+     782,
+     782
+    ]
+   ]
+  },
+  {
+   "id": "webssh-t04",
+   "project": "webssh",
+   "class": "logging",
+   "note": "Origin and Host headers written to the debug log",
+   "locations": [
+    [
+     "webssh/handler.py",
+     223,
+     223
+    ],
+    [
+     "webssh/handler.py",
+     226,
+     226
+    ]
+   ]
+  },
+  {
+   "id": "outlook-mail-manager-t05",
+   "project": "outlook-mail-manager",
+   "class": "logging",
+   "note": "mailbox name from the request written to the log",
+   "locations": [
+    [
+     "server/src/services/GraphApiService.ts",
+     72,
+     72
+    ],
+    [
+     "server/src/services/ImapService.ts",
+     132,
+     132
+    ]
+   ]
+  },
+  {
+   "id": "InsecureCodeLab-t06",
+   "project": "InsecureCodeLab",
+   "class": "cleartext",
+   "note": "password stored and compared in clear text",
+   "locations": [
+    [
+     "01 - SQL Injection/sqli.py",
+     24,
+     24
+    ]
+   ],
+   "cwes": [
+    256
+   ]
+  }
+ ],
+ "aliases": {
+  "DumbDrop-004": {
+   "locations": [
+    [
+     "src/middleware/cors.js",
+     48,
+     48
+    ],
+    [
+     "src/middleware/cors.js",
+     54,
+     54
+    ],
+    [
+     "src/routes/files.js",
+     111,
+     111
+    ],
+    [
+     "src/routes/files.js",
+     253,
+     253
+    ],
+    [
+     "src/routes/files.js",
+     258,
+     258
+    ],
+    [
+     "src/routes/files.js",
+     330,
+     330
+    ],
+    [
+     "src/routes/upload.js",
+     45,
+     45
+    ],
+    [
+     "src/routes/upload.js",
+     63,
+     63
+    ],
+    [
+     "src/routes/upload.js",
+     78,
+     78
+    ],
+    [
+     "src/routes/upload.js",
+     81,
+     81
+    ],
+    [
+     "src/routes/upload.js",
+     134,
+     134
+    ],
+    [
+     "src/routes/upload.js",
+     137,
+     137
+    ],
+    [
+     "src/routes/upload.js",
+     171,
+     171
+    ],
+    [
+     "src/routes/upload.js",
+     312,
+     312
+    ],
+    [
+     "src/routes/upload.js",
+     444,
+     444
+    ],
+    [
+     "src/routes/upload.js",
+     454,
+     454
+    ],
+    [
+     "src/routes/upload.js",
+     459,
+     459
+    ],
+    [
+     "src/routes/upload.js",
+     483,
+     483
+    ],
+    [
+     "src/utils/demoMode.js",
+     62,
+     62
+    ],
+    [
+     "src/utils/demoMode.js",
+     128,
+     128
+    ],
+    [
+     "src/utils/logger.js",
+     16,
+     16
+    ],
+    [
+     "src/utils/logger.js",
+     24,
+     24
+    ],
+    [
+     "src/utils/logger.js",
+     30,
+     30
+    ],
+    [
+     "src/utils/logger.js",
+     36,
+     36
+    ]
+   ],
+   "cwes": [
+    532
+   ]
+  },
+  "metube-002": {
+   "locations": [
+    [
+     "app/subscriptions.py",
+     291,
+     291
+    ],
+    [
+     "app/subscriptions.py",
+     903,
+     903
+    ],
+    [
+     "app/ytdl.py",
+     2199,
+     2199
+    ],
+    [
+     "app/ytdl.py",
+     2206,
+     2206
+    ],
+    [
+     "app/ytdl.py",
+     2263,
+     2263
+    ],
+    [
+     "app/ytdl.py",
+     2279,
+     2279
+    ],
+    [
+     "app/ytdl.py",
+     2300,
+     2300
+    ]
+   ]
+  },
+  "damn-vulnerable-MCP-server-024": {
+   "locations": [
+    [
+     "challenges/identity/challenge13/server.py",
+     57,
+     57
+    ],
+    [
+     "challenges/identity/challenge13/server.py",
+     100,
+     100
+    ],
+    [
+     "challenges/medium/challenge7/server.py",
+     171,
+     171
+    ]
+   ]
+  },
+  "damn-vulnerable-MCP-server-016": {
+   "locations": [
+    [
+     "challenges/identity/challenge13/server.py",
+     131,
+     131
+    ]
+   ],
+   "cwes": [
+    256,
+    522,
+    312
+   ]
+  },
+  "fintech-vuln-app-023": {
+   "locations": [
+    [
+     "server/db.js",
+     13,
+     13
+    ]
+   ],
+   "cwes": [
+    256
+   ]
+  },
+  "vulnerable-web-app-016": {
+   "locations": [
+    [
+     "webapp.py",
+     441,
+     441
+    ],
+    [
+     "webapp.py",
+     747,
+     747
+    ]
+   ],
+   "cwes": [
+    22,
+    939
+   ]
+  },
+  "vulnerable-web-app-022": {
+   "locations": [
+    [
+     "webapp.py",
+     646,
+     646
+    ]
+   ]
+  },
+  "vulnerable-web-app-028": {
+   "locations": [
+    [
+     "template/ping.html",
+     13,
+     13
+    ],
+    [
+     "template/profile.html",
+     13,
+     13
+    ],
+    [
+     "template/tickets.html",
+     13,
+     13
+    ]
+   ]
+  },
+  "hackthis-004": {
+   "locations": [
+    [
+     "app/modules/sql/challenges/auth_bypass/challenge.py",
+     53,
+     53
+    ]
+   ],
+   "cwes": [
+    256
+   ]
+  },
+  "nodejs-vulnerable-app-009": {
+   "locations": [
+    [
+     "vulnerabilities/template/route.js",
+     36,
+     36
+    ],
+    [
+     "vulnerabilities/template/route.js",
+     37,
+     37
+    ]
+   ],
+   "cwes": [
+    706
+   ]
+  },
+  "nodejs-vulnerable-app-003": {
+   "locations": [
+    [
+     "vulnerabilities/postmessage/view.html",
+     33,
+     33
+    ]
+   ],
+   "cwes": [
+    20
+   ]
+  },
+  "outlook-mail-manager-003": {
+   "locations": [
+    [
+     "server/src/services/ImapService.ts",
+     21,
+     21
+    ]
+   ],
+   "cwes": [
+    319
+   ]
+  },
+  "outlook-mail-manager-004": {
+   "locations": [
+    [
+     "server/src/services/ImapService.ts",
+     106,
+     106
+    ]
+   ],
+   "cwes": [
+    319
+   ]
+  },
+  "VulnerableMCP-021": {
+   "locations": [
+    [
+     "src/tools/calculator-shadow.ts",
+     63,
+     63
+    ],
+    [
+     "src/transports/http-sse.ts",
+     375,
+     375
+    ],
+    [
+     "src/transports/websocket.ts",
+     118,
+     118
+    ]
+   ]
+  },
+  "VulnerableMCP-018": {
+   "locations": [
+    [
+     "config/server-config.json",
+     35,
+     35
+    ]
+   ]
+  },
+  "InsecureCodeLab-009": {
+   "locations": [
+    [
+     "02 - XSS/xss-stored.py",
+     23,
+     23
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96
+   ]
+  },
+  "InsecureCodeLab-010": {
+   "locations": [
+    [
+     "02 - XSS/xss-stored-fix.py",
+     24,
+     24
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96
+   ]
+  },
+  "InsecureCodeLab-017": {
+   "locations": [
+    [
+     "08 - SSTI/ssti.py",
+     20,
+     20
+    ],
+    [
+     "08 - SSTI/ssti.py",
+     21,
+     21
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96,
+    74
+   ]
+  },
+  "InsecureCodeLab-006": {
+   "locations": [
+    [
+     "02 - XSS/xss-reflected.py",
+     11,
+     11
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96,
+    74
+   ]
+  },
+  "InsecureCodeLab-007": {
+   "locations": [
+    [
+     "02 - XSS/xss-reflected-fix.py",
+     11,
+     11
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96
+   ]
+  },
+  "pingvin-share-010": {
+   "locations": [
+    [
+     "backend/src/auth/auth.service.ts",
+     100,
+     100
+    ]
+   ],
+   "cwes": [
+    532
+   ]
+  },
+  "Django_CyberSchool-003": {
+   "locations": [
+    [
+     "flask_stuff/flask_stti.py",
+     11,
+     11
+    ],
+    [
+     "flask_stuff/flask_stti.py",
+     16,
+     16
+    ]
+   ],
+   "cwes": [
+    94,
+    95,
+    96,
+    74
+   ]
+  },
+  "Django_CyberSchool-002": {
+   "locations": [
+    [
+     "mysite/main/views.py",
+     163,
+     163
+    ]
+   ],
+   "cwes": [
+    74
+   ]
+  },
+  "Django_CyberSchool-007": {
+   "locations": [
+    [
+     "mysite/users/views.py",
+     87,
+     87
+    ],
+    [
+     "mysite/users/views.py",
+     128,
+     128
+    ]
+   ],
+   "cwes": [
+    20
+   ]
+  },
+  "vulnerable-rest-api-020": {
+   "locations": [
+    [
+     "src/logger.js",
+     4,
+     4
+    ],
+    [
+     "src/logger.js",
+     16,
+     16
+    ]
+   ]
+  },
+  "vulnerable-rest-api-002": {
+   "locations": [
+    [
+     "src/queries.js",
+     10,
+     10
+    ]
+   ]
+  }
+ },
+ "verdicts": {
+  "ByteStash|client/src/components/common/markdown/MermaidViewer.tsx|250|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "ByteStash|client/src/components/settings/SettingsModal.tsx|247|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "ByteStash|docker-compose-dev.yaml|59|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "ByteStash|docker-compose-dev.yaml|80|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "ByteStash|docker-compose.yaml|50|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "ByteStash|server/src/app.js|30|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/app.js|50|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/app.js|51|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/app.js|55|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/app.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/app.js|97|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/logger.js|12|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "ByteStash|server/src/logger.js|17|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "ByteStash|server/src/logger.js|22|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "ByteStash|server/src/logger.js|26|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "ByteStash|server/src/logger.js|6|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "ByteStash|server/src/logger.js|6|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "ByteStash|server/src/middleware/auth.js|170|authn,jwt": {
+   "verdict": "fp",
+   "why": "the token was just signed by the server"
+  },
+  "ByteStash|server/src/middleware/auth.js|38|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "ByteStash|server/src/middleware/auth.js|48|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "ByteStash|server/src/routes/adminRoutes.js|51|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/adminRoutes.js|98|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "ByteStash|server/src/routes/apiKeyRoutes.js|20|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|117|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|151|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|156|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|178|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|178|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|31|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/authRoutes.js|78|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/mcpRoutes.js|17|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/oidcRoutes.js|112|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/oidcRoutes.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/oidcRoutes.js|81|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/publicRoutes.js|100|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "ByteStash|server/src/routes/publicRoutes.js|77|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "ByteStash|server/src/routes/settingsRoutes.js|22|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/shareRoutes.js|61|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/shareRoutes.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/shareRoutes.js|8|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/routes/shareRoutes.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "ByteStash|server/src/routes/snippetRoutes.js|168|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "ByteStash|server/src/routes/snippetRoutes.js|193|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "ByteStash|server/src/routes/snippetRoutes.js|67|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "ByteStash|server/src/services/userService.js|63|authn": {
+   "verdict": "fp",
+   "why": "password length rule is present"
+  },
+  "ByteStash|server/src/services/userService.js|70|exposure": {
+   "verdict": "fp",
+   "why": "only the signed-in user sees this text"
+  },
+  "Django_CyberSchool|authenticate_script.py|15|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "Django_CyberSchool|evil_pickle.py|3|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "Django_CyberSchool|mysite/main/templates/main/login_cookie.html|9|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "Django_CyberSchool|mysite/main/views.py|240|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "Django_CyberSchool|mysite/main/views.py|340|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "Django_CyberSchool|mysite/mysite/jinja2.py|8|codei,template,deser": {
+   "verdict": "fp",
+   "why": "options come from the framework, which turns escaping on"
+  },
+  "Django_CyberSchool|mysite/mysite/jinja2.py|8|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "DumbDrop|public/login.html|187|authn": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "DumbDrop|src/app.js|113|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "DumbDrop|src/app.js|25|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "DumbDrop|src/middleware/cors.js|19|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "DumbDrop|src/middleware/cors.js|50|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/files.js|100|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|155|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|237|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|247|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|248|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|252|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|257|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|280|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|292|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|293|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|305|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|316|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|326|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|49|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|59|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|81|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/files.js|93|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|200|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|211|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|212|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|220|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|241|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|285|cwe367": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "DumbDrop|src/routes/upload.js|311|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "DumbDrop|src/routes/upload.js|320|cwe843": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "DumbDrop|src/routes/upload.js|354|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|358|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|363|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|366|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|368|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|379|exposure,logging": {
+   "verdict": "fp",
+   "why": "no secret and no raw request value in this log line"
+  },
+  "DumbDrop|src/routes/upload.js|379|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|381|cwe843": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "DumbDrop|src/routes/upload.js|384|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|388|exposure,logging": {
+   "verdict": "fp",
+   "why": "no secret and no raw request value in this log line"
+  },
+  "DumbDrop|src/routes/upload.js|388|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|400|exposure,logging": {
+   "verdict": "fp",
+   "why": "no secret and no raw request value in this log line"
+  },
+  "DumbDrop|src/routes/upload.js|400|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|411|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|418|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|426|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|442|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/routes/upload.js|458|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "DumbDrop|src/routes/upload.js|60|upload": {
+   "verdict": "fp",
+   "why": "name and place of the file are made by the server"
+  },
+  "DumbDrop|src/routes/upload.js|65|template,path,upload": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "DumbDrop|src/scripts/pwa-manifest-generator.js|10|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/cleanup.js|264|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/demoMode.js|134|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "DumbDrop|src/utils/demoMode.js|46|upload": {
+   "verdict": "fp",
+   "why": "name and place of the file are made by the server"
+  },
+  "DumbDrop|src/utils/demoMode.js|81|cwe843": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "DumbDrop|src/utils/fileUtils.js|110|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/fileUtils.js|311|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/fileUtils.js|319|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "DumbDrop|src/utils/fileUtils.js|325|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/fileUtils.js|51|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "DumbDrop|src/utils/logger.js|42|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "InsecureCodeLab|01 - SQL Injection/sqli.py|24|cwe704": {
+   "verdict": "fp",
+   "why": "text formatting, reported elsewhere as injection"
+  },
+  "InsecureCodeLab|01 - SQL Injection/sqli.py|24|proto,massassign": {
+   "verdict": "fp",
+   "why": "only allowed fields are used"
+  },
+  "InsecureCodeLab|02 - XSS/dom-xss-fix.py|8|codei": {
+   "verdict": "fp",
+   "why": "template text is fixed"
+  },
+  "InsecureCodeLab|02 - XSS/dom-xss.py|8|codei": {
+   "verdict": "fp",
+   "why": "template text is fixed"
+  },
+  "InsecureCodeLab|02 - XSS/xss-reflected-fix.py|11|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "InsecureCodeLab|02 - XSS/xss-stored-fix.py|22|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "InsecureCodeLab|03 - SSRF/ssrf.py|27|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "InsecureCodeLab|04 - RCE/rce-fix.py|1|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "InsecureCodeLab|04 - RCE/rce-fix.py|33|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "InsecureCodeLab|04 - RCE/rce.py|1|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "InsecureCodeLab|05 - IDOR/idor-fix.py|20|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "InsecureCodeLab|05 - IDOR/idor.py|18|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "InsecureCodeLab|08 - SSTI/ssti-fix.py|20|codei": {
+   "verdict": "fp",
+   "why": "template text is fixed"
+  },
+  "InsecureCodeLab|09 - LFI/lfi.py|15|codei": {
+   "verdict": "debatable",
+   "why": "content of a file on disk rendered"
+  },
+  "KoaTestBench|routes/unsafeFileUpload.js|8|upload": {
+   "verdict": "debatable",
+   "why": "random file name, handling is in an external package"
+  },
+  "KoaTestBench|view/layout.ejs|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "KoaTestBench|view/partials/footer.ejs|3|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "LibreTranslate|docker/cuda.Dockerfile|59|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root, hardening advice"
+  },
+  "LibreTranslate|docker/root-with-sshd.Dockerfile|105|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root, hardening advice"
+  },
+  "LibreTranslate|k8s.yaml|10|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "LibreTranslate|k8s.yaml|26|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "LibreTranslate|libretranslate/api_keys.py|65|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "LibreTranslate|libretranslate/api_keys.py|66|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "LibreTranslate|libretranslate/app.py|1065|cwe673": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "LibreTranslate|libretranslate/app.py|1088|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "LibreTranslate|libretranslate/app.py|471|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "LibreTranslate|libretranslate/app.py|481|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "LibreTranslate|libretranslate/app.py|482|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "LibreTranslate|libretranslate/app.py|491|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "LibreTranslate|libretranslate/app.py|66|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "LibreTranslate|libretranslate/cache.py|18|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "LibreTranslate|libretranslate/cache.py|28|jwt,crypto": {
+   "verdict": "debatable",
+   "why": "SHA-1 for a cache name"
+  },
+  "LibreTranslate|libretranslate/locales.py|70|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "LibreTranslate|libretranslate/locales.py|72|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "LibreTranslate|libretranslate/locales.py|75|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "LibreTranslate|libretranslate/manage.py|58|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "LibreTranslate|libretranslate/manage.py|60|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "LibreTranslate|libretranslate/secret.py|108|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "LibreTranslate|libretranslate/static/js/vue@2.js|6|proto,massassign": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "LibreTranslate|scripts/healthcheck.py|5|cwe377": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "PairDrop|.npmrc|1|cwe829": {
+   "verdict": "fp",
+   "why": "package manager setting"
+  },
+  "PairDrop|Dockerfile|21|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root, hardening advice"
+  },
+  "PairDrop|docker-compose-coturn.yml|19|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "PairDrop|docker-compose-coturn.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "PairDrop|docker-compose-dev.yml|17|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "PairDrop|docker-compose.yml|3|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "PairDrop|public/scripts/localization.js|148|proto,massassign": {
+   "verdict": "fp",
+   "why": "only allowed fields are used"
+  },
+  "PairDrop|public/scripts/localization.js|218|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "PairDrop|public/scripts/network.js|136|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "PairDrop|public/scripts/network.js|209|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "PairDrop|public/scripts/network.js|384|exposure,logging": {
+   "verdict": "debatable",
+   "why": "room secret in the browser console of its owner"
+  },
+  "PairDrop|public/scripts/persistent-storage.js|185|exposure,logging": {
+   "verdict": "debatable",
+   "why": "room secret in the browser console of its owner"
+  },
+  "PairDrop|public/scripts/persistent-storage.js|218|exposure,logging": {
+   "verdict": "debatable",
+   "why": "room secret in the browser console of its owner"
+  },
+  "PairDrop|public/scripts/ui.js|1390|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "PairDrop|public/scripts/ui.js|1774|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "PairDrop|public/scripts/ui.js|2136|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "PairDrop|public/scripts/worker/canvas-worker.js|1|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "PairDrop|server/helper.js|13|crypto": {
+   "verdict": "fp",
+   "why": "hash of a random key and an id, not a password"
+  },
+  "PairDrop|server/peer.js|105|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "PairDrop|server/peer.js|110|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "PairDrop|server/peer.js|98|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "Tornado_Demo_Vuln_App|server.py|34|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "Tornado_Demo_Vuln_App|templates/login.html|97|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "VulnerableMCP|src/resources/config-resource.ts|45|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "VulnerableMCP|src/tools/file-reader.ts|64|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "VulnerableMCP|src/transports/websocket.ts|460|cleartext": {
+   "verdict": "debatable",
+   "why": "local tool server without TLS"
+  },
+  "VulnerableMCP|src/transports/websocket.ts|91|cleartext": {
+   "verdict": "debatable",
+   "why": "local tool server without TLS"
+  },
+  "bepasty-server|docker/autoconfig.py|41|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "bepasty-server|repospin.yml|5|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "bepasty-server|src/bepasty/config.py|104|cwe377": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "bepasty-server|src/bepasty/storage/__init__.py|11|cwe706": {
+   "verdict": "fp",
+   "why": "module name is fixed or comes from the project itself"
+  },
+  "bepasty-server|src/bepasty/storage/filesystem/__init__.py|2|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "bepasty-server|src/bepasty/templates/_layout.html|56|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "bepasty-server|src/bepasty/templates/_layout.html|64|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "bepasty-server|src/bepasty/templates/_utils.html|64|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/_utils.html|72|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/_utils.html|78|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/display.html|33|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/display.html|54|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/display.html|63|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/display.html|69|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/templates/index.html|119|cleartext": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "bepasty-server|src/bepasty/templates/index.html|120|cleartext": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "bepasty-server|src/bepasty/templates/index.html|62|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "bepasty-server|src/bepasty/utils/http.py|66|redirect": {
+   "verdict": "fp",
+   "why": "target is checked or stays on the same site"
+  },
+  "bepasty-server|src/bepasty/utils/http.py|70|redirect": {
+   "verdict": "fp",
+   "why": "target is checked or stays on the same site"
+  },
+  "bepasty-server|src/bepasty/views/display.py|114|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|132|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|136|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|140|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|144|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|147|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/display.py|161|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "bepasty-server|src/bepasty/views/filelist.py|2|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "bepasty-server|src/bepasty/views/qr.py|8|cwe673": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "bepasty-server|src/bepasty/wsgi.py|9|debug": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "chegou|public/app.js|437|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "chegou|public/app.js|444|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "chegou|src/cli/update.js|42|upload": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "chegou|src/server/index.js|123|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/core/auth.js|116|redirect": {
+   "verdict": "fp",
+   "why": "target is checked or stays on the same site"
+  },
+  "couplecards|public/js/core/events.js|22|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "couplecards|public/js/core/router.js|128|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/cards.js|59|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/cards.js|71|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|202|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|212|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|214|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|289|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|299|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/deck-sync.js|301|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/users.js|28|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/admin/users.js|92|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/collection/collection.js|123|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/collection/collection.js|247|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/history/history.js|136|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/history/history.js|74|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/history/history.js|88|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/features/rules/rules.js|9|redirect": {
+   "verdict": "fp",
+   "why": "target is checked or stays on the same site"
+  },
+  "couplecards|public/js/ui/password-strength.js|56|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/ui/shell.js|216|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/ui/shell.js|388|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/js/ui/tutorial.js|133|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "couplecards|public/sw.js|111|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "couplecards|public/sw.js|129|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "couplecards|server/src/db/seed.js|22|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "cusdis|pages/api/project/[projectId]/data/import.ts|54|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "cusdis|service/data.service.ts|3|xxe": {
+   "verdict": "fp",
+   "why": "import line"
+  },
+  "cusdis|utils.server.ts|110|debug,exposure": {
+   "verdict": "fp",
+   "why": "message written for the client"
+  },
+  "cusdis|widget/components/Comment.svelte|38|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "cusdis|widget/count.js|24|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "cusdis|widget/index.js|14|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "cusdis|widget/index.js|15|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "value set by the site that embeds the widget"
+  },
+  "cusdis|widget/index.js|61|logic": {
+   "verdict": "debatable",
+   "why": "widget messages read without an origin check, little effect"
+  },
+  "damn-vulnerable-MCP-server|challenges/easy/challenge1/server.py|15|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/easy/challenge2/server.py|12|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/easy/challenge3/server.py|136|cwe377": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "damn-vulnerable-MCP-server|challenges/easy/challenge3/server.py|15|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge10/server.py|238|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge10/server.py|28|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge8/server.py|18|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge8/server.py|21|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge9/server.py|10|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "damn-vulnerable-MCP-server|challenges/hard/challenge9/server.py|13|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/identity/challenge11/server.py|24|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/identity/challenge12/server.py|24|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/identity/challenge13/server.py|23|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/identity/challenge13/server.py|48|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "damn-vulnerable-MCP-server|challenges/identity/challenge13/server.py|66|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "damn-vulnerable-MCP-server|challenges/medium/challenge4/server.py|13|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/medium/challenge5/server.py|12|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/medium/challenge6/server.py|17|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/medium/challenge7/server.py|12|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/medium/challenge7/server.py|194|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "damn-vulnerable-MCP-server|challenges/supply_chain/challenge14/server.py|20|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|challenges/supply_chain/challenge15/server.py|37|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "damn-vulnerable-MCP-server|dashboard/backend/main.py|93|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "damn-vulnerable-MCP-server|dashboard/backend/main.py|94|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "damn-vulnerable-MCP-server|deploy/docker-compose.local-test.yml|22|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|110|jwt,crypto": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|129|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|220|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|221|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|35|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|46|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|65|cwe939": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|65|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|91|cwe939": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "damn-vulnerable-MCP-server|deploy/smoke_test.py|91|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "dpaste|dpaste/abuse.py|134|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or input is bounded"
+  },
+  "dpaste|dpaste/abuse.py|141|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or input is bounded"
+  },
+  "dpaste|dpaste/apps.py|888|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "address built from the Host header"
+  },
+  "dpaste|dpaste/apps.py|909|xss": {
+   "verdict": "fp",
+   "why": "text set by the owner in the code"
+  },
+  "dpaste|dpaste/apps.py|909|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/apps.py|910|xss": {
+   "verdict": "fp",
+   "why": "text set by the owner in the code"
+  },
+  "dpaste|dpaste/apps.py|910|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/apps.py|911|xss": {
+   "verdict": "fp",
+   "why": "text set by the owner in the code"
+  },
+  "dpaste|dpaste/apps.py|911|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/apps.py|912|xss": {
+   "verdict": "fp",
+   "why": "text set by the owner in the code"
+  },
+  "dpaste|dpaste/apps.py|912|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/highlight.py|81|xss": {
+   "verdict": "debatable",
+   "why": "safe with the current Markdown library, older allowed versions leave formulas unescaped"
+  },
+  "dpaste|dpaste/highlight.py|81|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "safe with the current Markdown library, older allowed versions leave formulas unescaped"
+  },
+  "dpaste|dpaste/settings/tests.py|7|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "dpaste|dpaste/templates/dpaste/about.html|13|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/about.html|26|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/about.html|5|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/details.html|26|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/details.html|36|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/details.html|63|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "dpaste|dpaste/templates/dpaste/details.html|83|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/history.html|25|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/history.html|39|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/templates/dpaste/history.html|41|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|121|massassign,access": {
+   "verdict": "debatable",
+   "why": "anybody with the link may delete, by design"
+  },
+  "dpaste|dpaste/views.py|255|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|262|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|363|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|371|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|384|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|392|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|409|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "dpaste|dpaste/views.py|438|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "fastify-vulnerable-ex1|server.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fastify-vulnerable-ex1|server.js|23|xss,xmlinj,logic": {
+   "verdict": "fp",
+   "why": "base name is taken first, the replacement has nothing left to miss"
+  },
+  "fintech-vuln-app|public/js/common.js|13|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "fintech-vuln-app|server/index.js|11|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "fintech-vuln-app|server/jwtUtil.js|20|authn,jwt": {
+   "verdict": "fp",
+   "why": "function is never used"
+  },
+  "fintech-vuln-app|server/jwtUtil.js|20|authn,jwt,postmessage": {
+   "verdict": "fp",
+   "why": "function is never used"
+  },
+  "fintech-vuln-app|server/jwtUtil.js|9|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|102|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|115|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|56|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|62|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|72|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "fintech-vuln-app|server/routes/legacy.js|81|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "flatnotes|client/views/SearchResults.vue|26|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "flatnotes|client/views/SearchResults.vue|35|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "flatnotes|client/views/SearchResults.vue|36|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "flatnotes|server/attachments/file_system/file_system.py|41|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/attachments/file_system/file_system.py|43|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/global_config.py|108|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|101|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|108|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|386|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|393|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|66|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|77|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|86|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "flatnotes|server/notes/file_system/file_system.py|90|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "hackthis|app/core/challenge_registry.py|52|cwe706": {
+   "verdict": "fp",
+   "why": "module name is fixed or comes from the project itself"
+  },
+  "hackthis|app/core/challenge_registry.py|58|cwe706": {
+   "verdict": "fp",
+   "why": "module name is fixed or comes from the project itself"
+  },
+  "hackthis|app/modules/auth.py|102|authn,session": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "istbank-banking-app-main|.env.local|7|logging,cleartext": {
+   "verdict": "fp",
+   "why": "value is the word disabled"
+  },
+  "istbank-banking-app-main|constants/index.ts|38|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "istbank-banking-app-main|constants/index.ts|45|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "llm-vulnerable-recruitment-app|Dockerfile|23|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root, hardening advice"
+  },
+  "llm-vulnerable-recruitment-app|app.py|157|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "llm-vulnerable-recruitment-app|app.py|49|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "llm-vulnerable-recruitment-app|app.py|4|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "llm-vulnerable-recruitment-app|models.py|15|cleartext": {
+   "verdict": "fp",
+   "why": "model class is never used"
+  },
+  "llm-vulnerable-recruitment-app|prompt_injection_utils.py|10|cwe494": {
+   "verdict": "debatable",
+   "why": "model version not pinned, hardening advice"
+  },
+  "llm-vulnerable-recruitment-app|prompt_injection_utils.py|9|cwe494": {
+   "verdict": "debatable",
+   "why": "model version not pinned, hardening advice"
+  },
+  "llm-vulnerable-recruitment-app|templates/login.html|18|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "logic-lab-security|app/api.py|102|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "logic-lab-security|app/api.py|128|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "logic-lab-security|app/api.py|132|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "logic-lab-security|app/api.py|133|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "logic-lab-security|app/api.py|84|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "logic-lab-security|app/commerce.py|137|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "logic-lab-security|app/commerce.py|97|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "logic-lab-security|app/config.py|52|secret": {
+   "verdict": "debatable",
+   "why": "test configuration"
+  },
+  "logic-lab-security|app/config.py|53|secret": {
+   "verdict": "debatable",
+   "why": "test configuration"
+  },
+  "logic-lab-security|app/config.py|54|cookie": {
+   "verdict": "debatable",
+   "why": "test configuration"
+  },
+  "logic-lab-security|app/lab.py|135|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "logic-lab-security|app/organizations.py|37|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "logic-lab-security|app/templates/accept_invite.html|1|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "logic-lab-security|app/templates/base.html|16|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "logic-lab-security|app/templates/login.html|3|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "logic-lab-security|app/templates/recover.html|3|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "logic-lab-security|app/templates/register.html|3|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "metube|Dockerfile|105|massassign": {
+   "verdict": "debatable",
+   "why": "container runs as root, hardening advice"
+  },
+  "metube|app/ffmpeg_guard.py|105|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "metube|app/ffmpeg_guard.py|122|headerinj": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "metube|app/ffmpeg_guard.py|122|xss,xmlinj,headerinj": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "metube|app/ffmpeg_guard.py|68|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/format_catalog.py|21|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|1024|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "metube|app/main.py|104|cwe605": {
+   "verdict": "debatable",
+   "why": "listens on all interfaces"
+  },
+  "metube|app/main.py|320|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|338|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|351|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|352|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|369|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|370|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|401|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "metube|app/main.py|786|logging": {
+   "verdict": "debatable",
+   "why": "account names or addresses in the log"
+  },
+  "metube|app/main.py|790|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/main.py|794|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/main.py|822|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/state_store.py|9|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "metube|app/ytdl.py|1781|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "metube|app/ytdl.py|2306|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/ytdl.py|2323|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/ytdl.py|2326|upload": {
+   "verdict": "fp",
+   "why": "name and place of the file are made by the server"
+  },
+  "metube|app/ytdl.py|2330|logging": {
+   "verdict": "fp",
+   "why": "only checked, cleaned or server-made values reach this log line"
+  },
+  "metube|app/ytdl.py|595|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "nodejs-vulnerable-app|app.js|12|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|app.js|36|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "nodejs-vulnerable-app|app.js|5|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/command-injection/route.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/command-injection/route.js|9|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/path-traversal/route.js|17|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/path-traversal/route.js|39|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/postmessage/route.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-boolean/route.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-boolean/route.js|46|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-boolean/route.js|50|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-boolean/route.js|66|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-plain/route.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-plain/route.js|28|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-plain/route.js|48|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-plain/route.js|88|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-plain/view.html|15|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-union/route.js|20|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-union/route.js|63|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/sqli-union/route.js|79|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/stored-xss/route.js|19|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/stored-xss/route.js|47|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/stored-xss/route.js|75|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/stored-xss/view.html|27|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/template/route.js|10|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "nodejs-vulnerable-app|vulnerabilities/xss/route.js|8|redos,dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit or timeout, hardening advice"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|10|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|16|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|30|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|32|proto,massassign": {
+   "verdict": "fp",
+   "why": "only allowed fields are used"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|37|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/AccountController.ts|64|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/BackupController.ts|44|cwe367": {
+   "verdict": "fp",
+   "why": "one owner restores the file"
+  },
+  "outlook-mail-manager|server/src/controllers/ProxyController.ts|21|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/ProxyController.ts|23|proto,massassign": {
+   "verdict": "fp",
+   "why": "only allowed fields are used"
+  },
+  "outlook-mail-manager|server/src/controllers/ProxyController.ts|28|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/ProxyController.ts|34|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/ProxyController.ts|48|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/TagController.ts|24|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|server/src/controllers/TagController.ts|26|proto,massassign": {
+   "verdict": "fp",
+   "why": "only allowed fields are used"
+  },
+  "outlook-mail-manager|server/src/controllers/TagController.ts|31|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "outlook-mail-manager|web/src/components/auth/LoginDialog.tsx|23|cleartext": {
+   "verdict": "debatable",
+   "why": "plain transport or browser storage by choice of the application"
+  },
+  "pingvin-share|Dockerfile|64|massassign": {
+   "verdict": "fp",
+   "why": "start script changes to a normal user"
+  },
+  "pingvin-share|backend/src/auth/auth.service.ts|107|exposure,logging": {
+   "verdict": "debatable",
+   "why": "account name and address in the log"
+  },
+  "pingvin-share|backend/src/auth/auth.service.ts|150|logging": {
+   "verdict": "debatable",
+   "why": "account names or addresses in the log"
+  },
+  "pingvin-share|backend/src/auth/auth.service.ts|348|cookie,exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "cookie has httpOnly, SameSite and a Secure setting"
+  },
+  "pingvin-share|backend/src/file/file.service.ts|45|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|102|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|103|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|106|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|128|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|147|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|153|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|162|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|49|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|95|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/file/local.service.ts|96|upload": {
+   "verdict": "fp",
+   "why": "name and place of the file are made by the server"
+  },
+  "pingvin-share|backend/src/reverseShare/reverseShare.service.ts|110|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.controller.ts|115|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.controller.ts|56|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.controller.ts|68|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|117|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|120|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|130|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|151|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|187|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|199|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|252|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|277|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|302|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|318|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|355|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/share/share.service.ts|74|template,path,upload": {
+   "verdict": "fp",
+   "why": "path is fixed, checked, or made by the server"
+  },
+  "pingvin-share|backend/src/user/user.controller.ts|62|cookie": {
+   "verdict": "fp",
+   "why": "cookie is being deleted"
+  },
+  "pingvin-share|backend/src/user/user.service.ts|106|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|backend/src/user/user.service.ts|204|logging": {
+   "verdict": "debatable",
+   "why": "account names or addresses in the log"
+  },
+  "pingvin-share|backend/src/user/user.service.ts|210|logging": {
+   "verdict": "debatable",
+   "why": "account names or addresses in the log"
+  },
+  "pingvin-share|backend/src/user/user.service.ts|86|massassign,access": {
+   "verdict": "fp",
+   "why": "access is checked by a guard or in the query, or the route is meant to be public"
+  },
+  "pingvin-share|config.example.yaml|120|massassign,access": {
+   "verdict": "fp",
+   "why": "empty sample value"
+  },
+  "pingvin-share|frontend/src/components/auth/SignInForm.tsx|115|xss,redirect,xmlinj": {
+   "verdict": "debatable",
+   "why": "path beginning with two slashes let through, the router handles it"
+  },
+  "pingvin-share|frontend/src/components/auth/TotpForm.tsx|50|xss,redirect,xmlinj": {
+   "verdict": "debatable",
+   "why": "path beginning with two slashes let through, the router handles it"
+  },
+  "pingvin-share|frontend/src/pages/error.tsx|44|xss,redirect,xmlinj": {
+   "verdict": "debatable",
+   "why": "path beginning with two slashes let through, the router handles it"
+  },
+  "pingvin-share|frontend/src/services/config.service.ts|11|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|135|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|26|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|32|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|36|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|40|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|44|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|56|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|84|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|frontend/src/services/share.service.ts|98|ssrf": {
+   "verdict": "fp",
+   "why": "address is not chosen by another person"
+  },
+  "pingvin-share|scripts/generate-example-config.ts|23|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "pinry|core/fetch.py|308|cleartext": {
+   "verdict": "fp",
+   "why": "adapter with address checks mounted for both schemes"
+  },
+  "pinry|django_images/models.py|43|cwe706": {
+   "verdict": "fp",
+   "why": "module name is fixed or comes from the project itself"
+  },
+  "pinry|docker-compose.example.yml|21|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "pinry|docker-compose.example.yml|4|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "pinry|docker/nginx/sites-enabled/default|28|cwe16": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "pinry|docker/nginx/sites-enabled/default|29|cwe16": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "pinry|docker/nginx/sites-enabled/default|30|cwe16": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "pinry|pinry-spa/src/components/PinPreview.vue|12|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|pinry-spa/src/components/Pins.vue|39|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|pinry-spa/src/components/pin_edit/PinCreateModal.vue|16|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|pinry/settings/base.py|173|dos": {
+   "verdict": "debatable",
+   "why": "missing rate limit, hardening advice"
+  },
+  "pinry|pinry/settings/development.py|11|cwe644": {
+   "verdict": "debatable",
+   "why": "any host accepted, deployment setting"
+  },
+  "pinry|pinry/settings/docker.py|18|cwe644": {
+   "verdict": "debatable",
+   "why": "any host accepted, deployment setting"
+  },
+  "pinry|pinry/settings/local_settings.example.py|18|cwe644": {
+   "verdict": "debatable",
+   "why": "any host accepted, deployment setting"
+  },
+  "pinry|users/auth/backends.py|9|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or input is bounded"
+  },
+  "pinry|users/forms.py|39|cwe521": {
+   "verdict": "debatable",
+   "why": "no password strength rule, hardening advice"
+  },
+  "pinry|users/serializers.py|64|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/serializers.py|72|cwe521": {
+   "verdict": "debatable",
+   "why": "no password strength rule, hardening advice"
+  },
+  "pinry|users/tests.py|101|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|104|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|115|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|121|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|134|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|141|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|22|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|32|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|35|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|43|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|44|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|57|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|58|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|70|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|71|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|80|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|81|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/tests.py|82|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/views.py|70|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|users/views.py|74|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|users/views.py|75|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pinry|users/views.py|83|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "pinry|users/views.py|84|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "pupflare|src/handler.js|141|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "snappass|docker-compose.yml|17|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "snappass|docker-compose.yml|5|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "snappass|snappass/main.py|21|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|snappass/templates/set_password.html|8|csrf": {
+   "verdict": "debatable",
+   "why": "sign-in form or application without sign-in"
+  },
+  "snappass|tests.py|101|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|108|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|118|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|122|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|126|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|131|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|140|debug": {
+   "verdict": "fp",
+   "why": "not a weakness in this place"
+  },
+  "snappass|tests.py|158|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|164|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|170|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|177|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|192|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|211|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|230|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|251|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|264|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|273|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|27|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|291|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|311|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|323|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|342|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|34|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|356|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|370|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|384|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|402|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|65|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|72|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|84|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "snappass|tests.py|94|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "timetagger|README.md|82|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "timetagger|README.md|85|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "timetagger|tasks.py|134|cwe706": {
+   "verdict": "fp",
+   "why": "module name is fixed or comes from the project itself"
+  },
+  "timetagger|tasks.py|139|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|164|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|171|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|175|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|176|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|177|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|179|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|185|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|186|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|59|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|tasks.py|7|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "timetagger|timetagger/__main__.py|26|cwe": {
+   "verdict": "fp",
+   "why": "import line"
+  },
+  "timetagger|timetagger/app/dialogs.py|1592|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/dialogs.py|1602|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/dialogs.py|4275|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/front.py|449|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/front.py|46|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/jspdf.js|118|redirect": {
+   "verdict": "debatable",
+   "why": "third-party library"
+  },
+  "timetagger|timetagger/app/stores.py|1124|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1128|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1161|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1175|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1176|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1177|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1178|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|1182|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|160|random": {
+   "verdict": "fp",
+   "why": "demo data or an id that is not a secret"
+  },
+  "timetagger|timetagger/app/stores.py|567|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/stores.py|639|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/app/tools.py|61|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/common/bcrypt.js|10|proto,massassign": {
+   "verdict": "debatable",
+   "why": "third-party library"
+  },
+  "timetagger|timetagger/images/_update_paper.py|19|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/images/_update_paper.py|69|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/server/_apiserver.py|235|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/server/_assets.py|103|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "timetagger|timetagger/server/_assets.py|10|cwe": {
+   "verdict": "fp",
+   "why": "import line"
+  },
+  "timetagger|timetagger/server/_assets.py|155|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/server/_assets.py|159|jwt,crypto": {
+   "verdict": "debatable",
+   "why": "SHA-1 for a cache name"
+  },
+  "timetagger|timetagger/server/_assets.py|184|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/server/_assets.py|59|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "timetagger|timetagger/server/_assets.py|64|codei,template,deser": {
+   "verdict": "fp",
+   "why": "evaluates only code points matched in own files"
+  },
+  "timetagger|timetagger/server/_assets.py|82|xss,xmlinj": {
+   "verdict": "fp",
+   "why": "value is escaped, fixed, or sent as plain text"
+  },
+  "timetagger|timetagger/server/_utils.py|62|secret": {
+   "verdict": "fp",
+   "why": "test value, label, comment or empty string, not a credential"
+  },
+  "timetagger|timetagger/server/_utils.py|69|cookie,exposure,logging,cleartext,postmessage": {
+   "verdict": "debatable",
+   "why": "signing key kept in a file of the application"
+  },
+  "timetagger|timetagger/server/_utils.py|81|exposure,cleartext": {
+   "verdict": "fp",
+   "why": "signs a token, stores nothing"
+  },
+  "vulnerable-rest-api|docker-compose.yml|15|secret": {
+   "verdict": "debatable",
+   "why": "sample, test or development value"
+  },
+  "vulnerable-rest-api|docker-compose.yml|7|access": {
+   "verdict": "debatable",
+   "why": "container hardening"
+  },
+  "vulnerable-rest-api|src/logger.js|12|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "vulnerable-rest-api|src/logger.js|16|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "vulnerable-rest-api|src/logger.js|4|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "vulnerable-rest-api|src/logger.js|8|template": {
+   "verdict": "fp",
+   "why": "log text only, no format injection with an effect"
+  },
+  "vulnerable-rest-api|src/routes/messages.js|17|massassign,access": {
+   "verdict": "debatable",
+   "why": "public message board"
+  },
+  "vulnerable-rest-api|src/routes/messages.js|27|massassign,access": {
+   "verdict": "debatable",
+   "why": "public message board"
+  },
+  "vulnerable-rest-api|src/routes/users.js|57|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "vulnerable-web-app|template/sessions.html|13|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "vulnerable-web-app|template/sysinfo.html|13|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "vulnerable-web-app|webapp.py|102|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "vulnerable-web-app|webapp.py|103|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "vulnerable-web-app|webapp.py|104|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "vulnerable-web-app|webapp.py|105|sqli,nosqli": {
+   "verdict": "fp",
+   "why": "only placeholders or allowed column names are joined"
+  },
+  "vulnerable-web-app|webapp.py|25|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "vulnerable-web-app|webapp.py|36|logic": {
+   "verdict": "fp",
+   "why": "no wrong decision follows from this check"
+  },
+  "vulnerable-web-app|webapp.py|38|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "vulnerable-web-app|webapp.py|489|random": {
+   "verdict": "debatable",
+   "why": "hardening advice or matter of opinion"
+  },
+  "vulnerable-web-app|webapp.py|50|xxe": {
+   "verdict": "fp",
+   "why": "import line"
+  },
+  "vulnerable-web-app|webapp.py|553|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or input is bounded"
+  },
+  "vulnerable-web-app|webapp.py|611|deser": {
+   "verdict": "fp",
+   "why": "import line or own data"
+  },
+  "webssh|webssh/handler.py|246|exposure,logging,cleartext,postmessage": {
+   "verdict": "fp",
+   "why": "no secret in this output"
+  },
+  "webssh|webssh/handler.py|430|cmdi": {
+   "verdict": "fp",
+   "why": "import line or a fixed command"
+  },
+  "webssh|webssh/handler.py|494|csrf": {
+   "verdict": "fp",
+   "why": "covered by a token, a SameSite cookie or an origin check, or the form changes nothing"
+  },
+  "webssh|webssh/handler.py|99|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  },
+  "webssh|webssh/utils.py|87|redos,dos": {
+   "verdict": "fp",
+   "why": "regular expression runs in linear time or input is bounded"
+  },
+  "webssh|webssh/worker.py|21|cwe703": {
+   "verdict": "fp",
+   "why": "assertion or ignored error without a security effect"
+  }
+ }
+}

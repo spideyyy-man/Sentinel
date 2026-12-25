@@ -1,17 +1,200 @@
 # Held-out benchmark: Sentinel against free scanners
 
-Five sets of projects, scored with one rule. **Set 5 is the only untuned figure.** Sets 1 to 4 have been used to change
+Six sets of projects, scored with one rule. **Set 6 is the only untuned figure.** Sets 1 to 5 have been used to change
 Sentinel's rules, so their numbers no longer say what it does on new code.
 
-**Summary (set 5).** Over both languages Sentinel found 52% of the listed issues, against 31% for CodeQL
-`security-extended`, 30% for CodeQL's default suite and 26% for Semgrep, and still missed 48%. About one in four of its
-findings that could be judged was wrong (76% precision, against 78% for CodeQL, 71% for CodeQL extended and 39% for
-Semgrep). On the fifteen maintained projects it raised 64 false alarms, more than CodeQL (28) and CodeQL extended (53),
-fewer than Semgrep (207). Strict mode cut that to 20 and raised precision to 86%, but recall fell to 32%, about the same
-as CodeQL. Sentinel was weak on missing authorization, authentication logic, XSS and SSRF. Commercial and LLM-based
-reviewers were not measured.
+**Summary (set 6).** Over both languages Sentinel found 41% of the listed issues, against 21% for CodeQL
+`security-extended`, 19% for CodeQL's default suite and 16% for Semgrep, and still missed 59%. About one in three of its
+findings that could be judged was wrong (68% precision, against 60% for CodeQL extended, 58% for CodeQL and 41% for
+Semgrep). On the eighteen maintained projects it raised 126 false alarms, more than CodeQL (70), CodeQL extended (92) and
+Semgrep (92). Strict mode cut that to 23, the fewest of these, and raised precision to 80%, but recall fell to 21%, the
+same as CodeQL extended. Both recall and precision are lower than on set 5 when that was unseen (52% and 76%); the
+projects differ, so this does not show that the rules got worse, but it does show that work on earlier sets did not carry
+over to a higher figure here. Sentinel was weak on missing authorization, authentication and business logic. Commercial
+and LLM-based reviewers were not measured.
 
-## Set 5: untuned
+## Set 6: untuned
+
+17 deliberately vulnerable applications and 18 maintained applications, none used in sets 1 to 5 or
+`docs/real-project-accuracy.md`. The ground truth (322 entries, no project above 11% of them) was committed (`845f89e`)
+before any tool was run on them; the rules measured are those of `297affb`.
+[Workflow run](https://github.com/spideyyy-man/Sentinel/actions/runs/51697353799) (job `Held-out benchmark (set6)`; its
+scoreboards predate triage, so they show unlabelled findings). "Strict mode" counts only the findings Sentinel gives high confidence, as `--strict` does.
+
+### Did tuning on sets 1 to 5 carry over?
+
+The rules from before the last round of changes (`06c50d9`) were run on set 6 as well
+([run](https://github.com/spideyyy-man/Sentinel/actions/runs/51701685281)). The round was tuned with sets 1 to 5 in view.
+
+| Rules | Set 5 recall | Set 5 precision | Set 6 recall | Set 6 precision | Set 6 strict recall | Set 6 strict precision |
+|---|---|---|---|---|---|---|
+| Before the round | 52% (211/403) | 76% (303/399) | 37% (121/328) | 66% (259/394) | 21% (68/328) | 80% (121/151) |
+| After the round | 85% (345/408) | 98% (496/506) | 41% (134/328) | 68% (297/437) | 21% (68/328) | 80% (121/152) |
+
+Most of the gain on set 5 did not carry over to new code. 17 findings of the older rules on set 6 (6 in strict mode) were
+not judged and are left out of its precision.
+
+### JavaScript / TypeScript
+
+KoaTestBench, nestjs-graphql-ctf, istbank-banking-app-main, vibe-audit-lab-mini, fintech-vuln-app, vulnerable-rest-api,
+nodejs-vulnerable-app, VulnerableMCP, fastify-vulnerable-ex1; maintained: DumbDrop, ByteStash, PairDrop, pingvin-share,
+cusdis, pupflare, couplecards, outlook-mail-manager, chegou.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 43% (71/166) | 45% (75/168) | 58% (153/262) | 109 | 58 | 51 |
+| Sentinel, strict mode | 16% (27/166) | 16% (27/168) | 65% (31/48) | 17 | 30 | 26 |
+| Semgrep OSS `p/default` | 7% (12/166) | 8% (14/168) | 27% (18/66) | 48 | 32 | 13 |
+| CodeQL code-scanning | 14% (24/166) | 16% (27/168) | 40% (34/84) | 50 | 48 | 23 |
+| CodeQL security-extended | 16% (26/166) | 18% (31/168) | 44% (51/115) | 64 | 65 | 26 |
+| njsscan | 0% (0/166) | 0% (0/168) | 0% (0/2) | 2 | 0 | 0 |
+
+### Python
+
+Tornado_Demo_Vuln_App, damn-vulnerable-MCP-server, Django_CyberSchool, llm-vulnerable-recruitment-app, InsecureCodeLab,
+logic-lab-security, vulnerable-web-app (qeeqbox), hackthis; maintained: metube, webssh, dpaste, bepasty-server, snappass,
+flatnotes, pinry, LibreTranslate, timetagger.
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 37% (57/156) | 37% (59/160) | 82% (144/175) | 31 | 34 | 51 |
+| Sentinel, strict mode | 26% (41/156) | 26% (41/160) | 87% (90/104) | 14 | 28 | 40 |
+| Semgrep OSS `p/default` | 20% (31/156) | 24% (38/160) | 46% (80/174) | 94 | 54 | 31 |
+| CodeQL code-scanning | 20% (31/156) | 21% (34/160) | 72% (77/107) | 30 | 3 | 33 |
+| CodeQL security-extended | 22% (34/156) | 24% (39/160) | 72% (101/140) | 39 | 4 | 36 |
+| Bandit | 20% (31/156) | 20% (32/160) | 35% (83/235) | 152 | 61 | 26 |
+
+### Both languages
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 40% (128/322) | 41% (134/328) | 68% (297/437) | 140 | 92 | 51 |
+| Sentinel, strict mode | 21% (68/322) | 21% (68/328) | 80% (121/152) | 31 | 58 | 33 |
+| Semgrep OSS `p/default` | 13% (43/322) | 16% (52/328) | 41% (98/240) | 142 | 86 | 23 |
+| CodeQL code-scanning | 17% (55/322) | 19% (61/328) | 58% (111/191) | 80 | 51 | 28 |
+| CodeQL security-extended | 19% (60/322) | 21% (70/328) | 60% (152/255) | 103 | 69 | 31 |
+
+Hard-coded secrets are a class Sentinel reports far more than the others. Without the 24 `secret` entries, recall with
+later additions is: Sentinel 38% (117/304), CodeQL extended 23% (70/304), CodeQL 20% (61/304), Sentinel strict 19%
+(59/304), Semgrep 16% (49/304). No tool found 166 of the 328 entries; 60 were found by Sentinel only, and 28 by another
+tool but not by Sentinel.
+
+### False positives on the maintained projects
+
+| Sentinel | Sentinel, strict | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|
+| 126 | 23 | 92 | 70 | 92 | 127 | 0 |
+
+In normal mode Sentinel raised more false alarms here than Semgrep or CodeQL. They are spread over DumbDrop (24),
+couplecards (23), pingvin-share (19), ByteStash (17), outlook-mail-manager (14) and others. A further 64 Sentinel
+findings on these projects are debatable (43 in strict mode) and 62 are real (4 in strict mode).
+
+Sentinel's false positives by rule, all 35 projects:
+
+| Rule | Normal | Strict | What went wrong |
+|---|---|---|---|
+| FE-DOM-XSS | 24 | 1 | output of an escaping template tag (20 in couplecards), generated QR codes |
+| BE-BOLA-IDOR, TAINT-IDOR | 33 | 0 | access checked in a guard, public resources, an application with one user |
+| TAINT-LOG-INJECTION, TAINT-SENSITIVE-LOG | 17 | 0 | names already cleaned and ids made by the server (all DumbDrop) |
+| PY-HARDCODED-SECRET | 8 | 8 | values in a test file named `tests.py` (snappass) |
+| BE-CSRF-MISSING, PY-CSRF | 8 | 0 | SameSite cookie, or an origin check |
+| TAINT-PATH-TRAVERSAL, PY-PATH-TRAVERSAL | 7 | 6 | path checked, or built from a checked id |
+| FE-RAW-HTML-TEMPLATE | 6 | 0 | value escaped before use |
+| SEC-HARDCODED-CREDENTIAL, SEC-DB-CONN | 7 | 2 | sample values in comments, names that are not credentials |
+| PY-IDOR-BOLA | 4 | 4 | owner or membership checked in the query or just before |
+| BE-MASS-ASSIGNMENT | 3 | 0 | model keeps a list of allowed fields |
+| BE-JWT-DECODE-UNVERIFIED | 2 | 2 | token signed one line earlier, function never used |
+| TAINT-OPEN-REDIRECT | 2 | 2 | target checked to be on the same site |
+| FS-CLIENT-TRUSTED-SENSITIVE-FIELDS | 2 | 0 | route for administrators |
+| CFG-COMMITTED-ENV, CFG-CTX-SECRET, PY-SQL-INJECTION, BE-UNRESTRICTED-UPLOAD, BE-INSECURE-COOKIE, BE-SCRIPT-JSON-INJECTION | 1 each | 1 each | value `disabled`, a folder path, allowed column names, demo mode, cookie being deleted, site owner's own setting |
+| 11 other rules | 1 each | 0 | |
+
+### Entries found per project
+
+| Project | Entries | Sentinel | Strict | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|---|
+| KoaTestBench | 3 | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| nestjs-graphql-ctf | 8 | 4 | 2 | 0 | 1 | 1 | - | 0 |
+| istbank-banking-app-main | 13 | 1 | 1 | 0 | 0 | 0 | - | 0 |
+| vibe-audit-lab-mini | 10 | 0 | 0 | 1 | 0 | 0 | - | 0 |
+| fintech-vuln-app | 25 | 15 | 3 | 2 | 3 | 3 | - | 0 |
+| vulnerable-rest-api | 22 | 14 | 1 | 0 | 1 | 2 | - | 0 |
+| nodejs-vulnerable-app | 15 | 12 | 6 | 4 | 7 | 8 | - | 0 |
+| VulnerableMCP | 22 | 13 | 10 | 5 | 8 | 9 | - | 0 |
+| fastify-vulnerable-ex1 | 2 | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| Tornado_Demo_Vuln_App | 4 | 3 | 1 | 1 | 1 | 1 | 1 | - |
+| damn-vulnerable-MCP-server | 30 | 5 | 5 | 6 | 0 | 1 | 8 | - |
+| Django_CyberSchool | 16 | 7 | 7 | 8 | 3 | 3 | 6 | - |
+| llm-vulnerable-recruitment-app | 7 | 3 | 2 | 1 | 1 | 1 | 2 | - |
+| InsecureCodeLab | 21 | 16 | 11 | 12 | 14 | 14 | 3 | - |
+| logic-lab-security | 25 | 2 | 1 | 0 | 0 | 0 | 0 | - |
+| vulnerable-web-app | 34 | 16 | 12 | 9 | 12 | 13 | 10 | - |
+| hackthis | 4 | 4 | 2 | 0 | 1 | 1 | 1 | - |
+| DumbDrop | 6 | 2 | 0 | 0 | 3 | 3 | - | 0 |
+| ByteStash | 3 | 2 | 0 | 0 | 0 | 0 | - | 0 |
+| PairDrop | 4 | 1 | 0 | 0 | 0 | 0 | - | 0 |
+| pingvin-share | 16 | 4 | 2 | 0 | 2 | 2 | - | 0 |
+| cusdis | 8 | 2 | 0 | 0 | 0 | 0 | - | 0 |
+| pupflare | 2 | 1 | 0 | 0 | 1 | 1 | - | 0 |
+| couplecards | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| outlook-mail-manager | 9 | 4 | 2 | 2 | 1 | 2 | - | 0 |
+| chegou | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 |
+| metube | 2 | 1 | 0 | 0 | 0 | 1 | 0 | - |
+| webssh | 5 | 1 | 0 | 0 | 1 | 2 | 0 | - |
+| dpaste | 2 | 0 | 0 | 1 | 0 | 0 | 1 | - |
+| bepasty-server | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| snappass | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| flatnotes | 3 | 1 | 0 | 0 | 1 | 2 | 0 | - |
+| pinry | 0 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| LibreTranslate | 3 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| timetagger | 4 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+
+### Entries found per class
+
+| Class | Entries | Sentinel | Strict | Semgrep | CodeQL | CodeQL ext. | Bandit | njsscan |
+|---|---|---|---|---|---|---|---|---|
+| sqli | 26 | 25 | 12 | 7 | 12 | 12 | 8 | 0 |
+| cmdi | 8 | 4 | 4 | 6 | 4 | 4 | 4 | 0 |
+| codei | 6 | 2 | 2 | 5 | 1 | 1 | 5 | 0 |
+| template | 9 | 7 | 7 | 9 | 6 | 6 | 0 | 0 |
+| deser | 2 | 1 | 0 | 2 | 1 | 1 | 2 | 0 |
+| xss | 24 | 11 | 2 | 4 | 3 | 3 | 1 | 0 |
+| path | 12 | 8 | 8 | 3 | 6 | 6 | 0 | 0 |
+| upload | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ssrf | 8 | 4 | 4 | 3 | 4 | 4 | 1 | 0 |
+| redirect | 4 | 1 | 1 | 0 | 2 | 2 | 0 | 0 |
+| xxe | 3 | 2 | 2 | 1 | 2 | 2 | 1 | 0 |
+| xpath | 1 | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
+| headerinj | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| proto | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| massassign | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| access | 57 | 6 | 2 | 0 | 0 | 0 | 0 | 0 |
+| authn | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| jwt | 3 | 1 | 0 | 0 | 1 | 1 | 0 | 0 |
+| session | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| secret | 24 | 17 | 9 | 3 | 0 | 0 | 6 | 0 |
+| crypto | 5 | 3 | 2 | 2 | 2 | 2 | 0 | 0 |
+| random | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
+| csrf | 3 | 1 | 0 | 2 | 0 | 0 | 0 | 0 |
+| cors | 2 | 1 | 1 | 1 | 1 | 1 | 0 | 0 |
+| cookie | 9 | 3 | 3 | 1 | 1 | 1 | 0 | 0 |
+| debug | 4 | 3 | 3 | 2 | 2 | 2 | 2 | 0 |
+| exposure | 40 | 12 | 1 | 1 | 2 | 2 | 0 | 0 |
+| logging | 23 | 12 | 0 | 0 | 7 | 15 | 0 | 0 |
+| cleartext | 13 | 6 | 3 | 0 | 1 | 2 | 1 | 0 |
+| redos | 1 | 0 | 0 | 0 | 1 | 1 | 0 | 0 |
+| dos | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| logic | 14 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| postmessage | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 0 |
+
+Sentinel is behind at least one other tool on command and code injection, templates, deserialization, redirects, CSRF,
+logging and ReDoS. It finds none of the 14 authentication entries, 6 of the 57 missing-authorization ones and 1 of the 14
+business-logic ones; the other tools find none of these. In strict mode it also falls behind on XSS, JWT, error exposure
+and `postMessage`.
+
+## Set 5: since used to change the rules
+
+The figures below are the first measurement, taken when set 5 was still unseen.
 
 19 deliberately vulnerable or knowingly flawed applications and 15 maintained applications, none used in sets 1 to 4 or
 `docs/real-project-accuracy.md`. The ground truth (381 entries, no project above 11% of them) was committed (`63d722d`)
@@ -566,7 +749,8 @@ raw error responses, seeded passwords and cookies without flags; two are false (
 
 ## Method
 
-- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/`, `set3/`, `set4/` and `set5/` below it.
+- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/`, `set3/`, `set4/`, `set5/` and `set6/`
+  below it.
   Fetched at pinned commits and only read, never installed or run.
 - **Ground truth:** `ground-truth.json` beside each target list (file, line range, class), written from reading the
   source and the projects' own vulnerability notes, and committed before any tool was run on that set.
@@ -583,7 +767,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
   findings inside vendored third-party libraries or about CDN scripts without integrity. Seeded account passwords count
   as real.
 - **Run:** the `Held-out benchmark` job in `.github/workflows/clean-release-validation.yml` (manual dispatch).
-  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` to `set5` for the others;
+  `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` to `set6` for the others;
   `BENCH_STRICT=1` scores Sentinel's strict mode).
 
 ### Changes to the matching rule after seeing output (set 1)
@@ -606,6 +790,18 @@ were credited through the entry's CWE list.
 
 ## Limits
 
+- Set 6: one AI assistant wrote the ground truth and did the triage; no second person had reviewed either when these
+  figures were written. It had read the Method and Limits sections of this file, not the rule code, the tests, the
+  per-class tables or earlier triage.
+  Large files were read with blank lines and comments removed and long lines cut.
+- Set 6 triage was done on rows stripped of tool and rule names and of how many tools reported them, before the
+  scoreboard was opened, but the class of a finding can still hint at its source. Triage added 6 entries, gave 26 entries
+  more locations or CWEs, and labelled 499 locations false and 147 debatable. The recall column "listed beforehand" does
+  not depend on it.
+- Set 6 judgements that move the numbers: import lines and assertions count as false, which costs Bandit and Semgrep
+  most; listening on all interfaces, sample passwords and account names in logs are debatable; raw request values in a log
+  count as real. Passwords in the test files `tests.py` of snappass and pinry count as false for every tool, because the
+  filter for test folders does not cover that file name.
 - Set 5: one AI assistant wrote the ground truth and did the triage; no second person reviewed either. Before writing it
   had read this file, which lists the classes Sentinel was weak on, and the title of one rule commit (not rule code,
   `why-not-100.md` or the grid documents). Files were read with blank lines, imports and comments removed and long lines
@@ -644,5 +840,5 @@ were credited through the entry's CWE list.
 - CodeQL's high debatable count is mainly missing rate limiting. Counting debatable findings as false would lower its
   precision far more than Sentinel's.
 - CodeQL is free for public open-source code, not for every private repository.
-- Any rule written from the set-5 misses or false positives contaminates set 5 too. Measure the next change on new
+- Any rule written from the set-6 misses or false positives contaminates set 6 too. Measure the next change on new
   projects.

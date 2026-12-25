@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' (all tools on set 5); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' (all tools on that set); empty runs everything"
         required: false
         default: ''
 
@@ -96,7 +96,7 @@ jobs:
 
   grid-js:
     name: Grid (JS/TS)
-    if: inputs.only != 'set5'
+    if: inputs.only != 'set5' && inputs.only != 'set6'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -224,13 +224,13 @@ jobs:
 
   held-out-benchmark:
     name: Held-out benchmark (${{ matrix.id }})
-    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5')
+    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5' || inputs.only == 'set6')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || '["set1", "set2", "set3", "set4", "set5"]') }}
+        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || inputs.only == 'set6' && '["set6"]' || '["set1", "set2", "set3", "set4", "set5", "set6"]') }}
     env:
       BENCH_SET: ${{ matrix.id == 'set1' && '.' || matrix.id }}
     steps:
