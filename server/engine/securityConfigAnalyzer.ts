@@ -30,6 +30,7 @@ import {
 } from './astParser';
 import { buildCodeEvidence } from './evidenceHelper';
 import { docstringLines } from './hardcodedCredentials';
+import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
@@ -2184,7 +2185,11 @@ export function runSecurityConfigAnalysis(
         if (methodName === 'use' && args.length >= 1) {
           middlewareStacksAnalyzed++;
           const argTxt = args.map((a) => nodeText(src, a)).join(' ');
-          if (/\bhelmet\s*\(/.test(argTxt) && line > firstRouteLine) {
+          // `app.use('/api/x', cors(), handler)` belongs to that path; the order of whole-app middleware is what matters.
+          const wholeApp = !/^(?:StringLiteral|TemplateLiteral|ArrayExpression|RegExpLiteral)$/.test(args[0].type);
+          if (!wholeApp) {
+            // Nothing to order.
+          } else if (/\bhelmet\s*\(/.test(argTxt) && line > firstRouteLine) {
             lateSecurityMiddleware.push({ name: 'helmet()', line });
           } else if (/\bcors\s*\(/.test(argTxt) && line > firstRouteLine) {
             lateSecurityMiddleware.push({ name: 'cors()', line });
@@ -2499,7 +2504,8 @@ export function runSecurityConfigAnalysis(
           cweId: 'CWE-693',
           owaspCategory: 'A05:2021 - Security Misconfiguration',
           severity: 'Medium',
-          confidence: 'High',
+          // A late cors() leaves earlier routes stricter, not weaker.
+          confidence: lm.name === 'cors()' ? 'Medium' : 'High',
           verificationStatus: 'Strong Evidence',
           verificationRationale: `Babel AST verified \`${lm.name}\` at line ${lm.line} appears after route handler \`${firstRouteDesc}\` at line ${firstRouteLine}.`,
           engine: 'Contextual Security Configuration & Relationship Analyzer',
@@ -2587,7 +2593,7 @@ export function runSecurityConfigAnalysis(
   };
 
   return {
-    detections,
+    detections: detections.filter((d) => d.ruleId !== 'CFG-CTX-SECRET' || !isNotShipped(d.file)),
     supersededSuppressions,
     contextByFile,
     headerStates,

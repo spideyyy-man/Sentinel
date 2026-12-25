@@ -663,6 +663,13 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
 const UNTRUSTED_EVENT =
   /\$\{\{\s*(?:github\.head_ref\b|github\.event\.(?:issue|pull_request|comment|review|review_comment|discussion|head_commit|commits|pages)\b[^}]*\.(?:title|body|ref|label|message|name|email|page_name)\b)/;
 
+/** Eight characters of a UUID after `job-` or in `task_id` only keep names apart; as the whole token they can be guessed. */
+function shortIdIsSecret(fn: string, line: string): boolean {
+  const target = /^\s*(?:(?:const|let|var|return)\s+)?["']?([\w.]+)["']?(?:\s*:\s*\w+)?\s*(?:=|:)(?!=)/.exec(line)?.[1] ?? '';
+  if (/token|secret|session|passw|otp|reset|code$|key$/i.test(target)) return true;
+  return !/\{[^{}]*uuid/i.test(line) && !/^\s*["']?\w*(?:id|name|label)["']?\s*[:=]/i.test(line) && /token|secret|session|passw|otp|uuid|reset|key|code/i.test(fn);
+}
+
 /** Weak keys, short codes, unhashed password checks and timing-unsafe signature checks in JS/TS and Python. */
 function cryptoLineHits(path: string, lines: string[], add: (ruleId: ExtendedRuleId, idx: number) => void): void {
   if (!/\.(?:[cm]?[jt]sx?|py)$/.test(path) || /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks|examples?)\/|\.(?:test|spec)\.|(?:^|\/)test_/.test(path)) return;
@@ -684,7 +691,7 @@ function cryptoLineHits(path: string, lines: string[], add: (ruleId: ExtendedRul
       /(?:reset|otp|verification|recovery|confirm)\w*(?:code|token|pin)\b.*(?:randbelow\(\s*10\s*\)|randint\(\s*0\s*,\s*9\s*\)|digits).*range\(\s*[1-5]\s*\)/i.test(l) ||
       /(?:token|code|otp|pin)\w*\s*=\s*faker\.(?:random|datatype)\.number\(\s*\d{1,6}\s*\)/i.test(l) ||
       (/uuid\w*(?:\(\))?\)?(?:\.hex)?\[\s*0?\s*:\s*[1-9]\s*\]|randomUUID\(\)\.(?:slice|substring)\(\s*0\s*,\s*[1-9]\s*\)/.test(l) &&
-        /token|secret|session|passw|otp|uuid|reset|key|code/i.test(`${fn} ${l.split('=')[0]}`))
+        shortIdIsSecret(fn, l))
     ) add('BE-SHORT-SECRET', i);
     if (!hashes && (
       /\b(?:user|account|admin|member|row|record|found|existing)\w*(?:\.password|\[["']password["']\])\s*(?:===|!==|==|!=)\s*(?:[\w.]+\.)?(?:password|passwd|pwd|pass)\b/i.test(l) ||

@@ -1,14 +1,15 @@
 import type { IngestedFile } from '../../shared/types';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
+import { isNotShipped, looksGenerated } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
 
 const SCANNED = /\.(?:[cm]?[jt]sx?|py|svelte|vue|json|ya?ml|toml|ini|conf|cfg|properties|sql|txt)$|(?:^|\/)\.env(?:\.[\w-]+)*$|(?:^|\/)(?:docker-compose[^/]*|Dockerfile[^/]*)$/i;
 const CONFIG = /\.(?:ya?ml|toml|ini|conf|cfg|properties)$|(?:^|\/)(?:Dockerfile[^/]*|\.env(?:\.[\w-]+)*)$/i;
-const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*)$/i;
+const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*|(?:i18n|locales?|translations?)[^/]*\.json)$/i;
 /** The name has to END in the credential word, so `passwordField` or `secretName` do not match. */
 const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|secret_?token|private_?key|(?:encryption|signing|jwt|hmac)_?key|(?:token|password|secret)_?salt|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
-const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my)[_-]|example|placeholder|change[_-]?me$|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|new-password|current-password)$/i;
+const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my)[_-]|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
 
 /** `name: 'value'`, `name = "value"`, `['NAME'] = 'value'`. */
 const QUOTED = /([A-Za-z_][\w.-]*)["']?\]?\s*(?::|=)\s*(["'`])((?:(?!\2)[^\\\n])+)\2/g;
@@ -22,6 +23,18 @@ const DIGEST = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*|[156])\$|^(?:pbkdf2
 
 /** Salted, slow digests cannot be turned back; an unsalted hex digest of a weak password can. */
 const ADAPTIVE = /^\$(?:2[abxy]?|argon2\w*|scrypt|pbkdf2[\w-]*)\$/i;
+
+const lastWords = (s: string, count: number) => s.replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(-count).join('_');
+
+/** `HEADER = 'x-access-key'`, `STORED_AS = 'vault:s3_secret_key'`, `{ password: 'sshPassword' }`: where the credential is kept, not its value. */
+export function namesACredential(name: string, value: string, entry = false): boolean {
+  if (/^x-[a-z]+(?:-[a-z]+)+$/i.test(value)) return true;
+  // `my_secret_key` and `rootPassword` are what people type as the password itself.
+  if (/\d/.test(value) || /^(?:my|our|the|super|very|just|root|admin|default|dev|test|top|strong|hard|insecure|secret|password)/i.test(value)) return false;
+  if (/^[a-z]+[:.][a-z]+(?:_[a-z]+)+$|^[a-z]+(?:_[a-z]+){3,}$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
+  // A table from one field name to another.
+  return entry && /^(?:[a-z]+(?:[A-Z][a-z]+)+|[a-z]+(?:_[a-z]+)+)$/.test(value) && lastWords(name, 1) === lastWords(value, 1);
+}
 
 function looksLikeValue(name: string, value: string): boolean {
   // `'Password': 'Updated.'` is a message, `please_choose_a_long_value` an instruction.
@@ -83,7 +96,8 @@ function seededSqlRows(content: string): [number, string][] {
     } else {
       // Without column names: at least a name and a second bare word, and no address that would make the row contact data.
       const words = values.map(literal).filter(Boolean);
-      if (words.length >= 2 && !words.some((w) => /\S@\S+\.\w/.test(w))) secret = words[1];
+      // The second word of a staff table is a first name.
+      if (words.length >= 2 && !/^INSERT[^(]*\b\w*(?:employee|customer|staff)/i.test(m[0]) && !words.some((w) => /\S@\S+\.\w/.test(w))) secret = words[1];
     }
     // A stored digest is not the password.
     if (secret.length < 3 || DIGEST.test(secret)) continue;
@@ -162,7 +176,9 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
   const path = file.path.replace(/\\/g, '/');
   const lines = file.content.split(/\r?\n/);
   const hits = new Map<number, string[]>();
-  const add = (line: number, value: string) => hits.set(line, [...(hits.get(line) ?? []), value]);
+  // Outside the app itself only a value a machine made can be a live credential.
+  const shipped = !isNotShipped(path);
+  const add = (line: number, value: string) => (shipped || looksGenerated(value)) && hits.set(line, [...(hits.get(line) ?? []), value]);
   if (!SCANNED.test(path)) return [];
   if (/(?:^|\/)\.env\.(?:example|sample|template)$/i.test(path)) {
     // An example that carries a generated signing key instead of a placeholder ends up in every copy of the file.
@@ -177,6 +193,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
   const docs = docstringLines(path, lines);
   const constants = new Map([...file.content.matchAll(/^\s*(?:export\s+)?(?:const\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(["'])([^"'\n]{3,})\2/gm)].map((m) => [m[1], m[3]]));
   const text = /\.txt$/i.test(path);
+  const code = /\.(?:[cm]?[jt]sx?|py|vue|svelte)$/i.test(path);
   const docker = /(?:^|\/)Dockerfile[^/]*$/i.test(path);
   lines.forEach((line, i) => {
     const n = i + 1;
@@ -197,6 +214,10 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     }
     const loginRequest = /pass|pwd/i.test(line) && lines.slice(Math.max(0, i - 3), n).some((l) => LOGIN_REQUEST.test(l));
     for (const m of line.matchAll(QUOTED)) {
+      const before = line.slice(0, m.index!);
+      // `wrong ? 'bad_password' : 'no_user'`, `x = 'password' in data` and `:has-password="expr"` assign nothing.
+      if (/\?\s*["'`]?$|(?:^|\s)(?:v-bind)?:$/.test(before) || /^\s+in\b/.test(line.slice(m.index! + m[0].length))) continue;
+      if (namesACredential(m[1], m[3], code && /^["']?\s*:/.test(m[0].slice(m[1].length)))) continue;
       if (!SECRET_KEY.test(m[1]) || !looksLikeValue(m[1], m[3]) || ADAPTIVE.test(m[3]) || insideSentence(line, m.index!, m[2]) || loginRequest) continue;
       // Migration tools set a stand-in so that loading the server's settings succeeds; the server never reads this file.
       if (/^process\.env\./.test(m[1]) && /(?:^|\/)(?:knexfile|[\w.-]+\.config)\.[cm]?[jt]s$/.test(path)) continue;
@@ -214,14 +235,14 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     const opened = login && (login[2] ?? constants.get(login[3]));
     if (opened) add(n, opened);
     for (const m of line.matchAll(TOKEN_ASSIGN)) if (generated(m[3]) && !PLACEHOLDER.test(m[3])) add(n, m[3]);
-    for (const m of line.matchAll(HASHED)) add(n, m[2]);
+    for (const m of line.matchAll(HASHED)) if (!/dummy/i.test(m[2])) add(n, m[2]);
     if (ACCOUNT_TABLE.test(lines.slice(Math.max(0, i - 6), n).join(' '))) {
       for (const m of line.matchAll(DIGESTED)) add(n, m[2]);
     }
 
     // A password beside a literal user name is an account, however weak or generic the password reads.
     const pair = PASSWORD_PAIR.exec(line);
-    if (pair && !ADAPTIVE.test(pair[2]) && !loginRequest) {
+    if (pair && !ADAPTIVE.test(pair[2]) && !loginRequest && !(code && namesACredential('password', pair[2], true))) {
       const near = [line, ...lines.slice(Math.max(0, i - 3), i).reverse(), ...lines.slice(i + 1, i + 3)];
       const identity = near.map((l) => IDENTITY_PAIR.exec(l)).find(Boolean);
       const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');

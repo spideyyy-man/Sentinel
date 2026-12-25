@@ -11,6 +11,7 @@ import { buildCodeEvidence } from './evidenceHelper';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { extendedFinding, findExtendedTextHits } from './extendedRules';
 import { findHardcodedCredentials } from './hardcodedCredentials';
+import { isNotShipped, looksGenerated } from './filePurpose';
 
 export interface RawDetection {
   ruleId: string;
@@ -147,7 +148,7 @@ const SECRET_PATTERNS: SecretPattern[] = [
   {
     id: 'SEC-JWT-LITERAL',
     name: 'Hardcoded JWT or Signing Secret',
-    regex: /\b(?:JWT_SECRET|SESSION_SECRET|SIGNING_SECRET|APP_SECRET)\s*[:=]\s*["'`](?!MY_|CHANGE_ME|YOUR_|example|placeholder)[^"'`\s]{10,}["'`]/i,
+    regex: /\b(?:JWT_SECRET|SESSION_SECRET|SIGNING_SECRET|APP_SECRET)\s*[:=]\s*["'`](?!MY_|CHANGE_ME|YOUR_|example|placeholder)([^"'`\s]{10,})["'`]/i,
     severity: 'High',
     confidence: 'High',
     cwe: 'CWE-798',
@@ -157,6 +158,40 @@ const SECRET_PATTERNS: SecretPattern[] = [
     envVarExample: 'JWT_SECRET',
   },
 ];
+
+const CONNECTION = /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:\s/]+):([^@\s/${}]{4,})@(\[[^\]\s]*\]|[^\s"'`:/?,)]*)/gi;
+const GUESSABLE = /(?:^|[_-])(?:pass(?:word|wd)?|pwd|secret|change_?me|change_?this)$|^(?:root|admin|postgres|mysql|mongo|test|guest|default|toor|letmein|qwerty|\d{1,8})\d*$/i;
+
+/** How sure it is that a connection string holds a password somebody could use, or null for a form to fill in. */
+function connectionConfidence(line: string, notShipped: boolean): Confidence | null {
+  let result: Confidence | null = null;
+  for (const [, user, pass, host] of line.matchAll(CONNECTION)) {
+    if (/[<>[\]*]|\.{3}|x{4,}/i.test(`${user} ${pass}`) || /^(?:your|my)[_-]|example|placeholder|dummy/i.test(pass)) continue;
+    if (/^(?:user(?:name)?|u)$/i.test(user) && /^(?:pass(?:word|wd)?|pwd|secret)$/i.test(pass)) continue;
+    if (/^(?:<.*|\[?host(?:name)?\]?|.*\.(?:example|invalid)|(?:.*\.)?example\.(?:com|org|net))$/i.test(host)) continue;
+    const generated = looksGenerated(pass);
+    if (notShipped && !generated) continue;
+    const local = /^(?:localhost|127\.[\d.]+|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i.test(host);
+    // `wemo:wemo@localhost` opens a database on the reader's own machine and nothing else.
+    if (local && (GUESSABLE.test(pass) || pass.toLowerCase() === user.toLowerCase())) continue;
+    // A one-word host is a neighbour in the same compose network, a dotted one can be reached from elsewhere.
+    if (generated || (!local && host.includes('.'))) return 'High';
+    result = 'Medium';
+  }
+  return result;
+}
+
+/** `placeholder="-----BEGIN PRIVATE KEY-----"` and a check for that header hold no key; a key continues with base64. */
+function holdsKeyMaterial(path: string, lines: string[], index: number): boolean {
+  if (index === 0 && /\.(?:key|pem)$/i.test(path)) return true;
+  const after = lines.slice(index, index + 8).join('\n').split(/-----BEGIN [A-Z ]*PRIVATE KEY-----/)[1] ?? '';
+  return /^(?:\s|\\[nr]|["'`+,#]|(?:Proc-Type|DEK-Info):[^\n\\]*)*[A-Za-z0-9+/=]{40,}/.test(after);
+}
+
+/** The anonymous key of a hosted backend is handed to every browser by design. */
+function isPublicToken(token: string): boolean {
+  return /"role"\s*:\s*"anon"/.test(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+}
 
 function isClientSideFile(filePath: string): boolean {
   const lower = filePath.toLowerCase();
@@ -176,14 +211,14 @@ export function runLayer1ConfigAndSecrets(
 ): { detections: RawDetection[]; filesAnalyzed: number } {
   const detections: RawDetection[] = [];
   let filesAnalyzed = 0;
+  let rootImages: RawDetection | undefined;
 
   for (const file of files) {
     const lowerPath = file.path.toLowerCase();
     const basename = lowerPath.split('/').pop() || lowerPath;
-    const isExampleEnv = basename.endsWith('.example') || basename.endsWith('.sample') || basename.endsWith('.template');
+    const isExampleEnv = /\.(?:example|sample|template)$|^\.env\.(?:dist|schema)$|^(?:template|example|sample)\.env$/.test(basename);
     const isFrontend = isClientSideFile(file.path);
-    const normalizedPath = lowerPath.replace(/\\/g, '/');
-    const isTestContext = /(?:^|\/)(?:tests?|__tests__|fixtures?)(?:\/|$)/.test(normalizedPath) || /(?:^|\/)(?:test_[^/]+\.py|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?)$/.test(normalizedPath);
+    const isTestContext = isNotShipped(file.path);
 
     // Respect scan mode boundaries
     if (mode === 'frontend' && !isFrontend && basename !== 'package.json' && !basename.startsWith('.env')) {
@@ -208,8 +243,8 @@ export function runLayer1ConfigAndSecrets(
 
     // 1. Committed .env file containing real configuration values
     // The finding is the secret, so report its line; a file of ports and flags exposes nothing.
-    const secretLine = lines.findIndex((l) => /^\s*(?:export\s+)?\w*(?:SECRET|PASSWORD|PASSWD|_PASS\b|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIAL)\w*\s*=\s*(?!\s*(?:['"]{2}|null\b|undefined\b|changeme\b|your[_-]|<|\$|#|$))\S|^\s*(?:export\s+)?\w+\s*=\s*['"]?[a-z][\w+.-]*:\/\/[^\s:@/]+:[^\s@/$<]+@/i.test(l)) + 1;
-    if (secretLine > 0 && (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv))) {
+    const secretLine = lines.findIndex((l) => /^\s*(?:export\s+)?\w*(?:SECRET|PASSWORD|PASSWD|_PASS\b|TOKEN|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIAL)\w*\s*=\s*(?!\s*(?:['"]{2}|['"]?(?:x{3,}|\*+|on|off|true|false)['"]?\s*$|null\b|undefined\b|changeme\b|your[_-]|<|\$|#|$))\S|^\s*(?:export\s+)?\w+\s*=\s*['"]?[a-z][\w+.-]*:\/\/[^\s:@/]+:[^\s@/$<]+@(?!localhost\b|127\.)/i.test(l)) + 1;
+    if (secretLine > 0 && !isTestContext && (basename === '.env' || (basename.startsWith('.env.') && !isExampleEnv))) {
       detections.push({
         ruleId: 'CFG-COMMITTED-ENV',
         vulnFamily: 'committed-env-file',
@@ -262,7 +297,13 @@ export function runLayer1ConfigAndSecrets(
           if (isDocFile && (pattern.id === 'SEC-DB-CONN' || pattern.id === 'SEC-JWT-LITERAL' || pattern.id === 'SEC-SIGNED-TOKEN')) {
             continue;
           }
-          if (pattern.regex.test(rawLine)) {
+          const found = pattern.regex.exec(rawLine);
+          let confidence: Confidence | null = pattern.confidence;
+          if (found && pattern.id === 'SEC-DB-CONN') confidence = connectionConfidence(rawLine, isTestContext);
+          if (found && pattern.id === 'SEC-PRIVATE-KEY') confidence = !holdsKeyMaterial(file.path, lines, idx) ? null : isTestContext ? 'Medium' : 'High';
+          if (found && pattern.id === 'SEC-SIGNED-TOKEN') confidence = isPublicToken(found[0]) || /^\s*\*/.test(rawLine) ? null : isTestContext ? 'Medium' : 'High';
+          if (found && pattern.id === 'SEC-JWT-LITERAL' && isTestContext && !looksGenerated(found[1])) confidence = null;
+          if (found && confidence) {
             const clientMultiplier = isFrontend ? ' in Client-Side Bundle' : '';
             detections.push({
               ruleId: pattern.id,
@@ -274,11 +315,11 @@ export function runLayer1ConfigAndSecrets(
               cweId: pattern.cwe,
               owaspCategory: 'A07:2021 Identification and Authentication Failures',
               severity: pattern.severity,
-              confidence: pattern.confidence,
+              confidence,
               verificationStatus: 'Strong Evidence',
               verificationRationale:
                 'Deterministic secret pattern match found in source/config text. Sentinel does not call external APIs to verify whether the credential is currently active.' + (isTestContext ? ' The file is in a test or fixture context; the literal may be synthetic, but this is not proof that it is safe.' : ''),
-              ...(isTestContext ? { analysisLimitations: ['Test/fixture context detected. Review provenance before treating this as an actual exposure; severity and detection confidence are retained.'] } : {}),
+              ...(isTestContext ? { analysisLimitations: ['Test/fixture context detected. Review provenance before treating this as an actual exposure; severity is retained.'] } : {}),
               engine: 'Layer 1 — Config & Secret Analyzer (Gitleaks fallback)',
               file: file.path,
               line: lineNum,
@@ -312,7 +353,11 @@ export function runLayer1ConfigAndSecrets(
         }
 
         // Disabled TLS verification
-        if (/NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0["']?/.test(rawLine) || /rejectUnauthorized\s*:\s*false/.test(rawLine)) {
+        const checksOff = /NODE_TLS_REJECT_UNAUTHORIZED\s*[:=]\s*["']?0["']?/.test(rawLine) || /rejectUnauthorized\s*:\s*false/.test(rawLine);
+        const onlyWritten = isTestContext || isDocFile || /^\s*(?:\/\/|\*|#|echo\b)/.test(rawLine);
+        // A probe that reads the certificate afterwards has to accept it first.
+        if (checksOff && !onlyWritten && !lines.slice(idx, idx + 25).some((l) => /\bgetPeerCertificate\(/.test(l))) {
+          const optional = /[^?]\?[^?.:][^:]*rejectUnauthorized/.test(rawLine);
           detections.push({
             ruleId: 'CFG-TLS-DISABLED',
             vulnFamily: 'tls-verification-disabled',
@@ -323,9 +368,9 @@ export function runLayer1ConfigAndSecrets(
             cweId: 'CWE-295',
             owaspCategory: 'A02:2021 Cryptographic Failures',
             severity: 'High',
-            confidence: 'High',
-            verificationStatus: 'Confirmed',
-            verificationRationale: 'Confirmed explicit configuration disabling Node.js TLS certificate verification.',
+            confidence: optional ? 'Medium' : 'High',
+            verificationStatus: optional ? 'Needs Review' : 'Confirmed',
+            verificationRationale: optional ? 'Certificate verification is turned off when a condition on the same line holds.' : 'Confirmed explicit configuration disabling Node.js TLS certificate verification.',
             engine: 'Layer 1 — Config & Secret Analyzer',
             file: file.path,
             line: lineNum,
@@ -438,7 +483,7 @@ export function runLayer1ConfigAndSecrets(
     }
 
     // 4. Dockerfile checks (Backend / Full Stack)
-    if (mode !== 'frontend' && basename.startsWith('dockerfile')) {
+    if (mode !== 'frontend' && !isTestContext && /^dockerfile[\w.-]*$/.test(basename) && !/\.(?:dockerignore|[cm]?[jt]s|py|sh|md)$/.test(basename)) {
       const fromLineIdx = lines.findIndex((l) => /^FROM\s+/i.test(l.trim()));
       const hasUserDirective = lines.some((l) => /^USER\s+(?!root\b)\S+/i.test(l.trim()));
 
@@ -477,8 +522,17 @@ export function runLayer1ConfigAndSecrets(
         });
       }
 
-      if (!hasUserDirective) {
-        detections.push({
+      const instructions = lines.filter((l) => !/^\s*#/.test(l));
+      const finalBase = instructions.filter((l) => /^\s*FROM\s/i.test(l)).pop() ?? '';
+      const startScripts = files.filter((f) => /\.sh$/i.test(f.path) && instructions.some((l) => l.includes(f.path.split('/').pop()!)));
+      const dropsRoot = /nonroot|unprivileged|rootless/i.test(finalBase) ||
+        [...instructions, ...startScripts.flatMap((f) => f.content.split(/\r?\n/))].some((l) => !/^\s*#/.test(l) && /\b(?:gosu|su-exec|setpriv|runuser|s6-setuidgid)\b/.test(l));
+      // One missing habit, however many images share it.
+      if (!hasUserDirective && !dropsRoot && rootImages) {
+        rootImages.description += ` The same holds for ${file.path}.`;
+        (rootImages.additionalEvidence ??= []).push(buildCodeEvidence(file, Math.max(1, lines.length), 'Layer 1 — Config & Secret Analyzer'));
+      } else if (!hasUserDirective && !dropsRoot) {
+        rootImages = {
           ruleId: 'INFRA-DOCKER-ROOT',
           vulnFamily: 'dockerfile-runs-as-root',
           title: 'Container Executes Application as Root User',
@@ -487,9 +541,9 @@ export function runLayer1ConfigAndSecrets(
           cweId: 'CWE-250',
           owaspCategory: 'A05:2021 Security Misconfiguration',
           severity: 'Medium',
-          confidence: 'High',
-          verificationStatus: 'Confirmed',
-          verificationRationale: 'Verified absence of any non-root USER instruction across the Dockerfile.',
+          confidence: 'Medium',
+          verificationStatus: 'Needs Review',
+          verificationRationale: 'No non-root USER instruction and no privilege drop in the start script. The orchestrator may still set the user.',
           engine: 'Layer 1 — Config & Secret Analyzer',
           file: file.path,
           line: Math.max(1, lines.length),
@@ -514,7 +568,8 @@ export function runLayer1ConfigAndSecrets(
           verificationMethod: 'Run `docker run --rm <image> id` and confirm UID is non-zero.',
           references: [{ standard: 'CWE', id: 'CWE-250', label: 'Execution with Unnecessary Privileges' }],
           affectedComponents: ['Container Runtime'],
-        });
+        };
+        detections.push(rootImages);
       }
     }
 

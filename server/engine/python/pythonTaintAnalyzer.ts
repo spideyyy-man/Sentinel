@@ -21,6 +21,7 @@
 
 import type { Confidence, Severity, TaintStep, VerificationStatus } from '../../../shared/types';
 import { buildCodeEvidence } from '../evidenceHelper';
+import { isNotShipped } from '../filePurpose';
 import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
@@ -3292,7 +3293,7 @@ class PythonTaintSession {
     if (!mod.parsed.ok || !mod.parsed.ast) return;
     const lowerFile = mod.file.toLowerCase();
     const isTestFile = /(?:^|\/)(?:tests?|specs?)\/|(?:^|\/)test_[^/]+\.py$|_test\.py$/.test(lowerFile);
-    if (isTestFile) return;
+    if (isTestFile || isNotShipped(mod.file)) return;
 
     const isSettingsLike =
       /(?:settings|config|conf|app|main|wsgi|asgi)\.py$/.test(lowerFile) ||

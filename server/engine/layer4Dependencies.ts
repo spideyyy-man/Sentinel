@@ -7,6 +7,7 @@ import type {
   Severity,
 } from '../../shared/types';
 import { buildCodeEvidence } from './evidenceHelper';
+import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
@@ -694,6 +695,20 @@ export async function runLayer4Dependencies(
   const lockfileIssues: string[] = [];
   const queryDeps: ResolvedDependency[] = [];
   let hadValidLockfile = false;
+  const LOCKFILE = /^(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|deno\.lock)$/i;
+  const lockedDirs = new Set(files.filter((f) => LOCKFILE.test(f.path.split('/').pop() ?? '')).map((f) => directoryOf(f.path)));
+  // shortcut: the workspace globs are not matched, so a package left out of them counts as locked.
+  const workspaceDirs = new Set(files.filter((f) => /(?:^|\/)pnpm-workspace\.yaml$/.test(f.path) || (/(?:^|\/)package\.json$/.test(f.path) && /"workspaces"\s*:/.test(f.content))).map((f) => directoryOf(f.path)));
+  const isLocked = (dir: string) => {
+    if (lockedDirs.has(dir)) return true;
+    for (let up = dir; up; ) {
+      up = directoryOf(up);
+      if (lockedDirs.has(up) && workspaceDirs.has(up)) return true;
+    }
+    return false;
+  };
+  const ownPackages = new Set(pkgFiles.map((f) => /"name"\s*:\s*"([^"]+)"/.exec(f.content)?.[1]));
+  let missingLock: RawDetection | undefined;
 
   for (const pkgFile of pkgFiles) {
     filesAnalyzed++;
@@ -752,7 +767,8 @@ export async function runLayer4Dependencies(
         const line = findLineContaining(lines, `"${name}"`);
         rawManifestEntries.push({ name, rawSpec, isDev, line });
 
-        if (rawSpec.trim() === '*' || rawSpec.trim().toLowerCase() === 'latest') {
+        // With a lockfile the range is resolved once and stays put; a package of this repository is not downloaded.
+        if (/^(?:\*|latest)$/i.test(rawSpec.trim()) && !isLocked(pkgDir) && !ownPackages.has(name) && !isNotShipped(pkgFile.path)) {
           detections.push({
             ruleId: 'SC-WILDCARD-VERSION',
             vulnFamily: `wildcard-dependency-version-${name}`,
@@ -761,7 +777,7 @@ export async function runLayer4Dependencies(
             vulnerabilityCategory: 'Supply Chain Integrity',
             cweId: 'CWE-1104',
             severity: 'Low',
-            confidence: 'High',
+            confidence: 'Medium',
             verificationStatus: 'Confirmed',
             verificationRationale: 'Confirmed directly from package.json dependency specification.',
             engine: 'Layer 4 — Dependency Intelligence',
@@ -859,7 +875,12 @@ export async function runLayer4Dependencies(
         });
       } else if (rawManifestEntries.length > 0) {
         lockfileIssues.push(`No lockfile found alongside ${pkgFile.path}; transitive dependencies could not be resolved.`);
-        detections.push({
+        if (isLocked(pkgDir) || isNotShipped(pkgFile.path)) {
+          // Installed through the lockfile of the workspace, or not part of the app.
+        } else if (missingLock) {
+          missingLock.description += ` The same holds for ${pkgFile.path}.`;
+          (missingLock.additionalEvidence ??= []).push(buildCodeEvidence(pkgFile, 1, 'Layer 4 — Dependency Intelligence'));
+        } else detections.push(missingLock = {
           ruleId: 'SC-MISSING-LOCKFILE',
           vulnFamily: `missing-lockfile-${pkgFile.path}`,
           title: 'No Dependency Lockfile Found (package-lock.json / yarn.lock / pnpm-lock.yaml)',
@@ -869,7 +890,7 @@ export async function runLayer4Dependencies(
           cweId: 'CWE-353',
           owaspCategory: 'A08:2021 Software and Data Integrity Failures',
           severity: 'Low',
-          confidence: 'High',
+          confidence: 'Medium',
           verificationStatus: 'Confirmed',
           verificationRationale: 'Confirmed absence of lockfiles in ingested project files.',
           engine: 'Layer 4 — Dependency Intelligence',

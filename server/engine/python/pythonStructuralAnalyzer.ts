@@ -8,6 +8,8 @@
 
 import type { Confidence, Severity, VerificationStatus } from '../../../shared/types';
 import { buildCodeEvidence } from '../evidenceHelper';
+import { isNotShipped } from '../filePurpose';
+import { namesACredential } from '../hardcodedCredentials';
 import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
@@ -33,7 +35,7 @@ import { checkBrowserTrust } from './pythonBrowserTrust';
 import { checkHtmlOutput } from './pythonHtmlOutput';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
-const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
+const PLACEHOLDER = /^(?:x+|\*+|\.+|change[_-]?(?:me|this)$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
 const SECURITY_CONTEXT = /token|session|sess_?id|passw|pwd|secret|otp|nonce|salt|api_?key|reset|csrf|auth|captcha|verif|pin_?code|cookie|referral|invite|coupon|voucher|(?:^|_)gen(?:erate)?_code$/i;
 const PASSWORD_CONTEXT = /passw|pwd|pword|passphrase|(?:^|_)pass(?:$|_)/i;
 const BROAD_EXCEPTIONS = /^(?:|Exception|BaseException)$|(?:Database|Operational|Programming|Integrity|SQLAlchemy)Error$|^(?:sqlite3|psycopg2|pymysql)\.Error$/;
@@ -110,7 +112,7 @@ function literalSecret(value: PyAstNode | null | undefined, name: string): boole
   if (!value || value._type !== 'Constant') return false;
   const raw = (value as unknown as { value: unknown }).value;
   const text = typeof raw === 'string' ? raw : (raw as { __bytes__?: boolean; value?: string } | null)?.__bytes__ ? (raw as { value: string }).value : null;
-  if (!text || text.length < 3 || /\s|^\/|^https?:/i.test(text) || PLACEHOLDER.test(text)) return false;
+  if (!text || text.length < 3 || /\s|^\/|^https?:/i.test(text) || PLACEHOLDER.test(text) || namesACredential(name, text)) return false;
   // `'Password': 'Updated.'` is a message.
   if (/^[A-Z][a-z]+[.!]$/.test(text)) return false;
   const flat = (s: string) => s.toLowerCase().replace(/[_-]/g, '');
@@ -394,7 +396,7 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         dict.keys.forEach((k, i) => {
           const key = k ? extractConstString(k) : null;
           if (!key) return;
-          if (isLiteralName(key) && literalSecret(dict.values[i], key)) emit(SECRET, dict.values[i].lineno || line);
+          if (isLiteralName(key) && literalSecret(dict.values[i], key) && !namesACredential(key, extractConstString(dict.values[i]) ?? '', true)) emit(SECRET, dict.values[i].lineno || line);
           if (SECURITY_CONTEXT.test(key) && usesWeakRandom(mod, dict.values[i])) emit(RANDOM, dict.values[i].lineno || line);
         });
       } else if (node._type === 'Attribute') {
@@ -1002,7 +1004,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     const file = { path: mod.file, content, size: Buffer.byteLength(content, 'utf8') };
     const emit: Emit = (r, line) => {
       const key = `${mod.file}::${r.family}::${line}`;
-      if (seen.has(key)) return;
+      if (seen.has(key) || (r === SECRET && isNotShipped(mod.file))) return;
       seen.add(key);
       const why = `${r.title} at ${mod.file}:${line}.`;
       detections.push({
