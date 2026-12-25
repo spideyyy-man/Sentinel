@@ -136,7 +136,7 @@ export interface SecurityConfigAnalysisResult {
 // ── Secret & Placeholder Redaction Helpers ──────────────────────────────────
 
 const PLACEHOLDER_SECRET_REGEX =
-  /^(?:changeme|change[-_]?me|replace[-_]?me|your[-_]?secret[-_]?(?:key|here)?|secret[-_]?key[-_]?here|example[-_]?secret|dummy[-_]?secret|test[-_]?secret|placeholder|todo|fixme|xxx+|sample|insecure|none|null|empty|<[^>]+>|\$\{[^}]+\}|\{\{[^}]+\}\})$/i;
+  /^(?:changeme|change[-_]?(?:me|this)|replace[-_]?me|your[-_]?secret[-_]?(?:key|here)?|secret[-_]?key[-_]?here|example[-_]?secret|dummy[-_]?secret|test[-_]?secret|placeholder|todo|fixme|xxx+|sample|insecure|none|null|empty|<[^>]+>|\$\{[^}]+\}|\{\{[^}]+\}\})$/i;
 
 export function isLikelyPlaceholderSecret(value: string): boolean {
   const trimmed = value.trim();

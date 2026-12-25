@@ -29,11 +29,14 @@ const lastWords = (s: string, count: number) => s.replace(/([a-z\d])([A-Z])/g, '
 /** `HEADER = 'x-access-key'`, `STORED_AS = 'vault:s3_secret_key'`, `{ password: 'sshPassword' }`: where the credential is kept, not its value. */
 export function namesACredential(name: string, value: string, entry = false): boolean {
   if (/^x-[a-z]+(?:-[a-z]+)+$/i.test(value)) return true;
+  // `KEPT_PRIVATE_FLAG_KEY = 'kept_private_flag'`
+  if (value.split('_').length > 2 && name.toLowerCase().startsWith(`${value}_`)) return true;
+  if (/^[a-z]+(?:_[a-z\d]+){3,}$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
   // `my_secret_key` and `rootPassword` are what people type as the password itself.
   if (/\d/.test(value) || /^(?:my|our|the|super|very|just|root|admin|default|dev|test|top|strong|hard|insecure|secret|password)/i.test(value)) return false;
-  if (/^[a-z]+[:.][a-z]+(?:_[a-z]+)+$|^[a-z]+(?:_[a-z]+){3,}$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
+  if (/^[a-z]+[:.][a-z]+(?:_[a-z]+)+$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
   // A table from one field name to another.
-  return entry && /^(?:[a-z]+(?:[A-Z][a-z]+)+|[a-z]+(?:_[a-z]+)+)$/.test(value) && lastWords(name, 1) === lastWords(value, 1);
+  return entry && /^(?:[a-z]+(?:[A-Z][a-z]+)+|[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)$/.test(value) && lastWords(name, 1) === lastWords(value, 1);
 }
 
 function looksLikeValue(name: string, value: string): boolean {

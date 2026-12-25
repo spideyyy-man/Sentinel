@@ -357,7 +357,9 @@ export function runLayer1ConfigAndSecrets(
         const onlyWritten = isTestContext || isDocFile || /^\s*(?:\/\/|\*|#|echo\b)/.test(rawLine);
         // A probe that reads the certificate afterwards has to accept it first.
         if (checksOff && !onlyWritten && !lines.slice(idx, idx + 25).some((l) => /\bgetPeerCertificate\(/.test(l))) {
-          const optional = /[^?]\?[^?.:][^:]*rejectUnauthorized/.test(rawLine);
+          // `sslmode === 'require'` is the operator asking for encryption without the check.
+          const optional = /[^?]\?[^?.:][^:]*rejectUnauthorized/.test(rawLine) ||
+            lines.slice(Math.max(0, idx - 3), idx + 1).some((l) => /\bssl_?mode\s*===?|\bcase\s+["']require["']/i.test(l));
           detections.push({
             ruleId: 'CFG-TLS-DISABLED',
             vulnFamily: 'tls-verification-disabled',
@@ -370,7 +372,7 @@ export function runLayer1ConfigAndSecrets(
             severity: 'High',
             confidence: optional ? 'Medium' : 'High',
             verificationStatus: optional ? 'Needs Review' : 'Confirmed',
-            verificationRationale: optional ? 'Certificate verification is turned off when a condition on the same line holds.' : 'Confirmed explicit configuration disabling Node.js TLS certificate verification.',
+            verificationRationale: optional ? 'Certificate verification is turned off only when a condition next to it holds.' : 'Confirmed explicit configuration disabling Node.js TLS certificate verification.',
             engine: 'Layer 1 — Config & Secret Analyzer',
             file: file.path,
             line: lineNum,

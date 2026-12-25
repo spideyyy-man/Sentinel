@@ -222,6 +222,7 @@ table('names, labels and test values are not credentials', SECRET, [
   ['src/map.ts', "const fields = { password: 'superSshPassword', privateKey: 'harbour-lamp-19' };\n", [1]],
   ['src/names.ts', "const JWT_SECRET_KEY = 'vault:jwt_secret_key';\nconst ACCESS_TOKEN = 'x-access-token';\n", []],
   ['src/names.ts', "const JWT_SECRET_KEY = 'orders_signing_value';\n", [1]],
+  ['src/names.ts', "const VAULT_S3_SECRET_ACCESS_KEY = 'copy_s3_secret_access_key';\nconst ORDER_KEPT_PRIVATE_KEY = 'order_kept_private';\n", []],
   ['src/in.js', "const secret = 'client_secret' in body ? body.client_secret : old;\n", []],
   ['src/App.vue', '<template><form :has-password="!!user?.has_password" /></template>\n', []],
   ['app/map.py', 'ENV = {"modem_password": "ROUTER_PASSWORD", "router_password": "modem_password"}\n', []],
@@ -242,6 +243,8 @@ test('settings that switch off certificate checks', async () => {
   assert.deepEqual(await tls('src/probe.js', 'const s = tls.connect({ host, rejectUnauthorized: false }, () => {\n  report(s.getPeerCertificate());\n});\n'), []);
   assert.deepEqual(await tls('scripts/test-api.js', 'const agent = new https.Agent({ rejectUnauthorized: false });\n'), []);
   assert.deepEqual(await tls('src/pay.js', '// never use rejectUnauthorized: false\nconst agent = new https.Agent({ rejectUnauthorized: false });\n'), ['src/pay.js:2 High']);
+  assert.deepEqual(await tls('src/db.js', "if (sslmode === 'require') {\n  pool.ssl = { rejectUnauthorized: false };\n}\n"), ['src/db.js:2 Medium']);
+  assert.deepEqual(await tls('src/db.js', 'if (secure) {\n  pool.ssl = { rejectUnauthorized: false };\n}\n'), ['src/db.js:2 High']);
   assert.deepEqual(await tls('src/pg.js', "const ssl = mode === 'require' ? { rejectUnauthorized: false } : undefined;\n"), ['src/pg.js:1 Medium']);
 });
 
