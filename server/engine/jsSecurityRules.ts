@@ -7,6 +7,7 @@ import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust } from './jsBrowserTrust';
+import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, type ExtendedRuleId } from './extendedRules';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -857,11 +858,11 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
 // --- Templates ---
 
 const DOM_SOURCE = /\blocation\.(?:hash|search|href|pathname)\b|\bdocument\.(?:URL|documentURI|referrer)\b|\bURLSearchParams\b|\bevent\.data\b/;
-const SANITIZED = /sanitiz|purify|escape|encode(?:URI|HTML)|htmlentities/i;
+export const SANITIZED = /sanitiz|purify|escape|encode(?:URI|HTML)|htmlentities/i;
 const LITERAL = /^(?:StringLiteral|NumericLiteral|BooleanLiteral|NullLiteral)$/;
 
 /** The non-literal operands of a concatenation, template or conditional, and the literal text around them. */
-function markupParts(n: AstNode, values: AstNode[], text: string[]) {
+export function markupParts(n: AstNode, values: AstNode[], text: string[]) {
   if (n.type === 'StringLiteral') text.push(String(n.value));
   else if (n.type === 'TemplateLiteral') {
     for (const q of (n.quasis as AstNode[]) ?? []) text.push(String((q.value as unknown as { raw: string }).raw));
@@ -925,8 +926,20 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
       if (m[2] && /=\s*$|^\s*script\b/.test(before)) continue;
       // Counters are numbers, and a validator's `error.msg` is the project's own text.
       const last = /^\s*(?:[\w$]+\.)*([\w$]+)\s*$/.exec(expr)?.[1] ?? '';
+      // As in EJS, a view helper that builds markup is not judged; markdown renderers and string methods still print their input.
+      if (!last && /^\s*(?!marked|markdown|md\b|String)[a-z]\w*\(/.test(expr) && !/\)\s*\+|\+\s*[A-Za-z_$]/.test(expr)) continue;
       if (/(?:_c|C|^c)ount$/.test(last) || /^\s*err(?:or)?\.msg\s*$/.test(expr) || escaped.has(last)) continue;
       if (/[A-Za-z_$]/.test(expr) && !SANITIZED.test(expr) && !/^\s*JSON\.stringify\(/.test(expr)) flag(m.index);
+    }
+    return out;
+  }
+  if (/\.(?:hbs|handlebars|marko)$/i.test(path)) {
+    // `{{{value}}}`, `{{&value}}` and Marko's `$!{value}` print raw. A layout's body and helper calls are already markup.
+    if (!/mail/i.test(path)) {
+      for (const m of file.content.matchAll(/\{\{\{\s*([\w.@/[\]]+)\s*\}\}\}|\{\{&\s*([\w.@/[\]]+)\s*\}\}|\$!\{([^}\n]+)\}/g)) {
+        const expr = m[1] ?? m[2] ?? m[3];
+        if (!SANITIZED.test(expr) && !/^(?:@|body$|content$|yield$|(?:config|settings|site)\.)|json|(?:html|markup)$/i.test(expr)) flag(m.index);
+      }
     }
     return out;
   }
@@ -989,11 +1002,17 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
       }
     });
   }
+  // Named DOM setters are skipped where they are written, so the call that hands them markup is reported.
+  const setters = new Set<string>();
+  for (const p of files) {
+    for (const m of p.code.matchAll(/\b(\w*[hH]tml\w*)\s*(?:[:=]\s*function\s*\w*\s*)?\(\s*(?:\w+\s*,\s*)?(\w+)\s*\)\s*\{[^}]*\.innerHTML\s*=\s*(\w+)/g)) if (m[2] === m[3]) setters.add(m[1]);
+  }
   const raw = (p: Parsed, value: AstNode | undefined) => !!value && !LITERAL.test(value.type) && !SANITIZED.test(nodeText(p.code, value))
     && !(value.type === 'TemplateLiteral' && !(value.expressions as AstNode[]).length);
   for (const p of files) {
     walkAst(p.ast, (n) => {
       if (n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'trustAsHtml' && raw(p, args(n)[0])) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
+      if (n.type === 'CallExpression' && setters.has(getMemberName(n.callee as AstNode) ?? '') && args(n).some((a) => isDynamicMarkup(p.code, a) || (DOM_SOURCE.test(nodeText(p.code, a)) && !SANITIZED.test(nodeText(p.code, a))))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type !== 'JSXOpeningElement') return;
       const prop = components.get(String((n.name as AstNode).name ?? ''));
       if (!prop) return;
@@ -1011,15 +1030,33 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   // `|safe` in a project without Python is Nunjucks or Swig; Python templates have their own rules.
   const nunjucks = !files.some((f) => f.path.endsWith('.py'));
   const escaped = escapedFields(files);
+  // With strict contextual escaping switched off, `ng-bind-html` prints whatever it is given.
+  const bindsRaw = files.some((f) => /\$sceProvider\.enabled\(\s*false\s*\)/.test(f.content));
+  const pages: IngestedFile[] = [];
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
     if (TEST_PATH.test(path)) continue;
-    if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade)$/i.test(path)) out.push(...templateDetections(file, path, nunjucks, escaped));
+    if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade|hbs|handlebars|marko)$/i.test(path)) {
+      out.push(...templateDetections(file, path, nunjucks, escaped));
+      inlineWindowMessages(file, path, out);
+      if (/<%-\s*JSON\.stringify/.test(file.content)) pages.push(file);
+      if (bindsRaw) {
+        for (const m of file.content.matchAll(/\bng-bind-html\s*=\s*"[\w.$]+"/g)) report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, file.content.slice(0, m.index).split('\n').length);
+      }
+    }
     if (!JS_FILE.test(path) || file.content.split('\n').some((l) => l.length > 5000)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (ast) parsed.push({ file, path, ast, code: file.content });
   }
-  if (checks.frontend) rawHtmlEscapes(parsed, out);
+  if (checks.frontend) {
+    rawHtmlEscapes(parsed, out);
+    if (pages.length) {
+      const views = viewLocals(parsed);
+      for (const file of pages) jsonInScript(file, file.path.replace(/\\/g, '/'), views, out);
+    }
+    // Inline handlers in script files are judged by the Layer 2 AST pass.
+    for (const p of parsed) windowMessages(p, out, false);
+  }
   if (parsed.length === 0 || !checks.backend) return out;
   missingAuthorization(parsed, collectDeclarations(parsed), out);
   unguardedControllers(parsed, out);
@@ -1032,6 +1069,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   for (const p of parsed) {
     accountRules(p, out, project);
     cookieSettings(p, out);
+    htmlOutputRules(p, out);
     unguardedResolvers(p, out);
     massAssignment(p, out);
     logging(p, out);
