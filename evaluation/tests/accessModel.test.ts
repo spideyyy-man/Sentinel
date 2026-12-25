@@ -230,19 +230,20 @@ const patchBoat = "exports.patch = async (req, res) => { await Boat.updateOne({ 
 test('guards kept in a list or built by a factory count for what they check', () => {
   const app = (list: string) => js({
     'src/app.js': `const express = require('express');\nconst passport = require('passport');\nconst Gate = require('./gate');\nfunction build() {\n  const app = express();\n  const signed = [passport.authenticate('jwt'), Gate.terms];\n  app.use('/boats', ${list}, require('./boats'));\n  return app;\n}\nmodule.exports = build;\n`,
-    'src/gate.js': "const Gate = function () {};\nfunction allow(may) { return (req, res, next) => { if (!may(req.user)) return res.status(403).end(); next(); }; }\nGate.terms = (req, res, next) => next();\nGate.fleet = allow((u) => u.permissions.fleet);\nmodule.exports = Gate;\n",
+    'src/gate.js': "const Gate = function () {};\nfunction allow(may) { return (req, res, next) => { if (!may(req.user)) return res.status(403).end(); next(); }; }\nGate.terms = (req, res, next) => { seen.get(req.ip); next(); };\nGate.yard = (req, res, next) => { if (!req.user.options.allowYard) return res.status(403).end(); next(); };\nGate.fleet = allow((u) => u.permissions.fleet);\nmodule.exports = Gate;\n",
     'src/boats.js': "const router = require('express').Router();\nconst c = require('./controller');\nrouter.patch('/:id', c.patch);\nmodule.exports = router;\n",
     'src/controller.js': `const Boat = require('./boat');\n${patchBoat}\n`,
     'src/boat.js': 'module.exports = {};',
   });
   assert.deepEqual(app('signed, Gate.fleet'), []);
+  assert.deepEqual(app('signed, Gate.yard'), []);
   assert.ok(app('signed').some((d) => /IDOR/.test(d)));
 });
 
 test('Hono: routers built by a function and mounted behind a sign-in', () => {
   const app = (use: string) => js({
     'src/app.ts': `import { Hono } from 'hono';\nimport { signIn } from './sign';\nimport { boatRoutes, boatCallbacks } from './boats';\nexport function build(db) {\n  const root = new Hono();\n  root.route('/', boatCallbacks(db));\n  const v1 = new Hono();\n  ${use}\n  v1.route('/', boatRoutes(db));\n  root.route('/v1', v1);\n  return root;\n}\n`,
-    'src/sign.ts': "export const signIn = (db) => async (c, next) => { const s = await db.session(c.req.header('authorization')); if (!s) return c.json({}, 401); c.set('user', s.user); await next(); };\n",
+    'src/sign.ts': "export const signIn = (db) => async (c, next) => { const s = db.prepare('SELECT * FROM sessions WHERE key = ?').get(c.req.header('authorization')); if (!s) return c.json({}, 401); c.set('user', s.user); await next(); };\n",
     'src/boats.ts': "import { Hono } from 'hono';\nimport { signIn } from './sign';\nexport function boatRoutes(db) {\n  const app = new Hono();\n  app.get('/mine', signIn(db), (c) => c.json(db.prepare('SELECT * FROM boats WHERE sailor_id = ?').all(c.get('user').id)));\n  app.post('/boats', async (c) => { const b = await c.req.json(); db.prepare('INSERT INTO boats (name, sailor_id) VALUES (?, ?)').run(b.name, SHARED); return c.json({}); });\n  return app;\n}\nexport function boatCallbacks(db) {\n  const app = new Hono();\n  app.get('/callback', (c) => c.text('ok'));\n  return app;\n}\n",
   });
   assert.deepEqual(app("v1.use('*', signIn(db));"), []);

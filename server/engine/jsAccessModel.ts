@@ -255,6 +255,12 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     return new RegExp(`\\b${root}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|express|Hono|Koa|fastify)\\b`, 'i').test(mod.file.content) ? `${mod.file.path}#${root}` : null;
   };
 
+  /** `signIn(db)`: a function of the project that returns a middleware, not one that sets up routes. */
+  const makesMiddleware = (mod: ParsedModule, expr: AstNode) => {
+    const fn = expr.type === 'CallExpression' ? resolve(mod, expr.callee as AstNode, undefined, true) : null;
+    const body = fn ? textOf(fn.mod, fn.node) : '';
+    return /\bnext\b/.test(body) && !/\.(?:get|post|put|patch|delete|route)\(\s*['"`]\//.test(body);
+  };
   /** `app.route('/', bookRoutes(db))`: the router that function sets up and returns. */
   const builtRouter = (mod: ParsedModule, expr: AstNode): string | null => {
     const fn = expr.type === 'CallExpression' ? resolve(mod, expr.callee as AstNode, undefined, true) : null;
@@ -293,8 +299,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
           if (a.type === 'StringLiteral' || a.type === 'ObjectExpression') continue;
           const plugin = method === 'register' ? resolve(mod, a) : null;
           const param = plugin ? textOf(plugin.mod, ((plugin.node.params as AstNode[]) ?? [])[0]).split(':')[0] : '';
-          const target = param ? `${plugin!.mod.file.path}#${param}` : builtRouter(mod, a) ?? routerOf(mod, a);
-          const guard = target && !resolve(mod, a) && !madeBy(mod, a) ? null : target && param ? null : guardOf(mod, a);
+          const built = param ? null : builtRouter(mod, a);
+          const target = param ? `${plugin!.mod.file.path}#${param}` : built ?? routerOf(mod, a);
+          const guard = built || (target && !resolve(mod, a, undefined, a.type === 'MemberExpression') && !madeBy(mod, a) && !makesMiddleware(mod, a)) ? null : target && param ? null : guardOf(mod, a);
           if (guard) use.guards.push(guard);
           else if (target) use.targets.push(target);
         }
