@@ -790,6 +790,10 @@ were credited through the entry's CWE list.
 
 ## Limits
 
+- Set 6, second review: another AI assistant judged 80 of the 730 triaged rows, picked at random, without seeing the
+  first verdicts. They agreed on 68 (85%, kappa 0.71). Nothing the first called real was called false; 6 it called false
+  were called real (5 of them raw values in log lines, 1 an open redirect). The verdicts and scores were left as they
+  were, so precision on set 6 may be slightly understated.
 - Set 6: one AI assistant wrote the ground truth and did the triage; no second person had reviewed either when these
   figures were written. It had read the Method and Limits sections of this file, not the rule code, the tests, the
   per-class tables or earlier triage.
