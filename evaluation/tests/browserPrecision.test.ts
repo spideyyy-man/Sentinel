@@ -67,8 +67,15 @@ const jsPairs: [string, string, Files, Files][] = [
   ['a constant inside a script tag', 'BE-SCRIPT-JSON-INJECTION',
     { 'src/page.js': "module.exports = (state) => `<script>var s = ${JSON.stringify(state)}</script>`;" }, { 'src/page.js': "const state = '/preview';\nmodule.exports = () => `<script>var s = ${JSON.stringify(state)}</script>`;" }],
   ['session cookie options built by a helper', 'BE-CSRF-MISSING',
-    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true }; }" },
-    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true, sameSite: 'strict' }; }" }],
+    { 'app.js': `${express}app.use(session({\n  store: new Store({\n    prefix: 'x',\n  }),\n  secret: s,\n  cookie: cookieOptions()\n}));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true }; }" },
+    { 'app.js': `${express}app.use(session({\n  store: new Store({\n    prefix: 'x',\n  }),\n  secret: s,\n  cookie: cookieOptions()\n}));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true, sameSite: 'strict' }; }" }],
+  ['a lax cookie still travels with a link', 'BE-CSRF-MISSING',
+    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { sameSite: 'lax' }; }" },
+    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { sameSite: 'strict' }; }" }],
+  ['an address picks from a table of constants', 'FE-RAW-HTML-TEMPLATE',
+    page("const tab = location.hash;\nbox.innerHTML = `<b>${tab}</b>`;"), page("const tab = location.hash;\nconst names = { a: { t: t('list.a') }, all: { t: t('list.all') } };\nconst m = names[tab] || names.all;\nbox.innerHTML = `<b>${m.t}</b>`;")],
+  ['settings of the operator', 'FE-XSS-DANGEROUS-HTML',
+    html('<script dangerouslySetInnerHTML={{ __html: JSON.stringify({ name: note }) }} />'), html('<script dangerouslySetInnerHTML={{ __html: JSON.stringify({ url: URL }) }} />', "const URL = process.env.PUBLIC_URL || 'https://a.example';")],
 ];
 
 for (const [name, rule, unsafe, safe] of jsPairs) {

@@ -12,11 +12,21 @@ export function browserTrust(p: Parsed, out: RawDetection[], sameSiteSession: bo
   if (!sameSiteSession) websocketOrigin(p, out);
 }
 
+/** A call up to its closing bracket. */
+function callText(code: string): string {
+  let depth = 0;
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === '(') depth++;
+    else if (code[i] === ')' && --depth === 0) return code.slice(0, i + 1);
+  }
+  return code;
+}
+
 /** The session cookie is SameSite, set where the middleware is made or in the helper that builds its options. */
 export function sessionCookieIsSameSite(files: { content: string }[]): boolean {
   const sameSite = /sameSite\s*:\s*(?:['"](?:strict|lax)['"]|true)/i;
   return files.some(({ content }) => [...content.matchAll(/\b(?:session|cookieSession|expressSession)\s*\(\s*\{/g)].some((m) => {
-    const options = content.slice(m.index, m.index + 1000).split(/\n\s{0,8}\}\)|\}\);/)[0].replace(/\/\/.*$/gm, '');
+    const options = callText(content.slice(m.index, m.index + 2000).replace(/(?<!:)\/\/.*$/gm, ''));
     if (sameSite.test(options)) return true;
     const helper = /\bcookie\s*:\s*(\w+)/.exec(options)?.[1];
     const made = helper && new RegExp(`(?:\\bfunction\\s+|\\b(?:const|let|var)\\s+)${helper}\\b[\\s\\S]{0,600}`);

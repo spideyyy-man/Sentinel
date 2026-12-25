@@ -33,6 +33,9 @@ type Value = { node?: AstNode; param?: { fn: AstNode; index: number }; name?: st
 interface Source { path: string; code: string; ast: AstNode; parents: Map<AstNode, AstNode | null>; scopes: Map<AstNode, Map<string, Value[]>>; functions: Map<string, AstNode[]> }
 interface Context { src: Source; fn: AstNode | null }
 
+/** Settings of whoever runs the project. */
+const OPERATOR = /^(?:process|import\.meta)\.env\b/;
+
 const SAFE: Verdict = new Set<number>();
 const isFn = (n: AstNode | null | undefined) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type);
 const list = (v: unknown) => ((v as (AstNode | null)[] | undefined) ?? []).filter((x): x is AstNode => !!x);
@@ -215,7 +218,7 @@ export class MarkupSafety {
       case 'MemberExpression': case 'OptionalMemberExpression': {
         const name = getMemberName(n) ?? '';
         // Markup read back from the page is already in the page.
-        if (NUMERIC.test(name) || /^(?:inner|outer)HTML$/.test(name) || OWN_TEXT.test(text())) return SAFE;
+        if (NUMERIC.test(name) || /^(?:inner|outer)HTML$/.test(name) || OWN_TEXT.test(text()) || OPERATOR.test(text())) return SAFE;
         return this.value(n.object as AstNode, ctx);
       }
       case 'CallExpression': case 'OptionalCallExpression': return this.call(n, ctx);
@@ -363,8 +366,9 @@ export class MarkupSafety {
       // `api.get(...)` may be the project's own method; `text.trim()` is not.
       if (KEEPS.test(name) && !(/^(?:get|find|values|keys|entries)$/.test(name) && this.helpers(name, ctx).length)) return this.value(object, ctx);
     }
+    if (RENDERER.test(name)) return SAFE;
     const helpers = this.helpers(name, ctx);
     if (helpers.length) return this.apply(helpers, args, ctx);
-    return ESCAPER.test(name) || RENDERER.test(name) || /\bhe\.encode$/.test(full) ? SAFE : null;
+    return ESCAPER.test(name) || /\bhe\.encode$/.test(full) ? SAFE : null;
   }
 }

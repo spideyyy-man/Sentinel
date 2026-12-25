@@ -161,7 +161,7 @@ function classifyFileLayer(file: IngestedFile): 'frontend' | 'backend' | 'shared
 function isThirdPartyBuild(content: string): boolean {
   if (content.length / content.split('\n').length > 200) return true;
   // The helpers a bundler writes at the top of its output.
-  if (/^\s*(?:(?:"use strict"|'use strict');\s*)?(?:\(\(\) => \{|\(function ?\(\) ?\{)?\s*(?:var __(?:create|defProp|getOwnPropNames|commonJS|webpack_modules__) =|\/\*{6}\/)/.test(content.slice(0, 400))) return true;
+  if (/^\s*(?:(?:"use strict"|'use strict');\s*)?(?:\(\(\) => \{|\(function ?\(\) ?\{)?\s*(?:var __(?:create|defProp|getOwnPropNames|commonJS|webpack_modules__) =|\/\*{6}\/)|^\(function webpackUniversalModuleDefinition\(/.test(content.slice(0, 400))) return true;
   const banner = /^\s*(\/\*[\s\S]*?\*\/)/.exec(content.slice(0, 1000))?.[1] ?? '';
   return /^\/\*!|@preserve|@license/.test(banner) && /\bv?\d+\.\d+(?:\.\d+)?\b/.test(banner);
 }

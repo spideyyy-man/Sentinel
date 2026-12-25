@@ -1070,7 +1070,7 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
       const navigates = n.type === 'AssignmentExpression' && /^(?:(?:window|document|self|top)\.)?location(?:\.href)?$/.test(nodeText(script, n.left as AstNode))
         && !/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test((n.right as AstNode).type) && isTainted(nodeText(script, n.right as AstNode))
         && !/\blocation\.(?:href|pathname)\b/.test(nodeText(script, n.right as AstNode));
-      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' '))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a) && !markup.isSafe(scriptPath, script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
+      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' ')) && !inner.every((a) => markup.isSafe(scriptPath, script, a))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a) && !markup.isSafe(scriptPath, script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
     });
   }
   return out;
