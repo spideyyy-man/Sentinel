@@ -137,13 +137,14 @@ export function resolve(mod: PyModuleInfo, dotted: string): string {
 }
 
 /** True when a formatted value sits where SQL expects data (inside quotes or after a comparison). */
-function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): boolean {
+function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set(), mod?: PyModuleInfo): boolean {
   // `numeric` also holds names only ever bound to values that cannot carry SQL (see `harmlessNames`).
   const literals: string[] = [];
   let dynamic = 0;
   const isSafeValue = (v: PyAstNode): boolean => {
     if (v._type === 'Constant') return true;
     if (v._type === 'Name' && numeric.has(getDottedName(v)!)) return true;
+    if (mod && isHarmlessValue(mod, v, new Map())) return true;
     const d = getDottedName(v);
     if (d && /^[A-Z0-9_]+$/.test(d.split('.').pop() || '')) return true;
     if (v._type === 'Call') {
@@ -208,13 +209,19 @@ function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string,
     return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
   };
   if (value._type === 'Subscript') {
-    const base = (value as unknown as { value: PyAstNode }).value;
+    const base = (value as unknown as { value: PyAstNode; slice: PyAstNode }).value;
+    // `config["DB_NAME"]`: the operator's own settings
+    if (/(?:^|[._])(?:config|settings|conf)$/i.test(getDottedName(base) || '') && extractConstString((value as unknown as { slice: PyAstNode }).slice) !== null) return true;
     return constantTable(base) || resolve(mod, getDottedName(base) || '') === 'os.environ';
   }
   if (value._type !== 'Call') return false;
   const call = value as PyCall;
   const d = resolve(mod, getDottedName(call.func) || '');
   if (/^(?:int|float|len)$/.test(d) || d === 'os.getenv' || d === 'os.environ.get') return true;
+  // `hash_password("demo")`: a project function given nothing but constants, unless it reads input by itself.
+  const own = call.func._type === 'Name' ? mod.functions.get(getDottedName(call.func)!) : undefined;
+  if (own && call.args.length > 0 && [...call.args, ...call.keywords.map((k) => k.value)].every((a) => a._type === 'Constant') &&
+      !contains(own.node, (n) => /^(?:request|input|environ|session|cursor|conn|db)$/.test(n._type === 'Name' ? getDottedName(n)! : ''))) return true;
   if (d === 'str') return !!call.args[0] && isHarmlessValue(mod, call.args[0], known);
   return call.func._type === 'Attribute' && (call.func as unknown as { attr: string }).attr === 'get' &&
     constantTable((call.func as unknown as { value: PyAstNode }).value) && (!call.args[1] || call.args[1]._type === 'Constant');
@@ -243,6 +250,12 @@ function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
     if (n._type === 'Call') {
       const [name, method] = (getDottedName((n as PyCall).func) || '').split('.');
       if (method === 'update' && state.get(name) && !(n as PyCall).args.every(allowedKeys)) state.set(name, false);
+    }
+    // `for name in ["a", "b"]:`
+    if (n._type === 'For') {
+      const loop = n as unknown as { target: PyAstNode; iter: PyAstNode };
+      const constant = literalList(loop.iter) || lists.has(getDottedName(loop.iter) || '');
+      for (const name of extractTargetIdentifiers(loop.target)) state.set(name, constant);
     }
     if (n._type === 'Assign') {
       const a = n as unknown as PyAssign;
@@ -370,7 +383,7 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
           // Bytes of exactly an AES key's length, in a name that says key.
           const bytes = (assign.value as unknown as { value?: { __bytes__?: boolean; value?: string } | null }).value;
           if (scope === ast && assign.value._type === 'Constant' && bytes?.__bytes__ && /^(?:(?:AES|ENCRYPTION|CIPHER|CRYPTO|SIGNING|MASTER|HMAC|FERNET)_?)?KEY$/i.test(name) && [16, 24, 32, 44].includes(bytes.value?.length ?? 0)) emit(SECRET, line);
-          if (formatsSqlData(assign.value, numeric)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
+          if (formatsSqlData(assign.value, numeric, mod)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
           if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(RANDOM, line);
         }
       } else if (node._type === 'Return') {
@@ -545,7 +558,7 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {
     const query = call.args[0];
     const text = query._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((query as PyCall).func) || '') ? (query as PyCall).args[0] : query;
-    if (text && (formatsSqlData(text, numeric) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
+    if (text && (formatsSqlData(text, numeric, mod) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
   }
 }
 

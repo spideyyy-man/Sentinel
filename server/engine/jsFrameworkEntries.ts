@@ -9,6 +9,8 @@ export interface FrameworkEntry {
   seeds: EntrySeed[];
   /** A protected handler that never looks at who is calling: a lookup by id alone inside it is an IDOR. */
   unowned: boolean;
+  /** Name of the parameter that holds the HTTP request, when it is not called `req`. */
+  request?: string;
   /** `@Redirect()` handler. */
   redirects?: boolean;
 }
@@ -17,7 +19,11 @@ export interface FrameworkEntry {
 const IDENTITY = /\b(?:user|userId|currentUser|viewer|ownerId|authorId|tenantId|isAdmin|role|roles|permissions?|authorize\w*|can[A-Z]\w*)\b|\b(?:session|claims)\??\.\w+/;
 const AUTH_CALL = /\b(?:getSession|getServerSession|currentUser|requireAuth|requireUser|verifySession|auth)\s*\(/;
 const PROJECT_AUTH = /\b(?:getSession|getServerSession|next-auth|@clerk|passport|jsonwebtoken)\b|\bauth\(\)|@UseGuards|\b(?:context|ctx)\??\.user\b/;
-const NEST_SOURCES: Record<string, string> = { Body: 'req.body', Query: 'req.query', Param: 'req.params', Headers: 'req.headers', Args: 'req.body' };
+const NEST_SOURCES: Record<string, string> = { Body: 'req.body', Query: 'req.query', Param: 'req.params', Headers: 'req.headers', Args: 'req.body', Payload: 'req.body (message)', MessageBody: 'req.body (message)' };
+/** Handlers that a gRPC call or a broker message reaches: the first plain parameter is the sender's. */
+const NEST_MESSAGE = /^(?:GrpcMethod|GrpcStreamMethod|MessagePattern|EventPattern|SubscribeMessage)$/;
+/** The resolver signature every GraphQL server shares: `(parent, args, context)`. */
+const isResolver = (names: string[]) => /^(?:_+|_?(?:parent|root|obj|source|parentValue))$/.test(names[0] ?? '') && (/^_?args$/.test(names[1] ?? '') || /^_?(?:context|ctx|info)$/.test(names[2] ?? ''));
 const HTTP_EXPORT = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
 
 export function usesAuthentication(sources: string[]): boolean {
@@ -37,7 +43,7 @@ function boundNames(p: AstNode | undefined): string[] {
   return [];
 }
 
-export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean): Map<AstNode, FrameworkEntry> {
+export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean, graphqlRoots: Set<string> = new Set()): Map<AstNode, FrameworkEntry> {
   const entries = new Map<AstNode, FrameworkEntry>();
   const path = filePath.replace(/\\/g, '/');
   const add = (fn: AstNode, params: (AstNode | undefined)[], label: string, protectedRead: boolean) => {
@@ -94,7 +100,53 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
     });
   }
 
+  /** Functions of an object, written in place or by name. */
+  let functions: Map<string, AstNode> | undefined;
+  const members = (obj: AstNode): AstNode[] => ((obj.properties as AstNode[]) ?? []).flatMap((prop) => {
+    const value = prop.type === 'ObjectMethod' ? prop : (prop.value as AstNode | undefined);
+    if (value?.type !== 'Identifier') return value && /Function|ObjectMethod/.test(value.type) ? [value] : [];
+    if (!functions) {
+      functions = new Map();
+      walkAst(ast, (f) => {
+        const [id, fn] = f.type === 'FunctionDeclaration' ? [f.id, f] : f.type === 'VariableDeclarator' ? [f.id, f.init] : [];
+        if ((id as AstNode | undefined)?.name && /Function/.test((fn as AstNode | undefined)?.type ?? '')) functions!.set(String((id as AstNode).name), fn as AstNode);
+      });
+    }
+    const fn = functions.get(String(value.name));
+    return fn ? [fn] : [];
+  });
+  // Who may call it is settled by the schema or a wrapper, which this file does not show.
+  const resolver = (fn: AstNode, index: number) => {
+    add(fn, [params(fn)[index]], 'req.params (GraphQL argument)', false);
+    entries.get(fn)!.unowned = false;
+  };
+  const isFunction = (fn: AstNode | undefined) => Boolean(fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type));
+
   walkAst(ast, (n) => {
+    // `app.get('/x', (request_, reply) => ...)`, `http.createServer((q, s) => ...)`, `server.on('request', ...)`
+    if (n.type === 'CallExpression') {
+      const callee = n.callee as AstNode;
+      const method = callee.type === 'MemberExpression' ? String((callee.property as AstNode).name ?? '') : String(callee.name ?? '');
+      const list = (n.arguments as AstNode[]) ?? [];
+      const routed = /^(?:get|post|put|patch|delete|all|use)$/.test(method) && callee.type === 'MemberExpression' && (method === 'use' || getStringValue(list[0])?.startsWith('/') || list[0]?.type === 'RegExpLiteral');
+      const served = (method === 'createServer' && /['"](?:node:)?https?['"]/.test(code)) || (method === 'on' && getStringValue(list[0]) === 'request');
+      if (routed || served) {
+        for (const fn of list.filter(isFunction)) {
+          const names = params(fn).map((p) => boundNames(p)[0] ?? '');
+          // An error handler has the error first.
+          const request = names.length === 4 ? names[1] : names.length >= 2 ? names[0] : '';
+          if (request && !/^(?:req|request|ctx|c|context|err|error)$/.test(request)) entries.set(fn, { seeds: entries.get(fn)?.seeds ?? [], unowned: entries.get(fn)?.unowned ?? false, request });
+        }
+      }
+    }
+    // `rootValue` of a GraphQL server: every member receives the client's arguments first.
+    const root = n.type === 'ObjectProperty' && (n.key as AstNode).name === 'rootValue' ? (n.value as AstNode)
+      : n.type === 'VariableDeclarator' && graphqlRoots.has(String((n.id as AstNode).name)) ? (n.init as AstNode | undefined)
+        : n.type === 'AssignmentExpression' && graphqlRoots.has(String(((n.left as AstNode).property as AstNode | undefined)?.name)) ? (n.right as AstNode) : undefined;
+    if (root?.type === 'ObjectExpression') for (const fn of members(root)) resolver(fn, 0);
+    if (/^(?:FunctionDeclaration|(?:Arrow)?FunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type) && !entries.has(n) && isResolver(params(n).map((p) => String(p.name ?? '')))) {
+      resolver(n, 1);
+    }
     if (n.type === 'ClassDeclaration') {
       const guarded = decorators(n).some((d) => decoratorName(d) === 'UseGuards');
       for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
@@ -107,6 +159,9 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
             const piped = ((d.arguments as AstNode[] | undefined) ?? []).some((a) => /Pipe\b/.test(nodeText(code, a)));
             if (label && !piped) seeds.push(...boundNames(p).map((name) => ({ name, label, line: nodeLine(p) })));
           }
+        }
+        if (decorators(m).some((d) => NEST_MESSAGE.test(decoratorName(d))) && params(m)[0] && decorators(params(m)[0]).length === 0) {
+          seeds.push(...boundNames(params(m)[0]).filter((name) => !/^(?:client|socket|context|ctx)$/.test(name)).map((name) => ({ name, label: 'req.body (message)', line: nodeLine(m) })));
         }
         if (seeds.length === 0) continue;
         const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');
@@ -125,10 +180,9 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
     }
     // `Query: { thing: (parent, args, context) => ... }`
     if (n.type === 'ObjectProperty' && /^(?:Query|Mutation|Subscription)$/.test(String((n.key as AstNode).name ?? getStringValue(n.key as AstNode))) && (n.value as AstNode).type === 'ObjectExpression') {
-      for (const prop of ((n.value as AstNode).properties as AstNode[]) ?? []) {
-        const fn = prop.type === 'ObjectMethod' ? prop : (prop.value as AstNode | undefined);
+      for (const fn of members(n.value as AstNode)) {
         // Schema-typed arguments are scalars, like route params.
-        if (fn && /Function|ObjectMethod/.test(fn.type)) add(fn, [params(fn)[1]], 'req.params (GraphQL argument)', /\b(?:context|ctx)\b/.test(params(fn)[2] ? nodeText(code, params(fn)[2]) : ''));
+        add(fn, [params(fn)[1]], 'req.params (GraphQL argument)', /\b(?:context|ctx)\b/.test(params(fn)[2] ? nodeText(code, params(fn)[2]) : ''));
       }
     }
   });

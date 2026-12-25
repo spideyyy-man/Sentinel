@@ -1580,9 +1580,9 @@ export function runLayer2AstAnalysis(
             node.type === 'CallExpression' &&
             (calleeName === 'require' || callee?.type === 'Import') &&
             args.length >= 1 &&
-            !isConstantLiteralExpr(args[0])
+            // A module name computed from the project's own values is ordinary code; the taint engine reports input that arrives indirectly.
+            hasDirectUntrustedRequestRef(file.content, args[0])
           ) {
-            const directUntrusted = hasDirectUntrustedRequestRef(file.content, args[0]);
             const label = callee?.type === 'Import' ? 'import()' : 'require()';
             addDetection({
               node,
@@ -1594,12 +1594,10 @@ export function runLayer2AstAnalysis(
               vulnerabilityCategory: 'Unsafe Dynamic Module Loading',
               cweId: 'CWE-95',
               owaspCategory: 'A03:2021 Injection',
-              severity: directUntrusted ? 'High' : 'Low',
-              confidence: directUntrusted ? 'High' : 'Low',
-              verificationStatus: directUntrusted ? 'Strong Evidence' : 'Needs Review',
-              verificationRationale: directUntrusted
-                ? `AST confirmed untrusted HTTP request input controlling dynamic \`${label}\` module path.`
-                : `AST detected dynamic expression in \`${label}\`. Verify the module name is strictly allowlisted.`,
+              severity: 'High',
+              confidence: 'High',
+              verificationStatus: 'Strong Evidence',
+              verificationRationale: `AST confirmed untrusted HTTP request input controlling dynamic \`${label}\` module path.`,
               line,
               perspectives: getRulePerspectives('BE-DYNAMIC-CODE-EXEC', { isFrontend: false }),
               userFriendlyExplanation:
