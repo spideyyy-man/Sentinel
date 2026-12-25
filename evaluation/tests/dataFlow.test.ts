@@ -250,3 +250,16 @@ test('a chain of callbacks costs work per link, not double for each', () => {
   assert.equal(result.detections.filter((d) => d.cweId === 'CWE-89').length, 1);
   assert.deepEqual(result.limitations, []);
 });
+test('probe', () => {
+  const db = "const db = require('mysql').createConnection({});\n";
+  const load = "function load(v) { return db.query('SELECT * FROM t WHERE id = ' + v); }";
+  const n = (body: string, head = db + load) => { const r = runLayer3SourceToSink(files(route(body, head)), 'fullstack', { maxCallEdges: 300 }); return `${r.detections.map((d) => d.cweId).join('+')}/${r.limitations.length}`; };
+  const cost = (body: string, head = db + load) => { for (let e = 1; e < 400; e++) if (runLayer3SourceToSink(files(route(body, head)), 'fullstack', { maxCallEdges: e }).limitations.length === 0) return e; return 400; };
+  const chain = (k: number) => `req.body.ids${'.map((id) => load(id))'.repeat(k)};`;
+  const sorted = (k: number) => `const a = req.body.ids; a${'.map((x) => load(x)).sort()'.repeat(k)};`;
+  assert.fail(JSON.stringify({
+    direct: n('load(req.body.id);'), one: n('req.body.ids.map((id) => load(id));'), arg: n('req.body.ids.map((x) => load(x));'), block: n('req.body.ids.map((id) => { load(id); });'),
+    inline: n("req.body.ids.map((id) => db.query('SELECT * FROM t WHERE id = ' + id));"), variable: n('const ids = req.body.ids; ids.map((id) => load(id));'), each: n('req.body.ids.forEach((id) => load(id));'), assigned: n('const x = req.body.ids.map((id) => load(id));'),
+    ten: n(chain(10)), costs: [1, 2, 3, 4, 5, 6].map((k) => cost(chain(k))), sorted: [1, 2, 3, 4, 5].map((k) => cost(sorted(k))), then: [1, 2, 3, 4].map((k) => cost(`load(req.body.id)${'.then((x) => load(req.body.b))'.repeat(k)};`)),
+  }));
+});
