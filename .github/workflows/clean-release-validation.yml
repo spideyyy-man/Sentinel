@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' (all tools on that set); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' (all tools on that set) or 'corpus' or 'corpus-hidden' (Sentinel on the false-alarm corpus); empty runs everything"
         required: false
         default: ''
 
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clean-release-${{ github.ref }}
+  group: clean-release-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
@@ -96,7 +96,7 @@ jobs:
 
   grid-js:
     name: Grid (JS/TS)
-    if: inputs.only != 'set5' && inputs.only != 'set6'
+    if: ${{ !inputs.only || inputs.only == 'grid' || inputs.only == 'quick' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -361,4 +361,52 @@ jobs:
         with:
           name: quick-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: quick-reports/
+          retention-days: 14
+
+  corpus:
+    name: Corpus (${{ matrix.shard }})
+    if: inputs.only == 'corpus' || inputs.only == 'corpus-hidden'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bun install --frozen-lockfile
+      - name: Scan (read only; nothing fetched is installed or run)
+        run: |
+          set -uo pipefail
+          out="$PWD/corpus-reports"
+          mkdir -p "$out"
+          list=evaluation/corpus/${{ inputs.only == 'corpus-hidden' && 'hidden' || 'practice' }}.txt
+          awk 'NR % 10 == ${{ matrix.shard }}' "$list" | while read -r name repo sha _; do
+            dir="$RUNNER_TEMP/targets/$name"
+            git init -q "$dir"
+            if git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha" && git -C "$dir" -c core.symlinks=false checkout -q FETCH_HEAD \
+              && timeout 600 npx --no-install tsx evaluation/benchmark/sentinel-dump.ts "$dir" "$out/$name.json" > "$out/$name.log" 2>&1; then
+              echo "$name $(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).length' "$out/$name.json")" | tee -a "$out/summary-${{ matrix.shard }}.txt"
+            else
+              echo "$name FAILED" | tee -a "$out/failures.txt"
+            fi
+            rm -rf "$dir"
+          done
+          [ ! -f "$out/failures.txt" ]
+      - if: '!cancelled()'
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: corpus-reports/
           retention-days: 14
