@@ -1572,7 +1572,7 @@ class PythonRenderContextExtractor {
         engineHint: 'Django Templates',
         framework: 'Django',
         templateName: tmplName,
-        templateNameTainted: (isTwoArgFirstTmpl ? argResults[0]?.taint : argResults[1]?.taint) || null,
+        templateNameTainted: (isTwoArgFirstTmpl ? argResults[0]?.taint : extractConstString(call.args[0]) ? null : argResults[1]?.taint) || null,
         file: mod.file,
         line,
         callSnippet: getPySnippet(mod.parsed.lines, line),

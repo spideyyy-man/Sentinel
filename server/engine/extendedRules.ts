@@ -539,6 +539,15 @@ function pathSetWrite(code: string, fn: AstNode): AstNode | undefined {
   return write;
 }
 
+/** `{}`, `[...x]`, `{ ...x }`, either side of a condition: an object made here, so `out['__proto__'] = v` changes nothing shared. */
+function isFreshObject(n: AstNode | undefined): boolean {
+  if (!n) return false;
+  if (/^(?:TSAsExpression|TSSatisfiesExpression|TSNonNullExpression|TSTypeAssertion|ParenthesizedExpression)$/.test(n.type)) return isFreshObject(n.expression as AstNode);
+  if (n.type === 'ConditionalExpression') return isFreshObject(n.consequent as AstNode) && isFreshObject(n.alternate as AstNode);
+  if (n.type === 'CallExpression' && nameOf((n.callee as AstNode).object) === 'Object' && nameOf(n.callee) === 'assign') return isFreshObject((n.arguments as AstNode[])[0]);
+  return n.type === 'ObjectExpression' || n.type === 'ArrayExpression';
+}
+
 /** The first computed write inside a merge, where the finding points. */
 function computedWrite(fn: AstNode): AstNode | undefined {
   let write: AstNode | undefined;
@@ -555,6 +564,12 @@ function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): b
   const params = ((fn.params as AstNode[] | undefined) || []).map(nameOf);
   const loopKeys = new Set<string>();
   const writtenKeys = new Set<string>();
+  const fresh = new Set<string>();
+  const shared = new Set<string>();
+  walkAst(fn, (n) => {
+    if (n.type === 'VariableDeclarator') (isFreshObject(n.init as AstNode) ? fresh : shared).add(nameOf(n.id));
+    if (n.type === 'AssignmentExpression' && (n.left as AstNode).type === 'Identifier' && !isFreshObject(n.right as AstNode)) shared.add(nameOf(n.left));
+  });
   let recurses = false;
   const declared = (left: AstNode) =>
     nameOf(left.type === 'VariableDeclaration' ? (left.declarations as AstNode[])[0]?.id : left);
@@ -577,14 +592,19 @@ function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): b
     }
     if (n.type === 'AssignmentExpression') {
       const left = n.left as AstNode;
-      if (left.type === 'MemberExpression' && left.computed) writtenKeys.add(nameOf(left.property));
+      const into = nameOf(left.object);
+      const ownCopy = (left.object as AstNode | undefined)?.type === 'Identifier' && fresh.has(into) && !shared.has(into);
+      if (left.type === 'MemberExpression' && left.computed && !ownCopy) writtenKeys.add(nameOf(left.property));
     }
   });
   return recurses && [...loopKeys].some((k) => k !== '' && writtenKeys.has(k));
 }
 
-export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: ExtendedRuleId; node: AstNode }[] {
-  const hits: { ruleId: ExtendedRuleId; node: AstNode }[] = [];
+/** A hit that depends on facts the file does not show carries `HEURISTIC`. */
+type AstHit = { ruleId: ExtendedRuleId; node: AstNode } & Partial<typeof HEURISTIC>;
+
+export function findExtendedAstHits(ast: AstNode, code: string): AstHit[] {
+  const hits: AstHit[] = [];
   walkAst(ast, (node) => {
     const named =
       node.type === 'VariableDeclarator' ? [node.id, node.init]
@@ -601,7 +621,8 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
           : ((value.body as AstNode).body as AstNode[]).filter((s) => s.type === 'ReturnStatement' && s.argument).map((s) => s.argument as AstNode);
       if (value.type !== 'ObjectExpression' && bound.some((v) => WEAK_RANDOM.test(textOf(code, v)))) {
         // A function declaration points at the value it returns; a binding at itself.
-        hits.push({ ruleId: 'BE-INSECURE-RANDOM', node: node.type === 'FunctionDeclaration' ? bound.find((v) => WEAK_RANDOM.test(textOf(code, v)))! : node });
+        // A salt or nonce has to be unique; whether it also has to be secret depends on the protocol.
+        hits.push({ ruleId: 'BE-INSECURE-RANDOM', node: node.type === 'FunctionDeclaration' ? bound.find((v) => WEAK_RANDOM.test(textOf(code, v)))! : node, ...(/(?:salt|nonce)$/i.test(nameOf(named[0])) ? HEURISTIC : {}) });
       }
     }
 
@@ -622,7 +643,8 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
     }
     if (/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ClassMethod|ObjectMethod)$/.test(node.type)) {
       const write = pathSetWrite(code, node);
-      if (write) hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node: write });
+      // Nothing here shows who supplies the path.
+      if (write) hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node: write, ...HEURISTIC });
     }
 
     if (node.type === 'TemplateLiteral') {
@@ -643,7 +665,8 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
       const api = nameOf(callee.type === 'MemberExpression' ? callee.property : callee);
       if (/^create(?:Cipher|Decipher)(?:iv)?$/.test(api) && args[0]?.type === 'StringLiteral' &&
         (!api.endsWith('iv') || /^(?:des(?!-ede3-(?:cbc|gcm))|rc[24]|bf)|-ecb$/i.test(String(args[0].value)))) {
-        hits.push({ ruleId: 'BE-WEAK-CIPHER', node });
+        // AES-ECB on a single block is how several device protocols are defined.
+        hits.push({ ruleId: 'BE-WEAK-CIPHER', node, ...(/^aes.*-ecb$/i.test(String(args[0].value)) ? HEURISTIC : {}) });
       }
       if (
         callee.type === 'MemberExpression' && nameOf(callee.property) === 'cookie' &&
@@ -656,6 +679,38 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
     }
   });
   return hits;
+}
+
+/**
+ * An unverified decode whose result is only asked who issued the token, for whom and until when: that picks the
+ * verifier or a refresh time and trusts nobody. `at` is where the call starts.
+ */
+export function onlyPeeksAtToken(code: string, at: number): boolean {
+  let end = code.indexOf('(', at);
+  for (let depth = 0; end >= 0 && end < code.length; end++) {
+    if (code[end] === '(') depth++;
+    else if (code[end] === ')' && --depth === 0) break;
+  }
+  const claim = '(?:iss|aud|exp|iat|nbf|kid)';
+  const read = new RegExp(`^[?!]*(?:\\.(?:header|${claim})\\b|\\.?\\[\\s*['"]${claim}['"]\\s*\\]|\\.get\\(\\s*['"]${claim}['"])`);
+  const after = code.slice(end + 1);
+  if (read.test(after.replace(/^\s+as\s+[^)]*/, '').replace(/^\)+/, ''))) return true;
+  const before = code.slice(Math.max(0, at - 200), at);
+  const picked = /\{([\w\s,:]*)\}\s*=\s*\(*$/.exec(before)?.[1].split(',').map((k) => k.split(':')[0].trim()).filter(Boolean);
+  if (picked) return picked.length > 0 && picked.every((k) => new RegExp(`^${claim}$`).test(k));
+  const name = /(\w+)\s*(?::[^=\n]+)?=\s*\(*$/.exec(before)?.[1];
+  if (!name) return false;
+  const scope = after.split(/\n(?:[ \t]*(?:async[ \t]+)?def |\})/)[0];
+  const uses = [...scope.matchAll(new RegExp(`(?<![.\\w'"])${name}\\b(?!['"])`, 'g'))];
+  // Being asked whether it exists or is an object is not being trusted.
+  return uses.length > 0 && uses.every((u) => read.test(scope.slice(u.index + name.length)) ||
+    /(?:\bif\s*\(?|!|\bnot\s+|\btypeof\s+|\bisinstance\()\s*$/.test(scope.slice(0, u.index)));
+}
+
+/** Signing out has to work for an expired token as well. */
+export function isInSignOut(code: string, at: number): boolean {
+  const within = [...code.slice(0, at).matchAll(/\bfunction\s+(\w+)|\b(\w+)\s*[=:]\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>)/g)].pop();
+  return /log_?out|sign_?out|revoke/i.test(within?.[1] ?? within?.[2] ?? '');
 }
 
 // --- Python and GitHub Actions (line based) ---
@@ -701,6 +756,12 @@ function cryptoLineHits(path: string, lines: string[], add: (ruleId: ExtendedRul
   });
 }
 
+/** Where the `x.decode(` call that line `i` belongs to begins. */
+function decodeStart(lines: string[], i: number): number {
+  const upTo = lines.slice(0, i + 1).join('\n');
+  return /[\w.]*decode\($/.exec(upTo.slice(0, upTo.lastIndexOf('decode(') + 7))?.index ?? 0;
+}
+
 export function findExtendedTextHits(path: string, lines: string[]): { ruleId: ExtendedRuleId; line: number }[] {
   const hits: { ruleId: ExtendedRuleId; line: number }[] = [];
   const add = (ruleId: ExtendedRuleId, idx: number) => hits.push({ ruleId, line: idx + 1 });
@@ -730,7 +791,7 @@ export function findExtendedTextHits(path: string, lines: string[]): { ruleId: E
   lines.forEach((l, i) => {
     if (/^\s*#/.test(l)) return;
     if (
-      /\bssl\._create_unverified_context\b|\bcert_reqs\s*=\s*ssl\.CERT_NONE\b/.test(l) ||
+      /\bssl\._create_unverified_context\b|\bcert_reqs\s*=\s*ssl\.CERT_NONE\b(?!\s+if\b)/.test(l) ||
       (usesHttp && /(?:\b(?:requests|httpx|session|client)\.\w+\(.*\bverify\s*=\s*False\b|^\s*verify\s*=\s*False\s*[,)])/i.test(l))
     ) add('PY-TLS-DISABLED', i);
     if (/\bhashlib\.(?:md5|sha1)\([^)]*(?:passw|pwd)/i.test(l)) add('PY-WEAK-HASH', i);
@@ -741,7 +802,8 @@ export function findExtendedTextHits(path: string, lines: string[]): { ruleId: E
     ) add('PY-INSECURE-RANDOM', i);
     if (
       usesJwt &&
-      /verify_signature['"]\s*:\s*False|jwt\.decode\(.*(?:\bverify\s*=\s*False|algorithms\s*=\s*\[[^\]]*['"]none['"])/i.test(l)
+      /verify_signature['"]\s*:\s*False|jwt\.decode\(.*(?:\bverify\s*=\s*False|algorithms\s*=\s*\[[^\]]*['"]none['"])/i.test(l) &&
+      !onlyPeeksAtToken(code, decodeStart(lines, i))
     ) add('PY-JWT-UNVERIFIED', i);
   });
   return hits;

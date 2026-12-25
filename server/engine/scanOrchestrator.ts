@@ -39,6 +39,7 @@ import {
   formatLanguageModeLabel,
 } from './languageDetector';
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
+import { scopeDetections } from './findingScope';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { runLayer2AstAnalysis } from './layer2AstAnalyzer';
 import { runLayer3SourceToSink } from './layer3SourceToSink';
@@ -680,7 +681,8 @@ export async function runScanPipeline(
     ...layer4.detections,
     ...nativeScanners.detections,
   ];
-  const allRaw = coordinateConfigDetections(baseRaw, securityConfig, ingestion.files);
+  const scoped = scopeDetections(baseRaw);
+  const allRaw = coordinateConfigDetections(scoped.kept, securityConfig, ingestion.files);
   const uniqueFindings = correlateFindings(foldRepeats(allRaw, ingestion.files));
   const severityTotals = computeSeverityTotals(uniqueFindings);
   const verificationTotals = computeVerificationTotals(uniqueFindings);
@@ -696,6 +698,7 @@ export async function runScanPipeline(
   await emitStage('report_generation', 'running', 'Finalizing coverage boundaries and exportable report model');
 
   // Honest limitations list
+  if (scoped.notShipped > 0) limitations.push(`${scoped.notShipped} code weakness(es) in test, example, documentation or developer script files were left out: that code is not deployed.`);
   limitations.push(
     'Static analysis only: Sentinel never executes uploaded project code, install scripts, or dynamic exploit probes against your app.',
   );

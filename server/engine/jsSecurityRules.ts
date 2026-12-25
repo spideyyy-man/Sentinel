@@ -9,7 +9,7 @@ import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust, logoutKeepsSession } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
-import { extendedFinding, type ExtendedRuleId } from './extendedRules';
+import { extendedFinding, isInSignOut, type ExtendedRuleId } from './extendedRules';
 import { accountRecordLeaks } from './jsUserRecords';
 import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -838,7 +838,7 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
     const held = options.type === 'Identifier' ? objects.get(String(options.name)) : undefined;
     const text = (held ?? nodeText(p.code, options)).replace(/\.\.\.(\w+)/g, (all, name: string) => objects.get(name) ?? all);
     // An inline "none" list is reported by the Layer 2 algorithm rule; a variable is only visible here.
-    if (/ignoreExpiration\s*:\s*true/.test(text) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
+    if ((!isInSignOut(p.code, n.start!) && /ignoreExpiration\s*:\s*true/.test(text)) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
       // With options held in a variable, point at the setting that weakens the check.
       report(p, 'BE-JWT-WEAK-OPTIONS', n, out, held ? weakOption.get(String(options.name)) : undefined);
     }
@@ -906,17 +906,21 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
     if (id.type === 'ObjectPattern') for (const x of (id.properties as AstNode[]) ?? []) fromRequest.add(paramName(x.value as AstNode));
     else fromRequest.add(paramName(id));
   });
+  // `hashKey(md5(password))`: what is stored is the slow hash around the digest.
+  const stretched: AstNode[] = [];
+  const isStretched = (n: AstNode) => stretched.some((a) => a.start! <= n.start! && a.end! >= n.end!);
   walkAst(p.ast, (n) => {
     if (n.type === 'CallExpression') {
       const callee = nodeText(p.code, n.callee as AstNode);
       const [first, second, third] = args(n);
+      if (/bcrypt|argon2|scrypt|pbkdf2/i.test(callee) || project.hashing.has(callee.split('.').pop()!)) stretched.push(...args(n).filter((a) => !/^(?:Object|Array)Expression$|Function/.test(a.type)));
       if (/^(?:jwt|jsonwebtoken)\.sign$/i.test(callee) && first && second && (!third || /Function/.test(third.type))) {
         const payload = first.type === 'Identifier' ? objects.get(String(first.name)) : first.type === 'ObjectExpression' ? nodeText(p.code, first) : undefined;
         if (payload !== undefined && !/\bexp\b|\.\.\./.test(payload)) report(p, 'BE-JWT-NO-EXPIRY', n, out);
       }
       if ((/^(?:md5|sha1)$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first))) ||
         (/createHash\(\s*['"](?:md5|sha-?1)['"]\s*\)\.update$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first)))) {
-        report(p, 'BE-WEAK-PASSWORD-HASH', n, out);
+        if (!isStretched(n)) report(p, 'BE-WEAK-PASSWORD-HASH', n, out);
       }
       // One round of SHA-2 over nothing but the password: fast to guess, and equal passwords share a digest.
       if (/createHash\(\s*['"]sha-?(?:224|256|384|512)['"]\s*\)\.update$/i.test(callee) && first && /^(?:\w+\.)*(?:\w*[Pp]assword|passwd|pwd|pass)$/.test(nodeText(p.code, first)) && !salted(n)) {
@@ -1197,10 +1201,10 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
 function hashingFunctions(files: Parsed[]): ReadonlySet<string> {
   const names = new Set<string>();
   for (const p of files) {
-    if (!/bcrypt|argon2|scrypt|hashPassword/i.test(p.code)) continue;
+    if (!/bcrypt|argon2|scrypt|pbkdf2|hashPassword/i.test(p.code)) continue;
     walkAst(p.ast, (n) => {
       const name = n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' && isFunction(n.init as AstNode) ? paramName(n.id as AstNode) : n.type === 'ClassMethod' || n.type === 'ObjectMethod' ? keyName(n) : '';
-      if (name && /\b(?:bcrypt|argon2|scrypt)\w*\.\w+\(|\bhashPassword\(/i.test(nodeText(p.code, n))) names.add(name);
+      if (name && /\b(?:bcrypt|argon2|scrypt|pbkdf2)\w*(?:\.\w+)?\(|\bhashPassword\(/i.test(nodeText(p.code, n))) names.add(name);
     });
   }
   return names;

@@ -1,5 +1,6 @@
 /** JS/TS rules about what a server believes from a browser: tokens, stored passwords, cookies sent cross-site. */
 import { getMemberName, getStringValue, nodeLine, nodeText, walkAst, type AstNode } from './astParser';
+import { isInSignOut } from './extendedRules';
 import { args, isFunction, keyName, report, type Parsed } from './jsSecurityRules';
 import type { RawDetection } from './layer1ConfigSecrets';
 
@@ -37,7 +38,8 @@ function jwtTrust(p: Parsed, out: RawDetection[]) {
   const library = /['"](?:jsonwebtoken|express-jwt|passport-jwt)['"]/.test(p.code);
   walkAst(p.ast, (n) => {
     // An option object that allows "none" or skips expiry is weak wherever it ends up.
-    if (library && n.type === 'ObjectProperty' && /^(?:ignoreExpiration\s*:\s*true|algorithms\s*:\s*\[[^\]]*["'`]none["'`])/i.test(nodeText(p.code, n))) {
+    if (library && n.type === 'ObjectProperty' && /^(?:ignoreExpiration\s*:\s*true|algorithms\s*:\s*\[[^\]]*["'`]none["'`])/i.test(nodeText(p.code, n)) &&
+      !(keyName(n) === 'ignoreExpiration' && isInSignOut(p.code, n.start!))) {
       report(p, 'BE-JWT-WEAK-OPTIONS', n, out);
     }
     if (n.type === 'CallExpression') {

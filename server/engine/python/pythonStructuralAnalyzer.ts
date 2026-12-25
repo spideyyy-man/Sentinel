@@ -11,6 +11,7 @@ import { buildCodeEvidence } from '../evidenceHelper';
 import { isNotShipped } from '../filePurpose';
 import { namesACredential } from '../hardcodedCredentials';
 import type { RawDetection } from '../layer1ConfigSecrets';
+import { onlyPeeksAtToken } from '../extendedRules';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
   type PyCompare,
@@ -69,10 +70,12 @@ export function rule(
 
 const SECRET = rule('PY-HARDCODED-SECRET', 'py-hardcoded-secret', 'Hard-coded secret in Python source', 'Exposed Credentials & Secrets', 'CWE-798', 'High', 'Load the value from the environment or a secret manager, and rotate the committed one.');
 const RANDOM = rule('PY-INSECURE-RANDOM', 'weak-random', 'Predictable random value used for a security purpose', 'Weak Randomness', 'CWE-330', 'Medium', 'Use the secrets module (secrets.token_urlsafe, secrets.choice).');
+const RANDOM_SALT = rule('PY-INSECURE-RANDOM', 'weak-random', 'Predictable random value used as a salt or nonce', 'Weak Randomness', 'CWE-330', 'Medium', 'Use the secrets module (secrets.token_bytes).', 'Needs Review');
 const HASH = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a fast, broken digest', 'Weak Cryptography', 'CWE-327', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.');
 const HASH_CHAIN = rule('PY-WEAK-HASH', 'weak-hash', 'SHA-1 selected by configuration', 'Weak Cryptography', 'CWE-327', 'Medium', 'Use SHA-256 or stronger.', 'Needs Review');
 const HASH_FAST = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a single unsalted digest', 'Weak Cryptography', 'CWE-916', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.', 'Needs Review');
 const CIPHER = rule('PY-WEAK-HASH', 'weak-cipher', 'Broken cipher or ECB mode', 'Weak Cryptography', 'CWE-327', 'High', 'Use an authenticated cipher such as AES-GCM or Fernet.');
+const ECB = rule('PY-WEAK-HASH', 'weak-cipher', 'Block cipher used in ECB mode', 'Weak Cryptography', 'CWE-327', 'Medium', 'Use an authenticated mode such as AES-GCM, unless a protocol of single random blocks prescribes ECB.', 'Needs Review');
 const TLS = rule('PY-TLS-DISABLED', 'tls-disabled', 'TLS certificate verification disabled', 'Insecure Transport', 'CWE-295', 'High', 'Keep certificate verification enabled.');
 const OLD_TLS = rule('PY-WEAK-HASH', 'weak-tls', 'Broken TLS version or option allowed', 'Weak Cryptography', 'CWE-327', 'High', 'Use ssl.create_default_context() and leave its options alone.');
 const JWT = rule('PY-JWT-UNVERIFIED', 'jwt-unverified', 'JWT accepted without signature verification', 'Broken Authentication', 'CWE-347', 'Critical', 'Verify with a key and a fixed algorithm list that excludes "none".');
@@ -105,6 +108,9 @@ const CARD = rule('PY-INFO-EXPOSURE', 'card-data-storage', 'Card security code s
 const DEBUG = rule('PY-INSECURE-CONFIG', 'py-debug-default', 'Debug mode is on unless the environment turns it off', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Default debug to off.', 'Needs Review');
 
 export type Emit = (r: Rule, line: number) => void;
+
+/** Salts and nonces have to be unique rather than secret. */
+const randomRule = (name: string) => (/salt|nonce/i.test(name) ? RANDOM_SALT : RANDOM);
 
 /** Last segment of a name, attribute or string subscript: `app.config["SECRET_KEY"]` -> `SECRET_KEY`. */
 function targetName(node: PyAstNode): string {
@@ -210,8 +216,20 @@ function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string,
     if (/^(?:strip|lstrip|rstrip|lower|upper|replace)$/.test(receiver.attr) && known.get(getDottedName(receiver.value) || '') &&
         (value as PyCall).args.every((a) => a._type === 'Constant')) return true;
   }
+  if (value._type === 'IfExp') {
+    const either = value as unknown as { body: PyAstNode; orelse: PyAstNode };
+    return isHarmlessValue(mod, either.body, known) && isHarmlessValue(mod, either.orelse, known);
+  }
+  if (value._type === 'Name' && known.get(getDottedName(value)!)) return true;
+  // `", ".join("?" for _ in rows)` and `", ".join(COLUMNS)`
+  if (value._type === 'Call' && extractConstString(((value as PyCall).func as unknown as { value?: PyAstNode }).value) !== null && (value as unknown as { func: { attr?: string } }).func.attr === 'join') {
+    const parts = (value as PyCall).args[0];
+    const repeated = parts?._type === 'BinOp' && (parts as PyBinOp).op === 'Mult' ? (parts as PyBinOp).left : /^(?:GeneratorExp|ListComp)$/.test(parts?._type ?? '') ? (parts as unknown as { elt: PyAstNode }).elt : undefined;
+    const list = repeated?._type === 'List' ? repeated : parts?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(parts)!)?.value : parts;
+    return repeated?._type === 'Constant' || (/^(?:List|Tuple|Set)$/.test(list?._type ?? '') && (list as unknown as { elts: PyAstNode[] }).elts.every((e) => e._type === 'Constant'));
+  }
   const constantTable = (node: PyAstNode | undefined) => {
-    const table = node?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(node)!)?.value : undefined;
+    const table = node?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(node)!)?.value : node;
     return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
   };
   if (value._type === 'Subscript') {
@@ -273,6 +291,12 @@ function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
     return;
   });
   return [...state].filter(([, safe]) => safe).map(([name]) => name);
+}
+
+/** `for member in tar.getmembers(): if not inside(...): raise` above the extraction. */
+function membersChecked(mod: PyModuleInfo, line: number): boolean {
+  const above = mod.parsed.lines.slice(Math.max(0, line - 13), line - 1).join('\n').split(/\n(?=\s*def )/).pop()!;
+  return /\bgetmembers\(\)[^]*\bif\b[^]*\braise\b/.test(above);
 }
 
 /** The module-level constant a name stands for, with the line that defines it. */
@@ -390,21 +414,21 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
           const bytes = (assign.value as unknown as { value?: { __bytes__?: boolean; value?: string } | null }).value;
           if (scope === ast && assign.value._type === 'Constant' && bytes?.__bytes__ && /^(?:(?:AES|ENCRYPTION|CIPHER|CRYPTO|SIGNING|MASTER|HMAC|FERNET)_?)?KEY$/i.test(name) && [16, 24, 32, 44].includes(bytes.value?.length ?? 0)) emit(SECRET, line);
           if (formatsSqlData(assign.value, numeric, mod)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
-          if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(RANDOM, line);
+          if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(randomRule(name), line);
         }
       } else if (node._type === 'Return') {
         const value = (node as unknown as { value?: PyAstNode }).value;
-        if (value && SECURITY_CONTEXT.test(scopeName) && usesWeakRandom(mod, value)) emit(RANDOM, line);
+        if (value && SECURITY_CONTEXT.test(scopeName) && usesWeakRandom(mod, value)) emit(randomRule(scopeName), line);
       } else if (node._type === 'Dict') {
         const dict = node as PyDict;
         dict.keys.forEach((k, i) => {
           const key = k ? extractConstString(k) : null;
           if (!key) return;
           if (isLiteralName(key) && literalSecret(dict.values[i], key) && !namesACredential(key, extractConstString(dict.values[i]) ?? '', true)) emit(SECRET, dict.values[i].lineno || line);
-          if (SECURITY_CONTEXT.test(key) && usesWeakRandom(mod, dict.values[i])) emit(RANDOM, dict.values[i].lineno || line);
+          if (SECURITY_CONTEXT.test(key) && usesWeakRandom(mod, dict.values[i])) emit(randomRule(key), dict.values[i].lineno || line);
         });
       } else if (node._type === 'Attribute') {
-        if (/(?:^|\.)MODE_ECB$/.test(getDottedName(node) || '')) emit(CIPHER, line);
+        if (/(?:^|\.)MODE_ECB$/.test(getDottedName(node) || '')) emit(ECB, line);
       } else if (node._type === 'Call') {
         checkCall(mod, node as PyCall, scopeName, builtSql, numeric, emit, locals);
       } else if (node._type === 'ClassDef') {
@@ -525,9 +549,10 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   }
   // One round of SHA-2 is fast too. Only when the digest of the bare password is all the function does with it.
   if (/^hashlib\.(?:sha224|sha256|sha384|sha512|sha3_\d+)$/.test(d) && call.args[0] && isBarePassword(call.args[0])) emit(HASH_FAST, line);
-  if (/(?:^|\.)(?:Crypto\.Cipher|Cryptodome\.Cipher)\.(?:DES|DES3|ARC2|ARC4|Blowfish|XOR)\.new$/.test(d) || /(?:algorithms\.(?:TripleDES|ARC4|Blowfish|IDEA)|modes\.ECB)$/.test(d)) {
+  if (/(?:^|\.)(?:Crypto\.Cipher|Cryptodome\.Cipher)\.(?:DES|DES3|ARC2|ARC4|Blowfish|XOR)\.new$/.test(d) || /algorithms\.(?:TripleDES|ARC4|Blowfish|IDEA)$/.test(d)) {
     emit(CIPHER, line);
   }
+  if (/modes\.ECB$/.test(d)) emit(ECB, line);
   if (/^(?:requests|httpx)\./.test(d) && extractConstBool(getKeywordArg(call, 'verify')) === false) emit(TLS, line);
   if (d === 'ssl._create_unverified_context') emit(TLS, line);
   if (d === 'ssl.SSLContext' && /^ssl\.PROTOCOL_(?:SSLv2|SSLv3|TLSv1|TLSv1_1)$/.test(resolve(mod, getDottedName(call.args[0]) || ''))) emit(OLD_TLS, line);
@@ -549,7 +574,11 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
     const chosenByToken = contains(algorithms, (n) =>
       n._type === 'Subscript' && extractConstString((n as unknown as { slice: PyAstNode }).slice) === 'alg' ||
       n._type === 'Call' && /\.get$/.test(getDottedName((n as PyCall).func) || '') && extractConstString((n as PyCall).args[0]) === 'alg');
-    if (unsigned || allowsNone || chosenByToken || extractConstBool(getKeywordArg(call, 'verify')) === false) emit(JWT, line);
+    if (unsigned || allowsNone || chosenByToken || extractConstBool(getKeywordArg(call, 'verify')) === false) {
+      const name = getDottedName(call.func) || '';
+      const start = mod.parsed.lines.slice(0, line - 1).join('\n').length + 1;
+      if (!onlyPeeksAtToken(mod.parsed.lines.join('\n'), mod.parsed.lines.join('\n').indexOf(name, start - 1))) emit(JWT, line);
+    }
   }
   const spread = call.keywords.find((k) => !k.arg)?.value;
   const flags = spread?._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(spread)!)?.value : spread;
@@ -1319,7 +1348,7 @@ function checkClassesAndCalls(graph: PythonProjectGraph, mod: PyModuleInfo, emit
       const d = resolve(mod, raw);
       if (d === 'tempfile.mktemp') emit(MKTEMP, node.lineno || 1);
       if (/(?:^|\.)jwt\.get_unverified_claims$/.test(d)) emit(JWT_CLAIMS, node.lineno || 1);
-      if (/\.extractall$/.test(raw) && !getKeywordArg(call, 'filter') && !getKeywordArg(call, 'members') && Array.from(mod.imports.values()).some((i) => i.rawModule === 'tarfile' || i.importedName === 'tarfile')) {
+      if (/\.extractall$/.test(raw) && !getKeywordArg(call, 'filter') && !getKeywordArg(call, 'members') && !membersChecked(mod, node.lineno || 1) && Array.from(mod.imports.values()).some((i) => i.rawModule === 'tarfile' || i.importedName === 'tarfile')) {
         emit(UNSAFE_EXTRACT, node.lineno || 1);
       }
     }
