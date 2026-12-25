@@ -387,11 +387,13 @@ function applicationErrors(p: Parsed): (n: AstNode) => boolean {
     if (isFunction(n)) functions.push(n);
   });
   const enclosing = (n: AstNode) => functions.filter((f) => f.start! <= n.start! && f.end! >= n.end!).pop() ?? p.ast;
-  walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator') {
-      const id = n.id as AstNode;
+  const fixedText = (n: AstNode | undefined): boolean => n?.type === 'ConditionalExpression' ? fixedText(n.consequent as AstNode) && fixedText(n.alternate as AstNode) : n?.type === 'StringLiteral';
+  walkAst(p.ast, (n, parent) => {
+    if (n.type === 'VariableDeclarator' || n.type === 'AssignmentExpression') {
+      const id = (n.id ?? n.left) as AstNode;
       const names = id.type === 'ArrayPattern' ? ((id.elements as (AstNode | null)[]) ?? []).slice(1)
-        : id.type === 'ObjectPattern' && /\.(?:validate|validateAsync|safeParse|safeParseAsync)\(/.test(nodeText(p.code, n.init as AstNode)) ? ((id.properties as AstNode[]) ?? []).map((x) => x.value as AstNode) : [];
+        : id.type === 'ObjectPattern' && /\.(?:validate|validateAsync|safeParse|safeParseAsync)\(/.test(nodeText(p.code, (n.init ?? n.right) as AstNode)) ? ((id.properties as AstNode[]) ?? []).map((x) => x.value as AstNode)
+        : parent?.kind === 'const' && fixedText(n.init as AstNode) ? [id] : [];
       for (const x of names) if (x && ERROR_NAME.test(paramName(x))) bound.push({ name: paramName(x), scope: enclosing(n), own: true });
     }
     if (!isFunction(n)) return;
@@ -466,7 +468,7 @@ function returnedBodies(p: Parsed): AstNode[] {
     // A 4xx exception's message is written for the client; an object body or a server fault is checked.
     if (n.type === 'NewExpression' && /(?:Http|[A-Z]\w+)Exception$/.test(nodeText(p.code, n.callee as AstNode)) && args(n)[0]) {
       const text = nodeText(p.code, args(n)[0]);
-      const forClient = /(?:BadRequest|Unauthorized|Forbidden|NotFound|Conflict|UnprocessableEntity)Exception$/.test(nodeText(p.code, n.callee as AstNode)) && !/\.stack\b|\.sql|:\s*(?:e|ex|err|error)\s*[,}]/.test(text);
+      const forClient = /(?:BadRequest|Unauthorized|Forbidden|NotFound|Conflict|UnprocessableEntity)Exception$/.test(nodeText(p.code, n.callee as AstNode)) && !/process\.env|\.stack\b|\.sql|:\s*(?:e|ex|err|error)\s*[,}]/.test(text);
       if ((args(n)[0].type === 'ObjectExpression' && !forClient) || /InternalServer/.test(nodeText(p.code, n))) bodies.push(args(n)[0]);
     }
   });

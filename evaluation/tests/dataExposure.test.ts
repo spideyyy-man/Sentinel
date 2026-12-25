@@ -242,6 +242,8 @@ test('an error value of the application\'s own is not an internal error', () => 
   for (const [bad, good] of [
     ['const [err, order] = await to(load(req)); if (err) return res.status(400).json(err);', 'const [order, error] = await load(req); if (error) return res.status(400).json(error);'],
     ['const { error } = await db.from("orders").select(); if (error) return res.status(400).json(error);', 'const { error } = schema.validate(req.body); if (error) return res.status(400).json(error);'],
+    ['let order, err; [err, order] = await to(load(req)); if (err) return res.status(400).json(err);', 'let order, error; [order, error] = await load(req); if (error) return res.status(400).json(error);'],
+    ['const error = await load(req); res.status(400).json({ error });', 'const error = req.query.a ? "No such node" : "Not supported"; res.status(400).json({ error });'],
     ['const [order, error] = await load(req); try { await ship(order); } catch (error) { res.status(400).json(error); }', 'const [, error] = await load(req); try { await ship(); } catch (e) { res.status(400).json(error); }'],
   ]) {
     assert.equal(js(route(bad), 'BE-ERROR-EXPOSURE'), 1, `missed: ${bad}`);
@@ -253,6 +255,7 @@ test('an error value of the application\'s own is not an internal error', () => 
   const refused = (body: string) => nest(`try { return await this.s.all(); } catch (error) { throw new BadRequestException({ code: 'X', ${body} }); }`);
   assert.equal(js(refused('message: error.message'), 'BE-ERROR-EXPOSURE'), 0);
   assert.equal(js(refused('stack: error.stack'), 'BE-ERROR-EXPOSURE'), 1);
+  assert.equal(js(refused('key: process.env.JWT_SECRET'), 'BE-ENV-EXPOSURE'), 1);
 });
 
 test('a middleware that replaces the body of every 5xx answer hides the error, once it is mounted', () => {
@@ -291,7 +294,7 @@ test('headers, the raw URL and queued jobs cannot forge a log line; decoded text
   const log = (body: string) => of(all({ 'src/app.js': route(body) }), /LOG-INJECTION/);
   assert.equal(log('console.log("agent " + req.headers["x-client"]);'), 0);
   assert.equal(log('console.log("open", req.url);'), 0);
-  assert.equal(log('console.log("open", decodeURIComponent(req.url));'), 1);
+  assert.equal(log('const url = decodeURIComponent(req.url); console.log("open", url);'), 1);
   assert.equal(log('console.log("open " + req.query.page);'), 1);
   const worker = (code: string) => of(all({ 'src/worker.js': code }), /LOG-INJECTION/);
   assert.equal(worker("const { Worker } = require('bullmq');\nnew Worker('mail', async (job) => { console.log(`job ${job.id}`); });"), 0);
@@ -302,6 +305,8 @@ test('one field of a request body in the log is not the whole body', () => {
   const log = (body: string) => of(all({ 'src/app.js': route(body) }), /SENSITIVE-LOG/);
   assert.equal(log('const payload = req.body; const ref = payload.charge.ref; console.warn({ event: "mismatch", ref });'), 0);
   assert.equal(log('const payload = req.body; console.warn({ event: "mismatch", payload });'), 1);
+  assert.equal(log('const note = req.body?.note; console.warn(`noted ${note}`);'), 0);
+  assert.equal(log('const given = req.body?.password; console.warn(`noted ${given}`);'), 1);
   assert.equal(log('const payload = req.body; const given = payload.password; console.warn({ event: "login", given });'), 1);
 });
 

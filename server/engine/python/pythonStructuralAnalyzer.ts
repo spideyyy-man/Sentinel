@@ -1100,7 +1100,7 @@ const WHOLE_REQUEST = /^(?:self\.)?(?:request\.(?:headers|data|POST|form|json|co
 
 /** A session id opens an account only where a browser signs in with it; elsewhere it names a chat, a job or a trade. */
 const SESSION_ID = /(?:^|_)session_?id$/i;
-const WEB_SESSION = /\bcookies?\b|SessionMiddleware|\brequest\.session\b/i;
+const WEB_SESSION = /cookies?\b|SessionMiddleware|\brequest\.session\b/i;
 /** `private_key.exists()`, `Path(private_key)`: the name holds where the file is, not what is in it. */
 const holdsPath = (mod: PyModuleInfo, name: string) =>
   new RegExp(`\\b${name}\\.(?:exists|is_file|read_text|read_bytes|expanduser|open)\\(|(?:Path|open|os\\.access|isfile|exists)\\(\\s*${name}\\b`).test(mod.parsed.content);
