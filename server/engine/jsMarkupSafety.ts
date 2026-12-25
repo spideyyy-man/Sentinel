@@ -328,9 +328,19 @@ export class MarkupSafety {
     return out;
   }
 
-  private helpers(name: string, ctx: Context) {
+  private helpers(name: string, ctx: Context, object?: AstNode) {
+    if (object && !this.isNamespace(rootOf(object), ctx)) return [];
     const own = ctx.src.functions.get(name);
     return own ? own.map((node) => ({ node, src: ctx.src })) : this.definitions(name).flatMap((src) => (src.functions.get(name) ?? []).map((node) => ({ node, src })));
+  }
+
+  /** `res.json()` on a local value is not the project's own function of that name; `util.json()` may be. */
+  private isNamespace(root: AstNode, ctx: Context): boolean {
+    if (root.type === 'ThisExpression') return true;
+    if (root.type !== 'Identifier') return false;
+    const found = bindings(ctx.src, String(root.name), root);
+    return !found || (found.length > 0 && found.every((v) => /^(?:Import\w+|ObjectExpression|NewExpression|FunctionExpression|ArrowFunctionExpression)$/.test(v.node?.type ?? '')
+      || /^require\(/.test(v.node ? nodeText(ctx.src.code, v.node) : '')));
   }
 
   private call(n: AstNode, ctx: Context): Verdict {
@@ -364,10 +374,11 @@ export class MarkupSafety {
       if (name === 'reduce') return this.all(args, ctx);
       if (/^(?:join|concat|padStart|padEnd|fill)$/.test(name)) return this.all([object, ...args], ctx);
       // `api.get(...)` may be the project's own method; `text.trim()` is not.
-      if (KEEPS.test(name) && !(/^(?:get|find|values|keys|entries)$/.test(name) && this.helpers(name, ctx).length)) return this.value(object, ctx);
+      if (KEEPS.test(name) && !(/^(?:get|find|values|keys|entries)$/.test(name) && this.helpers(name, ctx, object).length)) return this.value(object, ctx);
     }
     if (RENDERER.test(name)) return SAFE;
-    const helpers = this.helpers(name, ctx);
+    // A callback handed in is not the project's function of that name either.
+    const helpers = !object && bindings(ctx.src, name, n)?.some((v) => v.param) ? [] : this.helpers(name, ctx, object);
     if (helpers.length) return this.apply(helpers, args, ctx);
     return ESCAPER.test(name) || /\bhe\.encode$/.test(full) ? SAFE : null;
   }
