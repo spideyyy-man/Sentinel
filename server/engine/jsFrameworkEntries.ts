@@ -24,6 +24,8 @@ const NEST_SOURCES: Record<string, string> = { Body: 'req.body', Query: 'req.que
 const NEST_MESSAGE = /^(?:GrpcMethod|GrpcStreamMethod|MessagePattern|EventPattern|SubscribeMessage)$/;
 /** The resolver signature every GraphQL server shares: `(parent, args, context)`. */
 const isResolver = (names: string[]) => /^(?:_+|_?(?:parent|root|obj|source|parentValue))$/.test(names[0] ?? '') && (/^_?args$/.test(names[1] ?? '') || /^_?(?:context|ctx|info)$/.test(names[2] ?? ''));
+/** A job the application itself put on its own queue. */
+export const QUEUED_JOB = 'req.body (queued job)';
 const HTTP_EXPORT = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
 
 export function usesAuthentication(sources: string[]): boolean {
@@ -75,8 +77,8 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   // Messages: a socket, broker or job handler receives what a client or another service sent.
   const sockets = /['"](?:ws|express-ws|socket\.io|uWebSockets\.js)['"]|\.ws\(\s*['"]\//.test(code);
   const brokers = /['"](?:amqplib|amqp-connection-manager|kafkajs|bullmq|bull|bee-queue|mqtt|nats|sqs-consumer|redis|ioredis)['"]/.test(code);
-  const message = (fn: AstNode | undefined, index: number) => {
-    if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], 'req.body (message)', false);
+  const message = (fn: AstNode | undefined, index: number, label = 'req.body (message)') => {
+    if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], label, false);
   };
   if (sockets || brokers) {
     walkAst(ast, (n) => {
@@ -92,11 +94,11 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
           if (sockets && /socket|ws|conn|client|peer/i.test(receiver) && !/server|wss|^io$/i.test(receiver)) message(list[1], 0);
           if (brokers && event === 'message') message(list[1], /mqtt/.test(code) ? 1 : 0);
         }
-        if (method === 'process' && brokers) message(list[list.length - 1], 0);
+        if (method === 'process' && brokers) message(list[list.length - 1], 0, QUEUED_JOB);
       }
       if (n.type === 'ObjectProperty' && (n.key as AstNode).name === 'eachMessage') message(n.value as AstNode, 0);
       if (n.type === 'ObjectMethod' && (n.key as AstNode).name === 'eachMessage') add(n, [params(n)[0]], 'req.body (message)', false);
-      if (n.type === 'NewExpression' && brokers && /^Worker$/.test(nodeText(code, n.callee as AstNode))) message((n.arguments as AstNode[])[1], 0);
+      if (n.type === 'NewExpression' && brokers && /^Worker$/.test(nodeText(code, n.callee as AstNode))) message((n.arguments as AstNode[])[1], 0, QUEUED_JOB);
     });
   }
 
