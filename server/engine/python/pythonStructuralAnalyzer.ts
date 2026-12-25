@@ -48,6 +48,8 @@ interface Rule {
   confidence: Confidence;
   status: VerificationStatus;
   fix: string;
+  /** See RawDetection. */
+  repeats?: string;
 }
 
 export function rule(
@@ -75,6 +77,8 @@ const JWT = rule('PY-JWT-UNVERIFIED', 'jwt-unverified', 'JWT accepted without si
 const COOKIE = rule('PY-INSECURE-CONFIG', 'py-cookie-flags', 'Session cookie set without HttpOnly', 'Insecure Cookie Configuration', 'CWE-1004', 'Low', 'Pass httponly=True, secure=True and samesite="Lax".');
 const SQL = rule('PY-SQL-INJECTION', 'sql-injection', 'SQL statement built by string formatting', 'SQL Injection', 'CWE-89', 'High', 'Pass values as query parameters instead of formatting them into the SQL text.', 'Needs Review');
 const TRACE = rule('PY-INFO-EXPOSURE', 'info-exposure', 'Error details returned to the client', 'Information Exposure', 'CWE-209', 'Low', 'Log the exception server-side and return a generic message.', 'Needs Review');
+/** `str(e)` in an answer; a formatted traceback is reported place by place. */
+const ERROR_TEXT: Rule = { ...TRACE, repeats: 'error-text' };
 const ENVIRON = rule('PY-INFO-EXPOSURE', 'info-exposure-env', 'Process environment returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Never serialize os.environ into a response.');
 
 const LOGGED_SECRET = rule('PY-SECRET-LOGGING', 'secret-logging', 'Credential or secret written to logs', 'Sensitive Data in Logs', 'CWE-532', 'Medium', 'Log an identifier or a redacted value, never the credential itself.', 'Needs Review');
@@ -580,21 +584,37 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     });
     if (!isHandler) continue;
 
-    const errorNames = new Set<string>();
+    // `e` belongs to the handler it is bound in: a broad one further down says nothing about this one.
+    const handlers: { name: string; from: number; to: number; internal: boolean }[] = [];
     walkPyAst(fn.node, (n) => {
       if (n._type !== 'ExceptHandler') return;
-      const handler = n as unknown as { type?: PyAstNode | null; name?: string | null };
+      const handler = n as unknown as { type?: (PyAstNode & { elts?: PyAstNode[] }) | null; name?: string | null };
       // A narrow exception's text is often a deliberate message, except when the response calls it a server fault.
       const serverFault = contains(n, (x) => x._type === 'Return' && contains(x, (c) => (c as unknown as { value?: unknown }).value === 500));
-      if (handler.name && (serverFault || BROAD_EXCEPTIONS.test(getDottedName(handler.type) || ''))) errorNames.add(handler.name);
+      const types = handler.type?._type === 'Tuple' ? handler.type.elts ?? [] : [handler.type];
+      if (handler.name) handlers.push({ name: handler.name, from: n.lineno ?? 0, to: n.end_lineno ?? Infinity, internal: serverFault || types.some((t) => BROAD_EXCEPTIONS.test(getDottedName(t) || '')) });
     });
 
     const tainted = new Set<string>();
-    const isError = (node: PyAstNode) => node?._type === 'Name' && errorNames.has(getDottedName(node) || '');
-    const leaks = (node: PyAstNode): boolean =>
-      contains(node, (n) => {
+    const isError = (node: PyAstNode) => {
+      if (node?._type !== 'Name') return false;
+      const named = handlers.filter((h) => h.name === getDottedName(node));
+      const line = node.lineno ?? 0;
+      return (named.filter((h) => h.from <= line && line <= h.to).pop() ?? named.find((h) => h.internal))?.internal ?? false;
+    };
+    const leaks = (node: PyAstNode): boolean => {
+      let found = false;
+      walkPyAst(node, (n) => {
+        // `scrub(str(e), secrets)` and `redact(...)` answer with what is left.
+        if (found || (n._type === 'Call' && /(?:scrub|redact|mask|sanitize_(?:err|exc|mes))/i.test((getDottedName((n as PyCall).func) || '').split('.').pop()!))) return false;
+        found = carries(n);
+        return !found;
+      });
+      return found;
+    };
+    const carries = (n: PyAstNode): boolean => {
         if (n._type === 'Name') return tainted.has((n as unknown as { id: string }).id);
-        if (n._type === 'FormattedValue') return errorNames.has(getDottedName((n as unknown as { value: PyAstNode }).value) || '');
+        if (n._type === 'FormattedValue') return isError((n as unknown as { value: PyAstNode }).value);
         // `"..." + e`, `"%s" % e`, `e.message` and `{"error": e}` all carry the exception out.
         if (n._type === 'BinOp') return [(n as unknown as PyBinOp).left, (n as unknown as PyBinOp).right].some(isError);
         if (n._type === 'Dict') return (n as PyDict).values.some(isError);
@@ -603,13 +623,16 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         const call = n as PyCall;
         const d = resolve(mod, getDottedName(call.func) || '');
         if ((call.func as unknown as { attr?: string }).attr === 'format' && [...call.args, ...call.keywords.map((k) => k.value)].some(isError)) return true;
-        return /^traceback\.format_(?:exc|exception|tb|stack)$/.test(d) || ((d === 'str' || d === 'repr') && errorNames.has(getDottedName(call.args[0]) || ''));
-      });
+        return /^traceback\.format_(?:exc|exception|tb|stack)$/.test(d) || ((d === 'str' || d === 'repr') && isError(call.args[0]));
+      };
+    const trace = contains(fn.node, (n) => /^traceback\./.test(resolve(mod, getDottedName(n) || '') || '')) ? TRACE : ERROR_TEXT;
     const environNames = new Set<string>();
     const bareEnviron = (node: PyAstNode): boolean => {
       let found = false;
       walkPyAst(node, (n, parent) => {
         if (n._type === 'Name' && environNames.has((n as unknown as { id: string }).id)) found = true;
+        // `desktop_mode(os.environ)` answers with its own result; a copy, a dump or a response holds the variables.
+        if (n._type === 'Call' && !/^(?:dict|list|str|repr|sorted|dumps|jsonify|\w*Response|make_response|render\w*|p?format|join|escape|encode|[A-Z]\w*)$/.test((getDottedName((n as PyCall).func) || '').split('.').pop()!)) return false;
         // `os.environ["X"]` and `os.environ.get("X")` read one value; only the whole mapping is a dump.
         if (resolve(mod, getDottedName(n) || '') === 'os.environ' && parent?._type !== 'Subscript' && parent?._type !== 'Attribute') found = true;
         return !found;
@@ -620,7 +643,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     const answersError = contains(fn.node, (x) => x._type === 'Call' && getDottedName((x as PyCall).func) === 'self.send_error' && (x as PyCall).args.length > 1);
     let wroteError = false;
     const respond = (value: PyAstNode, line: number) => {
-      if (isError(value) || leaks(value)) emit(TRACE, line);
+      if (isError(value) || leaks(value)) emit(trace, line);
       if (bareEnviron(value)) emit(ENVIRON, line);
     };
 
@@ -631,7 +654,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         for (const t of a.targets || [a.target!]) {
           for (const name of extractTargetIdentifiers(t)) {
             if (leaks(a.value)) {
-              if (answersError && !tainted.has(name) && contains(a.value, (x) => x._type === 'Call' && /^traceback\./.test(resolve(mod, getDottedName((x as PyCall).func) || '')) || x._type === 'Name' && errorNames.has(getDottedName(x)!))) { emit(TRACE, line); wroteError = true; }
+              if (answersError && !tainted.has(name) && contains(a.value, (x) => x._type === 'Call' && /^traceback\./.test(resolve(mod, getDottedName((x as PyCall).func) || '')) || isError(x))) { emit(trace, line); wroteError = true; }
               tainted.add(name);
             }
             if (bareEnviron(a.value)) environNames.add(name);
@@ -639,7 +662,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         }
       } else if (n._type === 'Raise') {
         const exc = (n as unknown as { exc?: PyAstNode }).exc;
-        if (exc?._type === 'Call' && /(?:^|\.)HTTPException$/.test(getDottedName((exc as PyCall).func) || '') && leaks(exc)) emit(TRACE, line);
+        if (exc?._type === 'Call' && /(?:^|\.)HTTPException$/.test(getDottedName((exc as PyCall).func) || '') && leaks(exc)) emit(trace, line);
       } else if (n._type === 'Return') {
         const value = (n as unknown as { value?: PyAstNode }).value;
         if (value) respond(value, line);
@@ -647,7 +670,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         for (const arg of (n as PyCall).args) if (!wroteError) respond(arg, line); else if (bareEnviron(arg)) emit(ENVIRON, line);
       } else if (n._type === 'Call' && /^(?:flask\.flash|django\.contrib\.messages\.(?:add_message|debug|info|success|warning|error))$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) {
         // A flash message is shown on the next page.
-        if ((n as PyCall).args.some((a) => isError(a) || leaks(a))) emit(TRACE, line);
+        if ((n as PyCall).args.some((a) => isError(a) || leaks(a))) emit(trace, line);
       }
     });
   }
@@ -765,7 +788,7 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
 }
 
 const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?(?:n[o']t| not)\s+exist|unknown)|\bno such (?:user|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
-const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?(?:n[o']t| not) match)\b/i;
+const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b(?!\s+(?:format|length|hash))|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?(?:n[o']t| not) match)\b/i;
 const HASHING = /bcrypt|argon2|scrypt|pbkdf2|hashlib|passlib|generate_password_hash|make_password|set_password|hash_password|get_password_hash|password_hash/i;
 
 /** Debug consoles, enumerable login failures and columns that keep secrets in the clear. */
@@ -1009,6 +1032,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
         ruleId: r.ruleId,
         vulnFamily: r.family,
         sinkKey: `${r.family}@${line}`,
+        ...(r.repeats && { repeats: r.repeats }),
         title: r.title,
         description: why,
         vulnerabilityCategory: r.category,
@@ -1067,13 +1091,19 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
 
 // ── Secrets in logs ─────────────────────────────────────────────────────────
 
-const LOGGED_NAME = /(?:^|_)(?:(?:reset|otp|verification|login|mfa|sms)_?code|otp|password|passwd|pwd|secret|secret_?key|api_?key|private_?key|token|authorization|session_?(?:id|key)|credentials?|cookies?)$/i;
+const LOGGED_NAME = /(?:^|_)(?:(?:reset|otp|verification|login|mfa|sms)_?code|otp|password|passwd|pwd|secret|secret_?key|api_?key|private_?key|token|authorization|session_?key|credentials?|cookies?)$/i;
 const NOT_A_SECRET = /^(?:has|is|num|len|next|page|csrf)_/i;
 const LOG_METHOD = /^(?:debug|info|warning|warn|error|exception|critical|log)$/;
 /** Calls that hand their argument through unchanged; anything else (len, bool, mask, hash) is assumed to reduce it. */
 const PASSTHROUGH = /^(?:str|repr|dict|list|format|dumps|json|model_dump|model_dump_json|strip|lower|upper|encode|decode|join)$/;
 const WHOLE_REQUEST = /^(?:self\.)?(?:request\.(?:headers|data|POST|form|json|cookies|META|COOKIES)|self\.headers)$/;
 
+/** A session id opens an account only where a browser signs in with it; elsewhere it names a chat, a job or a trade. */
+const SESSION_ID = /(?:^|_)session_?id$/i;
+const WEB_SESSION = /cookies?\b|SessionMiddleware|\brequest\.session\b/i;
+/** `private_key.exists()`, `Path(private_key)`: the name holds where the file is, not what is in it. */
+const holdsPath = (mod: PyModuleInfo, name: string) =>
+  new RegExp(`\\b${name}\\.(?:exists|is_file|read_text|read_bytes|expanduser|open)\\(|(?:Path|open|os\\.access|isfile|exists)\\(\\s*${name}\\b`).test(mod.parsed.content);
 const secretName = (name: string) => LOGGED_NAME.test(name) && !NOT_A_SECRET.test(name);
 
 interface LogScope {
@@ -1091,7 +1121,7 @@ function leaksSecret(node: PyAstNode | null | undefined, scope: LogScope, depth 
   switch (node._type) {
     case 'Name': {
       const id = getDottedName(node)!;
-      return secretName(id) || scope.tainted.has(id);
+      return (secretName(id) && !holdsPath(scope.mod, id)) || (SESSION_ID.test(id) && WEB_SESSION.test(scope.mod.parsed.content)) || scope.tainted.has(id);
     }
     case 'Attribute':
       return WHOLE_REQUEST.test(getDottedName(node) || '') || secretName((node as unknown as { attr: string }).attr);
@@ -1223,7 +1253,8 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         const short = raw.split('.').pop() || '';
         const receiver = raw.slice(0, raw.length - short.length - 1);
 
-        if (raw === 'print' || (LOG_METHOD.test(short) && /log/i.test(receiver))) {
+        // A command-line tool prints to the terminal of whoever runs it.
+        if ((raw === 'print' && !/(?:^|\/)(?:[\w-]*scripts|cli|bin|tools)\//.test(mod.file)) || (LOG_METHOD.test(short) && /log/i.test(receiver))) {
           const logged = [...call.args, ...call.keywords.filter((k) => k.arg !== 'exc_info').map((k) => k.value)];
           // The whole Flask session holds the identity and any token kept in it.
           const session = (a: PyAstNode) => a._type === 'Name' && resolve(mod, getDottedName(a) || '') === 'flask.session';

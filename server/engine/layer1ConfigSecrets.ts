@@ -17,6 +17,8 @@ export interface RawDetection {
   vulnFamily: string;
   /** Semantic operation/sink identifier used for exact deduplication instead of fragile line-bucketing. */
   sinkKey?: string;
+  /** One habit seen in many places (`error-text`): repeats in a file become one finding that lists them all. */
+  repeats?: string;
   title: string;
   description: string;
   vulnerabilityCategory: string;

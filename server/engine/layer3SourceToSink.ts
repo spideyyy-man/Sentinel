@@ -24,7 +24,7 @@ import {
   resolveChildProcessCall,
   unwrapTsExpr,
 } from './commandInjectionAnalyzer';
-import { findFrameworkEntries, usesAuthentication } from './jsFrameworkEntries';
+import { findFrameworkEntries, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
 import { analyzeRouteAccess } from './jsAccessModel';
 import {
@@ -73,6 +73,8 @@ interface TaintValue {
   inHtml?: boolean;
   /** Built into text that reads as a SQL statement, whatever the call that later runs it is named */
   inSql?: boolean;
+  /** A property with a harmless name read off the whole body or headers: `payload.ref`. A flag, not the name, or cached runs multiply. */
+  plainPart?: boolean;
 }
 
 interface EvalResult {
@@ -217,6 +219,7 @@ function cloneTaint(tv: TaintValue): TaintValue {
     branchConditions: [...tv.branchConditions],
     inHtml: tv.inHtml,
     inSql: tv.inSql,
+    plainPart: tv.plainPart,
   };
 }
 
@@ -268,7 +271,7 @@ function cloneEnv(env: TaintEnv): TaintEnv {
 
 /** Everything in a scope that can change what its analysis finds. */
 function envKey(env: TaintEnv): string {
-  const taint = (t: TaintValue) => [t.sourceLabel, t.sourceFile, t.sourceLine, [...t.sanitizedFor].sort(), t.pathState, t.certainty, t.branchConditions, t.inHtml, t.inSql];
+  const taint = (t: TaintValue) => [t.sourceLabel, t.sourceFile, t.sourceLine, [...t.sanitizedFor].sort(), t.pathState, t.certainty, t.branchConditions, t.inHtml, t.inSql, t.plainPart];
   return JSON.stringify([
     [...env.vars].map(([k, t]) => [k, taint(t)]),
     [...env.props].map(([k, fields]) => [k, [...fields].map(([f, t]) => [f, taint(t)])]),
@@ -307,6 +310,7 @@ function joinTaintValues(a: TaintValue, b: TaintValue): TaintValue {
   };
   merged.inHtml = a.inHtml || b.inHtml;
   merged.inSql = a.inSql || b.inSql;
+  merged.plainPart = a.plainPart && b.plainPart;
   merged.certainty =
     a.certainty === 'definite' && b.certainty === 'definite' ? 'definite' : 'potential';
   for (const cond of b.branchConditions) {
@@ -463,6 +467,8 @@ function makeSourceTaint(label: string, file: IngestedFile, line: number, snippe
 }
 
 const SENSITIVE_KEY = /passw(?:or)?d|passwd|^pwd$|secret|token$|api_?key|^authorization$|^cookie$|^ssn$|^cvv$|card_?number|private_?key/i;
+const propertyOf = (tv: TaintValue, name: string | null | undefined): TaintValue =>
+  name && /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !SENSITIVE_KEY.test(name) ? { ...tv, plainPart: true } : tv;
 
 /** The literal text a string expression starts with; `code` resolves a leading `const API = '...'`. */
 function literalHead(node: AstNode, code?: string): string {
@@ -1336,7 +1342,9 @@ export function runLayer3SourceToSink(
           if (/^req\.(?:headers\.|params\b)/.test(directSource)) seal(value, ['nosql']);
           // The still-encoded route of the request itself: no markup, line break or foreign host in it.
           if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
-          return { value };
+          // `req.body?.ref` and `c.req.header('X-Event')` are one field, though the label names the whole.
+          const field = expr.type === 'CallExpression' ? getStringValue((expr.arguments as AstNode[])[0]) : getMemberName(expr);
+          return { value: /^(?:body|headers|payload)$/.test(field ?? '') ? value : propertyOf(value, field) };
         }
         // `req.files.field` (express-fileupload) matters only when stored; multer keeps server paths there, so no other sink sees it.
         if (isBackendCtx && /^req\.files\.[\w$]+$/.test(nodeText(curCode, expr))) {
@@ -1391,7 +1399,7 @@ export function runLayer3SourceToSink(
             }
             const wholeObj = curEnv.vars.get(obj.name);
             if (wholeObj) {
-              return { value: cloneTaint(wholeObj) };
+              return { value: propertyOf(cloneTaint(wholeObj), propName) };
             }
           }
 
@@ -1403,7 +1411,7 @@ export function runLayer3SourceToSink(
             }
             if (!objEval.value) return { value: null };
           }
-          if (objEval.value) return { value: objEval.value };
+          if (objEval.value) return { value: propertyOf(objEval.value, propName) };
           return { value: null };
         }
 
@@ -2483,8 +2491,10 @@ export function runLayer3SourceToSink(
           args.forEach(spread);
           // A parameter declared `: string` is one field, however the framework handed it over.
           const oneString = (t: AstNode) => t.type === 'Identifier' && new RegExp(`\\b${String(t.name)}\\??\\s*:\\s*string\\b`).test(sCode);
+          // The HTTP parser refuses line breaks in headers and the request line; only decoding brings them back.
+          const oneLine = (tv: TaintValue) => tv.sourceLabel === QUEUED_JOB || (/^req\.(?:headers|url|originalUrl)\b/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Passed through decodeURI/.test(s.label)));
           const forged = texts.map((t) => ({ t, tv: evaluateExpr(t, curEnv).value })).find(({ t, tv }) => isUnsanitizedFor(tv, 'log') && getMemberName(t) !== 'length'
-            && /^req\./.test(tv.sourceLabel) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
+            && /^req\./.test(tv.sourceLabel) && !oneLine(tv) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
           if (forged?.tv) emitFinding('TAINT-LOG-INJECTION', 'log-injection', 'CWE-117', 'Medium', 'Request Text Written to a Log Line', 'Strip line breaks, or log the value as a structured field.', forged.tv, sFile, line, col, fullSnippet);
 
           const logged: AstNode[] = [];
@@ -2501,7 +2511,7 @@ export function runLayer3SourceToSink(
             if (!isUnsanitizedFor(tv, 'log')) continue;
             const picked = tv.steps.map((s) => /^Destructured property "(.+)"$/.exec(s.label)?.[1]).filter(Boolean).pop();
             const whole = /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !oneString(id);
-            if (picked ? SENSITIVE_KEY.test(picked) : whole) {
+            if (picked ? SENSITIVE_KEY.test(picked) : whole && (tv.inSql || !tv.plainPart)) {
               emitFinding('TAINT-SENSITIVE-LOG', 'sensitive-data-logging', 'CWE-532', 'Medium', 'Credential or Secret Written to Logs', 'Log identifiers only; drop passwords, tokens and authorization headers before logging.', tv, sFile, line, col, fullSnippet);
               break;
             }

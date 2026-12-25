@@ -49,6 +49,7 @@ import {
   computeVerificationTotals,
   correlateFindings,
 } from './layer5Correlator';
+import { foldRepeats } from './repeatedFindings';
 import {
   cleanupOrphanedSentinelTempDirs,
   runOptionalNativeScanners,
@@ -680,7 +681,7 @@ export async function runScanPipeline(
     ...nativeScanners.detections,
   ];
   const allRaw = coordinateConfigDetections(baseRaw, securityConfig, ingestion.files);
-  const uniqueFindings = correlateFindings(allRaw);
+  const uniqueFindings = correlateFindings(foldRepeats(allRaw, ingestion.files));
   const severityTotals = computeSeverityTotals(uniqueFindings);
   const verificationTotals = computeVerificationTotals(uniqueFindings);
   const perspectives = computePerspectiveSummaries(uniqueFindings, mode);

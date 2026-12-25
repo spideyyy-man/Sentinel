@@ -3,6 +3,8 @@ import test from 'node:test';
 import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
 import { runJsSecurityRules } from '../../server/engine/jsSecurityRules';
 import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
+import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
+import { foldRepeats } from '../../server/engine/repeatedFindings';
 import type { IngestedFile } from '../../shared/types';
 
 const file = (path: string, content: string) => ({ path, content, size: Buffer.byteLength(content) }) as IngestedFile;
@@ -227,4 +229,128 @@ test('python account enumeration', async () => {
   const login = (first: string, second: string) => `${flask}@app.route('/l')\ndef login():\n    u = find()\n    if not u:\n        return '${first}'\n    if not ok(u):\n        return '${second}'\n    return 'ok'\n`;
   assert.equal(await py(login('Username does not exist', 'Password is not correct for the given username.'), /CWE-204/), 1);
   assert.equal(await py(login('Invalid username or password', 'Invalid username or password'), /CWE-204/), 0);
+});
+
+const all = (sources: Record<string, string>) => {
+  const list = Object.entries(sources).map(([path, content]) => file(path, content));
+  return foldRepeats([...runJsSecurityRules(list, { backend: true, frontend: true }), ...runLayer3SourceToSink(list, 'fullstack').detections], list);
+};
+const of = (list: { ruleId: string }[], rule: RegExp) => list.filter((d) => rule.test(d.ruleId)).length;
+const ERRORS = /BE-ERROR-EXPOSURE/;
+
+test('an error value of the application\'s own is not an internal error', () => {
+  for (const [bad, good] of [
+    ['const [err, order] = await to(load(req)); if (err) return res.status(400).json(err);', 'const [order, error] = await load(req); if (error) return res.status(400).json(error);'],
+    ['const { error } = await db.from("orders").select(); if (error) return res.status(400).json(error);', 'const { error } = schema.validate(req.body); if (error) return res.status(400).json(error);'],
+    ['let order, err; [err, order] = await to(load(req)); if (err) return res.status(400).json(err);', 'let order, error; [order, error] = await load(req); if (error) return res.status(400).json(error);'],
+    ['const error = await load(req); res.status(400).json({ error });', 'const error = req.query.a ? "No such node" : "Not supported"; res.status(400).json({ error });'],
+    ['const [order, error] = await load(req); try { await ship(order); } catch (error) { res.status(400).json(error); }', 'const [, error] = await load(req); try { await ship(); } catch (e) { res.status(400).json(error); }'],
+  ]) {
+    assert.equal(js(route(bad), 'BE-ERROR-EXPOSURE'), 1, `missed: ${bad}`);
+    assert.equal(js(route(good), 'BE-ERROR-EXPOSURE'), 0, `false alarm: ${good}`);
+  }
+  const helper = (type: string) => `/**\n * @param {Response} res\n * @param {${type}} error\n */\nconst fail = (res, error) => {\n  const body = { error };\n  res.status(400).json(body);\n};`;
+  assert.equal(js(helper('Error'), 'BE-ERROR-EXPOSURE'), 1);
+  assert.equal(js(helper('string'), 'BE-ERROR-EXPOSURE'), 0);
+  const refused = (body: string) => nest(`try { return await this.s.all(); } catch (error) { throw new BadRequestException({ code: 'X', ${body} }); }`);
+  assert.equal(js(refused('message: error.message'), 'BE-ERROR-EXPOSURE'), 0);
+  assert.equal(js(refused('stack: error.stack'), 'BE-ERROR-EXPOSURE'), 1);
+  assert.equal(js(refused('key: process.env.JWT_SECRET'), 'BE-ENV-EXPOSURE'), 1);
+});
+
+test('a middleware that replaces the body of every 5xx answer hides the error, once it is mounted', () => {
+  const middleware = (send: string) => `function hideFaults(req, res, next) {\n  const json = res.json.bind(res);\n  res.json = (body) => {\n    if (res.statusCode < 500) return json(body);\n    ${send}\n  };\n  next();\n}\nmodule.exports = { hideFaults };`;
+  const app = (use: string, status = 500) => `const app = require('express')();\n${use}\napp.get('/a', async (req, res) => {\n  try { await run(); } catch (err) { res.status(${status}).json({ error: err.message }); }\n});`;
+  const masks = middleware("return json({ error: 'Internal error' });");
+  assert.equal(of(all({ 'src/mw.js': masks, 'src/app.js': app('app.use(hideFaults);') }), ERRORS), 0);
+  assert.equal(of(all({ 'src/mw.js': masks, 'src/app.js': app('') }), ERRORS), 1);
+  assert.equal(of(all({ 'src/mw.js': masks, 'src/app.js': app('app.use(hideFaults);', 400) }), ERRORS), 1);
+  assert.equal(of(all({ 'src/mw.js': middleware('log(body); return json(body);'), 'src/app.js': app('app.use(hideFaults);') }), ERRORS), 1);
+});
+
+test('one habit is one finding that lists its places, and a stack trace stays a finding of its own', () => {
+  const handler = (field: string) => `  try { run(); } catch (err) { res.status(500).json({ ${field} }); }\n`;
+  const source = (...fields: string[]) => `app.get('/a', (req, res) => {\n${fields.map(handler).join('')}});`;
+  const [one, ...others] = all({ 'src/a.js': source('error: err.message', 'message: err.message', 'error: err.message') }).filter((d) => ERRORS.test(d.ruleId));
+  assert.equal(others.length, 0);
+  assert.equal(one.line, 2);
+  assert.deepEqual(one.additionalEvidence?.map((e) => e.line), [3, 4]);
+  assert.equal(of(all({ 'src/a.js': source('error: err.message', 'trace: err.stack') }), ERRORS), 2);
+  const files = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`src/r${i}.js`, source('error: err.message')]));
+  assert.equal(of(all(files(3)), ERRORS), 3);
+  assert.equal(of(all(files(12)), ERRORS), 1);
+});
+
+test('log lines written through the project\'s own logger have one cause, and none when it writes JSON', () => {
+  const app = "const logger = require('./lib/logger');\napp.get('/a/:id', (req, res) => {\n  logger.info(`open ${req.params.id}`);\n  logger.info('find ' + req.query.q);\n});";
+  const winston = (format: string) => `const winston = require('winston');\nmodule.exports = winston.createLogger({ format: ${format} });`;
+  const LOG = /LOG-INJECTION/;
+  assert.equal(of(all({ 'src/app.js': app, 'src/lib/logger.js': winston('winston.format.printf((i) => i.message)') }), LOG), 1);
+  assert.equal(of(all({ 'src/app.js': app, 'src/lib/logger.js': winston('winston.format.json()') }), LOG), 0);
+  assert.equal(of(all({ 'src/app.js': app.replace(/^.*\n/, '').replace(/logger\.info/g, 'console.log') }), LOG), 2);
+});
+
+test('headers, the raw URL and queued jobs cannot forge a log line; decoded text and socket messages can', () => {
+  const log = (body: string) => of(all({ 'src/app.js': route(body) }), /LOG-INJECTION/);
+  assert.equal(log('console.log("agent " + req.headers["x-client"]);'), 0);
+  assert.equal(log('console.log("open", req.url);'), 0);
+  assert.equal(log('const url = decodeURIComponent(req.url); console.log("open", url);'), 1);
+  assert.equal(log('console.log("open " + req.query.page);'), 1);
+  const worker = (code: string) => of(all({ 'src/worker.js': code }), /LOG-INJECTION/);
+  assert.equal(worker("const { Worker } = require('bullmq');\nnew Worker('mail', async (job) => { console.log(`job ${job.id}`); });"), 0);
+  assert.equal(worker("const io = require('socket.io')(3000);\nio.on('connection', (socket) => { socket.on('join', (room) => { console.log(`join ${room}`); }); });"), 1);
+});
+
+test('one field of a request body in the log is not the whole body', () => {
+  const log = (body: string) => of(all({ 'src/app.js': route(body) }), /SENSITIVE-LOG/);
+  assert.equal(log('const payload = req.body; const ref = payload.charge.ref; console.warn({ event: "mismatch", ref });'), 0);
+  assert.equal(log('const payload = req.body; console.warn({ event: "mismatch", payload });'), 1);
+  assert.equal(log('const note = req.body?.note; console.warn(`noted ${note}`);'), 0);
+  assert.equal(log('const given = req.body?.password; console.warn(`noted ${given}`);'), 1);
+  assert.equal(log('const payload = req.body; const given = payload.password; console.warn({ event: "login", given });'), 1);
+});
+
+test('a command-line script may print the password it just set', () => {
+  const code = 'const password = make(); console.log(`Password: ${password}`);';
+  assert.equal(js(code, 'BE-SENSITIVE-LOG', 'scripts/reset.ts'), 0);
+  assert.equal(js(code, 'BE-SENSITIVE-LOG', 'src/reset.ts'), 1);
+});
+
+test('only an answer about a looked-up name reveals accounts', () => {
+  const login = 'const u = await find(req.body.email); if (!u) return res.json({ error: "User not found" }); if (!ok(u)) return res.json({ error: "Invalid password" });';
+  assert.equal(js(route(login), 'BE-USER-ENUMERATION'), 1);
+  assert.equal(js(route(login.replace('res.json({ error: "User not found" })', '(logger.warn("User not found"), res.sendStatus(401))')), 'BE-USER-ENUMERATION'), 0);
+  assert.equal(js(route(login.replace('Invalid password', 'Invalid password format')), 'BE-USER-ENUMERATION'), 0);
+  assert.equal(js('async function verify(id, given) { const a = await find({ id }); if (!a) return "Account not found."; if (!same(a, given)) return "Invalid password"; }', 'BE-USER-ENUMERATION'), 0);
+});
+
+test('stored logins for other systems are not the application\'s accounts', () => {
+  const query = (table: string) => `const rows = db.query("SELECT id, name, password FROM app.${table}");`;
+  assert.equal(js(query('customers'), 'BE-USER-RECORD-EXPOSURE'), 1);
+  assert.equal(js(query('runners'), 'BE-USER-RECORD-EXPOSURE'), 0);
+});
+
+const view = (body: string) => `from flask import Flask, jsonify, request\nimport os, json\napp = Flask(__name__)\n@app.route("/x")\ndef x():\n${body.split('\n').map((l) => `    ${l}`).join('\n')}\n`;
+
+test('python: an exception name means the handler it is bound in', async () => {
+  const bound = (first: string) => view(`try:\n    return jsonify(run())\nexcept ${first} as e:\n    return jsonify({"error": str(e)}), 400\nexcept Exception as e:\n    return jsonify({"error": "failed"}), 502`);
+  assert.equal(await py(bound('QueueFull'), /209/), 0);
+  assert.equal(await py(bound('(ValueError, TypeError)'), /209/), 0);
+  assert.equal(await py(bound('(ValueError, sqlite3.Error)'), /209/), 1);
+  assert.equal(await py(view('try:\n    return jsonify(run())\nexcept ValueError as e:\n    return "bad", 400\nexcept Exception as e:\n    return jsonify({"error": str(e)}), 502'), /209/), 1);
+  assert.equal(await py(view('try:\n    return jsonify(run())\nexcept Exception as e:\n    return jsonify({"error": redact(str(e))}), 502'), /209/), 0);
+});
+
+test('python: a function that is handed the environment does not return it', async () => {
+  assert.equal(await py(view('return jsonify(browse(desktop_mode(os.environ)))'), /CWE-200/), 0);
+  assert.equal(await py(view('return jsonify(dict(os.environ))'), /CWE-200/), 1);
+});
+
+test('python: chat session ids and key file paths are not secrets in a log', async () => {
+  const log = (line: string, head = '') => py(`import logging\nfrom pathlib import Path\nlogger = logging.getLogger(__name__)\n${head}\ndef run(session_id, private_key, token):\n    ${line}\n`, /532/);
+  assert.equal(await log('logger.info(f"closed {session_id}")'), 0);
+  assert.equal(await log('logger.info(f"closed {session_id}")', 'def sign_in(response):\n    response.set_cookie("sid", "1")\n'), 1);
+  assert.equal(await log('logger.info(f"no key at {private_key}") if not Path(private_key).exists() else None'), 0);
+  assert.equal(await log('logger.info(f"key {private_key}")'), 1);
+  assert.equal(await log('logger.info(f"token {token}")'), 1);
 });
