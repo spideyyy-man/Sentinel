@@ -1,3142 +1,615 @@
 {
- "additions": [
-  {
-   "id": "add-01",
-   "project": "chat.js",
-   "class": "nosqli",
-   "note": "login query takes a request object as the username",
-   "locations": [
-    [
-     "app.js",
-     165,
-     165
-    ],
-    [
-     "app.js",
-     165,
-     165
-    ]
-   ],
-   "cwes": [
-    90,
-    564
-   ]
+  "additions": [
+    {"id": "add-01", "project": "chat.js", "class": "nosqli", "note": "login query takes a request object as the username", "locations": [["app.js", 165, 165], ["app.js", 165, 165]], "cwes": [90, 564]},
+    {"id": "add-02", "project": "demo", "class": "session", "note": "no session regeneration at login", "locations": [["src/routes/api/auth/index.ts", 40, 40]], "cwes": [287, 290, 306, 345, 347, 565, 807]},
+    {"id": "add-03", "project": "examples", "class": "path", "note": "client file name joined into the save path", "locations": [["multipart/app.js", 29, 29]], "cwes": [94, 95, 134, 434, 1336]},
+    {"id": "add-04", "project": "examples", "class": "path", "note": "request path joined into the served file path", "locations": [["stream-file/app.js", 10, 10]], "cwes": [94, 95, 134, 434, 1336]},
+    {"id": "add-05", "project": "node-express-realworld-example-app", "class": "secret", "note": "hard-coded fallback JWT signing key", "locations": [["src/app/routes/auth/auth.ts", 16, 16], ["src/app/routes/auth/auth.ts", 21, 21], ["src/app/routes/auth/token.utils.ts", 4, 4]]},
+    {"id": "add-06", "project": "django-locallibrary-tutorial", "class": "secret", "note": "hard-coded fallback secret key", "locations": [["locallibrary/settings.py", 30, 30]]},
+    {"id": "add-07", "project": "REST-auth", "class": "secret", "note": "hard-coded signing key", "locations": [["api.py", 12, 12]]},
+    {"id": "add-08", "project": "quart", "class": "xss", "note": "stored post text marked safe", "locations": [["examples/blog/src/blog/templates/posts.html", 5, 5]], "cwes": [91]},
+    {"id": "add-09", "project": "videvelopers-flask", "class": "xss", "note": "hostname reflected in the error response", "locations": [["vulnerable-flask-app-linux.py", 62, 62], ["vulnerable-flask-app-windows.py", 62, 62]], "cwes": [91]},
+    {"id": "add-10", "project": "vulnerable-fastapi-owasp-lab", "class": "exposure", "note": "whole user rows including passwords returned", "locations": [["Vulnerable_FastAPI_Server/app/main.py", 43, 43], ["Vulnerable_FastAPI_Server/app/main.py", 53, 53]], "cwes": [11, 215, 489]},
+    {"id": "add-11", "project": "Vulnerable-FastAPI", "class": "access", "note": "any item deletable; the bearer token is never checked", "locations": [["sql_app/main.py", 142, 142]], "cwes": [269, 915]}
+  ],
+  "aliases": {
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-003": {"locations": [["insecure_deserialization/insecure-deserialization/app.py", 28, 28]], "cwes": [20, 472, 602, 840]},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-005": {"locations": [["xxe/xxe-example/app.py", 106, 106]], "cwes": []},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-009": {"locations": [["xxe/xxe-example/app.py", 125, 125]], "cwes": [259, 321, 540, 547]},
+    "Damn-Vulnerable-Blog-006": {"locations": [["interpreter.py", 14, 14], ["interpreter.py", 14, 14]], "cwes": [276, 284, 285, 306, 425, 566, 639, 732, 862, 863]},
+    "Damn-Vulnerable-Blog-012": {"locations": [["routes/auth.py", 25, 25], ["routes/auth.py", 28, 28], ["routes/auth.py", 28, 28], ["routes/auth.py", 41, 41], ["routes/auth.py", 41, 41]], "cwes": [269, 284, 639, 704, 862, 863, 915, 943, 1321]},
+    "Damn-Vulnerable-Blog-009": {"locations": [["routes/misc.py", 36, 36], ["routes/misc.py", 43, 43], ["routes/misc.py", 43, 43], ["routes/misc.py", 43, 43]], "cwes": [74, 79, 80, 83, 87, 91, 96, 116, 917]},
+    "Damn-Vulnerable-Blog-019": {"locations": [["templates/create_post.html", 6, 6], ["templates/profile.html", 39, 39], ["templates/profile.html", 50, 50], ["templates/view_post.html", 43, 43], ["routes/dashboard.py", 39, 39], ["routes/posts.py", 38, 38]], "cwes": []},
+    "Damn-Vulnerable-Flask-Application-005": {"locations": [["app.py", 191, 191], ["app.py", 205, 205], ["app.py", 205, 205], ["app.py", 205, 205]], "cwes": [74, 79, 80, 83, 87, 91, 96, 116, 917]},
+    "chat.js-008": {"locations": [["app.js", 26, 26]], "cwes": [200, 201, 203, 204, 209, 213, 256, 257, 312, 313, 316, 319, 359, 497, 522, 524, 525, 532, 538, 540, 598, 922]},
+    "extremely-vulnerable-flask-app-002": {"locations": [["app.py", 31, 31], ["app.py", 32, 32]], "cwes": [74, 96, 917]},
+    "extremely-vulnerable-flask-app-016": {"locations": [["templates/account.html", 62, 62], ["templates/home.html", 42, 42], ["templates/partials/change_image_modal.html", 10, 10], ["templates/registration_codes.html", 8, 8], ["routes/account.py", 53, 53]], "cwes": []},
+    "extremely-vulnerable-flask-app-009": {"locations": [["utils/profile_image.py", 7, 7], ["utils/profile_image.py", 12, 12]], "cwes": [939]},
+    "flask-webgoat-008": {"locations": [["flask_webgoat/__init__.py", 14, 14], ["flask_webgoat/auth.py", 18, 18], ["flask_webgoat/auth.py", 18, 18]], "cwes": [269, 284, 639, 704, 862, 863, 915, 943, 1321]},
+    "flask-webgoat-010": {"locations": [["flask_webgoat/users.py", 38, 38], ["flask_webgoat/users.py", 38, 38]], "cwes": [269, 284, 639, 704, 862, 863, 915, 1321]},
+    "flask-webgoat-009": {"locations": [["flask_webgoat/auth.py", 33, 33]], "cwes": []},
+    "ivna-019": {"locations": [["src/index.js", 9, 9], ["src/index.js", 31, 31], ["src/routers/task.js", 7, 7]], "cwes": []},
+    "javascript-ecom-lab-009": {"locations": [["server/verifyToken.js", 20, 20]], "cwes": [259, 321, 540, 547, 798]},
+    "karkabou-a-vulnerable-app-003": {"locations": [["musicians/management/commands/seed_db.py", 34, 34]], "cwes": [521]},
+    "videvelopers-flask-001": {"locations": [["vulnerable-flask-app-linux.py", 20, 20], ["vulnerable-flask-app-windows.py", 20, 20]], "cwes": [704]},
+    "videvelopers-flask-005": {"locations": [["vulnerable-flask-app-linux.py", 43, 43], ["vulnerable-flask-app-linux.py", 43, 43], ["vulnerable-flask-app-linux.py", 51, 51], ["vulnerable-flask-app-linux.py", 51, 51], ["vulnerable-flask-app-linux.py", 51, 51], ["vulnerable-flask-app-windows.py", 43, 43], ["vulnerable-flask-app-windows.py", 43, 43], ["vulnerable-flask-app-windows.py", 51, 51], ["vulnerable-flask-app-windows.py", 51, 51], ["vulnerable-flask-app-windows.py", 51, 51]], "cwes": [74, 79, 80, 83, 87, 91, 96, 116, 917]},
+    "vuln_django_play-009": {"locations": [["polls/templates/polls/detail.html", 12, 12], ["polls/templates/polls/index.html", 36, 36], ["polls/templates/public/nav.html", 24, 24]], "cwes": []},
+    "vulnerable-fastapi-owasp-lab-008": {"locations": [["Vulnerable_FastAPI_Server/app/main.py", 130, 130]], "cwes": [11, 201, 203, 204, 209, 213, 215, 359, 489, 497, 522, 524, 525, 532, 538, 540, 598]},
+    "vulnerable-nodejs-express-mysql-006": {"locations": [["service/login.js", 22, 22]], "cwes": [200, 201, 203, 204, 209, 213, 256, 257, 312, 313, 316, 319, 359, 497, 522, 524, 525, 532, 538, 540, 598, 922]},
+    "ivna-009": {"locations": [["src/routers/user.js", 250, 250]], "cwes": [200, 201, 203, 204, 209, 213, 359, 497, 522, 524, 525, 532, 538, 540, 598]},
+    "crazy-vulnerable-nodejs-application-019": {"locations": [["Install/mysql_seed.js", 17, 17], ["Install/mysql_seed.js", 25, 25]]},
+    "Damn-Vulnerable-Flask-Application-002": {"locations": [["app.py", 26, 26]]},
+    "vulnerable-fastapi-owasp-lab-015": {"locations": [["Vulnerable_FastAPI_Server/app/database.py", 44, 44]]},
+    "Damn-Vulnerable-Blog-013": {"locations": [["database.py", 7, 7]]}
   },
-  {
-   "id": "add-02",
-   "project": "demo",
-   "class": "session",
-   "note": "no session regeneration at login",
-   "locations": [
-    [
-     "src/routes/api/auth/index.ts",
-     40,
-     40
-    ]
-   ],
-   "cwes": [
-    287,
-    290,
-    306,
-    345,
-    347,
-    565,
-    807
-   ]
-  },
-  {
-   "id": "add-03",
-   "project": "examples",
-   "class": "path",
-   "note": "client file name joined into the save path",
-   "locations": [
-    [
-     "multipart/app.js",
-     29,
-     29
-    ]
-   ],
-   "cwes": [
-    94,
-    95,
-    134,
-    434,
-    1336
-   ]
-  },
-  {
-   "id": "add-04",
-   "project": "examples",
-   "class": "path",
-   "note": "request path joined into the served file path",
-   "locations": [
-    [
-     "stream-file/app.js",
-     10,
-     10
-    ]
-   ],
-   "cwes": [
-    94,
-    95,
-    134,
-    434,
-    1336
-   ]
-  },
-  {
-   "id": "add-05",
-   "project": "node-express-realworld-example-app",
-   "class": "secret",
-   "note": "hard-coded fallback JWT signing key",
-   "locations": [
-    [
-     "src/app/routes/auth/auth.ts",
-     16,
-     16
-    ],
-    [
-     "src/app/routes/auth/auth.ts",
-     21,
-     21
-    ],
-    [
-     "src/app/routes/auth/token.utils.ts",
-     4,
-     4
-    ]
-   ]
-  },
-  {
-   "id": "add-06",
-   "project": "django-locallibrary-tutorial",
-   "class": "secret",
-   "note": "hard-coded fallback secret key",
-   "locations": [
-    [
-     "locallibrary/settings.py",
-     30,
-     30
-    ]
-   ]
-  },
-  {
-   "id": "add-07",
-   "project": "REST-auth",
-   "class": "secret",
-   "note": "hard-coded signing key",
-   "locations": [
-    [
-     "api.py",
-     12,
-     12
-    ]
-   ]
-  },
-  {
-   "id": "add-08",
-   "project": "quart",
-   "class": "xss",
-   "note": "stored post text marked safe",
-   "locations": [
-    [
-     "examples/blog/src/blog/templates/posts.html",
-     5,
-     5
-    ]
-   ],
-   "cwes": [
-    91
-   ]
-  },
-  {
-   "id": "add-09",
-   "project": "videvelopers-flask",
-   "class": "xss",
-   "note": "hostname reflected in the error response",
-   "locations": [
-    [
-     "vulnerable-flask-app-linux.py",
-     62,
-     62
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     62,
-     62
-    ]
-   ],
-   "cwes": [
-    91
-   ]
-  },
-  {
-   "id": "add-10",
-   "project": "vulnerable-fastapi-owasp-lab",
-   "class": "exposure",
-   "note": "whole user rows including passwords returned",
-   "locations": [
-    [
-     "Vulnerable_FastAPI_Server/app/main.py",
-     43,
-     43
-    ],
-    [
-     "Vulnerable_FastAPI_Server/app/main.py",
-     53,
-     53
-    ]
-   ],
-   "cwes": [
-    11,
-    215,
-    489
-   ]
-  },
-  {
-   "id": "add-11",
-   "project": "Vulnerable-FastAPI",
-   "class": "access",
-   "note": "any item deletable; the bearer token is never checked",
-   "locations": [
-    [
-     "sql_app/main.py",
-     142,
-     142
-    ]
-   ],
-   "cwes": [
-    269,
-    915
-   ]
+  "verdicts": {
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|12|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|24|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|36|crypto": {"verdict": "debatable", "why": "infrastructure encryption or hardening default"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|25|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/app.py|31|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/vendor/yaml/parser.py|185|cwe703": {"verdict": "debatable", "why": "vendored third-party library"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/vendor/yaml/parser.py|186|cwe703": {"verdict": "debatable", "why": "vendored third-party library"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/README.md|44|secret": {"verdict": "debatable", "why": "sample token or password in documentation"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|10|logic": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|95|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|106|exposure,cleartext": {"verdict": "fp", "why": "token payload holds only identifiers"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|116|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "Damn-Vulnerable-Blog|interpreter.py|2|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Damn-Vulnerable-Blog|routes/misc.py|54|redirect": {"verdict": "fp", "why": "redirect pinned to the own host by a prefix check, or built with url_for"},
+    "Damn-Vulnerable-Blog|routes/misc.py|59|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "Damn-Vulnerable-Blog|routes/posts.py|2|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Damn-Vulnerable-Blog|routes/posts.py|38|massassign,access": {"verdict": "fp", "why": "posts and comments are open to every signed-in user by design"},
+    "Damn-Vulnerable-Blog|routes/posts.py|67|massassign,access": {"verdict": "fp", "why": "posts and comments are open to every signed-in user by design"},
+    "Damn-Vulnerable-Blog|routes/posts.py|91|redirect": {"verdict": "fp", "why": "redirect pinned to the own host by a prefix check, or built with url_for"},
+    "Damn-Vulnerable-Blog|routes/misc.py|11|xss,xmlinj": {"verdict": "debatable", "why": "prints the output of a script the uploader wrote, already counted as code execution"},
+    "Damn-Vulnerable-Blog|routes/posts.py|121|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "Damn-Vulnerable-Blog|templates/login.html|6|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "Damn-Vulnerable-Blog|templates/register.html|6|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "Damn-Vulnerable-Ecommerce-API|docker-compose.yml|12|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "Damn-Vulnerable-Ecommerce-API|src/controllers/internalController.js|4|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "Damn-Vulnerable-Ecommerce-API|src/index.js|5|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "Damn-Vulnerable-Flask-Application|app.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Damn-Vulnerable-Flask-Application|app.py|117|xss,xmlinj": {"verdict": "debatable", "why": "computed values placed into HTML; same judgement as the neutral entries"},
+    "Damn-Vulnerable-Flask-Application|app.py|137|xss,xmlinj": {"verdict": "debatable", "why": "computed values placed into HTML; same judgement as the neutral entries"},
+    "Damn-Vulnerable-Flask-Application|app.py|161|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Damn-Vulnerable-Flask-Application|app.py|163|xss,xmlinj": {"verdict": "debatable", "why": "computed values placed into HTML; same judgement as the neutral entries"},
+    "Damn-Vulnerable-Flask-Application|app.py|211|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "Damn-Vulnerable-Flask-Application|app.py|211|cwe668": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "Damn-Vulnerable-Flask-Application|templates/login.html|9|csrf": {"verdict": "fp", "why": "commented-out markup"},
+    "Damn-Vulnerable-Flask-Application|templates/login.html|14|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "Damn-Vulnerable-Flask-Application|templates/register.html|8|csrf": {"verdict": "fp", "why": "commented-out markup"},
+    "Damn-Vulnerable-Flask-Application|templates/register.html|13|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "Flask-SocketIO|example/app.py|13|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "Flask-SocketIO|example/app_namespace.py|12|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "Flask-SocketIO|example/sessions.py|8|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "Flask-SocketIO|example/templates/index.html|97|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|101|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|105|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|109|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|113|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|118|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|example/templates/index.html|122|csrf": {"verdict": "fp", "why": "forms handled by script over a socket; no cookie-authenticated request"},
+    "Flask-SocketIO|test_socketio.py|10|secret": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|297|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|298|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|299|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|301|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|302|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|303|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|304|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|306|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|307|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|309|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|317|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|318|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|319|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|320|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|325|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|327|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|328|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|329|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|330|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|332|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|339|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|340|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|341|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|342|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|348|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|355|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|362|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|367|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|372|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|376|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|381|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|388|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|389|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|398|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|399|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|401|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|402|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|409|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|410|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|417|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|418|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|425|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|426|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|427|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|428|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|435|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|436|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|437|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|438|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|445|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|446|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|447|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|448|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|449|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|454|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|455|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|456|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|457|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|458|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|465|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|466|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|467|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|468|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|477|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|481|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|488|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|489|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|490|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|491|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|501|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|502|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|503|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|504|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|505|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|516|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|517|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|518|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|519|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|520|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|529|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|532|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|535|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|561|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|562|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|563|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|564|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|565|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|567|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|571|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|573|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|574|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|575|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|576|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|580|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|582|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|586|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|587|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|588|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|593|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|601|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|609|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|617|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|624|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|629|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|631|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|633|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|641|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|643|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|645|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|652|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|655|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|659|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|669|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|676|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|677|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|678|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|679|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|684|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|685|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|686|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|687|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|695|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|696|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|697|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|698|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|706|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|713|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|714|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|721|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|722|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|730|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|731|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|735|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|744|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|745|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|746|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|747|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|756|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|763|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|774|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|775|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|779|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|780|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|792|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|793|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|794|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|805|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|806|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|807|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|811|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|815|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "Flask-SocketIO|test_socketio.py|816|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "REST-auth|api.py|74|cwe673": {"verdict": "debatable", "why": "depends on the server accepting any Host header"},
+    "REST-auth|api.py|78|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "REST-auth|api.py|101|debug": {"verdict": "debatable", "why": "debug mode in a development entry point"},
+    "Vulnerable-FastAPI|sql_app/crud.py|38|exposure,cleartext": {"verdict": "fp", "why": "token payload holds only identifiers"},
+    "Vulnerable-FastAPI|sql_app/crud.py|50|exposure,cleartext": {"verdict": "fp", "why": "token payload holds only identifiers"},
+    "Vulnerable-FastAPI|sql_app/main.py|124|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "Vulnerable-FastAPI|sql_app/main.py|132|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "WSGoat|src/server.js|19|csrf": {"verdict": "debatable", "why": "cookie auth relies on SameSite=lax"},
+    "WSGoat|src/server.js|21|csrf": {"verdict": "debatable", "why": "cookie auth relies on SameSite=lax"},
+    "WSGoat|src/server.js|49|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "WSGoat|src/server.js|49|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "WSGoat|src/server.js|92|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "WSGoat|src/server.js|189|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "WSGoat|src/server.js|242|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "WSGoat|src/server.js|272|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "WSGoat|src/server.js|309|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "WSGoat|src/server.js|316|cleartext": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/base.html|18|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/create_post.html|7|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/login.html|8|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/blog/config/admin_config.toml|8|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/blog/config/test_config.toml|8|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/blog/config/user_config.toml|8|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/blog/db_helpers.py|18|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|20|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|21|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|22|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|35|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|36|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|37|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|45|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|46|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|47|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/chat/aiohttpdemo_chat/templates/index.html|25|cleartext": {"verdict": "fp", "why": "scheme follows the page"},
+    "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|4|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|8|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|13|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "aiohttp-demos|demos/graphql-demo/graph/api/models/room.py|29|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/graphql-demo/graph/api/models/room.py|55|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/graphql-demo/graph/api/subscriptions/messages.py|45|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/graph/chat/db_utils.py|23|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/graphql-demo/graph/config/api.yml|3|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|58|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|59|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|60|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|61|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|72|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|73|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|81|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|82|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|83|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|103|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|114|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/graph/conftest.py|116|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/prepare_database.py|75|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/graphql-demo/prepare_database.py|80|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/prepare_database.py|101|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/prepare_database.py|121|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/graphql-demo/prepare_database.py|122|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|27|secret": {"verdict": "fp", "why": "not a secret"},
+    "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|51|deser": {"verdict": "fp", "why": "serialising is not deserialising"},
+    "aiohttp-demos|demos/moderator/moderator/worker.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/moderator/moderator/worker.py|11|deser": {"verdict": "debatable", "why": "unpickles a local model file; unsafe only if the file is replaced"},
+    "aiohttp-demos|demos/moderator_bot/moderator_bot/worker.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "aiohttp-demos|demos/moderator_bot/moderator_bot/worker.py|16|deser": {"verdict": "debatable", "why": "unpickles a local model file; unsafe only if the file is replaced"},
+    "aiohttp-demos|demos/motortwit/motortwit/generate_data.py|65|random": {"verdict": "fp", "why": "random seed or fake data"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/layout.html|10|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/login.html|6|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/register.html|6|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|20|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|26|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|35|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/motortwit/motortwit/utils.py|34|jwt,crypto": {"verdict": "fp", "why": "not used for security"},
+    "aiohttp-demos|demos/polls/aiohttpdemo_polls/templates/detail.html|8|csrf": {"verdict": "debatable", "why": "tutorial or demo form; relies on SameSite default"},
+    "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|23|debug,exposure": {"verdict": "fp", "why": "the application's own not-found message"},
+    "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|35|debug,exposure": {"verdict": "fp", "why": "the application's own not-found message"},
+    "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|50|debug,exposure": {"verdict": "fp", "why": "the application's own not-found message"},
+    "aiohttp-demos|demos/polls/config/polls.yaml|4|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/polls/config/polls_test.yaml|4|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/polls/init_db.py|14|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "aiohttp-demos|demos/polls/init_db.py|33|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|35|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|37|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|38|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|39|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|48|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|49|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|50|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|58|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|59|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/polls/init_db.py|60|sqli,nosqli": {"verdict": "fp", "why": "constant or configuration values in a setup script"},
+    "aiohttp-demos|demos/shortify/shortify/views.py|23|ssrf": {"verdict": "fp", "why": "builds a response string; nothing is fetched"},
+    "api-auth-lab|src/controllers/documentController.ts|12|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "api-auth-lab|src/controllers/documentController.ts|20|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "api-auth-lab|src/controllers/documentController.ts|27|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "api-auth-lab|src/controllers/documentController.ts|38|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "api-auth-lab|src/controllers/documentController.ts|47|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "api-auth-lab|src/controllers/orgController.ts|18|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "chat-example|index.js|44|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "chat.js|.exploit/deserialize.py|42|cleartext": {"verdict": "debatable", "why": "plain HTTP to a local lab server"},
+    "chat.js|.exploit/deserialize.py|43|cleartext": {"verdict": "debatable", "why": "plain HTTP to a local lab server"},
+    "chat.js|.exploit/dumpPasswordHash.py|20|cleartext": {"verdict": "debatable", "why": "plain HTTP to a local lab server"},
+    "chat.js|app.js|106|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "crazy-vulnerable-nodejs-application|index.js|4|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/exec.js|7|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/exec.js|17|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/loop.js|15|xss,xmlinj": {"verdict": "debatable", "why": "JSON-only POST body; another site cannot send it"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|8|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|30|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|55|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/redirect.js|6|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/redos.js|9|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|16|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|17|massassign,access": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|19|exposure": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|26|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|27|massassign,access": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|28|exposure": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|33|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|34|massassign,access": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|36|exposure": {"verdict": "debatable", "why": "returns whole rows from an app with no authentication"},
+    "demo|docker-compose.yml|5|secret": {"verdict": "debatable", "why": "deliberately example values in demo configuration"},
+    "demo|scripts/migrate.ts|35|sqli,nosqli": {"verdict": "fp", "why": "query from migration files in the repository"},
+    "demo|src/plugins/app/tasks/tasks-file-manager.ts|19|template,path,upload": {"verdict": "fp", "why": "fixed or configuration-derived path"},
+    "demo|src/plugins/app/tasks/tasks-file-manager.ts|20|template,path,upload": {"verdict": "fp", "why": "fixed or configuration-derived path"},
+    "demo|src/plugins/app/tasks/tasks-file-manager.ts|23|template,path,upload": {"verdict": "fp", "why": "fixed or configuration-derived path"},
+    "demo|src/routes/api/tasks/index.ts|35|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "demo|src/routes/api/tasks/index.ts|106|proto,massassign": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "django-locallibrary-tutorial|templates/registration/login.html|18|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "examples|blog/views/new.html|8|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "examples|cookies/test.js|16|redos,dos": {"verdict": "fp", "why": "test code"},
+    "examples|negotiation/app.js|48|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "examples|negotiation/app.js|55|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "examples|upload/public/index.html|15|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "examples|vhost/app.js|25|logging": {"verdict": "debatable", "why": "logs the request path or a generated template"},
+    "express-locallibrary-tutorial|controllers/authorController.js|149|logging": {"verdict": "debatable", "why": "logs the request path or a generated template"},
+    "express-locallibrary-tutorial|controllers/genreController.js|69|nosqli": {"verdict": "fp", "why": "value is validated and escaped before the query"},
+    "express-locallibrary-tutorial|controllers/genreController.js|69|sqli,nosqli,ldapi": {"verdict": "fp", "why": "value is validated and escaped before the query"},
+    "express-locallibrary-tutorial|views/author_delete.pug|16|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/author_detail.pug|15|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/author_detail.pug|22|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/author_detail.pug|24|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/author_form.pug|23|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/author_list.pug|10|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_delete.pug|8|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_delete.pug|13|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_delete.pug|36|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_delete.pug|39|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|4|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|7|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|8|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|12|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|28|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|31|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|38|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_detail.pug|40|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_form.pug|43|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/book_list.pug|9|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_delete.pug|14|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_delete.pug|26|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_detail.pug|8|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_detail.pug|19|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_detail.pug|24|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_detail.pug|26|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_form.pug|29|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_form.pug|39|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_list.pug|10|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/bookinstance_list.pug|17|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_delete.pug|18|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_detail.pug|14|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_detail.pug|21|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_detail.pug|23|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_form.pug|16|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/genre_list.pug|10|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/index.pug|12|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/index.pug|13|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/index.pug|14|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/index.pug|15|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "express-locallibrary-tutorial|views/index.pug|16|xss,xmlinj": {"verdict": "fp", "why": "value is escaped by the template, escaped on input, or a fixed string"},
+    "extremely-vulnerable-flask-app|routes/account.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "extremely-vulnerable-flask-app|routes/account.py|105|deser": {"verdict": "fp", "why": "serialising is not deserialising"},
+    "extremely-vulnerable-flask-app|routes/account.py|128|deser": {"verdict": "fp", "why": "serialising is not deserialising"},
+    "extremely-vulnerable-flask-app|templates/login.html|10|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "fastapi-users|examples/beanie-oauth/app/users.py|16|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "fastapi-users|examples/beanie-oauth/app/users.py|34|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/beanie-oauth/app/users.py|39|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/beanie-oauth/main.py|4|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "fastapi-users|examples/beanie/app/users.py|13|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "fastapi-users|examples/beanie/app/users.py|26|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/beanie/app/users.py|31|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/beanie/main.py|4|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "fastapi-users|examples/sqlalchemy-oauth/app/users.py|16|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "fastapi-users|examples/sqlalchemy-oauth/app/users.py|34|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/sqlalchemy-oauth/app/users.py|39|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/sqlalchemy-oauth/main.py|4|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "fastapi-users|examples/sqlalchemy/app/users.py|14|secret": {"verdict": "debatable", "why": "example code with a deliberately example key"},
+    "fastapi-users|examples/sqlalchemy/app/users.py|27|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/sqlalchemy/app/users.py|32|exposure,logging": {"verdict": "debatable", "why": "example code prints tokens it receives"},
+    "fastapi-users|examples/sqlalchemy/main.py|4|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "fastapi-users|fastapi_users/authentication/transport/bearer.py|25|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/authentication/transport/bearer.py|39|secret": {"verdict": "debatable", "why": "sample token or password in documentation"},
+    "fastapi-users|fastapi_users/authentication/transport/bearer.py|44|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/fastapi_users.py|28|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/fastapi_users.py|153|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/manager.py|14|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/manager.py|15|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|16|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|23|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|24|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|25|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|28|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|29|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/common.py|30|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/oauth.py|17|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/oauth.py|18|secret": {"verdict": "fp", "why": "not a secret"},
+    "fastapi-users|fastapi_users/router/oauth.py|19|secret": {"verdict": "fp", "why": "not a secret"},
+    "flask-webgoat|flask_webgoat/actions.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "flask-webgoat|flask_webgoat/actions.py|4|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "flask-webgoat|flask_webgoat/actions.py|22|headerinj,logging": {"verdict": "fp", "why": "value is written to a file, not to a header or log"},
+    "flask-webgoat|flask_webgoat/users.py|47|debug,exposure": {"verdict": "debatable", "why": "error text returned to the client"},
+    "ivna|docker-compose.yml|3|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "ivna|public/js/client-util.js|35|xss,xmlinj,logic": {"verdict": "debatable", "why": "incomplete regex sanitiser; no sink shown from it"},
+    "ivna|public/js/client-util.js|36|xss,xmlinj,redos,logic": {"verdict": "debatable", "why": "incomplete regex sanitiser; no sink shown from it"},
+    "ivna|public/login.html|44|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "ivna|public/templates/partials/header.hbs|39|xss,xmlinj": {"verdict": "fp", "why": "layout body slot holds rendered markup"},
+    "ivna|public/templates/partials/header.hbs|42|cwe830": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "ivna|public/templates/views/layouts.hbs|10|xss,xmlinj": {"verdict": "fp", "why": "layout body slot holds rendered markup"},
+    "ivna|src/middleware/auth.js|9|nosqli": {"verdict": "fp", "why": "token claims were verified"},
+    "ivna|src/routers/task.js|7|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|8|proto,massassign": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "ivna|src/routers/task.js|21|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|30|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|40|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/task.js|46|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|62|exposure,cleartext": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "ivna|src/routers/task.js|64|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/task.js|70|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|78|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/task.js|86|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|95|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/task.js|107|exposure,cleartext": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "ivna|src/routers/task.js|114|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/task.js|116|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/user.js|16|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "ivna|src/routers/user.js|16|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|32|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|92|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|104|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|117|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|124|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|131|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|137|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|147|exposure,cleartext": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "ivna|src/routers/user.js|150|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/user.js|156|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|166|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|240|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|250|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/user.js|281|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|293|exposure,cleartext": {"verdict": "fp", "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"},
+    "ivna|src/routers/user.js|300|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/user.js|302|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "ivna|src/routers/user.js|306|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "ivna|src/routers/user.js|314|xss,xmlinj": {"verdict": "fp", "why": "response is JSON or server-built, not attacker HTML"},
+    "javascript-ecom-lab|client/src/service-worker.js|66|csrf,cors,postmessage": {"verdict": "fp", "why": "service worker receives only same-origin messages"},
+    "javascript-ecom-lab|client/src/service-worker.js|66|logic": {"verdict": "fp", "why": "service worker receives only same-origin messages"},
+    "javascript-ecom-lab|server/routes/admin.js|95|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "javascript-ecom-lab|server/routes/admin.js|122|debug,exposure": {"verdict": "debatable", "why": "returns the fetched body; the request forgery itself is labelled"},
+    "javascript-ecom-lab|server/routes/admin.js|122|xss,xmlinj": {"verdict": "debatable", "why": "returns the fetched body; the request forgery itself is labelled"},
+    "javascript-ecom-lab|server/routes/admin.js|125|xss,xmlinj": {"verdict": "debatable", "why": "returns the fetched body; the request forgery itself is labelled"},
+    "javascript-ecom-lab|server/routes/admin.js|129|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "javascript-ecom-lab|server/routes/user.js|96|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/routes/user.js|121|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/routes/user.js|129|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/routes/user.js|152|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/server.js|23|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/verifyToken.js|21|debug,exposure": {"verdict": "debatable", "why": "error object returned to the client"},
+    "karkabou-a-vulnerable-app|karkabou/settings.py|26|cwe644": {"verdict": "debatable", "why": "depends on the server accepting any Host header"},
+    "karkabou-a-vulnerable-app|karkabou/settings.py|147|cleartext": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "karkabou-a-vulnerable-app|musicians/models.py|78|cwe521": {"verdict": "debatable", "why": "weak password policy"},
+    "node-express-realworld-example-app|nx.json|37|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|nx.json|38|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|nx.json|39|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|nx.json|40|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|nx.json|41|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|nx.json|42|xss,xmlinj": {"verdict": "fp", "why": "build configuration, not a template"},
+    "node-express-realworld-example-app|src/app/routes/auth/auth.controller.ts|30|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "node-express-realworld-example-app|src/app/routes/profile/profile.controller.ts|19|massassign,access": {"verdict": "fp", "why": "public resource, or ownership or role is enforced by middleware"},
+    "quart|examples/blog/src/blog/templates/create.html|1|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "quart|examples/chat/src/chat/__init__.py|35|debug": {"verdict": "debatable", "why": "debug mode in a development entry point"},
+    "quart|examples/chat/src/chat/templates/index.html|2|cleartext": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "quart|pyproject.toml|90|cwe829": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "quart|src/quart/app.py|241|secret": {"verdict": "fp", "why": "not a secret"},
+    "quart|src/quart/app.py|242|secret": {"verdict": "fp", "why": "not a secret"},
+    "quart|src/quart/app.py|332|cwe703": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "quart|src/quart/cli.py|186|cwe706": {"verdict": "fp", "why": "library runs or imports what the developer asked for"},
+    "quart|src/quart/cli.py|683|codei,template,deser": {"verdict": "fp", "why": "library runs or imports what the developer asked for"},
+    "quart|src/quart/debug.py|112|xss,xmlinj": {"verdict": "debatable", "why": "debug traceback page renders without autoescaping"},
+    "quart|src/quart/debug.py|113|xss,xmlinj": {"verdict": "debatable", "why": "debug traceback page renders without autoescaping"},
+    "quart|src/quart/utils.py|6|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "quart|src/quart/utils.py|160|cmdi": {"verdict": "fp", "why": "fixed restart arguments or fixed command"},
+    "quart|src/quart/wrappers/response.py|481|jwt,crypto": {"verdict": "fp", "why": "not used for security"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|2|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|17|massassign,access": {"verdict": "fp", "why": "search by name is the route purpose"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|50|logging": {"verdict": "debatable", "why": "logs the request path or a generated template"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|68|cmdi": {"verdict": "fp", "why": "fixed restart arguments or fixed command"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|89|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|92|exposure": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|128|headerinj,logging": {"verdict": "fp", "why": "value is written to a file, not to a header or log"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|228|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-linux.py|228|cwe668": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|2|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|17|massassign,access": {"verdict": "fp", "why": "search by name is the route purpose"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|50|logging": {"verdict": "debatable", "why": "logs the request path or a generated template"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|68|cmdi": {"verdict": "fp", "why": "fixed restart arguments or fixed command"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|89|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|92|exposure": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|128|headerinj,logging": {"verdict": "fp", "why": "value is written to a file, not to a header or log"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|228|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "videvelopers-flask|vulnerable-flask-app-windows.py|228|cwe668": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "vuln_django_play|docker-compose.yml|5|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "vuln_django_play|docker-micro-scan.yml|4|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "vuln_django_play|docker-micro.yml|6|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "vuln_django_play|docker-micro.yml|16|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "vuln_django_play|docker-micro.yml|34|access": {"verdict": "debatable", "why": "container or supply-chain hardening"},
+    "vuln_django_play|polls/views.py|45|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vuln_django_play|polls/views.py|52|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vuln_django_play|polls/views.py|58|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vuln_django_play|polls/views.py|61|xss,xmlinj": {"verdict": "fp", "why": "function is not routed"},
+    "vuln_django_play|polls/views.py|84|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vuln_django_play|static/admin/js/SelectBox.js|34|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
+    "vuln_django_play|static/admin/js/admin/DateTimeShortcuts.js|401|xss,xmlinj": {"verdict": "debatable", "why": "vendored third-party library"},
+    "vuln_django_play|static/admin/js/inlines.js|25|redos,dos": {"verdict": "debatable", "why": "vendored third-party library"},
+    "vuln_django_play|vuln_django/views.py|11|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|1|deser": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|4|cmdi": {"verdict": "fp", "why": "assert, bare except or import is a code note, not a vulnerability"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|132|secret": {"verdict": "debatable", "why": "flag string committed in a lab app"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|185|secret": {"verdict": "fp", "why": "documentation, placeholders or a row count"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|189|secret": {"verdict": "fp", "why": "documentation, placeholders or a row count"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|193|debug,exposure": {"verdict": "fp", "why": "documentation, placeholders or a row count"},
+    "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|221|cwe605": {"verdict": "debatable", "why": "server binding or transport hardening"},
+    "vulnerable-nodejs-app|src/controllers/post.controller.js|25|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "vulnerable-nodejs-app|src/controllers/post.controller.js|42|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "vulnerable-nodejs-app|src/controllers/post.controller.js|63|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "vulnerable-nodejs-app|src/server.js|10|csrf": {"verdict": "fp", "why": "API authenticates by bearer token, or the app has no authentication to forge"},
+    "vulnerable-nodejs-app|src/server.js|39|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "vulnerable-nodejs-express-mysql|service/login.html|41|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "vulnerable-nodejs-express-mysql|service/login.js|20|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "vulnerable-nodejs-express-mysql|service/login.js|22|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "vulnerable-nodejs-express-mysql|service/login.js|31|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "vulnerable-nodejs-express-mysql|service/login.js|35|csrf": {"verdict": "debatable", "why": "CSRF on login or registration"},
+    "vulnerable-nodejs-express-mysql|service/login.js|35|redos,dos": {"verdict": "debatable", "why": "missing rate limiting is hardening advice"},
+    "javascript-ecom-lab|server/routes/admin.js|29|logging": {"verdict": "debatable", "why": "logs only the parsed hostname of an image URL; the URL parser strips line breaks and it is not sensitive (same convention as other request-value logging)"},
+    "aiohttp-demos|demos/motortwit/motortwit/generate_data.py|30|secret": {"verdict": "debatable", "why": "example password for fake users in a demo data generator"},
+    "aiohttp-demos|demos/motortwit/motortwit/views.py|95|exposure": {"verdict": "debatable", "why": "account enumeration through different login errors; same judgement as the neutral entries"},
+    "Vulnerable-FastAPI|sql_app/main.py|257|csrf": {"verdict": "fp", "why": "the route has no authentication to forge; the missing access check is already labelled as Vulnerable-FastAPI-012"},
+    "examples|base-auth/app.js|24|secret": {"verdict": "debatable", "why": "example code with deliberately example basic-auth credentials"},
+    "aiohttp-demos|demos/blog/db_helpers.py|83|secret": {"verdict": "debatable", "why": "example password for a sample user in a demo setup script"},
+    "aiohttp-demos|demos/blog/db_helpers.py|88|secret": {"verdict": "debatable", "why": "example password for a sample user in a demo setup script"},
+    "Flask-SocketIO|example/templates/index.html|26|xss,xmlinj": {"verdict": "fp", "why": "message is escaped with text() before it is appended as HTML"},
+    "aiohttp-demos|demos/blog/aiohttpdemo_blog/forms.py|18|exposure": {"verdict": "debatable", "why": "account enumeration through different login errors; same judgement as the neutral entries"},
+    "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|21|csrf": {"verdict": "fp", "why": "the app has no authentication to forge; the route inserts a constant test row"},
+    "Damn-Vulnerable-Flask-Application|app.py|33|csrf": {"verdict": "fp", "why": "the POST branch only renders the same page; no state change to forge"},
+    "aiohttp-demos|demos/graphql-demo/graph/routes.py|14|debug": {"verdict": "debatable", "why": "GraphiQL console exposed on purpose in a demo; hardening advice"},
+    "demo|src/routes/api/tasks/index.ts|89|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"},
+    "demo|src/routes/api/tasks/index.ts|176|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"},
+    "demo|src/routes/api/tasks/index.ts|273|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"}
   }
- ],
- "aliases": {
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-003": {
-   "locations": [
-    [
-     "insecure_deserialization/insecure-deserialization/app.py",
-     28,
-     28
-    ]
-   ],
-   "cwes": [
-    20,
-    472,
-    602,
-    840
-   ]
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-005": {
-   "locations": [
-    [
-     "xxe/xxe-example/app.py",
-     106,
-     106
-    ]
-   ],
-   "cwes": []
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service-009": {
-   "locations": [
-    [
-     "xxe/xxe-example/app.py",
-     125,
-     125
-    ]
-   ],
-   "cwes": [
-    259,
-    321,
-    540,
-    547
-   ]
-  },
-  "Damn-Vulnerable-Blog-006": {
-   "locations": [
-    [
-     "interpreter.py",
-     14,
-     14
-    ],
-    [
-     "interpreter.py",
-     14,
-     14
-    ]
-   ],
-   "cwes": [
-    276,
-    284,
-    285,
-    306,
-    425,
-    566,
-    639,
-    732,
-    862,
-    863
-   ]
-  },
-  "Damn-Vulnerable-Blog-012": {
-   "locations": [
-    [
-     "routes/auth.py",
-     25,
-     25
-    ],
-    [
-     "routes/auth.py",
-     28,
-     28
-    ],
-    [
-     "routes/auth.py",
-     28,
-     28
-    ],
-    [
-     "routes/auth.py",
-     41,
-     41
-    ],
-    [
-     "routes/auth.py",
-     41,
-     41
-    ]
-   ],
-   "cwes": [
-    269,
-    284,
-    639,
-    704,
-    862,
-    863,
-    915,
-    943,
-    1321
-   ]
-  },
-  "Damn-Vulnerable-Blog-009": {
-   "locations": [
-    [
-     "routes/misc.py",
-     36,
-     36
-    ],
-    [
-     "routes/misc.py",
-     43,
-     43
-    ],
-    [
-     "routes/misc.py",
-     43,
-     43
-    ],
-    [
-     "routes/misc.py",
-     43,
-     43
-    ]
-   ],
-   "cwes": [
-    74,
-    79,
-    80,
-    83,
-    87,
-    91,
-    96,
-    116,
-    917
-   ]
-  },
-  "Damn-Vulnerable-Blog-019": {
-   "locations": [
-    [
-     "templates/create_post.html",
-     6,
-     6
-    ],
-    [
-     "templates/profile.html",
-     39,
-     39
-    ],
-    [
-     "templates/profile.html",
-     50,
-     50
-    ],
-    [
-     "templates/view_post.html",
-     43,
-     43
-    ],
-    [
-     "routes/dashboard.py",
-     39,
-     39
-    ],
-    [
-     "routes/posts.py",
-     38,
-     38
-    ]
-   ],
-   "cwes": []
-  },
-  "Damn-Vulnerable-Flask-Application-005": {
-   "locations": [
-    [
-     "app.py",
-     191,
-     191
-    ],
-    [
-     "app.py",
-     205,
-     205
-    ],
-    [
-     "app.py",
-     205,
-     205
-    ],
-    [
-     "app.py",
-     205,
-     205
-    ]
-   ],
-   "cwes": [
-    74,
-    79,
-    80,
-    83,
-    87,
-    91,
-    96,
-    116,
-    917
-   ]
-  },
-  "chat.js-008": {
-   "locations": [
-    [
-     "app.js",
-     26,
-     26
-    ]
-   ],
-   "cwes": [
-    200,
-    201,
-    203,
-    204,
-    209,
-    213,
-    256,
-    257,
-    312,
-    313,
-    316,
-    319,
-    359,
-    497,
-    522,
-    524,
-    525,
-    532,
-    538,
-    540,
-    598,
-    922
-   ]
-  },
-  "extremely-vulnerable-flask-app-002": {
-   "locations": [
-    [
-     "app.py",
-     31,
-     31
-    ],
-    [
-     "app.py",
-     32,
-     32
-    ]
-   ],
-   "cwes": [
-    74,
-    96,
-    917
-   ]
-  },
-  "extremely-vulnerable-flask-app-016": {
-   "locations": [
-    [
-     "templates/account.html",
-     62,
-     62
-    ],
-    [
-     "templates/home.html",
-     42,
-     42
-    ],
-    [
-     "templates/partials/change_image_modal.html",
-     10,
-     10
-    ],
-    [
-     "templates/registration_codes.html",
-     8,
-     8
-    ],
-    [
-     "routes/account.py",
-     53,
-     53
-    ]
-   ],
-   "cwes": []
-  },
-  "extremely-vulnerable-flask-app-009": {
-   "locations": [
-    [
-     "utils/profile_image.py",
-     7,
-     7
-    ],
-    [
-     "utils/profile_image.py",
-     12,
-     12
-    ]
-   ],
-   "cwes": [
-    939
-   ]
-  },
-  "flask-webgoat-008": {
-   "locations": [
-    [
-     "flask_webgoat/__init__.py",
-     14,
-     14
-    ],
-    [
-     "flask_webgoat/auth.py",
-     18,
-     18
-    ],
-    [
-     "flask_webgoat/auth.py",
-     18,
-     18
-    ]
-   ],
-   "cwes": [
-    269,
-    284,
-    639,
-    704,
-    862,
-    863,
-    915,
-    943,
-    1321
-   ]
-  },
-  "flask-webgoat-010": {
-   "locations": [
-    [
-     "flask_webgoat/users.py",
-     38,
-     38
-    ],
-    [
-     "flask_webgoat/users.py",
-     38,
-     38
-    ]
-   ],
-   "cwes": [
-    269,
-    284,
-    639,
-    704,
-    862,
-    863,
-    915,
-    1321
-   ]
-  },
-  "flask-webgoat-009": {
-   "locations": [
-    [
-     "flask_webgoat/auth.py",
-     33,
-     33
-    ]
-   ],
-   "cwes": []
-  },
-  "ivna-019": {
-   "locations": [
-    [
-     "src/index.js",
-     9,
-     9
-    ],
-    [
-     "src/index.js",
-     31,
-     31
-    ],
-    [
-     "src/routers/task.js",
-     7,
-     7
-    ]
-   ],
-   "cwes": []
-  },
-  "javascript-ecom-lab-009": {
-   "locations": [
-    [
-     "server/verifyToken.js",
-     20,
-     20
-    ]
-   ],
-   "cwes": [
-    259,
-    321,
-    540,
-    547,
-    798
-   ]
-  },
-  "karkabou-a-vulnerable-app-003": {
-   "locations": [
-    [
-     "musicians/management/commands/seed_db.py",
-     34,
-     34
-    ]
-   ],
-   "cwes": [
-    521
-   ]
-  },
-  "videvelopers-flask-001": {
-   "locations": [
-    [
-     "vulnerable-flask-app-linux.py",
-     20,
-     20
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     20,
-     20
-    ]
-   ],
-   "cwes": [
-    704
-   ]
-  },
-  "videvelopers-flask-005": {
-   "locations": [
-    [
-     "vulnerable-flask-app-linux.py",
-     43,
-     43
-    ],
-    [
-     "vulnerable-flask-app-linux.py",
-     43,
-     43
-    ],
-    [
-     "vulnerable-flask-app-linux.py",
-     51,
-     51
-    ],
-    [
-     "vulnerable-flask-app-linux.py",
-     51,
-     51
-    ],
-    [
-     "vulnerable-flask-app-linux.py",
-     51,
-     51
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     43,
-     43
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     43,
-     43
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     51,
-     51
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     51,
-     51
-    ],
-    [
-     "vulnerable-flask-app-windows.py",
-     51,
-     51
-    ]
-   ],
-   "cwes": [
-    74,
-    79,
-    80,
-    83,
-    87,
-    91,
-    96,
-    116,
-    917
-   ]
-  },
-  "vuln_django_play-009": {
-   "locations": [
-    [
-     "polls/templates/polls/detail.html",
-     12,
-     12
-    ],
-    [
-     "polls/templates/polls/index.html",
-     36,
-     36
-    ],
-    [
-     "polls/templates/public/nav.html",
-     24,
-     24
-    ]
-   ],
-   "cwes": []
-  },
-  "vulnerable-fastapi-owasp-lab-008": {
-   "locations": [
-    [
-     "Vulnerable_FastAPI_Server/app/main.py",
-     130,
-     130
-    ]
-   ],
-   "cwes": [
-    11,
-    201,
-    203,
-    204,
-    209,
-    213,
-    215,
-    359,
-    489,
-    497,
-    522,
-    524,
-    525,
-    532,
-    538,
-    540,
-    598
-   ]
-  },
-  "vulnerable-nodejs-express-mysql-006": {
-   "locations": [
-    [
-     "service/login.js",
-     22,
-     22
-    ]
-   ],
-   "cwes": [
-    200,
-    201,
-    203,
-    204,
-    209,
-    213,
-    256,
-    257,
-    312,
-    313,
-    316,
-    319,
-    359,
-    497,
-    522,
-    524,
-    525,
-    532,
-    538,
-    540,
-    598,
-    922
-   ]
-  },
-  "ivna-009": {
-   "locations": [
-    [
-     "src/routers/user.js",
-     250,
-     250
-    ]
-   ],
-   "cwes": [
-    200,
-    201,
-    203,
-    204,
-    209,
-    213,
-    359,
-    497,
-    522,
-    524,
-    525,
-    532,
-    538,
-    540,
-    598
-   ]
-  },
-  "crazy-vulnerable-nodejs-application-019": {
-   "locations": [
-    [
-     "Install/mysql_seed.js",
-     17,
-     17
-    ],
-    [
-     "Install/mysql_seed.js",
-     25,
-     25
-    ]
-   ]
-  },
-  "Damn-Vulnerable-Flask-Application-002": {
-   "locations": [
-    [
-     "app.py",
-     26,
-     26
-    ]
-   ]
-  },
-  "vulnerable-fastapi-owasp-lab-015": {
-   "locations": [
-    [
-     "Vulnerable_FastAPI_Server/app/database.py",
-     44,
-     44
-    ]
-   ]
-  },
-  "Damn-Vulnerable-Blog-013": {
-   "locations": [
-    [
-     "database.py",
-     7,
-     7
-    ]
-   ]
-  }
- },
- "verdicts": {
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|12|crypto": {
-   "verdict": "debatable",
-   "why": "infrastructure encryption or hardening default"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|24|crypto": {
-   "verdict": "debatable",
-   "why": "infrastructure encryption or hardening default"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|iam_privilege_escalation/ops/db_provision.tf|36|crypto": {
-   "verdict": "debatable",
-   "why": "infrastructure encryption or hardening default"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|25|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/app.py|31|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/vendor/yaml/parser.py|185|cwe703": {
-   "verdict": "debatable",
-   "why": "vendored third-party library"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|insecure_deserialization/insecure-deserialization/vendor/yaml/parser.py|186|cwe703": {
-   "verdict": "debatable",
-   "why": "vendored third-party library"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/README.md|44|secret": {
-   "verdict": "debatable",
-   "why": "sample token or password in documentation"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|10|logic": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|95|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|106|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "token payload holds only identifiers"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|xxe/xxe-example/app.py|116|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "Damn-Vulnerable-Blog|interpreter.py|2|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Damn-Vulnerable-Blog|routes/misc.py|54|redirect": {
-   "verdict": "fp",
-   "why": "redirect pinned to the own host by a prefix check, or built with url_for"
-  },
-  "Damn-Vulnerable-Blog|routes/misc.py|59|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "Damn-Vulnerable-Blog|routes/posts.py|2|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Damn-Vulnerable-Blog|routes/posts.py|38|massassign,access": {
-   "verdict": "fp",
-   "why": "posts and comments are open to every signed-in user by design"
-  },
-  "Damn-Vulnerable-Blog|routes/posts.py|67|massassign,access": {
-   "verdict": "fp",
-   "why": "posts and comments are open to every signed-in user by design"
-  },
-  "Damn-Vulnerable-Blog|routes/posts.py|91|redirect": {
-   "verdict": "fp",
-   "why": "redirect pinned to the own host by a prefix check, or built with url_for"
-  },
-  "Damn-Vulnerable-Blog|routes/misc.py|11|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "prints the output of a script the uploader wrote, already counted as code execution"
-  },
-  "Damn-Vulnerable-Blog|routes/posts.py|121|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "Damn-Vulnerable-Blog|templates/login.html|6|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "Damn-Vulnerable-Blog|templates/register.html|6|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "Damn-Vulnerable-Ecommerce-API|docker-compose.yml|12|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "Damn-Vulnerable-Ecommerce-API|src/controllers/internalController.js|4|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "Damn-Vulnerable-Ecommerce-API|src/index.js|5|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|117|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "computed values placed into HTML; same judgement as the neutral entries"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|137|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "computed values placed into HTML; same judgement as the neutral entries"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|161|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|163|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "computed values placed into HTML; same judgement as the neutral entries"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|211|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|211|cwe668": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "Damn-Vulnerable-Flask-Application|templates/login.html|9|csrf": {
-   "verdict": "fp",
-   "why": "commented-out markup"
-  },
-  "Damn-Vulnerable-Flask-Application|templates/login.html|14|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "Damn-Vulnerable-Flask-Application|templates/register.html|8|csrf": {
-   "verdict": "fp",
-   "why": "commented-out markup"
-  },
-  "Damn-Vulnerable-Flask-Application|templates/register.html|13|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "Flask-SocketIO|example/app.py|13|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "Flask-SocketIO|example/app_namespace.py|12|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "Flask-SocketIO|example/sessions.py|8|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "Flask-SocketIO|example/templates/index.html|97|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|101|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|105|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|109|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|113|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|118|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|example/templates/index.html|122|csrf": {
-   "verdict": "fp",
-   "why": "forms handled by script over a socket; no cookie-authenticated request"
-  },
-  "Flask-SocketIO|test_socketio.py|10|secret": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|297|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|298|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|299|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|301|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|302|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|303|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|304|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|306|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|307|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|309|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|317|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|318|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|319|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|320|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|325|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|327|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|328|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|329|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|330|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|332|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|339|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|340|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|341|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|342|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|348|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|355|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|362|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|367|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|372|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|376|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|381|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|388|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|389|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|398|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|399|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|401|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|402|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|409|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|410|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|417|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|418|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|425|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|426|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|427|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|428|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|435|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|436|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|437|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|438|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|445|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|446|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|447|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|448|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|449|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|454|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|455|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|456|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|457|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|458|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|465|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|466|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|467|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|468|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|477|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|481|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|488|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|489|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|490|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|491|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|501|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|502|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|503|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|504|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|505|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|516|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|517|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|518|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|519|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|520|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|529|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|532|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|535|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|561|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|562|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|563|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|564|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|565|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|567|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|571|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|573|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|574|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|575|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|576|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|580|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|582|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|586|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|587|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|588|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|593|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|601|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|609|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|617|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|624|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|629|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|631|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|633|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|641|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|643|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|645|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|652|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|655|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|659|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|669|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|676|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|677|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|678|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|679|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|684|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|685|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|686|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|687|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|695|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|696|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|697|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|698|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|706|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|713|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|714|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|721|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|722|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|730|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|731|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|735|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|744|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|745|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|746|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|747|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|756|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|763|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|774|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|775|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|779|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|780|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|792|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|793|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|794|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|805|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|806|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|807|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|811|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|815|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "Flask-SocketIO|test_socketio.py|816|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "REST-auth|api.py|74|cwe673": {
-   "verdict": "debatable",
-   "why": "depends on the server accepting any Host header"
-  },
-  "REST-auth|api.py|78|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "REST-auth|api.py|101|debug": {
-   "verdict": "debatable",
-   "why": "debug mode in a development entry point"
-  },
-  "Vulnerable-FastAPI|sql_app/crud.py|38|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "token payload holds only identifiers"
-  },
-  "Vulnerable-FastAPI|sql_app/crud.py|50|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "token payload holds only identifiers"
-  },
-  "Vulnerable-FastAPI|sql_app/main.py|124|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "Vulnerable-FastAPI|sql_app/main.py|132|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "WSGoat|src/server.js|19|csrf": {
-   "verdict": "debatable",
-   "why": "cookie auth relies on SameSite=lax"
-  },
-  "WSGoat|src/server.js|21|csrf": {
-   "verdict": "debatable",
-   "why": "cookie auth relies on SameSite=lax"
-  },
-  "WSGoat|src/server.js|49|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "WSGoat|src/server.js|49|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "WSGoat|src/server.js|92|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "WSGoat|src/server.js|189|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "WSGoat|src/server.js|242|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "WSGoat|src/server.js|272|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "WSGoat|src/server.js|309|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "WSGoat|src/server.js|316|cleartext": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/base.html|18|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/create_post.html|7|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/blog/aiohttpdemo_blog/templates/login.html|8|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/blog/config/admin_config.toml|8|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/blog/config/test_config.toml|8|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/blog/config/user_config.toml|8|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|18|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|20|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|21|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|22|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|35|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|36|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|37|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|45|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|46|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|47|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/chat/aiohttpdemo_chat/templates/index.html|25|cleartext": {
-   "verdict": "fp",
-   "why": "scheme follows the page"
-  },
-  "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|4|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|8|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/graphql-demo/docker-compose.yaml|13|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/api/models/room.py|29|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/api/models/room.py|55|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/api/subscriptions/messages.py|45|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/chat/db_utils.py|23|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/config/api.yml|3|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|58|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|59|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|60|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|61|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|72|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|73|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|81|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|82|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|83|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|103|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|114|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/conftest.py|116|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/prepare_database.py|75|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/graphql-demo/prepare_database.py|80|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/prepare_database.py|101|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/prepare_database.py|121|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/graphql-demo/prepare_database.py|122|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|27|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "aiohttp-demos|demos/moderator/moderator/model/pipeline.py|51|deser": {
-   "verdict": "fp",
-   "why": "serialising is not deserialising"
-  },
-  "aiohttp-demos|demos/moderator/moderator/worker.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/moderator/moderator/worker.py|11|deser": {
-   "verdict": "debatable",
-   "why": "unpickles a local model file; unsafe only if the file is replaced"
-  },
-  "aiohttp-demos|demos/moderator_bot/moderator_bot/worker.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "aiohttp-demos|demos/moderator_bot/moderator_bot/worker.py|16|deser": {
-   "verdict": "debatable",
-   "why": "unpickles a local model file; unsafe only if the file is replaced"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/generate_data.py|65|random": {
-   "verdict": "fp",
-   "why": "random seed or fake data"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/layout.html|10|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/login.html|6|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/register.html|6|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|20|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|26|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/templates/timeline.html|35|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/utils.py|34|jwt,crypto": {
-   "verdict": "fp",
-   "why": "not used for security"
-  },
-  "aiohttp-demos|demos/polls/aiohttpdemo_polls/templates/detail.html|8|csrf": {
-   "verdict": "debatable",
-   "why": "tutorial or demo form; relies on SameSite default"
-  },
-  "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|23|debug,exposure": {
-   "verdict": "fp",
-   "why": "the application's own not-found message"
-  },
-  "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|35|debug,exposure": {
-   "verdict": "fp",
-   "why": "the application's own not-found message"
-  },
-  "aiohttp-demos|demos/polls/aiohttpdemo_polls/views.py|50|debug,exposure": {
-   "verdict": "fp",
-   "why": "the application's own not-found message"
-  },
-  "aiohttp-demos|demos/polls/config/polls.yaml|4|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/polls/config/polls_test.yaml|4|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|14|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|33|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|35|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|37|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|38|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|39|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|48|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|49|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|50|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|58|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|59|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/polls/init_db.py|60|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "constant or configuration values in a setup script"
-  },
-  "aiohttp-demos|demos/shortify/shortify/views.py|23|ssrf": {
-   "verdict": "fp",
-   "why": "builds a response string; nothing is fetched"
-  },
-  "api-auth-lab|src/controllers/documentController.ts|12|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "api-auth-lab|src/controllers/documentController.ts|20|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "api-auth-lab|src/controllers/documentController.ts|27|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "api-auth-lab|src/controllers/documentController.ts|38|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "api-auth-lab|src/controllers/documentController.ts|47|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "api-auth-lab|src/controllers/orgController.ts|18|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "chat-example|index.js|44|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "chat.js|.exploit/deserialize.py|42|cleartext": {
-   "verdict": "debatable",
-   "why": "plain HTTP to a local lab server"
-  },
-  "chat.js|.exploit/deserialize.py|43|cleartext": {
-   "verdict": "debatable",
-   "why": "plain HTTP to a local lab server"
-  },
-  "chat.js|.exploit/dumpPasswordHash.py|20|cleartext": {
-   "verdict": "debatable",
-   "why": "plain HTTP to a local lab server"
-  },
-  "chat.js|app.js|106|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "crazy-vulnerable-nodejs-application|index.js|4|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/exec.js|7|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/exec.js|17|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/loop.js|15|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "JSON-only POST body; another site cannot send it"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|8|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|30|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/nosqli.js|55|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/redirect.js|6|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/redos.js|9|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|16|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|17|massassign,access": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|19|exposure": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|26|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|27|massassign,access": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|28|exposure": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|33|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|34|massassign,access": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "crazy-vulnerable-nodejs-application|vulnerabilities/sqli.js|36|exposure": {
-   "verdict": "debatable",
-   "why": "returns whole rows from an app with no authentication"
-  },
-  "demo|docker-compose.yml|5|secret": {
-   "verdict": "debatable",
-   "why": "deliberately example values in demo configuration"
-  },
-  "demo|scripts/migrate.ts|35|sqli,nosqli": {
-   "verdict": "fp",
-   "why": "query from migration files in the repository"
-  },
-  "demo|src/plugins/app/tasks/tasks-file-manager.ts|19|template,path,upload": {
-   "verdict": "fp",
-   "why": "fixed or configuration-derived path"
-  },
-  "demo|src/plugins/app/tasks/tasks-file-manager.ts|20|template,path,upload": {
-   "verdict": "fp",
-   "why": "fixed or configuration-derived path"
-  },
-  "demo|src/plugins/app/tasks/tasks-file-manager.ts|23|template,path,upload": {
-   "verdict": "fp",
-   "why": "fixed or configuration-derived path"
-  },
-  "demo|src/routes/api/tasks/index.ts|35|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "demo|src/routes/api/tasks/index.ts|106|proto,massassign": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "django-locallibrary-tutorial|templates/registration/login.html|18|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "examples|blog/views/new.html|8|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "examples|cookies/test.js|16|redos,dos": {
-   "verdict": "fp",
-   "why": "test code"
-  },
-  "examples|negotiation/app.js|48|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "examples|negotiation/app.js|55|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "examples|upload/public/index.html|15|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "examples|vhost/app.js|25|logging": {
-   "verdict": "debatable",
-   "why": "logs the request path or a generated template"
-  },
-  "express-locallibrary-tutorial|controllers/authorController.js|149|logging": {
-   "verdict": "debatable",
-   "why": "logs the request path or a generated template"
-  },
-  "express-locallibrary-tutorial|controllers/genreController.js|69|nosqli": {
-   "verdict": "fp",
-   "why": "value is validated and escaped before the query"
-  },
-  "express-locallibrary-tutorial|controllers/genreController.js|69|sqli,nosqli,ldapi": {
-   "verdict": "fp",
-   "why": "value is validated and escaped before the query"
-  },
-  "express-locallibrary-tutorial|views/author_delete.pug|16|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/author_detail.pug|15|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/author_detail.pug|22|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/author_detail.pug|24|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/author_form.pug|23|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/author_list.pug|10|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_delete.pug|8|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_delete.pug|13|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_delete.pug|36|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_delete.pug|39|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|4|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|7|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|8|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|12|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|28|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|31|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|38|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_detail.pug|40|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_form.pug|43|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/book_list.pug|9|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_delete.pug|14|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_delete.pug|26|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_detail.pug|8|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_detail.pug|19|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_detail.pug|24|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_detail.pug|26|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_form.pug|29|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_form.pug|39|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_list.pug|10|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/bookinstance_list.pug|17|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_delete.pug|18|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_detail.pug|14|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_detail.pug|21|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_detail.pug|23|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_form.pug|16|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/genre_list.pug|10|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/index.pug|12|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/index.pug|13|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/index.pug|14|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/index.pug|15|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "express-locallibrary-tutorial|views/index.pug|16|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "value is escaped by the template, escaped on input, or a fixed string"
-  },
-  "extremely-vulnerable-flask-app|routes/account.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "extremely-vulnerable-flask-app|routes/account.py|105|deser": {
-   "verdict": "fp",
-   "why": "serialising is not deserialising"
-  },
-  "extremely-vulnerable-flask-app|routes/account.py|128|deser": {
-   "verdict": "fp",
-   "why": "serialising is not deserialising"
-  },
-  "extremely-vulnerable-flask-app|templates/login.html|10|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "fastapi-users|examples/beanie-oauth/app/users.py|16|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "fastapi-users|examples/beanie-oauth/app/users.py|34|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/beanie-oauth/app/users.py|39|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/beanie-oauth/main.py|4|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "fastapi-users|examples/beanie/app/users.py|13|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "fastapi-users|examples/beanie/app/users.py|26|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/beanie/app/users.py|31|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/beanie/main.py|4|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "fastapi-users|examples/sqlalchemy-oauth/app/users.py|16|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "fastapi-users|examples/sqlalchemy-oauth/app/users.py|34|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/sqlalchemy-oauth/app/users.py|39|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/sqlalchemy-oauth/main.py|4|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "fastapi-users|examples/sqlalchemy/app/users.py|14|secret": {
-   "verdict": "debatable",
-   "why": "example code with a deliberately example key"
-  },
-  "fastapi-users|examples/sqlalchemy/app/users.py|27|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/sqlalchemy/app/users.py|32|exposure,logging": {
-   "verdict": "debatable",
-   "why": "example code prints tokens it receives"
-  },
-  "fastapi-users|examples/sqlalchemy/main.py|4|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "fastapi-users|fastapi_users/authentication/transport/bearer.py|25|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/authentication/transport/bearer.py|39|secret": {
-   "verdict": "debatable",
-   "why": "sample token or password in documentation"
-  },
-  "fastapi-users|fastapi_users/authentication/transport/bearer.py|44|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/fastapi_users.py|28|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/fastapi_users.py|153|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/manager.py|14|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/manager.py|15|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|16|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|23|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|24|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|25|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|28|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|29|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/common.py|30|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/oauth.py|17|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/oauth.py|18|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "fastapi-users|fastapi_users/router/oauth.py|19|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "flask-webgoat|flask_webgoat/actions.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "flask-webgoat|flask_webgoat/actions.py|4|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "flask-webgoat|flask_webgoat/actions.py|22|headerinj,logging": {
-   "verdict": "fp",
-   "why": "value is written to a file, not to a header or log"
-  },
-  "flask-webgoat|flask_webgoat/users.py|47|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error text returned to the client"
-  },
-  "ivna|docker-compose.yml|3|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "ivna|public/js/client-util.js|35|xss,xmlinj,logic": {
-   "verdict": "debatable",
-   "why": "incomplete regex sanitiser; no sink shown from it"
-  },
-  "ivna|public/js/client-util.js|36|xss,xmlinj,redos,logic": {
-   "verdict": "debatable",
-   "why": "incomplete regex sanitiser; no sink shown from it"
-  },
-  "ivna|public/login.html|44|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "ivna|public/templates/partials/header.hbs|39|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "layout body slot holds rendered markup"
-  },
-  "ivna|public/templates/partials/header.hbs|42|cwe830": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "ivna|public/templates/views/layouts.hbs|10|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "layout body slot holds rendered markup"
-  },
-  "ivna|src/middleware/auth.js|9|nosqli": {
-   "verdict": "fp",
-   "why": "token claims were verified"
-  },
-  "ivna|src/routers/task.js|7|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|8|proto,massassign": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "ivna|src/routers/task.js|21|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|30|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|40|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/task.js|46|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|62|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "ivna|src/routers/task.js|64|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/task.js|70|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|78|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/task.js|86|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|95|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/task.js|107|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "ivna|src/routers/task.js|114|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/task.js|116|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/user.js|16|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "ivna|src/routers/user.js|16|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|32|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|92|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|104|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|117|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|124|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|131|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|137|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|147|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "ivna|src/routers/user.js|150|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/user.js|156|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|166|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|240|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|250|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/user.js|281|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|293|exposure,cleartext": {
-   "verdict": "fp",
-   "why": "value is validated by a schema or explicit allow-list, or the owner is set after the spread"
-  },
-  "ivna|src/routers/user.js|300|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/user.js|302|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "ivna|src/routers/user.js|306|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "ivna|src/routers/user.js|314|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "response is JSON or server-built, not attacker HTML"
-  },
-  "javascript-ecom-lab|client/src/service-worker.js|66|csrf,cors,postmessage": {
-   "verdict": "fp",
-   "why": "service worker receives only same-origin messages"
-  },
-  "javascript-ecom-lab|client/src/service-worker.js|66|logic": {
-   "verdict": "fp",
-   "why": "service worker receives only same-origin messages"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|95|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|122|debug,exposure": {
-   "verdict": "debatable",
-   "why": "returns the fetched body; the request forgery itself is labelled"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|122|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "returns the fetched body; the request forgery itself is labelled"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|125|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "returns the fetched body; the request forgery itself is labelled"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|129|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "javascript-ecom-lab|server/routes/user.js|96|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/routes/user.js|121|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/routes/user.js|129|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/routes/user.js|152|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/server.js|23|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/verifyToken.js|21|debug,exposure": {
-   "verdict": "debatable",
-   "why": "error object returned to the client"
-  },
-  "karkabou-a-vulnerable-app|karkabou/settings.py|26|cwe644": {
-   "verdict": "debatable",
-   "why": "depends on the server accepting any Host header"
-  },
-  "karkabou-a-vulnerable-app|karkabou/settings.py|147|cleartext": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "karkabou-a-vulnerable-app|musicians/models.py|78|cwe521": {
-   "verdict": "debatable",
-   "why": "weak password policy"
-  },
-  "node-express-realworld-example-app|nx.json|37|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|nx.json|38|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|nx.json|39|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|nx.json|40|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|nx.json|41|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|nx.json|42|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "build configuration, not a template"
-  },
-  "node-express-realworld-example-app|src/app/routes/auth/auth.controller.ts|30|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "node-express-realworld-example-app|src/app/routes/profile/profile.controller.ts|19|massassign,access": {
-   "verdict": "fp",
-   "why": "public resource, or ownership or role is enforced by middleware"
-  },
-  "quart|examples/blog/src/blog/templates/create.html|1|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "quart|examples/chat/src/chat/__init__.py|35|debug": {
-   "verdict": "debatable",
-   "why": "debug mode in a development entry point"
-  },
-  "quart|examples/chat/src/chat/templates/index.html|2|cleartext": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "quart|pyproject.toml|90|cwe829": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "quart|src/quart/app.py|241|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "quart|src/quart/app.py|242|secret": {
-   "verdict": "fp",
-   "why": "not a secret"
-  },
-  "quart|src/quart/app.py|332|cwe703": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "quart|src/quart/cli.py|186|cwe706": {
-   "verdict": "fp",
-   "why": "library runs or imports what the developer asked for"
-  },
-  "quart|src/quart/cli.py|683|codei,template,deser": {
-   "verdict": "fp",
-   "why": "library runs or imports what the developer asked for"
-  },
-  "quart|src/quart/debug.py|112|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "debug traceback page renders without autoescaping"
-  },
-  "quart|src/quart/debug.py|113|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "debug traceback page renders without autoescaping"
-  },
-  "quart|src/quart/utils.py|6|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "quart|src/quart/utils.py|160|cmdi": {
-   "verdict": "fp",
-   "why": "fixed restart arguments or fixed command"
-  },
-  "quart|src/quart/wrappers/response.py|481|jwt,crypto": {
-   "verdict": "fp",
-   "why": "not used for security"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|2|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|17|massassign,access": {
-   "verdict": "fp",
-   "why": "search by name is the route purpose"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|50|logging": {
-   "verdict": "debatable",
-   "why": "logs the request path or a generated template"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|68|cmdi": {
-   "verdict": "fp",
-   "why": "fixed restart arguments or fixed command"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|89|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|92|exposure": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|128|headerinj,logging": {
-   "verdict": "fp",
-   "why": "value is written to a file, not to a header or log"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|228|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-linux.py|228|cwe668": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|2|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|17|massassign,access": {
-   "verdict": "fp",
-   "why": "search by name is the route purpose"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|50|logging": {
-   "verdict": "debatable",
-   "why": "logs the request path or a generated template"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|68|cmdi": {
-   "verdict": "fp",
-   "why": "fixed restart arguments or fixed command"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|89|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|92|exposure": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|128|headerinj,logging": {
-   "verdict": "fp",
-   "why": "value is written to a file, not to a header or log"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|228|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "videvelopers-flask|vulnerable-flask-app-windows.py|228|cwe668": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "vuln_django_play|docker-compose.yml|5|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "vuln_django_play|docker-micro-scan.yml|4|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "vuln_django_play|docker-micro.yml|6|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "vuln_django_play|docker-micro.yml|16|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "vuln_django_play|docker-micro.yml|34|access": {
-   "verdict": "debatable",
-   "why": "container or supply-chain hardening"
-  },
-  "vuln_django_play|polls/views.py|45|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vuln_django_play|polls/views.py|52|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vuln_django_play|polls/views.py|58|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vuln_django_play|polls/views.py|61|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "function is not routed"
-  },
-  "vuln_django_play|polls/views.py|84|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vuln_django_play|static/admin/js/SelectBox.js|34|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "vendored third-party library"
-  },
-  "vuln_django_play|static/admin/js/admin/DateTimeShortcuts.js|401|xss,xmlinj": {
-   "verdict": "debatable",
-   "why": "vendored third-party library"
-  },
-  "vuln_django_play|static/admin/js/inlines.js|25|redos,dos": {
-   "verdict": "debatable",
-   "why": "vendored third-party library"
-  },
-  "vuln_django_play|vuln_django/views.py|11|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|1|deser": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|4|cmdi": {
-   "verdict": "fp",
-   "why": "assert, bare except or import is a code note, not a vulnerability"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|132|secret": {
-   "verdict": "debatable",
-   "why": "flag string committed in a lab app"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|185|secret": {
-   "verdict": "fp",
-   "why": "documentation, placeholders or a row count"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|189|secret": {
-   "verdict": "fp",
-   "why": "documentation, placeholders or a row count"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|193|debug,exposure": {
-   "verdict": "fp",
-   "why": "documentation, placeholders or a row count"
-  },
-  "vulnerable-fastapi-owasp-lab|Vulnerable_FastAPI_Server/app/main.py|221|cwe605": {
-   "verdict": "debatable",
-   "why": "server binding or transport hardening"
-  },
-  "vulnerable-nodejs-app|src/controllers/post.controller.js|25|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "vulnerable-nodejs-app|src/controllers/post.controller.js|42|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "vulnerable-nodejs-app|src/controllers/post.controller.js|63|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "vulnerable-nodejs-app|src/server.js|10|csrf": {
-   "verdict": "fp",
-   "why": "API authenticates by bearer token, or the app has no authentication to forge"
-  },
-  "vulnerable-nodejs-app|src/server.js|39|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.html|41|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.js|20|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.js|22|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.js|31|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.js|35|csrf": {
-   "verdict": "debatable",
-   "why": "CSRF on login or registration"
-  },
-  "vulnerable-nodejs-express-mysql|service/login.js|35|redos,dos": {
-   "verdict": "debatable",
-   "why": "missing rate limiting is hardening advice"
-  },
-  "javascript-ecom-lab|server/routes/admin.js|29|logging": {
-   "verdict": "debatable",
-   "why": "logs only the parsed hostname of an image URL; the URL parser strips line breaks and it is not sensitive (same convention as other request-value logging)"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/generate_data.py|30|secret": {
-   "verdict": "debatable",
-   "why": "example password for fake users in a demo data generator"
-  },
-  "aiohttp-demos|demos/motortwit/motortwit/views.py|95|exposure": {
-   "verdict": "debatable",
-   "why": "account enumeration through different login errors; same judgement as the neutral entries"
-  },
-  "Vulnerable-FastAPI|sql_app/main.py|257|csrf": {
-   "verdict": "fp",
-   "why": "the route has no authentication to forge; the missing access check is already labelled as Vulnerable-FastAPI-012"
-  },
-  "examples|base-auth/app.js|24|secret": {
-   "verdict": "debatable",
-   "why": "example code with deliberately example basic-auth credentials"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|83|secret": {
-   "verdict": "debatable",
-   "why": "example password for a sample user in a demo setup script"
-  },
-  "aiohttp-demos|demos/blog/db_helpers.py|88|secret": {
-   "verdict": "debatable",
-   "why": "example password for a sample user in a demo setup script"
-  },
-  "Flask-SocketIO|example/templates/index.html|26|xss,xmlinj": {
-   "verdict": "fp",
-   "why": "message is escaped with text() before it is appended as HTML"
-  },
-  "aiohttp-demos|demos/blog/aiohttpdemo_blog/forms.py|18|exposure": {
-   "verdict": "debatable",
-   "why": "account enumeration through different login errors; same judgement as the neutral entries"
-  },
-  "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|21|csrf": {
-   "verdict": "fp",
-   "why": "the app has no authentication to forge; the route inserts a constant test row"
-  },
-  "Damn-Vulnerable-Flask-Application|app.py|33|csrf": {
-   "verdict": "fp",
-   "why": "the POST branch only renders the same page; no state change to forge"
-  },
-  "aiohttp-demos|demos/graphql-demo/graph/routes.py|14|debug": {
-   "verdict": "debatable",
-   "why": "GraphiQL console exposed on purpose in a demo; hardening advice"
-  },
-  "demo|src/routes/api/tasks/index.ts|89|massassign,access": {
-   "verdict": "fp",
-   "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"
-  },
-  "demo|src/routes/api/tasks/index.ts|176|massassign,access": {
-   "verdict": "fp",
-   "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"
-  },
-  "demo|src/routes/api/tasks/index.ts|273|massassign,access": {
-   "verdict": "fp",
-   "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"
-  }
- }
 }
