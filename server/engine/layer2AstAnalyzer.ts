@@ -15,6 +15,8 @@ import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { extendedFinding, findExtendedAstHits, onlyPeeksAtToken } from './extendedRules';
+import { isNotShipped } from './filePurpose';
+import { MarkupSafety } from './jsMarkupSafety';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { queryResultIsSent } from './jsUserRecords';
 
@@ -160,8 +162,50 @@ function classifyFileLayer(file: IngestedFile): 'frontend' | 'backend' | 'shared
  */
 function isThirdPartyBuild(content: string): boolean {
   if (content.length / content.split('\n').length > 200) return true;
+  // The helpers a bundler writes at the top of its output.
+  if (/^\s*(?:(?:"use strict"|'use strict');\s*)?(?:\(\(\) => \{|\(function ?\(\) ?\{)?\s*(?:var __(?:create|defProp|getOwnPropNames|commonJS|webpack_modules__) =|\/\*{6}\/)|^\(function webpackUniversalModuleDefinition\(/.test(content.slice(0, 400))) return true;
   const banner = /^\s*(\/\*[\s\S]*?\*\/)/.exec(content.slice(0, 1000))?.[1] ?? '';
   return /^\/\*!|@preserve|@license/.test(banner) && /\bv?\d+\.\d+(?:\.\d+)?\b/.test(banner);
+}
+
+const TOKEN_NAME = /(?:token|jwt|bearer|credentials?|password|passwd|secret|api_?key|auth|session(?:_?(?:id|data|info))?|\bsid)$/i;
+/** What an entry named after a session or a login often really holds: a setting, an address, a time. */
+const NOT_A_TOKEN = /(?:^|_)(?:id|url|server|host|name|email)$|(?:Id|Url|Server|Host|Name|Email|At|Count|Method|Mode|Type|Status|State)$|^(?:now|length|toString|filter|map)$/;
+
+/** The name that tells what a stored value is: `JSON.stringify(session)` is `session`, `config.token || ''` is `token`. */
+function storedName(node: AstNode | undefined): string {
+  if (!node) return '';
+  if (node.type === 'Identifier') return String(node.name);
+  if (/^(?:TS\w+Expression|AwaitExpression|SpreadElement)$/.test(node.type)) return storedName((node.expression ?? node.argument) as AstNode);
+  if (node.type === 'LogicalExpression') return storedName(node.left as AstNode);
+  if (node.type === 'TemplateLiteral') return storedName((node.expressions as AstNode[])[0]);
+  if (/^(?:Optional)?MemberExpression$/.test(node.type)) return getMemberName(node) ?? '';
+  if (node.type === 'ObjectExpression') {
+    const secret = (node.properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && TOKEN_NAME.test(String((p.key as AstNode).name ?? '')) && !isConstantLiteralExpr(p.value as AstNode));
+    return secret ? String((secret.key as AstNode).name) : '';
+  }
+  if (/^(?:Optional)?CallExpression$/.test(node.type)) {
+    const callee = node.callee as AstNode;
+    const name = getMemberName(callee) ?? String(callee.name ?? '');
+    const first = (node.arguments as AstNode[])[0];
+    if (/^(?:stringify|String|getItem|encrypt|btoa)$/.test(name)) return getStringValue(first) ?? storedName(first);
+    return /^(?:trim|toString)$/.test(name) ? storedName(callee.object as AstNode) : name;
+  }
+  return '';
+}
+
+/** `setItem('sessionExpired', '1')` and `setItem('auth_method', method)` store no token; `setItem(KEY, JSON.stringify(session))` does. */
+function storesToken(code: string, key: AstNode, value: AstNode): boolean {
+  const flag = (n: AstNode): boolean => /^(?:BooleanLiteral|NumericLiteral|NullLiteral|UnaryExpression)$/.test(n.type)
+    || (n.type === 'BinaryExpression' && n.operator !== '+')
+    || (n.type === 'ConditionalExpression' && [n.consequent, n.alternate].every((b) => isConstantLiteralExpr(b as AstNode)))
+    || /^['"`](?:[01]|true|false|yes|no)?['"`]$/.test(nodeText(code, n));
+  if (flag(value)) return false;
+  const name = storedName(value);
+  if (TOKEN_NAME.test(name)) return true;
+  // `TOKEN_STORAGE_KEY` is the entry's name in a constant.
+  const entry = getStringValue(key) ?? (getMemberName(key) ?? String(key.name ?? '')).replace(/_?(?:storage|local)?_?key$/i, '');
+  return /session_?id$/i.test(entry) || (TOKEN_NAME.test(entry) && !NOT_A_TOKEN.test(name));
 }
 
 /** Every interpolated part of a `$where` string is a number, so it cannot carry script. */
@@ -206,6 +250,7 @@ export function runLayer2AstAnalysis(
   let cqSeq = 1;
 
   const blockHashes = new Map<string, { file: string; line: number }>();
+  const markup = new MarkupSafety(files);
 
   for (const file of files) {
     const ext = getExt(file.path);
@@ -218,7 +263,7 @@ export function runLayer2AstAnalysis(
     if (!JS_TS_EXTENSIONS.includes(ext)) continue;
 
     const layer = classifyFileLayer(file);
-    const runFrontendChecks = (mode === 'frontend' || mode === 'fullstack') && layer !== 'backend';
+    const runFrontendChecks = (mode === 'frontend' || mode === 'fullstack') && layer !== 'backend' && !isNotShipped(file.path);
     const runBackendChecks = (mode === 'backend' || mode === 'fullstack') && layer !== 'frontend';
 
     if (!runFrontendChecks && !runBackendChecks) continue;
@@ -353,7 +398,9 @@ export function runLayer2AstAnalysis(
               }
             }
 
-            const isConstHtml = htmlExpr ? isConstantLiteralExpr(htmlExpr) : false;
+            // A style sheet written this way runs no script.
+            const isStyle = parent?.type === 'JSXOpeningElement' && (parent.name as AstNode).name === 'style';
+            const isConstHtml = isStyle || (htmlExpr ? isConstantLiteralExpr(htmlExpr) || markup.isSafe(file.path, file.content, htmlExpr) : false);
             const isSanitized = /DOMPurify\.sanitize|sanitizeHtml|escapeHtml/i.test(valText) || isSanitizedHtmlExpr(htmlExpr);
             if (!isConstHtml && !isSanitized) {
               const isDirectDom = hasDirectDomSourceRef(file.content, htmlExpr || valNode);
@@ -409,7 +456,8 @@ export function runLayer2AstAnalysis(
           const right = node.right as AstNode | undefined;
           if (left?.type === 'MemberExpression') {
             const prop = getMemberName(left);
-            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !domSetters.has(node) && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)) {
+            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !domSetters.has(node) && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)
+              && !/(?:style|css)(?:s|El|Element|Tag|Node|Sheet)?$/i.test(nodeText(file.content, left.object as AstNode)) && !markup.isSafe(file.path, file.content, right)) {
               const isDirectDom = hasDirectDomSourceRef(file.content, right);
               const line = nodeLine(node);
               addDetection({
@@ -472,7 +520,7 @@ export function runLayer2AstAnalysis(
             sinkLabel = `document.${mName}`;
           }
 
-          if (htmlArg && !isConstantLiteralExpr(htmlArg) && !isSanitizedHtmlExpr(htmlArg)) {
+          if (htmlArg && !isConstantLiteralExpr(htmlArg) && !isSanitizedHtmlExpr(htmlArg) && !markup.isSafe(file.path, file.content, htmlArg)) {
             const isDirectDom = hasDirectDomSourceRef(file.content, htmlArg);
             const line = nodeLine(node);
             addDetection({
@@ -559,14 +607,17 @@ export function runLayer2AstAnalysis(
             const attrs = (node.attributes as AstNode[] | undefined) || [];
             let hasBlank = false;
             let hasNoopener = false;
+            let chosenByData = false;
             for (const attr of attrs) {
               if (attr.type !== 'JSXAttribute') continue;
               const name = (attr.name as AstNode | undefined)?.name;
               const val = nodeText(file.content, attr.value as AstNode);
               if (name === 'target' && /_blank/.test(val)) hasBlank = true;
               if (name === 'rel' && /noopener|noreferrer/.test(val)) hasNoopener = true;
+              // A link the author wrote, or one that starts with a fixed address, leads to a site the author picked.
+              if (name === 'href') chosenByData = !/^(?:\{\s*)?['"`](?:[a-z]+:|[^$]|\$(?!\{))/i.test(val) && !/^\{\s*[A-Z][A-Z0-9_.]*\s*\}$/.test(val);
             }
-            if (hasBlank && !hasNoopener) {
+            if (hasBlank && !hasNoopener && chosenByData) {
               addDetection({
                 node,
                 ruleId: 'FE-TABNABBING',
@@ -577,9 +628,10 @@ export function runLayer2AstAnalysis(
                 cweId: 'CWE-1022',
                 owaspCategory: 'A05:2021 Security Misconfiguration',
                 severity: 'Low',
-                confidence: 'High',
-                verificationStatus: 'Confirmed',
-                verificationRationale: 'Confirmed directly from JSX attributes on `<a>` element.',
+                // Browsers have cut `window.opener` off by themselves since 2021, so this is advice for older ones.
+                confidence: 'Low',
+                verificationStatus: 'Needs Review',
+                verificationRationale: 'The link target comes from data and the `<a>` element has no `rel`. Current browsers isolate the opener by default.',
                 line: nodeLine(node),
                 perspectives: [
                   { perspective: 'user', categoryCode: 'UT-07', categoryName: 'Malicious Browser Execution' },
@@ -607,10 +659,7 @@ export function runLayer2AstAnalysis(
           if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'setItem' && args.length >= 2) {
             const storageObj = nodeText(file.content, callee.object as AstNode);
             if (/^(?:(?:window|globalThis|self)\.)?(?:localStorage|sessionStorage)$/.test(storageObj)) {
-              const combined = (nodeText(file.content, args[0]) + ' ' + nodeText(file.content, args[1])).toLowerCase();
-              // `setItem('sessionExpired', '1')` stores a flag, not a token.
-              const flag = /^(?:['"](?:[01]|true|false|yes|no)?['"]|[01]|true|false)$/.test(nodeText(file.content, args[1]));
-              if (!flag && /(token|jwt|auth|session|secret|credential|bearer)/.test(combined)) {
+              if (storesToken(file.content, args[0], args[1])) {
                 addDetection({
                   node,
                   ruleId: 'FE-TOKEN-WEBSTORAGE',
@@ -684,7 +733,8 @@ export function runLayer2AstAnalysis(
                     handlerText,
                   );
 
-              if (accessesData && !hasOriginCheck) {
+              // `event.source !== parent` names the one window that may talk to this page.
+              if (accessesData && !hasOriginCheck && !/\.source\s*[!=]==?/.test(handlerText)) {
                 const touchesDomOrNav = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval|location\.href|localStorage|sessionStorage)\b/.test(
                   handlerText,
                 );
@@ -1995,12 +2045,13 @@ export function runLayer2AstAnalysis(
 
     if (runBackendChecks) {
       for (const hit of findExtendedAstHits(ast, file.content)) {
+        if (hit.ruleId === 'BE-SCRIPT-JSON-INJECTION' && isNotShipped(file.path)) continue;
         addDetection({ ...extendedFinding(hit.ruleId, nodeLine(hit.node)), ...hit, line: nodeLine(hit.node) });
       }
     }
   }
 
-  detections.push(...runJsSecurityRules(files.filter((f) => !isThirdPartyBuild(f.content)), { backend: mode !== 'frontend', frontend: mode !== 'backend' }));
+  detections.push(...runJsSecurityRules(files.filter((f) => !isThirdPartyBuild(f.content)), { backend: mode !== 'frontend', frontend: mode !== 'backend' }, markup));
 
   return {
     detections,

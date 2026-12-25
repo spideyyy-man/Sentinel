@@ -9,6 +9,7 @@ import {
   walkAst,
 } from './astParser';
 import { buildCodeEvidence } from './evidenceHelper';
+import { sessionCookieIsSameSite } from './jsBrowserTrust';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
@@ -191,7 +192,7 @@ export function runAppSecurityContextAnalysis(
   let csrfTokenGeneratedAt: { file: IngestedFile; line: number } | null = null;
   let csrfImportedButUnwired = false;
   let hasSameSiteNoneCookie = false;
-  let hasSameSiteSession = false;
+  let hasSameSiteSession = sessionCookieIsSameSite(files.filter((f) => isJsTsFile(f.path)));
   // Hand-set login cookies: null until one is seen, then whether all of them name SameSite.
   let authCookiesSameSite: boolean | null = null;
 

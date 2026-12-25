@@ -6,17 +6,17 @@
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
-import { browserTrust, logoutKeepsSession } from './jsBrowserTrust';
+import { browserTrust, logoutKeepsSession, sessionCookieIsSameSite } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, isInSignOut, type ExtendedRuleId } from './extendedRules';
+import { MarkupSafety, withoutServerTags } from './jsMarkupSafety';
 import { accountRecordLeaks } from './jsUserRecords';
 import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
 
 const ENGINE = 'Layer 2 — JS/TS Security Rules';
 const JS_FILE = /\.[cm]?[jt]sx?$/i;
-const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|e2e)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const AUTH_NAME = /auth|login|logged|signed|session|jwt|token|passport|protect|guard|verify|permission|role|admin|owner|acl|secure|credential|apikey|api_key/i;
@@ -1074,7 +1074,7 @@ function escapedFields(files: IngestedFile[]): Set<string> {
   return names;
 }
 
-function templateDetections(file: IngestedFile, path: string, nunjucks: boolean, escaped: Set<string>): RawDetection[] {
+function templateDetections(file: IngestedFile, path: string, nunjucks: boolean, escaped: Set<string>, markup: MarkupSafety): RawDetection[] {
   const out: RawDetection[] = [];
   const lineAt = (index: number) => file.content.slice(0, index).split('\n').length;
   if (path.endsWith('.svelte') || path.endsWith('.vue')) {
@@ -1083,6 +1083,9 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
     for (const m of file.content.matchAll(path.endsWith('.vue') ? /\bv-html\s*=\s*"([^"]+)"/g : /\{@html\s+([^}]+)\}/g)) {
       const expr = m[1].trim();
       if (/^(?:'[^']*'|"[^"]*")$/.test(expr) || SANITIZED.test(expr) || clean.has(expr.replace(/\.value$/, ''))) continue;
+      // The loop that names the value: `v-for="(row, i) in rows"`.
+      const loops = [...file.content.slice(0, m.index).matchAll(/\bv-for\s*=\s*"\(?\s*(\w+)[^"]*?\)?\s+(?:in|of)\s+([^"]+)"/g)].map((l): [string, string] => [l[1], l[2]]).filter(([item]) => new RegExp(`\\b${item}\\b`).test(expr)).slice(-1);
+      if (markup.isSafeExpression(file, expr, loops)) continue;
       report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
     }
     return out;
@@ -1132,8 +1135,9 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
   for (const m of file.content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
     if (!DOM_SOURCE.test(m[1]) && !/innerHTML|outerHTML|\.(?:append|prepend|html|after|before)\s*\(|document\.write/.test(m[1])) continue;
     // Server template tags inside the script are not JavaScript; keep the line numbers.
-    const script = m[1].replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}|<%[\s\S]*?%>/g, (tag) => `0${'\n'.repeat(tag.split('\n').length - 1)}`);
-    const ast = parseSourceAst(script, `${path}.js`);
+    const script = withoutServerTags(m[1]);
+    const scriptPath = `${file.path}.${m.index}.js`;
+    const ast = parseSourceAst(script, scriptPath);
     if (!ast) continue;
     const offset = lineAt(m.index + m[0].indexOf(m[1])) - 1;
     const tainted = new Set<string>();
@@ -1151,14 +1155,14 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
       const navigates = n.type === 'AssignmentExpression' && /^(?:(?:window|document|self|top)\.)?location(?:\.href)?$/.test(nodeText(script, n.left as AstNode))
         && !/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test((n.right as AstNode).type) && isTainted(nodeText(script, n.right as AstNode))
         && !/\blocation\.(?:href|pathname)\b/.test(nodeText(script, n.right as AstNode));
-      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' '))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
+      if (navigates || (inner && isTainted(inner.map((a) => nodeText(script, a)).join(' ')) && !inner.every((a) => markup.isSafe(scriptPath, script, a))) || [...(inner ?? []), ...inserted].some((a) => isDynamicMarkup(script, a) && !markup.isSafe(scriptPath, script, a))) report({ file, path, ast, code: m[1] }, 'FE-RAW-HTML-TEMPLATE', n, out, offset + nodeLine(n));
     });
   }
   return out;
 }
 
 /** `$sce.trustAsHtml(value)` turns Angular's sanitizer off, and a project component that assigns a prop to `innerHTML` is raw HTML wherever it is used. */
-function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
+function rawHtmlEscapes(files: Parsed[], out: RawDetection[], markup: MarkupSafety) {
   const components = new Map<string, string>();
   for (const p of files) {
     if (!/innerHTML|createContextualFragment|dangerouslySetInnerHTML/.test(p.code)) continue;
@@ -1181,11 +1185,11 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[]) {
     for (const m of p.code.matchAll(/\b(\w*[hH]tml\w*)\s*(?:[:=]\s*function\s*\w*\s*)?\(\s*(?:\w+\s*,\s*)?(\w+)\s*\)\s*\{[^}]*\.innerHTML\s*=\s*(\w+)/g)) if (m[2] === m[3]) setters.add(m[1]);
   }
   const raw = (p: Parsed, value: AstNode | undefined) => !!value && !LITERAL.test(value.type) && !SANITIZED.test(nodeText(p.code, value))
-    && !(value.type === 'TemplateLiteral' && !(value.expressions as AstNode[]).length);
+    && !(value.type === 'TemplateLiteral' && !(value.expressions as AstNode[]).length) && !markup.isSafe(p.file.path, p.code, value);
   for (const p of files) {
     walkAst(p.ast, (n) => {
       if (n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'trustAsHtml' && raw(p, args(n)[0])) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
-      if (n.type === 'CallExpression' && setters.has(getMemberName(n.callee as AstNode) ?? '') && args(n).some((a) => isDynamicMarkup(p.code, a) || (DOM_SOURCE.test(nodeText(p.code, a)) && !SANITIZED.test(nodeText(p.code, a))))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
+      if (n.type === 'CallExpression' && setters.has(getMemberName(n.callee as AstNode) ?? '') && args(n).some((a) => (isDynamicMarkup(p.code, a) && !markup.isSafe(p.file.path, p.code, a)) || (DOM_SOURCE.test(nodeText(p.code, a)) && !SANITIZED.test(nodeText(p.code, a))))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type !== 'JSXOpeningElement') return;
       const prop = components.get(String((n.name as AstNode).name ?? ''));
       if (!prop) return;
@@ -1210,7 +1214,7 @@ function hashingFunctions(files: Parsed[]): ReadonlySet<string> {
   return names;
 }
 
-export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boolean; frontend: boolean }): RawDetection[] {
+export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boolean; frontend: boolean }, markup = new MarkupSafety(files)): RawDetection[] {
   const out: RawDetection[] = [];
   const parsed: Parsed[] = [];
   // `|safe` in a project without Python is Nunjucks or Swig; Python templates have their own rules.
@@ -1221,9 +1225,9 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   const pages: IngestedFile[] = [];
   for (const file of files) {
     const path = file.path.replace(/\\/g, '/');
-    if (TEST_PATH.test(path)) continue;
+    if (isNotShipped(path)) continue;
     if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade|hbs|handlebars|marko)$/i.test(path)) {
-      out.push(...templateDetections(file, path, nunjucks, escaped));
+      out.push(...templateDetections(file, path, nunjucks, escaped, markup));
       inlineWindowMessages(file, path, out);
       if (/<%-\s*JSON\.stringify/.test(file.content)) pages.push(file);
       if (bindsRaw) {
@@ -1235,7 +1239,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     if (ast) parsed.push({ file, path, ast, code: file.content });
   }
   if (checks.frontend) {
-    rawHtmlEscapes(parsed, out);
+    rawHtmlEscapes(parsed, out, markup);
     if (pages.length) {
       const views = viewLocals(parsed);
       for (const file of pages) jsonInScript(file, file.path.replace(/\\/g, '/'), views, out);
@@ -1259,6 +1263,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   const requestUserIsRecord = !hidesPassword && parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
   const records = accountRecordLeaks(hidesPassword ? [] : parsed);
   logoutKeepsSession(parsed, out);
+  const sameSiteSession = sessionCookieIsSameSite(parsed.map((p) => p.file));
   for (const p of parsed) {
     accountRules(p, out, project);
     cookieSettings(p, out);
@@ -1274,7 +1279,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     accountEnumeration(p, out);
     passwordInQuery(p, out);
     jwtOptions(p, out);
-    browserTrust(p, out);
+    browserTrust(p, out, sameSiteSession);
     handDecodedJwt(p, out);
     requestRegExp(p, out);
   }
