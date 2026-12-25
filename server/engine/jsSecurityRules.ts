@@ -11,6 +11,7 @@ import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, window
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, type ExtendedRuleId } from './extendedRules';
 import { accountRecordLeaks } from './jsUserRecords';
+import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
 
 const ENGINE = 'Layer 2 — JS/TS Security Rules';
@@ -770,7 +771,7 @@ function debugSurfaces(p: Parsed, out: RawDetection[]) {
       if (/(?:^|\.)static$|^serveStatic$/.test(callee) && first && /^(?:__dirname|['"]\.\/?['"])$/.test(nodeText(p.code, first))) report(p, 'BE-STATIC-ROOT', n, out);
     }
     // An unset NODE_ENV defaulted to development turns every verbose error path on in production.
-    if (n.type === 'AssignmentExpression' && nodeText(p.code, n.left as AstNode) === 'process.env.NODE_ENV' && getStringValue(n.right as AstNode) === 'development') report(p, 'BE-DEBUG-INTERFACE', n, out);
+    if (n.type === 'AssignmentExpression' && nodeText(p.code, n.left as AstNode) === 'process.env.NODE_ENV' && getStringValue(n.right as AstNode) === 'development' && !isNotShipped(p.path)) report(p, 'BE-DEBUG-INTERFACE', n, out);
   });
 }
 

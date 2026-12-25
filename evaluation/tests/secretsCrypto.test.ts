@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runScanPipeline } from '../../server/engine/scanOrchestrator';
-import { classifyPathForIngestion } from '../../shared/ingestionFilter';
+import { classifyPathForIngestion, computeIngestionPriority } from '../../shared/ingestionFilter';
 
 const SECRET = [259, 321, 798];
 const CRYPTO = [256, 326, 327, 328, 759, 760, 916];
@@ -182,4 +182,120 @@ test('literal values never appear in evidence', async () => {
   const found = await scan({ 'app/db.py': 'cur.execute("INSERT INTO Users VALUES(2,\'amy\',\'sample@1\')")\nSEED_USERS = [("amy", "amy12345"), ("bo", "bo123456")]\nif admin_key != "letmein42": pass\n' });
   assert.ok(found.length >= 3);
   assert.doesNotMatch(JSON.stringify(found), /sample@1|amy12345|bo123456|letmein42/);
+});
+
+/** `rule@confidence` of every finding of one rule, as `file:line confidence`. */
+async function hits(rule: string, files: Record<string, string>) {
+  return (await scan(files)).filter((f) => f.ruleId === rule).map((f) => `${f.primaryFile}:${f.primaryLine} ${f.confidence}`).sort();
+}
+const url = (user: string, pass: string, host: string) => `${['postgres', '//'].join(':')}${user}:${pass}@${host}:5432/shop`;
+const typed = 'harbour-lamp';
+const made = 'q7Vd2Lx9Zp4Rk8Tn';
+const keyBody = 'QmFzZTY0Ym9keW9mYW5pbnZlbnRlZGtleXRoYXRvcGVuc25vdGhpbmc';
+
+test('connection strings: samples and local defaults are silent, usable passwords are not', async () => {
+  const db = (path: string, value: string) => hits('SEC-DB-CONN', { [path]: `const db = '${value}';\n` });
+  for (const value of [url('user', 'password', 'localhost'), url('shop', 'shop', '127.0.0.1'), url('shop', 'changeme', 'localhost'), url('shop', '<password>', 'db.shop.io'), url('shop', 'your_password', 'db.shop.io'), url('user', 'pass', 'host')]) {
+    assert.deepEqual(await db('src/db.js', value), [], value);
+  }
+  assert.deepEqual(await db('src/db.js', url('shop', typed, 'db.shop.io')), ['src/db.js:1 High']);
+  assert.deepEqual(await db('src/db.js', url('admin', 'password', 'db.shop.io')), ['src/db.js:1 High']);
+  assert.deepEqual(await db('src/db.js', url('shop', 'shop', 'db')), ['src/db.js:1 Medium']);
+  assert.deepEqual(await db('src/db.js', url('shop', typed, 'localhost')), ['src/db.js:1 Medium']);
+  assert.deepEqual(await db('scripts/test-orders.js', url('shop', typed, 'db.shop.io')), []);
+  assert.deepEqual(await db('scripts/test-orders.js', url('shop', made, '203.0.113.9')), ['scripts/test-orders.js:1 High']);
+});
+
+test('private keys: the header alone is not a key', async () => {
+  const key = (path: string, source: string) => hits('SEC-PRIVATE-KEY', { [path]: source });
+  assert.deepEqual(await key('src/form.jsx', `<textarea placeholder="${pem}" />\n`), []);
+  assert.deepEqual(await key('src/check.js', `const ok = text.startsWith('${pem}');\nconst rest = load(text);\n`), []);
+  assert.deepEqual(await key('src/sign.js', `const KEY = \`${pem}\n${keyBody}\n\`;\n`), ['src/sign.js:1 High']);
+  assert.deepEqual(await key('src/sign.js', `const KEY = '${pem}\\n${keyBody}\\n';\n`), ['src/sign.js:1 High']);
+  assert.deepEqual(await key('config/app.yml', `key: |\n  ${pem}\n  ${keyBody}\n`), ['config/app.yml:2 High']);
+  assert.deepEqual(await key('test/tls/server.key', `${pem}\n${keyBody}\n`), ['test/tls/server.key:1 Medium']);
+});
+
+table('names, labels and test values are not credentials', SECRET, [
+  ['src/login.ts', "fail(user ? 'wrong_password' : 'unknown_email');\nfocus(email ? \"password\" : \"email\");\n", []],
+  ['src/map.ts', "const fields = { password: 'sshPassword', privateKey: 'sshPrivateKey' };\n", []],
+  ['src/map.ts', "const fields = { password: 'superSshPassword', privateKey: 'harbour-lamp-19' };\n", [1]],
+  ['src/names.ts', "const JWT_SECRET_KEY = 'vault:jwt_secret_key';\nconst ACCESS_TOKEN = 'x-access-token';\n", []],
+  ['src/names.ts', "const JWT_SECRET_KEY = 'orders_signing_value';\n", [1]],
+  ['src/names.ts', "const VAULT_S3_SECRET_ACCESS_KEY = 'copy_s3_secret_access_key';\nconst ORDER_KEPT_PRIVATE_KEY = 'order_kept_private';\n", []],
+  ['src/in.js', "const secret = 'client_secret' in body ? body.client_secret : old;\n", []],
+  ['src/App.vue', '<template><form :has-password="!!user?.has_password" /></template>\n', []],
+  ['app/map.py', 'ENV = {"modem_password": "ROUTER_PASSWORD", "router_password": "modem_password"}\n', []],
+  ['app/map.py', 'CFG = {"modem_password": "harbour-lamp-19"}\n', [1]],
+  ['src/i18n_messages.json', '{ "login.password": "Passwort-Feld" }\n', []],
+  ['src/hint.js', "const apiKey = 'llk_...';\nmap.accessToken = 'pk.eyJ1Ijoic2FtcGxlIn0.c3ludGhldGlj';\n", []],
+  ['db/staff.sql', "INSERT INTO employee VALUES (1,'1953-09-02','Ann','Field');\n", []],
+  ['scripts/test-login.js', "const password = 'harbour-lamp-19';\n", []],
+  ['scripts/test-login.js', "const API_KEY = '5z8u643rrzaq85f5ou2jtlxog';\n", [1]],
+  ['src/routes/test-mail.js', "const password = 'harbour-lamp-19';\n", [1]],
+  ['src/app/docs/page.js', "const apiKey = 'harbour-lamp-19';\nconst JWT_SECRET = 'harbour-lamp-19';\n", [2]],
+  ['app/tests.py', "User.objects.create_user('ann', password='harbour')\n", []],
+  ['app/users.py', "User.objects.create_user('ann', password='harbour')\n", [1]],
+]);
+
+test('settings that switch off certificate checks', async () => {
+  const tls = (path: string, source: string) => hits('CFG-TLS-DISABLED', { [path]: source });
+  assert.deepEqual(await tls('src/probe.js', 'const s = tls.connect({ host, rejectUnauthorized: false }, () => {\n  report(s.getPeerCertificate());\n});\n'), []);
+  assert.deepEqual(await tls('scripts/test-api.js', 'const agent = new https.Agent({ rejectUnauthorized: false });\n'), []);
+  assert.deepEqual(await tls('src/pay.js', '// never use rejectUnauthorized: false\nconst agent = new https.Agent({ rejectUnauthorized: false });\n'), ['src/pay.js:2 High']);
+  assert.deepEqual(await tls('src/db.js', "if (sslmode === 'require') {\n  pool.ssl = { rejectUnauthorized: false };\n}\n"), ['src/db.js:2 Medium']);
+  assert.deepEqual(await tls('src/db.js', 'if (secure) {\n  pool.ssl = { rejectUnauthorized: false };\n}\n'), ['src/db.js:2 High']);
+  assert.deepEqual(await tls('src/pg.js', "const ssl = mode === 'require' ? { rejectUnauthorized: false } : undefined;\n"), ['src/pg.js:1 Medium']);
+});
+
+test('committed .env files: placeholders and switches are not secrets', async () => {
+  const env = (path: string, source: string) => hits('CFG-COMMITTED-ENV', { [path]: source });
+  assert.deepEqual(await env('.env.local', `API_KEY=xxx\nACCESS_KEY_MODE=on\nDATABASE_URL=${url('shop', 'shop', 'localhost')}\n`), []);
+  assert.deepEqual(await env('.env.local', 'API_KEY=xxx\nJWT_SECRET=harbour-lamp\n'), ['.env.local:2 High']);
+});
+
+test('images that run as root are one piece of advice, and only when nothing drops the rights', async () => {
+  const root = 'FROM node:22\nCMD ["node", "a.js"]\n';
+  assert.deepEqual(await hits('INFRA-DOCKER-ROOT', { Dockerfile: root, 'worker/Dockerfile': root, 'Dockerfile.dockerignore': 'node_modules\n', 'Dockerfile.e2e': root }), ['Dockerfile:3 Medium']);
+  assert.deepEqual(await hits('INFRA-DOCKER-ROOT', { Dockerfile: 'FROM node:22\nCOPY start.sh /start.sh\nENTRYPOINT ["/start.sh"]\n', 'start.sh': '#!/bin/sh\nexec su-exec node "$@"\n' }), []);
+  assert.deepEqual(await hits('INFRA-DOCKER-ROOT', { Dockerfile: 'FROM node:22\nCOPY start.sh /start.sh\nENTRYPOINT ["/start.sh"]\n', 'start.sh': '#!/bin/sh\n# no gosu here\nexec node "$@"\n' }), ['Dockerfile:4 Medium']);
+});
+
+test('lockfiles: a workspace has one, and packages without one are reported together', async () => {
+  const pkg = (name: string, extra = '') => `{"name":"${name}"${extra},"dependencies":{"left-pad":"^1.0.0"}}\n`;
+  const root = { 'package.json': pkg('shop', ',"workspaces":["apps/*"]'), 'apps/web/package.json': pkg('web') };
+  assert.deepEqual(await hits('SC-MISSING-LOCKFILE', { ...root, 'bun.lock': '{}\n' }), []);
+  assert.deepEqual(await hits('SC-MISSING-LOCKFILE', root), ['package.json:1 Medium']);
+  assert.deepEqual(await hits('SC-MISSING-LOCKFILE', { 'package.json': pkg('shop'), 'yarn.lock': '# yarn lockfile v1\n', 'tools/x/package.json': pkg('x') }), ['tools/x/package.json:1 Medium']);
+  const star = (name: string) => `{"name":"shop","dependencies":{"${name}":"*"}}\n`;
+  assert.deepEqual(await hits('SC-WILDCARD-VERSION', { 'package.json': star('web'), 'web/package.json': pkg('web') }), []);
+  assert.deepEqual(await hits('SC-WILDCARD-VERSION', { 'package.json': star('left-pad') }), ['package.json:1 Medium']);
+});
+
+test('middleware mounted on one path has no order to get wrong', async () => {
+  const app = (line: string) => hits('CFG-CTX-MIDDLEWARE', { 'src/app.js': `const express = require('express');\nconst app = express();\napp.get('/a', show);\n${line}\n` });
+  assert.deepEqual(await app("app.use('/b', cors(), routes);\napp.use(`/c`, cors(), routes);"), []);
+  assert.deepEqual(await app('app.use(helmet());'), ['src/app.js:4 High']);
+});
+
+test('short ids that name a job are not short secrets', async () => {
+  const short = (path: string, source: string) => hits('BE-SHORT-SECRET', { [path]: source });
+  assert.deepEqual(await short('app/jobs.py', 'def start_reset():\n    return {\n        "task_id": f"job_{uuid.uuid4().hex[:8]}",\n    }\n'), []);
+  assert.deepEqual(await short('app/jobs.py', 'reset_token = f"R-{uuid.uuid4().hex[:6]}"\n'), ['app/jobs.py:1 High']);
+});
+
+test('fallback secrets count in the app, not in the scripts that test it', async () => {
+  const line = "process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'harbour-lamp-19';\n";
+  assert.deepEqual(await hits('CFG-CTX-SECRET', { 'scripts/test-server.js': line }), []);
+  assert.equal((await hits('CFG-CTX-SECRET', { 'src/server.js': line })).length, 1);
+});
+
+test('the anonymous key of a hosted backend is public', async () => {
+  const token = (role: string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ iss: 'backend', role })).toString('base64url'), 'c3ludGhldGljLXNpZ25hdHVyZQ'].join('.');
+  assert.deepEqual(await hits('SEC-SIGNED-TOKEN', { 'src/client.js': `connect('${token('anon')}');\n` }), []);
+  assert.deepEqual(await hits('SEC-SIGNED-TOKEN', { 'src/client.js': `connect('${token('service_role')}');\n` }), ['src/client.js:1 High']);
+});
+
+test('a large project keeps the files that say its packages are locked', () => {
+  for (const name of ['bun.lock', 'pnpm-workspace.yaml', 'pnpm-lock.yaml']) assert.ok(computeIngestionPriority(name) < computeIngestionPriority('src/server.ts'), name);
 });

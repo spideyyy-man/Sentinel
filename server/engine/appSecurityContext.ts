@@ -431,6 +431,8 @@ export function runAppSecurityContextAnalysis(
         }
 
         // Helmet middleware & explicitly disabled Helmet directives
+        // `const secure = helmet({...}); app.use((req, res, next) => secure(req, res, next))`
+        if (/=\s*(?:\([^()]*\)\s*=>\s*)?helmet\(/.test(src)) hasHelmetGlobal = true;
         for (const arg of args) {
           if (arg.type === 'CallExpression') {
             const innerCallee = nodeText(src, arg.callee as AstNode);
