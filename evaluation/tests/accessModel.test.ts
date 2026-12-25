@@ -295,7 +295,7 @@ test('Flask: one password for the whole application leaves no other owner', asyn
 });
 
 test('FastAPI: records only staff change are shown to every account, records of a customer are not', async () => {
-  const board = (name: string, change: string) => `@router.get("/${name}/{item_id}")\ndef show(item_id: int, _who: Actor):\n    return db.query(Item).filter(Item.id == item_id).first()\n\n@router.post("/${name}")\ndef make(_who: ${change}):\n    db.add(Item())\n\n@router.delete("/${name}/{item_id}")\ndef drop(item_id: int, _who: AdminOnly):\n    db.query(Item).filter(Item.id == item_id).delete()\n`;
+  const board = (name: string, change: string) => `@router.get("/${name}/{row_id}")\ndef show(row_id: int, _who: Actor):\n    return db.query(Item).filter(Item.id == row_id).first()\n\n@router.post("/${name}")\ndef make(_who: ${change}):\n    db.add(Item())\n\n@router.delete("/${name}/{row_id}")\ndef drop(row_id: int, _who: AdminOnly):\n    db.query(Item).filter(Item.id == row_id).delete()\n`;
   const deps = DEPS.replace(/require_chief/g, 'require_admin').replace(/ChiefOnly/g, 'AdminOnly').replace(/current_sailor/g, 'current_user');
   const found = async (name: string, change = 'AdminOnly') => (await py({ 'boats.py': FASTAPI(board(name, change)).replace('ChiefOnly', 'AdminOnly'), 'deps.py': deps })).filter((d) => /IDOR/.test(d));
   assert.deepEqual(await found('panels'), []);
@@ -318,7 +318,7 @@ test('an address that holds its own secret, and a page made for anybody', () => 
   const app = (path: string, call: string) => js({
     'src/app.js': APP("app.use(require('./boats'));\napp.get('/me', signedIn, (req, res) => res.json(req.member));"),
     'src/guards.js': GUARDS,
-    'src/boats.js': boats(`${call}('${path}', ${call === 'router.get' ? 'signedIn, ' : ''}async (req, res) => { const b = await Boat.findById(req.params.boatId); ${call === 'router.get' ? '' : 'await Boat.updateOne({ _id: req.params.boatId }, { seen: true }); '}res.json(b); });`),
+    'src/boats.js': boats(`${call}('${path}', ${call === 'router.get' ? 'signedIn, ' : ''}async (req, res) => { const b = await boatRepository.findById(req.params.boatId); ${call === 'router.get' ? '' : 'await boatRepository.updateOne({ _id: req.params.boatId }, { seen: true }); '}res.json(b); });`),
     'src/boat.js': 'module.exports = {};',
   }).filter((d) => /IDOR/.test(d));
   assert.deepEqual(app('/account/hooks/:boatId/:token', 'router.post'), []);
@@ -339,7 +339,7 @@ test('a handler only staff can reach may store the whole request', () => {
 test('Flask: a public page that answers 404, and a lookup told whose record it is', async () => {
   const app = (route: string) => ({ 'app.py': `from flask import Flask\nfrom flask_login import login_required, current_user\nfrom werkzeug.exceptions import NotFound\napp = Flask(__name__)\n\n${route}` });
   const found = async (route: string) => (await py(app(route))).filter((d) => /IDOR/.test(d));
-  const page = (error: string) => `@app.route("/customer/<int:customer_id>")\ndef customer(customer_id):\n    row = Customer.query.get(customer_id)\n    if not row:\n        raise ${error}\n    return render_template("c.html", row=row, me=current_user)\n`;
+  const page = (error: string) => `@app.route("/harbour/<int:harbour_id>")\ndef harbour(harbour_id):\n    row = Harbour.query.get(harbour_id)\n    if not row:\n        raise ${error}\n    return render_template("c.html", row=row, me=current_user)\n`;
   assert.deepEqual(await found(page('NotFound("no such page")')), []);
   const drop = (args: string) => `@app.route("/invoice/<int:invoice_id>/drop", methods=["POST"])\n@login_required\ndef drop(invoice_id):\n    row = Invoice.query.${args}\n    db.session.delete(row)\n    db.session.commit()\n    return "ok"\n`;
   assert.deepEqual(await found(drop('get(owner_id=current_user.id, id=invoice_id)')), []);
