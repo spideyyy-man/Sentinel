@@ -896,6 +896,16 @@
     ]
    ],
    "cwes": []
+  },
+  "Vulnerable_Tornado_App-012": {
+   "locations": [
+    [
+     "server.py",
+     106,
+     107
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {

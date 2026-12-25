@@ -29,6 +29,7 @@ import {
   walkAst,
 } from './astParser';
 import { buildCodeEvidence } from './evidenceHelper';
+import { docstringLines } from './hardcodedCredentials';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
@@ -1154,7 +1155,7 @@ export function runSecurityConfigAnalysis(
 
       // 2. Hardcoded SECRET_KEY or weak env fallback
       const secretAssign = mod.assignments.get('SECRET_KEY');
-      if (secretAssign && !safelyOverriddenBaseKeys.has(`${np}::SECRET_KEY`)) {
+      if (secretAssign && !safelyOverriddenBaseKeys.has(`${np}::SECRET_KEY`) && !docstringLines(np, mod.file.content.split(/\r?\n/)).has(secretAssign.line)) {
         const rawCandidate = secretAssign.envFallbackValue || secretAssign.stringValue;
         if (rawCandidate && !isLikelyPlaceholderSecret(rawCandidate)) {
           const isFallback = Boolean(secretAssign.envFallbackValue);
