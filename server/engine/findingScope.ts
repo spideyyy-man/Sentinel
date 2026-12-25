@@ -10,7 +10,7 @@ function isSupportPath(path: string): 'other' | 'script' | null {
   if (isTestPath(lower) || /(?:^|\/)(?:__mocks__|examples?)\/|(?:^|\/)conftest\.py$|^docs?\//.test(lower)) return 'other';
   // `public/scripts/x.js` is served to browsers, and `src/scripts` is often part of the program.
   const scripts = /^(.*?)(?:^|\/)scripts?\//.exec(lower);
-  return scripts && !/(?:^|\/)(?:public|static|assets|templates|src|client|www|js|javascripts?)(?:\/|$)/.test(scripts[1]) ? 'script' : null;
+  return scripts && (lower.endsWith('.py') || !/(?:^|\/)(?:public|static|assets|templates|src|client|www|js|javascripts?)(?:\/|$)/.test(scripts[1])) ? 'script' : null;
 }
 
 const fromRequest = (d: RawDetection) => d.taintPath?.some((s) => s.role === 'source' && /\breq(?:uest)?\b|\bHTTP\b|route parameter|FastAPI/i.test(`${s.label} ${s.snippet}`));

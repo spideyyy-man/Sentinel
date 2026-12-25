@@ -271,7 +271,7 @@ const flask = (body: string, head = '', path = '/x') =>
 test('code weaknesses count only in files that ship', () => {
   const at = (file: string, ruleId = 'TAINT-SQL-INJECTION', source = 'process.argv') =>
     scopeDetections([{ ruleId, file, line: 1, engine: 'x', taintPath: [{ role: 'source', label: source, file, line: 1, snippet: '' }] } as unknown as RawDetection]).kept.length;
-  for (const file of ['test/a.test.js', 'tests/test_a.py', 'packages/a/examples/x.ts', 'docs/conf.py', 'scripts/gen.mjs', 'server/scripts/load.py']) assert.equal(at(file), 0, file);
+  for (const file of ['test/a.test.js', 'tests/test_a.py', 'packages/a/examples/x.ts', 'docs/conf.py', 'scripts/gen.mjs', 'server/scripts/load.py', 'src/app/scripts/fill.py']) assert.equal(at(file), 0, file);
   for (const file of ['src/app.js', 'public/scripts/post.js', 'src/scripts/run.js', 'src/testimonials/a.js', 'prisma/seed.ts', 'src/docs/a.js']) assert.equal(at(file), 1, file);
   assert.equal(at('scripts/server.js', 'TAINT-PATH-TRAVERSAL', 'req.query.file'), 1);
   assert.equal(at('test/a.js', 'SEC-AWS-KEY'), 1);
@@ -300,6 +300,18 @@ test('a digest that is only the input of a slow hash does not store the password
   const save = (kdf: string) => js(`const crypto = require('crypto');\nconst md5 = (s) => crypto.createHash('md5').update(s).digest('hex');\nfunction seal(v) { return ${kdf}; }\nfunction save(db, password) { db.put(seal(md5(password))); }`, 'BE-WEAK-PASSWORD-HASH').length;
   assert.equal(save("crypto.pbkdf2Sync(v, 'x', 600000, 32, 'sha256')"), 0);
   assert.equal(save("'v1:' + v"), 1);
+});
+
+test('an expired token may still sign out, but not sign in', () => {
+  const check = (name: string) => js(`const jwt = require('jsonwebtoken');\nconst ${name} = async function (req) {\n  return jwt.verify(req.token, KEY, { ignoreExpiration: true });\n};`, 'BE-JWT-WEAK-OPTIONS').length;
+  assert.equal(check('logout'), 0);
+  assert.ok(check('login') > 0);
+});
+
+test('a project function is a query sink only when it runs a query', async () => {
+  const via = (body: string) => py(flask('return str(run(request.args.get("q")))', `def run(ctx):\n    return ${body}\n`), 'PY-SQL-INJECTION');
+  assert.equal((await via('Pipeline().execute(ctx)')).length, 0);
+  assert.ok((await via('db.execute(ctx)')).length > 0);
 });
 
 test('merging into an object made on the spot changes no prototype', () => {

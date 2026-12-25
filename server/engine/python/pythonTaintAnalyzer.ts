@@ -714,7 +714,9 @@ class PythonTaintSession {
         if (at(arg) >= 0) found = { index: at(arg), ruleId: 'PY-CMD-INJECTION', family: 'command-injection', category: 'Command Injection', cwe: 'CWE-78', severity: 'Critical', fix: 'Pass an argument list without a shell.' };
       } else if (/\.(?:execute|executemany|executescript)$/.test(d)) {
         if (arg?._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((arg as PyCall).func) || '')) arg = (arg as PyCall).args[0];
-        if (at(arg) >= 0) found = { index: at(arg), ruleId: 'PY-SQL-INJECTION', family: 'sql-injection', category: 'SQL Injection', cwe: 'CWE-89', severity: 'High', fix: 'Pass values as query parameters.' };
+        // `Pipeline().execute(ctx)` runs no query.
+        const queries = /(?:cur|cursor|conn|connection|db|database|session|engine|tx|transaction)\w*\.\w+$/i.test(d) || /sql|query|stmt|statement/i.test(params[at(arg)] ?? '');
+        if (at(arg) >= 0 && queries) found = { index: at(arg), ruleId: 'PY-SQL-INJECTION', family: 'sql-injection', category: 'SQL Injection', cwe: 'CWE-89', severity: 'High', fix: 'Pass values as query parameters.' };
       } else if (/^(?:requests\.(?:get|post|put|delete|head)|urllib\.request\.urlopen)$/.test(d)) {
         if (arg?._type === 'Call' && /(?:^|\.)Request$/.test(getDottedName((arg as PyCall).func) || '')) arg = (arg as PyCall).args[0];
         arg = arg || getKeywordArg(call, 'url') as PyAstNode;

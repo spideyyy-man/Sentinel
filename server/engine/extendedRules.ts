@@ -707,6 +707,12 @@ export function onlyPeeksAtToken(code: string, at: number): boolean {
     /(?:\bif\s*\(?|!|\bnot\s+|\btypeof\s+|\bisinstance\()\s*$/.test(scope.slice(0, u.index)));
 }
 
+/** Signing out has to work for an expired token as well. */
+export function isInSignOut(code: string, at: number): boolean {
+  const within = [...code.slice(0, at).matchAll(/\bfunction\s+(\w+)|\b(\w+)\s*[=:]\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>)/g)].pop();
+  return /log_?out|sign_?out|revoke/i.test(within?.[1] ?? within?.[2] ?? '');
+}
+
 // --- Python and GitHub Actions (line based) ---
 
 const UNTRUSTED_EVENT =

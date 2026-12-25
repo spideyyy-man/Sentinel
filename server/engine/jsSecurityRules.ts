@@ -9,7 +9,7 @@ import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust, logoutKeepsSession } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
-import { extendedFinding, type ExtendedRuleId } from './extendedRules';
+import { extendedFinding, isInSignOut, type ExtendedRuleId } from './extendedRules';
 import { accountRecordLeaks } from './jsUserRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 
@@ -755,12 +755,9 @@ function jwtOptions(p: Parsed, out: RawDetection[]) {
     const options = args(n)[2];
     if (!options) return;
     const held = options.type === 'Identifier' ? objects.get(String(options.name)) : undefined;
-    // Signing out has to work for an expired token as well.
-    const within = [...p.code.slice(0, n.start!).matchAll(/\bfunction\s+(\w+)|\b(\w+)\s*[=:]\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>)/g)].pop();
-    const signsOut = /log_?out|sign_?out|revoke/i.test(within?.[1] ?? within?.[2] ?? '');
     const text = (held ?? nodeText(p.code, options)).replace(/\.\.\.(\w+)/g, (all, name: string) => objects.get(name) ?? all);
     // An inline "none" list is reported by the Layer 2 algorithm rule; a variable is only visible here.
-    if ((!signsOut && /ignoreExpiration\s*:\s*true/.test(text)) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
+    if ((!isInSignOut(p.code, n.start!) && /ignoreExpiration\s*:\s*true/.test(text)) || (held && /algorithms\s*:\s*\[[^\]]*["'`]none["'`]/i.test(held)) || /algorithms\s*:\s*\[?[^\]}]*\b(?:header|decoded)[\w?]*\??\.alg\b/.test(text)) {
       // With options held in a variable, point at the setting that weakens the check.
       report(p, 'BE-JWT-WEAK-OPTIONS', n, out, held ? weakOption.get(String(options.name)) : undefined);
     }
