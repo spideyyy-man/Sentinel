@@ -210,10 +210,16 @@ function hasTemplateDelimiters(content: string): boolean {
 /** Fields the project fills with sanitiser output, e.g. `target.body_html = bleach.clean(...)`. */
 function sanitisedFields(graph: PythonProjectGraph): Set<string> {
   const fields = new Set<string>();
+  const cleaner = /\b(?:bleach|nh3)\.(?:clean|linkify)\b|\bLinker\(|\bCleaner\(|\w*saniti[sz]e\w*\(/;
+  // Project functions that return cleaned markup: `format_markdown_as_safe_html(text)`.
+  const helpers = new Set<string>();
+  for (const mod of graph.modules.values()) {
+    for (const fn of mod.allFunctions) if (cleaner.test(mod.parsed.lines.slice(fn.line, fn.endLine).join('\n'))) helpers.add(fn.name);
+  }
   for (const mod of graph.modules.values()) {
     for (const line of mod.parsed.lines) {
-      const hit = /\.(\w+)\s*=\s*(?:(?:bleach|nh3)\.(?:clean|linkify)\b|\w*saniti[sz]e\w*\()/.exec(line);
-      if (hit) fields.add(hit[1]);
+      const hit = /(?:\.(\w+)|\[\s*['"](\w+)['"]\s*\])\s*=\s*((?:[\w.]+\.)?(\w+)\(.*)/.exec(line);
+      if (hit && (helpers.has(hit[4]) || cleaner.test(hit[3]))) fields.add(hit[1] ?? hit[2]);
     }
   }
   return fields;
@@ -240,7 +246,7 @@ function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<
   if (parts[0] === 'request' && /^get_full_path$|_id$/.test(parts[parts.length - 1])) return false;
   if (parts.length < 2 || !/^[A-Za-z_]\w*$/.test(parts[0])) return false;
   if (/^(?:form|formset|csrf_token|static|settings|config|block|forloop|loop|messages)$/.test(parts[0])) return false;
-  return !/^(?:id|pk|help_text|label|label_tag|as_p|as_table|as_ul)$/.test(parts[parts.length - 1]);
+  return !/^(?:id|pk|help_text|label|label_tag|as_p|as_table|as_ul)$/.test(parts[parts.length - 1]) && !parts.slice(1).includes('label');
 }
 
 // ── Template Parser (Bounded & Malformed-Resilient) ──────────────────────────
@@ -1423,6 +1429,13 @@ class PythonRenderContextExtractor {
             agg = mergeCtxTaint(agg, v.taint);
           }
         }
+        // `f"{BASE_URL}/confirm/{token}"`: the site and scheme are fixed before the outside value starts.
+        const [head, next] = (node as { values?: PyAstNode[] }).values || [];
+        const base = head?._type === 'FormattedValue' && (getDottedName((head as unknown as { value: PyAstNode }).value) || '').split('.').pop()!;
+        if (agg && (/^(?:https?:\/\/[^/]+\/|\/(?!\/))/.test(extractConstString(head) || '') || (base && /^[A-Z][A-Z0-9_]*$/.test(base) && /^[/?#]/.test(extractConstString(next) || '')))) {
+          agg = cloneCtxTaint(agg);
+          agg.sanitizers.add('url_allowlist');
+        }
         return { taint: agg };
       }
 
@@ -2169,7 +2182,7 @@ export function runPythonTemplateAnalysis(
         } else if (
           expr.context === 'url_attribute' &&
           // A fixed URL prefix only fixes the scheme; unescaped output can still close the quote.
-          !(expr.hasSafeUrlPrefix && (hasSafeFilter || expr.autoescapeOverride === 'off' || taint.isMarkedSafe))
+          !((expr.hasSafeUrlPrefix || taint.sanitizers.has('url_allowlist')) && (hasSafeFilter || expr.autoescapeOverride === 'off' || taint.isMarkedSafe))
         ) {
           if (
             taint.sanitizers.has('url_allowlist') ||
@@ -2182,8 +2195,10 @@ export function runPythonTemplateAnalysis(
           title = `${autoInfo.engine} Unsafe URL Attribute Injection (\`${expr.attributeName || 'href'}\`)`;
           description = `Untrusted input from ${taint.sourceLabel} controls the start of URL attribute \`${expr.attributeName || 'href'}\` in \`${targetTmpl.file}:${expr.line}\` without scheme validation. HTML auto-escaping does not block \`javascript:\` or \`data:\` URIs.`;
           severity = 'High';
-          confidence = taint.certainty === 'definite' ? 'High' : 'Medium';
-          verificationStatus = taint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence';
+          // `item.url` of an object built from input may be an address the project composed itself.
+          const direct = taint.certainty === 'definite' && (!expr.fullVarPath.includes('.') || expr.baseVar === 'request');
+          confidence = direct ? 'High' : 'Medium';
+          verificationStatus = direct ? 'Confirmed' : 'Strong Evidence';
         } else if (expr.context === 'css') {
           title = `${autoInfo.engine} CSS Injection via Untrusted Style Interpolation`;
           description = `Untrusted input from ${taint.sourceLabel} is interpolated into a CSS context (${expr.attributeName ? `\`style=\` attribute` : '`<style>` block'}) at \`${targetTmpl.file}:${expr.line}\`, where HTML escaping does not prevent CSS injection or data exfiltration.`;
@@ -2268,7 +2283,9 @@ export function runPythonTemplateAnalysis(
           }
         }
 
-        const dedupKey = `${targetTmpl.file}:${expr.line}:${effectiveContext}:${expr.baseVar}`;
+        // One setting decides this for every template the module renders, so it is reported once.
+        const unsettled = title.endsWith('with Unresolved Autoescape Configuration');
+        const dedupKey = unsettled ? `unresolved-autoescape:${inv.file}` : `${targetTmpl.file}:${expr.line}:${effectiveContext}:${expr.baseVar}`;
         if (emittedKeys.has(dedupKey)) continue;
         emittedKeys.add(dedupKey);
 

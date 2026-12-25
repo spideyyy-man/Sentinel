@@ -631,7 +631,11 @@ export function findExtendedAstHits(ast: AstNode, code: string): { ruleId: Exten
         before += textOf(code, (node.quasis as AstNode[])[i]).toLowerCase();
         const value = textOf(code, expr);
         const inScript = before.lastIndexOf('<script') > before.lastIndexOf('</script');
-        if (inScript && /^JSON\.stringify\(/.test(value) && !/\.replace(?:All)?\(/.test(value)) {
+        const given = ((expr.arguments as AstNode[] | undefined) ?? [])[0];
+        const named = given?.type === 'Identifier' ? nameOf(given).replace(/\$/g, '\\$') : '';
+        // A constant of the project holds no `</script>` a stranger wrote.
+        const fixed = given?.type === 'StringLiteral' || (named !== '' && (/^[A-Z][A-Z0-9_]+$/.test(named) || new RegExp(`\\bconst\\s+${named}\\s*(?::[^=]+)?=\\s*(?:'[^'\\n]*'|"[^"\\n]*"|\`[^\`$]*\`)\\s*[;\\n]`).test(code)));
+        if (inScript && !fixed && /^JSON\.stringify\(/.test(value) && !/\.replace(?:All)?\(/.test(value)) {
           hits.push({ ruleId: 'BE-SCRIPT-JSON-INJECTION', node: expr });
         }
       });

@@ -1,0 +1,116 @@
+// One pair per cause of false alarms found on maintained apps: the safe variant is silent, its dangerous twin is not.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
+import { runAppSecurityContextAnalysis } from '../../server/engine/appSecurityContext';
+import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
+
+type Files = Record<string, string>;
+const ingest = (files: Files) => Object.entries(files).map(([path, content]) => ({ path, content, size: Buffer.byteLength(content) }));
+const js = (files: Files) => [...runLayer2AstAnalysis(ingest(files), 'fullstack').detections, ...runAppSecurityContextAnalysis(ingest(files), 'fullstack').detections];
+const py = async (files: Files) => (await new PythonLanguageAdapter().analyze({ files: ingest(files), mode: 'fullstack' })).detections;
+
+const ui = (body: string, more: Files = {}): Files => ({ 'public/js/list.js': body, ...more });
+const escaper = "const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };\nfunction clean(text) { return String(text).replace(/[&<>]/g, (c) => ENTITIES[c]); }\n";
+const page = (script: string): Files => ({ 'views/stats.ejs': `<div id="box"></div>\n<script>\n${script}\n</script>\n` });
+const vue = (template: string, script: string): Files => ({ 'src/Row.vue': `<template>${template}</template>\n<script setup>\n${script}\n</script>\n` });
+const jsx = (attribute: string, before = ''): Files => ({ 'src/View.jsx': `${before}\nexport const View = ({ note, link }) => <div><a ${attribute}>x</a></div>;\n` });
+const html = (tag: string, before = ''): Files => ({ 'src/View.jsx': `${before}\nexport function View({ note }) { return <main>${tag}</main>; }\n` });
+const store = (call: string): Files => ({ 'src/keep.js': `export function keep(user, session, days) { ${call} }\n` });
+const express = "const express = require('express');\nconst session = require('express-session');\nconst app = express();\n";
+const write = "app.post('/name', (req, res) => { db.users.update(req.session.user, req.body.name); res.end(); });\n";
+
+const jsPairs: [string, string, Files, Files][] = [
+  ['the project escapes with its own helper', 'FE-DOM-XSS',
+    ui(`${escaper}box.innerHTML = '<b>' + row.title + '</b>';`), ui(`${escaper}box.innerHTML = '<b>' + clean(row.title) + '</b>';`)],
+  ['the helper lives in another file', 'FE-DOM-XSS',
+    ui('box.innerHTML = `<b>${clean(row.title)}</b>`;', { 'public/js/util.js': 'function clean(text) { return String(text).trim(); }' }),
+    ui('box.innerHTML = `<b>${clean(row.title)}</b>`;', { 'public/js/util.js': escaper })],
+  ['a function that strips one tag is not an escaper', 'FE-DOM-XSS',
+    ui("const clean = (s) => s.replace(/<script>/g, '');\nbox.innerHTML = clean(row.title);"), ui("const clean = (s) => s.replace(/</g, '&lt;');\nbox.innerHTML = clean(row.title);")],
+  ['rows built by a function and joined', 'FE-DOM-XSS',
+    ui(`${escaper}const line = (r) => \`<li>\${r.title}</li>\`;\nbox.innerHTML = rows.map(line).join('');`),
+    ui(`${escaper}const line = (r) => \`<li>\${clean(r.title)} \${r.viewCount}</li>\`;\nbox.innerHTML = rows.map(line).join('');`)],
+  ['a wrapper is judged by what it is given', 'FE-DOM-XSS',
+    ui("const trusted = (markup) => policy ? policy.createHTML(String(markup)) : String(markup);\nbox.innerHTML = trusted('<i>' + row.title + '</i>');"),
+    ui("const trusted = (markup) => policy ? policy.createHTML(String(markup)) : String(markup);\nbox.innerHTML = trusted('<i>' + T.empty + '</i>');")],
+  ['markup collected in a list or a string', 'FE-DOM-XSS',
+    ui("const parts = [];\nparts.push('<p>a</p>');\nparts.push(row.title);\nbox.innerHTML = parts.join('');"),
+    ui("const parts = [];\nparts.push('<p>a</p>');\nparts.push(total.toFixed(2));\nbox.innerHTML = parts.join('');")],
+  ['a table of constants', 'FE-DOM-XSS',
+    ui("const ICONS = { ok: '<svg></svg>' };\nICONS.other = row.icon;\nbox.innerHTML = ICONS[kind];"), ui("const ICONS = { ok: '<svg></svg>' };\nbox.innerHTML = ICONS[kind];")],
+  ['a helper only ever given constants', 'FE-DOM-XSS',
+    ui('function icon(path) { box.innerHTML = `<path d="${path}">`; }\nicon("M1 1"); icon(row.path);'), ui('function icon(path) { box.innerHTML = `<path d="${path}">`; }\nicon("M1 1"); icon("M2 2");')],
+  ['React state is what its setter was given', 'FE-XSS-DANGEROUS-HTML',
+    html('<p dangerouslySetInnerHTML={{ __html: body }} />', "const [body, setBody] = useState('');"), html('<p dangerouslySetInnerHTML={{ __html: body }} />', "const body = '<b>hello</b>';")],
+  ['a style sheet runs no script', 'FE-XSS-DANGEROUS-HTML',
+    html('<section dangerouslySetInnerHTML={{ __html: note }} />'), html('<style dangerouslySetInnerHTML={{ __html: note }} />')],
+  ['script text without a closing tag', 'FE-XSS-DANGEROUS-HTML',
+    html('<script dangerouslySetInnerHTML={{ __html: JSON.stringify(note) }} />'), html("<script dangerouslySetInnerHTML={{ __html: JSON.stringify(note).replace(/</g, '\\\\u003c') }} />")],
+  ['translated text in a page script', 'FE-RAW-HTML-TEMPLATE',
+    page("box.innerHTML = '<b>' + reply.message + '</b>';"), page("box.innerHTML = '<b>' + i18n.empty + '</b>' + t('stats.none');")],
+  ['a value the server printed is not a constant', 'FE-RAW-HTML-TEMPLATE',
+    page("const rows = <%- JSON.stringify(rows) %>;\nbox.innerHTML = rows.map((r) => `<p>${r.name}</p>`).join('');"), page("const rows = ['a', 'b'];\nbox.innerHTML = rows.map((r) => `<p>${r.name}</p>`).join('');")],
+  ['a computed value in a component', 'FE-RAW-HTML-TEMPLATE',
+    vue('<p v-html="shown" />', "const props = defineProps(['text']);\nconst shown = computed(() => props.text);"),
+    vue('<p v-html="shown" />', "const props = defineProps(['text']);\nconst mark = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');\nconst shown = computed(() => `<b>${mark(props.text)}</b>`);")],
+  ['tokens and things named after them', 'FE-TOKEN-WEBSTORAGE',
+    store("localStorage.setItem('session', JSON.stringify(session));"), store("localStorage.setItem('session_days', days); localStorage.setItem('last_server', session.server); localStorage.setItem('saveToken', !user.save); localStorage.setItem('auth_method', 'oauth'); localStorage.setItem('author', user.author);")],
+  ['a token in a test', 'FE-TOKEN-WEBSTORAGE',
+    { 'src/api.js': "localStorage.setItem('token', data.token);" }, { 'e2e/login.e2e.js': "localStorage.setItem('token', data.token);", 'src/api.test.js': "localStorage.setItem('token', data.token);" }],
+  ['a new tab to a site the author picked', 'FE-TABNABBING',
+    jsx('href={link} target="_blank"'), jsx('href="https://docs.example.org" target="_blank"')],
+  ['a message handler that checks which window speaks', 'FE-POSTMESSAGE-ORIGIN',
+    ui("window.addEventListener('message', (e) => { run(e.data); });"), ui("window.addEventListener('message', (e) => { if (e.source !== window.parent) return; run(e.data); });")],
+  ['include, layout body and translations in EJS', 'FE-EJS-UNESCAPED',
+    { 'views/a.ejs': '<%- post.content %>' }, { 'views/layout.ejs': "<%- content %>\n<%- include('picker', {\n  value: node.value || '',\n  t }) %>\n<%- i18nKeys.title %>" }],
+  ['a constant inside a script tag', 'BE-SCRIPT-JSON-INJECTION',
+    { 'src/page.js': "module.exports = (state) => `<script>var s = ${JSON.stringify(state)}</script>`;" }, { 'src/page.js': "const state = '/preview';\nmodule.exports = () => `<script>var s = ${JSON.stringify(state)}</script>`;" }],
+  ['session cookie options built by a helper', 'BE-CSRF-MISSING',
+    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true }; }" },
+    { 'app.js': `${express}app.use(session({ secret: s, cookie: cookieOptions() }));\n${write}`, 'cookie.js': "function cookieOptions() { return { secure: true, sameSite: 'strict' }; }" }],
+];
+
+for (const [name, rule, unsafe, safe] of jsPairs) {
+  test(name, () => {
+    assert.ok(js(unsafe).some((d) => d.ruleId === rule), 'the dangerous variant is reported');
+    assert.deepEqual(js(safe).filter((d) => d.ruleId === rule).map((d) => `${d.file}:${d.line}`), [], 'the safe variant is not');
+  });
+}
+
+test('bundler output is not the project’s code', () => {
+  const body = 'var el = document.body;\nel.innerHTML = window.name;\n';
+  assert.ok(js(ui(body)).some((d) => d.ruleId === 'FE-DOM-XSS'));
+  assert.ok(!js(ui(`(() => {\n  var __create = Object.create;\n  ${body}})();\n`)).some((d) => d.ruleId === 'FE-DOM-XSS'));
+});
+
+const flask = "from flask import Flask, render_template, request\napp = Flask(__name__)\n";
+const view = (value: string, template = 'a.html') => `${flask}@app.route('/a')\ndef a():\n    name = request.args.get('name')\n    return render_template('${template}', target=${value})\n`;
+
+test('a link whose site is fixed by a constant', async () => {
+  const template = '<a href="{{ target }}">go</a>';
+  const found = async (value: string) => (await py({ 'app.py': `BASE_URL = 'https://a.example'\n${view(value)}`, 'templates/a.html': template })).filter((d) => d.ruleId === 'PY-TEMPLATE-XSS').length;
+  assert.equal(await found('name'), 1);
+  assert.equal(await found("f'{BASE_URL}/confirm/{name}'"), 0);
+  assert.equal(await found("f'{name}/confirm'"), 1);
+});
+
+test('one autoescape setting is one finding', async () => {
+  const found = (await py({ 'app.py': view('name', 'a.html.jinja'), 'templates/a.html.jinja': '<p>{{ target }}</p>\n<h1>{{ target }}</h1>\n\n<h2>{{ target }}</h2>\n' })).filter((d) => d.ruleId === 'PY-TEMPLATE-XSS');
+  assert.equal(found.length, 1);
+});
+
+test('a stored field filled by a cleaning helper', async () => {
+  const files = (body: string): Files => ({
+    'app.py': `import bleach\n${flask}def as_html(text):\n    ${body}\n\n@app.route('/a')\ndef a():\n    post = load()\n    post["body"] = as_html(post["text"])\n    return render_template('a.html', post=post)\n`,
+    'templates/a.html': '{% block x %}<p>{{ post.body|safe }}</p>{% endblock %}',
+  });
+  assert.ok((await py(files('return text'))).some((d) => d.ruleId === 'PY-TEMPLATE-XSS'));
+  assert.ok(!(await py(files('return bleach.clean(text)'))).some((d) => d.ruleId === 'PY-TEMPLATE-XSS'));
+});
+
+test('a FastAPI GET behind a header token', async () => {
+  const files = (more: string, who: string): Files => ({ 'app.py': `from fastapi import APIRouter, Depends, Request\nrouter = APIRouter()\n${more}@router.get('/assistant')\ndef assistant(db, ${who}):\n    db.add(make(1))\n    db.commit()\n\n@router.post('/login')\ndef login(user):\n    return authenticate(user)\n` });
+  assert.ok((await py(files('def reader(request: Request):\n    return request.cookies["sid"]\n\n', 'principal: Principal'))).some((d) => d.ruleId === 'PY-CSRF'));
+  assert.ok(!(await py(files('', 'principal: Principal'))).some((d) => d.ruleId === 'PY-CSRF'));
+});

@@ -31,6 +31,8 @@ const APP = /^\w+\s*=\s*(?:\w+\.)?(?:Flask|Quart|FastAPI|Chalice|Bottle|Sanic)\(
 /** The function's code without comments: a commented-out session check is not a session check. */
 const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
 
+const decoratorText = (mod: PyModuleInfo, fn: PyFunctionSymbol) => fn.decorators.map((d) => mod.parsed.content.split('\n').slice(d.line - 1, fn.line - 1).join('\n')).join('\n');
+
 function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string; line: number } | null {
   for (const d of fn.decorators) {
     const verb = d.dottedName.split('.').pop()!;
@@ -58,7 +60,7 @@ function onlyRenders(fn: PyFunctionSymbol): boolean {
   return inert;
 }
 
-function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>): void {
+function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>, cookieAuth: boolean): void {
   for (const fn of mod.allFunctions) {
     const route = routeMethods(fn);
     if (!route) continue;
@@ -69,7 +71,9 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
     if (!writes) {
       if (!signsIn) continue;
       // Routes that carry a secret in the link are not forgeable by another site.
-      const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && /\bcurrent_?user\b|get_current/i.test(body);
+      const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && (/\bcurrent_?user\b|get_current/i.test(body) || (!cookieAuth && /\b(?:principal|actor|auth|identity|claims)\s*:|Depends\(\s*(?:require_|get_auth|verify_|authenticate)/i.test(`${decoratorText(mod, fn)}\n${body}`)));
+      // The provider sends the browser back here, and the state value ties that to the sign-in this browser began.
+      if (/authorize_access_token\(|\.fetch_token\(/.test(body)) continue;
       // The handler's own name (`def reset_page(`) is not a call that writes.
       if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
         // A value in the query string only makes it a forgery when a signed-in visitor's data is what changes.
@@ -102,7 +106,7 @@ function djangoCsrf(mod: PyModuleInfo, emit: Emit, signsIn: boolean): void {
   const middleware = mod.topLevelAssigns.get('MIDDLEWARE') ?? mod.topLevelAssigns.get('MIDDLEWARE_CLASSES');
   if (!middleware) return;
   const items = (middleware.value as unknown as { elts?: PyAstNode[] }).elts?.map((e) => extractConstString(e) || '') ?? [];
-  if (items.some((i) => /SessionMiddleware$/.test(i)) && !items.some((i) => /csrf/i.test(i))) emit(csrfRule('CSRF middleware is not installed'), middleware.line);
+  if (!/(?:^|\/)(?:examples?|demos?)\//.test(mod.file) && items.some((i) => /SessionMiddleware$/.test(i)) && !items.some((i) => /csrf/i.test(i))) emit(csrfRule('CSRF middleware is not installed'), middleware.line);
 }
 
 function tornadoCsrf(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
@@ -335,11 +339,12 @@ export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleIn
   const signingIn = mods.filter((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|login_user|authenticate)\(/.test(m.parsed.content) || COOKIE_IDENTITY.test(m.parsed.content));
   const signsIn = signingIn.length > 0;
   const headerAuth = new Set(mods.flatMap((m) => [...m.parsed.content.matchAll(/^(\w+)\s*=\s*(?:\w+\.)?HTTP(?:Basic|Digest|Token)Auth\(/gm)].map((x) => x[1])));
+  const cookieAuth = mods.some((m) => /\bSessionMiddleware\b|\bAPIKeyCookie\b|\bCookie\(|\brequest\.cookies\b/.test(m.parsed.content) && !/(?:^|\/)tests?\//.test(m.file));
   for (const mod of mods) {
     const emit = emitIn(mod);
     // A repository may hold several small apps; a sign-in in one says nothing about another.
     const folder = mod.file.slice(0, mod.file.lastIndexOf('/') + 1);
-    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth);
+    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth, cookieAuth);
     djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);
