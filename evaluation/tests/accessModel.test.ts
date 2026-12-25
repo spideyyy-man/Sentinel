@@ -241,9 +241,9 @@ test('guards kept in a list or built by a factory count for what they check', ()
 
 test('Hono: routers built by a function and mounted behind a sign-in', () => {
   const app = (use: string) => js({
-    'src/app.ts': `import { Hono } from 'hono';\nimport { signIn } from './sign';\nimport { boatRoutes } from './boats';\nexport function build(db) {\n  const v1 = new Hono();\n  ${use}\n  v1.route('/', boatRoutes(db));\n  return v1;\n}\n`,
+    'src/app.ts': `import { Hono } from 'hono';\nimport { signIn } from './sign';\nimport { boatRoutes, boatCallbacks } from './boats';\nexport function build(db) {\n  const root = new Hono();\n  root.route('/', boatCallbacks(db));\n  const v1 = new Hono();\n  ${use}\n  v1.route('/', boatRoutes(db));\n  root.route('/v1', v1);\n  return root;\n}\n`,
     'src/sign.ts': "export const signIn = (db) => async (c, next) => { const s = await db.session(c.req.header('authorization')); if (!s) return c.json({}, 401); c.set('user', s.user); await next(); };\n",
-    'src/boats.ts': "import { Hono } from 'hono';\nimport { signIn } from './sign';\nexport function boatRoutes(db) {\n  const app = new Hono();\n  app.get('/mine', signIn(db), (c) => c.json(db.prepare('SELECT * FROM boats WHERE sailor_id = ?').all(c.get('user').id)));\n  app.post('/boats', async (c) => { const b = await c.req.json(); db.prepare('INSERT INTO boats (name, sailor_id) VALUES (?, ?)').run(b.name, SHARED); return c.json({}); });\n  return app;\n}\n",
+    'src/boats.ts': "import { Hono } from 'hono';\nimport { signIn } from './sign';\nexport function boatRoutes(db) {\n  const app = new Hono();\n  app.get('/mine', signIn(db), (c) => c.json(db.prepare('SELECT * FROM boats WHERE sailor_id = ?').all(c.get('user').id)));\n  app.post('/boats', async (c) => { const b = await c.req.json(); db.prepare('INSERT INTO boats (name, sailor_id) VALUES (?, ?)').run(b.name, SHARED); return c.json({}); });\n  return app;\n}\nexport function boatCallbacks(db) {\n  const app = new Hono();\n  app.get('/callback', (c) => c.text('ok'));\n  return app;\n}\n",
   });
   assert.deepEqual(app("v1.use('*', signIn(db));"), []);
   assert.ok(app('').includes('BE-MISSING-AUTHZ boats.ts'));
@@ -296,7 +296,7 @@ test('Flask: one password for the whole application leaves no other owner', asyn
 
 test('FastAPI: records only staff change are shown to every account, records of a customer are not', async () => {
   const board = (name: string, change: string) => `@router.get("/${name}/{item_id}")\ndef show(item_id: int, _who: Actor):\n    return db.query(Item).filter(Item.id == item_id).first()\n\n@router.post("/${name}")\ndef make(_who: ${change}):\n    db.add(Item())\n\n@router.delete("/${name}/{item_id}")\ndef drop(item_id: int, _who: AdminOnly):\n    db.query(Item).filter(Item.id == item_id).delete()\n`;
-  const deps = DEPS.replace(/require_chief/g, 'require_admin').replace(/ChiefOnly/g, 'AdminOnly');
+  const deps = DEPS.replace(/require_chief/g, 'require_admin').replace(/ChiefOnly/g, 'AdminOnly').replace(/current_sailor/g, 'current_user');
   const found = async (name: string, change = 'AdminOnly') => (await py({ 'boats.py': FASTAPI(board(name, change)).replace('ChiefOnly', 'AdminOnly'), 'deps.py': deps })).filter((d) => /IDOR/.test(d));
   assert.deepEqual(await found('panels'), []);
   assert.ok((await found('invoices')).length > 0);
@@ -312,4 +312,36 @@ test('a router mounted by name is not opened by the mount of the default router 
   });
   assert.deepEqual(app('chiefOnly, '), []);
   assert.ok(app('').some((d) => /IDOR/.test(d)));
+});
+
+test('an address that holds its own secret, and a page made for anybody', () => {
+  const app = (path: string, call: string) => js({
+    'src/app.js': APP("app.use(require('./boats'));\napp.get('/me', signedIn, (req, res) => res.json(req.member));"),
+    'src/guards.js': GUARDS,
+    'src/boats.js': boats(`${call}('${path}', ${call === 'router.get' ? 'signedIn, ' : ''}async (req, res) => { const b = await Boat.findById(req.params.boatId); ${call === 'router.get' ? '' : 'await Boat.updateOne({ _id: req.params.boatId }, { seen: true }); '}res.json(b); });`),
+    'src/boat.js': 'module.exports = {};',
+  }).filter((d) => /IDOR/.test(d));
+  assert.deepEqual(app('/account/hooks/:boatId/:token', 'router.post'), []);
+  assert.ok(app('/account/hooks/:boatId', 'router.post').length > 0);
+  assert.deepEqual(app('/boats/:boatId/embed', 'router.get'), []);
+  assert.ok(app('/boats/:boatId/papers', 'router.get').length > 0);
+});
+
+test('a handler only staff can reach may store the whole request', () => {
+  const staffOnly = (guard: string) => runLayer3SourceToSink(Object.entries({
+    'src/app.js': APP("app.use('/boats', require('./boats'));"), 'src/guards.js': GUARDS,
+    'src/boats.js': boats(`router.post('/', signedIn, ${guard}async (req, res) => { await Boat.create(req.body); res.json({}); });`), 'src/boat.js': 'module.exports = {};',
+  }).map(([p, c]) => file(p, c)), 'fullstack').privilegedHandlers?.length;
+  assert.equal(staffOnly('chiefOnly, '), 1);
+  assert.equal(staffOnly(''), 0);
+});
+
+test('Flask: a public page that answers 404, and a lookup told whose record it is', async () => {
+  const app = (route: string) => ({ 'app.py': `from flask import Flask\nfrom flask_login import login_required, current_user\nfrom werkzeug.exceptions import NotFound\napp = Flask(__name__)\n\n${route}` });
+  const found = async (route: string) => (await py(app(route))).filter((d) => /IDOR/.test(d));
+  const page = (error: string) => `@app.route("/customer/<int:customer_id>")\ndef customer(customer_id):\n    row = Customer.query.get(customer_id)\n    if not row:\n        raise ${error}\n    return render_template("c.html", row=row, me=current_user)\n`;
+  assert.deepEqual(await found(page('NotFound("no such page")')), []);
+  const drop = (args: string) => `@app.route("/invoice/<int:invoice_id>/drop", methods=["POST"])\n@login_required\ndef drop(invoice_id):\n    row = Invoice.query.${args}\n    db.session.delete(row)\n    db.session.commit()\n    return "ok"\n`;
+  assert.deepEqual(await found(drop('get(owner_id=current_user.id, id=invoice_id)')), []);
+  assert.ok((await found(drop('get(invoice_id)'))).length > 0);
 });

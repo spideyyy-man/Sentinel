@@ -138,7 +138,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (!found || (found.length === 1 && !plain)) return found?.[0] ?? null;
     const from = mod.imports.get(/^\w+/.exec(textOf(mod, callee))?.[0] ?? '')?.targetFilePath ?? mod.file.path;
     const near = found.filter((f) => f.mod.file.path === from);
-    return near.length === 1 ? near[0] : null;
+    // One function may be listed under two owners.
+    return near.length && near.every((f) => f.node === near[0].node) ? near[0] : null;
   };
 
   // Properties the project itself puts on the request (`req.member = ...`) identify the caller as `req.user` does.
@@ -260,7 +261,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (!fn) return null;
     const body = textOf(fn.mod, fn.node);
     const name = /\breturn\s+(\w+)\s*;?\s*\}\s*$/.exec(body)?.[1];
-    return name && new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|Hono)\\b`).test(body) ? `${fn.mod.file.path}#${name}` : null;
+    return name && new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|Hono)\\b`).test(body) ? `${fn.mod.file.path}#${name}@${fn.node.start}-${fn.node.end}` : null;
   };
 
   for (const mod of mods) {
@@ -347,16 +348,22 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
 
   // --- Guards from where the router is mounted ---
   const exported = (mod: ParsedModule, receiver: string) => [`${mod.file.path}#${receiver}`, `${mod.file.path}#*`];
-  const inherited = (mod: ParsedModule, receiver: string, seen = new Set<string>()): { guards: Guard[]; prefix: string; mounted: boolean } => {
+  /** Two functions of one file may each build a router called `app`. */
+  const within = (target: string, pos: number) => {
+    const span = /@(\d+)-(\d+)$/.exec(target);
+    return !span || (pos >= Number(span[1]) && pos <= Number(span[2]));
+  };
+  const plain = (target: string) => target.replace(/@\d+-\d+$/, '');
+  const inherited = (mod: ParsedModule, receiver: string, pos: number, seen = new Set<string>()): { guards: Guard[]; prefix: string; mounted: boolean } => {
     const id = `${mod.file.path}#${receiver}`;
     if (seen.has(id) || seen.size > 12) return { guards: [], prefix: '', mounted: false };
     const next = new Set(seen).add(id);
-    const all = uses.filter((u) => u.targets.some((t) => exported(mod, receiver).includes(t)) && !(u.mod === mod && u.receiver === receiver));
+    const all = uses.filter((u) => u.targets.some((t) => exported(mod, receiver).includes(plain(t)) && within(t, pos)) && !(u.mod === mod && u.receiver === receiver));
     // A file may export several routers: the mount of the default one says nothing about one that is mounted by name.
-    const byItsName = all.filter((u) => u.targets.includes(id));
+    const byItsName = all.filter((u) => u.targets.some((t) => plain(t) === id));
     const mounts = byItsName.length ? byItsName : all;
     const found = mounts.map((u) => {
-      const outer = inherited(u.mod, u.receiver, next);
+      const outer = inherited(u.mod, u.receiver, u.pos, next);
       return { guards: [...outer.guards, ...before(u.mod, u.receiver, u.pos, u.prefix), ...u.guards], prefix: join(outer.prefix, u.prefix), mounted: true };
     });
     // A router mounted twice is as open as its most open mount.
@@ -368,7 +375,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
   // Fastify autoload: hooks in `autohooks` cover the folder below them.
   const autohooks = uses.filter((u) => /(?:^|\/)\.?autohooks\.[cm]?[jt]s$/.test(u.mod.file.path));
   for (const r of routes) {
-    const outer = inherited(r.mod, r.receiver);
+    const outer = inherited(r.mod, r.receiver, r.node.start ?? 0);
     const folder = autohooks.filter((u) => r.mod.file.path.startsWith(u.mod.file.path.replace(/[^/]+$/, ''))).flatMap((u) => u.guards);
     r.guards = [...outer.guards, ...folder, ...before(r.mod, r.receiver, r.node.start ?? 0, r.path), ...r.guards];
     r.mounted = outer.mounted;
