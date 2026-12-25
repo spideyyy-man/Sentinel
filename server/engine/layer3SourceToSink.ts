@@ -263,6 +263,17 @@ function cloneEnv(env: TaintEnv): TaintEnv {
   };
 }
 
+/** Everything in a scope that can change what its analysis finds. */
+function envKey(env: TaintEnv): string {
+  const taint = (t: TaintValue) => [t.sourceLabel, t.sourceFile, t.sourceLine, [...t.sanitizedFor].sort(), t.pathState, t.certainty, t.branchConditions, t.inHtml, t.inSql];
+  return JSON.stringify([
+    [...env.vars].map(([k, t]) => [k, taint(t)]),
+    [...env.props].map(([k, fields]) => [k, [...fields].map(([f, t]) => [f, taint(t)])]),
+    [...env.provenHtmlSanitizedVars], [...env.relativePathOf], [...env.localFns].map(([k, fn]) => [k, fn.start]), [...env.requestAliases],
+    [...env.localCpAliases], [...env.localRegexes], env.unowned, env.redirects, [...(env.params ?? [])], [...(env.checked ?? [])], [...(env.outcomes ?? [])],
+  ]);
+}
+
 function createEmptyEnv(): TaintEnv {
   return {
     vars: new Map(),
@@ -1184,6 +1195,23 @@ export function runLayer3SourceToSink(
     // shortcut: 20 entries per table, raise it if large command tables turn up.
     return [...(methods?.keys() ?? [])].slice(0, 20);
   };
+  /** Results per call or inline callback and scope: a call is evaluated more than once, and nesting would double the work at each level. */
+  const knownRuns = new WeakMap<AstNode, Map<string, { ret: EvalResult; env: TaintEnv }>>();
+  const analyzeOnce = (node: AstNode, context: string, env: TaintEnv, run: () => EvalResult) => {
+    // A promise capture is written to from inside, and a received callback sees a scope outside this one: neither can be replayed.
+    const key = env.promiseResolveCapture || [...env.localFns.values()].some((fn) => callbackScopes.has(fn)) ? null : `${context}|${envKey(env)}`;
+    const runs = knownRuns.get(node) ?? new Map<string, { ret: EvalResult; env: TaintEnv }>();
+    knownRuns.set(node, runs);
+    let done = key === null ? undefined : runs.get(key);
+    if (!done) {
+      budget.callInvocations++;
+      done = { ret: run(), env };
+      if (key !== null && !isBudgetExhausted(budget)) runs.set(key, done);
+    }
+    // Guards edit values in place, so each caller gets its own copy.
+    const { value, props } = done.ret;
+    return { ret: { ...done.ret, value: value && cloneTaint(value), props: props && new Map([...props].map(([k, t]) => [k, cloneTaint(t)])) }, env: done.env };
+  };
   /** Where a function passed as an argument was written. */
   const callbackScopes = new WeakMap<AstNode, { mod: ParsedModule; env: TaintEnv; owner?: string }>();
   /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
@@ -1273,7 +1301,7 @@ export function runLayer3SourceToSink(
         });
         for (const name of written) {
           const held = own.has(name) ? undefined : from.vars.get(name);
-          if (held) to.vars.set(name, held);
+          if (held) to.vars.set(name, cloneTaint(held));
         }
       };
       const evaluateExprRaw = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
@@ -1617,8 +1645,6 @@ export function runLayer3SourceToSink(
           const callee = expr.callee as AstNode | undefined;
           const args = (expr.arguments as AstNode[] | undefined) || [];
           const calleeText = nodeText(curCode, callee);
-          // `compile(source)(data)`: the inner call is a sink of its own.
-          if (callee?.type === 'CallExpression') evaluateExpr(callee, curEnv);
           const isMember = callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression';
           const mName = isMember ? getMemberName(callee) : null;
 
@@ -2093,7 +2119,6 @@ export function runLayer3SourceToSink(
                     const merged = argEvals.slice(1).map(wholeOf).find((tv) => tv && /^req\.body/.test(tv.sourceLabel) && isUnsanitizedFor(tv, 'code'));
                     if (merged) emitPollution(merged, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr), `${resolved.fn.name}()`);
                   }
-                  budget.callInvocations++;
                   if (resolved.fn.file.path !== curFile.path) {
                     budget.crossFileCallInvocations++;
                   }
@@ -2187,7 +2212,7 @@ export function runLayer3SourceToSink(
 
                   const nextStack = new Set(callStack);
                   nextStack.add(resolved.fn.id);
-                  const ret = analyzeBody(
+                  const { ret } = analyzeOnce(expr, `${resolved.fn.id}|${depth}|${isFrontendCtx}|${isBackendCtx}`, calleeEnv, () => analyzeBody(
                     resolved.targetMod,
                     resolved.fn.body,
                     calleeEnv,
@@ -2196,7 +2221,7 @@ export function runLayer3SourceToSink(
                     isFrontendCtx || classifyFileLayer(resolved.fn.file) !== 'backend',
                     isBackendCtx || classifyFileLayer(resolved.fn.file) !== 'frontend',
                     resolved.fn.ownerObject,
-                  );
+                  ));
                   if (ret.value) {
                     return {
                       value: appendStep(ret.value, {
@@ -2236,7 +2261,6 @@ export function runLayer3SourceToSink(
                   }
                   const cbId = `${curFile.path}::cb@${nodeLine(fnArg)}`;
                   if (callStack.has(cbId)) continue;
-                  budget.callInvocations++;
                   const cbEnv = cloneEnv(curEnv);
                   if (isCollectionCallback && receiverEval.value) {
                     const firstP = ((fnArg.params as AstNode[] | undefined) || [])[0];
@@ -2253,7 +2277,7 @@ export function runLayer3SourceToSink(
                   }
                   const nextStack = new Set(callStack);
                   nextStack.add(cbId);
-                  const ret = analyzeBody(
+                  const { ret, env: ranIn } = analyzeOnce(fnArg, `${depth}|${isFrontendCtx}|${isBackendCtx}|${enclosingOwnerName}`, cbEnv, () => analyzeBody(
                     currentMod,
                     fnArg.body as AstNode,
                     cbEnv,
@@ -2262,8 +2286,8 @@ export function runLayer3SourceToSink(
                     isFrontendCtx,
                     isBackendCtx,
                     enclosingOwnerName,
-                  );
-                  exportAssignments(fnArg, cbEnv, curEnv);
+                  ));
+                  exportAssignments(fnArg, ranIn, curEnv);
                   if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && ret.value) {
                     cbResult = ret;
                   }
