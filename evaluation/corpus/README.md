@@ -24,3 +24,35 @@ Findings judged to be real are counted, never listed here: these projects are in
 5. Reported: the share of tp, and of tp plus debatable, per version, overall and for high confidence, averaged so that every
    project counts the same. Real findings of the older rules that the frozen rules no longer report are counted as lost.
 6. Whatever comes out is published here. Rules are not changed on the hidden part; after this it is used up.
+
+## Result on the hidden part (2026-12-25, rules `691b83b`)
+
+| | Practice, before | Practice, after | Hidden, before | Hidden, after |
+|---|---|---|---|---|
+| Findings | 2,647 | 454 | 2,687 | 1,837 |
+| High confidence | 1,010 | 169 | 1,249 | 919 |
+| Projects with findings | 66 of 70 | 58 of 70 | 49 of 50 | 45 of 50 |
+| Median per project | 14 | 3 | 17 | 10 |
+
+Blind verdicts on the hidden part, 330 findings, every project counted the same (95% interval over projects):
+
+| | Judged | tp | tp or debatable |
+|---|---|---|---|
+| Before, all | 257 | 2% (0-5%) | 20% (12-28%) |
+| After, all | 229 | 4% (1-8%) | 25% (16-34%) |
+| Before, high confidence | 113 | 2% (0-4%) | 24% (13-37%) |
+| After, high confidence | 73 | 8% (1-16%) | 19% (7-33%) |
+
+- The gain on the practice part (83% fewer findings) mostly did not carry over (32% fewer).
+- The intervals overlap: the sample does not show that the share of real findings improved.
+- On maintained apps most findings are still false alarms, in high confidence too. All 7 real findings of the older rules in
+  the sample are still reported; 5 of 43 debatable ones are gone.
+- What is left is mostly: records shared by a whole company or team reported as missing ownership checks, HTML built from
+  constants or already escaped values, input validated by a framework or middleware the engine does not recognise, and
+  invented values in demo and test code.
+- The second reviewer gave the same verdict on 70 of 70. All reviewers were the same AI model, so they can share mistakes,
+  and no person has checked the verdicts. That they kept to their own lists is their own statement; no log confirms it.
+- Correction during judging: sources of two projects were first incomplete; their rows were judged after this was repaired.
+  A file check covered 48 of the 50 projects; one further project still lacked 10 of its 253 code files.
+
+The hidden part is used up. The next change needs newly picked projects.

@@ -121,12 +121,14 @@ On benchmark set 6 (35 projects, measured before any rule was tuned on them):
 
 | | Precision | False positives | Recall |
 |---|---|---|---|
-| Normal | 68% | 140 | 41% |
-| Strict | 80% | 31 | 21% |
+| Normal | 70% | 106 | 40% |
+| Strict | 86% | 20 | 21% |
 | CodeQL default | 58% | 80 | 19% |
 | CodeQL security-extended | 60% | 103 | 21% |
 
-Strict mode is not 100% accurate, and it misses more real issues than normal mode.
+Strict mode is not 100% accurate, and it misses more real issues than normal mode. Half of those projects are vulnerable on
+purpose. On 50 ordinary maintained apps most findings were false alarms or advice in both modes
+(`evaluation/corpus/README.md`), so treat a finding there as a question, not a verdict.
 
 ## AI review (optional, off by default)
 

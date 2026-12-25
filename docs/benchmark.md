@@ -30,9 +30,15 @@ The rules from before the last round of changes (`06c50d9`) were run on set 6 as
 |---|---|---|---|---|---|---|
 | Before the round | 52% (211/403) | 76% (303/399) | 37% (121/328) | 66% (259/394) | 21% (68/328) | 80% (121/151) |
 | After the round | 85% (345/408) | 98% (496/506) | 41% (134/328) | 68% (297/437) | 21% (68/328) | 80% (121/152) |
+| After the false-alarm round (`691b83b`) | 84% (343/408) | 98% (471/481) | 40% (131/328) | 70% (252/358) | 21% (68/328) | 86% (120/140) |
 
 Most of the gain on set 5 did not carry over to new code. 17 findings of the older rules on set 6 (6 in strict mode) were
 not judged and are left out of its precision.
+
+The false-alarm round used 70 other maintained apps, not set 6 ([run](https://github.com/spideyyy-man/Sentinel/actions/runs/51770327587)):
+false positives on set 6 fell from 140 to 106, in strict mode from 31 to 20. On 50 maintained apps nobody had looked at,
+most findings are still false alarms: see `evaluation/corpus/README.md`. Set 6 is half vulnerable apps, so its precision is
+higher than what a well-kept project will see.
 
 ### JavaScript / TypeScript
 
