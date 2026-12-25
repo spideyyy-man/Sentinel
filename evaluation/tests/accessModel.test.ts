@@ -293,3 +293,23 @@ test('Flask: one password for the whole application leaves no other owner', asyn
   assert.deepEqual(await found('check(request.form["password"])'), []);
   assert.ok((await found('session["user_id"] = check(request.form["name"])')).length > 0);
 });
+
+test('FastAPI: records only staff change are shown to every account, records of a customer are not', async () => {
+  const board = (name: string, change: string) => `@router.get("/${name}/{item_id}")\ndef show(item_id: int, _who: Actor):\n    return db.query(Item).filter(Item.id == item_id).first()\n\n@router.post("/${name}")\ndef make(_who: ${change}):\n    db.add(Item())\n\n@router.delete("/${name}/{item_id}")\ndef drop(item_id: int, _who: AdminOnly):\n    db.query(Item).filter(Item.id == item_id).delete()\n`;
+  const deps = DEPS.replace(/require_chief/g, 'require_admin').replace(/ChiefOnly/g, 'AdminOnly');
+  const found = async (name: string, change = 'AdminOnly') => (await py({ 'boats.py': FASTAPI(board(name, change)).replace('ChiefOnly', 'AdminOnly'), 'deps.py': deps })).filter((d) => /IDOR/.test(d));
+  assert.deepEqual(await found('panels'), []);
+  assert.ok((await found('invoices')).length > 0);
+  assert.ok((await found('panels', 'Actor')).length > 0);
+});
+
+test('a router mounted by name is not opened by the mount of the default router of the same file', () => {
+  const app = (guard: string) => js({
+    'src/app.js': `import express from 'express';\nimport boats, { yardRouter } from './boats.js';\nimport { signedIn, chiefOnly } from './guards.js';\nconst app = express();\napp.use('/boats', signedIn, boats);\napp.use('/yard', signedIn, ${guard}yardRouter);\napp.listen(1);\n`,
+    'src/guards.js': GUARDS.replace("const jwt = require('jsonwebtoken');", "import jwt from 'jsonwebtoken';").replace(/exports\./g, 'export const '),
+    'src/boats.js': "import express from 'express';\nimport Boat from './boat.js';\nconst router = express.Router();\nrouter.get('/', async (req, res) => res.json(await Boat.find({ owner: req.member.id })));\nexport const yardRouter = express.Router();\nyardRouter.patch('/:id', async (req, res) => { await Boat.updateOne({ _id: req.params.id }, { name: req.body.name }); res.json({}); });\nexport default router;\n",
+    'src/boat.js': 'export default {};',
+  });
+  assert.deepEqual(app('chiefOnly, '), []);
+  assert.ok(app('').some((d) => /IDOR/.test(d)));
+});

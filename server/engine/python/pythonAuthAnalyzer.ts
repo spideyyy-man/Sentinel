@@ -31,7 +31,7 @@ import {
   type PyDict,
   type PyListOrTuple,
 } from './pythonAstParser';
-import { hasOneAccount } from './pythonAccessModel';
+import { hasOneAccount, PERSONAL } from './pythonAccessModel';
 import {
   resolvePythonCallable,
   type PyFunctionSymbol,
@@ -118,7 +118,7 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     if (!route.handlerFunction) continue;
     routesAnalyzed++;
     // Neither another service nor the only account has a neighbour whose records it could reach.
-    if (route.serviceOnly || oneAccount) continue;
+    if (route.serviceOnly || oneAccount || staffManaged(graph, route)) continue;
 
     // Only inspect routes that access a specific resource identifier via path param or query/body ID
     const resourceParam = findResourceIdentifierParam(route);
@@ -372,6 +372,17 @@ function inspectRouteAuthorization(
   return result;
 }
 
+const STAFF_DEPENDENCY = /admin|staff|super_?user|permission|rbac/i;
+
+/** Boards, devices, maps that only staff create and change are shown to every account; reading one takes nothing from a neighbour. */
+function staffManaged(graph: PythonProjectGraph, route: PyRouteRecord): boolean {
+  if (route.methods.some((m) => m !== 'GET') || PERSONAL.test(route.path.replace(/\{[^}]*\}|<[^>]*>/g, ''))) return false;
+  const root = /^(.*?\/[\w-]+)\/[{<]/.exec(route.path)?.[1];
+  if (!root) return false;
+  const changes = graph.routes.filter((r) => r.methods.some((m) => m !== 'GET') && (r.path === root || r.path.startsWith(`${root}/`)));
+  return changes.length > 1 && changes.every((r) => [...r.authMarkers, ...r.dependencyCallables.map((d) => d.name)].some((name) => STAFF_DEPENDENCY.test(name)));
+}
+
 const CALLER_EXPR = /^(?:flask_login\.)?current_user\b|^(?:self\.)?request\.user\b|^g\.(?:current_)?user\b/;
 /** Calls that keep a note of who did it, or make something new, decide nothing about the record. */
 const KEEPS_A_NOTE = /log|audit|track|notif|event|record|emit|send|publish|create|add|insert|print|render|respon|jsonify|dict|str|int|format/i;
@@ -386,6 +397,10 @@ function tellsHelperWhoAsks(graph: PythonProjectGraph, route: PyRouteRecord, res
     let hit = nodeReferencesAnyVar(node, names);
     if (!hit && caller) walkPyAst(node, (n) => {
       if ((n._type === 'Attribute' || n._type === 'Name') && CALLER_EXPR.test(getDottedName(n) || '')) hit = true;
+      // `_actor(request)`
+      const call = n._type === 'Call' ? (n as PyCall) : null;
+      const target = call?.args.some((a) => getDottedName(a) === 'request') ? resolvePythonCallable(graph, fn.file, getDottedName(call.func) || '').fn : undefined;
+      if (target && /\brequest\.user\b/.test(ownText(graph, target))) hit = true;
     });
     return hit;
   };

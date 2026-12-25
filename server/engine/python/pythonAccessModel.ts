@@ -22,10 +22,12 @@ const CLIENT_VALUE = /\brequest\.(?:GET|POST|args|form|json|data|values|query_pa
 const WIPES = /\bos\.(?:remove|unlink)\(|rmtree\(|drop_all\(|drop_database\(|\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\s+\w+\s*;?\s*['"]|init_?db|reset_?db/i;
 const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|authori[sz]e\b|authenticat|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
-const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
+export const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
 const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|categor(?:y|ies)|tags?|menus?|books?)(?:\/[<{][^/]*)?\/?$/i;
 /** `/me/keys/{id}`: the caller's own corner, also inside an administration package. */
 const OWN_PATH = /(?:^|\/)(?:me|my|self)(?:\/|$)/i;
+/** `remove(user_id=request.user.id, pk=pk)` */
+const KEYED_BY_CALLER = /\b(?:user|owner|account|member|author|tenant)_?id\s*=\s*(?:request\.user|current_user|g\.user|session\b)/i;
 const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.\s-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
@@ -133,7 +135,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     if (r.serviceOnly) continue;
     const markers = [...r.authMarkers.filter((m) => m !== 'AllowAny'), ...r.dependencyCallables.filter((d) => AUTH_NAME.test(d.name)).map((d) => d.name), ...r.unresolvedAuthHelperNames];
     const on = r.decorators.find((d) => /\.(?:route|get|post|put|patch|delete|api_route)$/.test(d.dottedName))?.dottedName.split('.')[0] ?? '';
-    add(r.handlerFunction, r.path, r.methods, markers, on, r.callerParams, r.injectedParams, r.dependencyCallables.filter((d) => !AUTH_NAME.test(d.name)));
+    add(r.handlerFunction, r.path, r.methods, markers, on, r.callerParams, r.injectedParams, r.dependencyCallables.filter((d) => !AUTH_NAME.test(d.name) || /^(?:\w+\.)*(?:require|check|verify)_(?!.*(?:auth|user|login|token|session|jwt))/i.test(d.name)));
   }
   // Flask-RESTful, Flask-RESTX and MethodView: one class per path, one method per verb.
   for (const mod of mods) {
@@ -188,7 +190,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       continue;
     }
     if (r.role) continue;
-    if (ADMIN_PATH.test(`${about} ${r.mod.file}`) && !OWN_PATH.test(r.path)) {
+    if (ADMIN_PATH.test(`${about} ${r.mod.file}`) && !OWN_PATH.test(r.path) && (ADMIN_PATH.test(about) || !KEYED_BY_CALLER.test(r.own))) {
       if (knowsRoles && !isPublic && !r.guards.some(isStaff) && (changes || READ.test(r.text))) report('admin', r);
       continue;
     }

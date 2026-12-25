@@ -213,7 +213,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const literal = classifyRoleCheckText(text);
     const inBody = ROLE_TEST.test(body) && !classifyRoleCheckText(body).hasNonPrivilegedRoleOnly && PRIVILEGED.test(body.match(/role[^\n;]{0,80}/i)?.[0] ?? body);
     const role = !literal.hasNonPrivilegedRoleOnly && (literal.hasPrivilegedRole || inBody ||
-      (adminsOnly && /\bsession\b/.test(body)) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
+      (adminsOnly && /\bsession\b/.test(body)) || /\.(?:can|may|allow)[A-Z]\w*/.test(body) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
       /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?(?:access|scope)/i.test(text));
     const owner = OWNER_GUARD.test(text) || (/\b(?:req|request|ctx)\)?\??\.params\b/.test(body) && ASKS.test(body) && OWNER_COMPARE.test(body));
     // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
@@ -351,7 +351,10 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const id = `${mod.file.path}#${receiver}`;
     if (seen.has(id) || seen.size > 12) return { guards: [], prefix: '', mounted: false };
     const next = new Set(seen).add(id);
-    const mounts = uses.filter((u) => u.targets.some((t) => exported(mod, receiver).includes(t)) && !(u.mod === mod && u.receiver === receiver));
+    const all = uses.filter((u) => u.targets.some((t) => exported(mod, receiver).includes(t)) && !(u.mod === mod && u.receiver === receiver));
+    // A file may export several routers: the mount of the default one says nothing about one that is mounted by name.
+    const byItsName = all.filter((u) => u.targets.includes(id));
+    const mounts = byItsName.length ? byItsName : all;
     const found = mounts.map((u) => {
       const outer = inherited(u.mod, u.receiver, next);
       return { guards: [...outer.guards, ...before(u.mod, u.receiver, u.pos, u.prefix), ...u.guards], prefix: join(outer.prefix, u.prefix), mounted: true };

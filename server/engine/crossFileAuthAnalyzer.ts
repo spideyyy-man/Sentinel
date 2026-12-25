@@ -1267,6 +1267,10 @@ export function runCrossFileAuthorizationAnalysis(
 
     const regMod = graph.modulesByPath.get(route.registrationFile);
     const mwAssessment = assessMiddlewares(route, regMod);
+    const handlerText = nodeText(handlerRef.targetMod.file.content, handlerRef.fn.node);
+    if (route.method === 'get' && /\b(?:get|find|fetch|load|list)Public[A-Z]\w*\(/.test(handlerText)) continue;
+    // Resetting or confirming with the code that was mailed.
+    if (!mwAssessment.hasAuthOnlyGuard && /reset|verif|confirm|activat/i.test(route.routePath) && /\breq(?:uest)?\.(?:query|body)\??\.(?:code|token|otp)\b/.test(handlerText)) continue;
     if (mwAssessment.hasUnknownUnresolved) {
       unresolvedAuthHelpersTotal += mwAssessment.unresolvedNames.length;
     }
