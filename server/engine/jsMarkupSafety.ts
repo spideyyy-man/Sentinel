@@ -7,8 +7,6 @@ import { isNotShipped } from './filePurpose';
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 
-/** Paths that are never served to a visitor. */
-
 /** Names that hold a number, a date or a generated key. */
 const NUMERIC = /^(?:id|_id|uuid|n|i|j|idx|index|x|y|w|h|width|height|count|total|sum|size|length|percent|pct|port|year|month|day|hours?|minutes?|seconds?|age|offset|\w+(?:Id|_id|At|_at|Count|_count|Index|Percent|Pct|Ms|Bytes|Width|Height|Total|Size|_date|Date))$/;
 /** Text the project ships: `i18n.save`, `T.title`, `t('list.empty')`. */
