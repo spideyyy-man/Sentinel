@@ -92,9 +92,13 @@ export type PySanitizerTag =
   | 'authenticated'
   | 'scalar_coerced'
   | 'no_dotdot'
-  | 'not_absolute';
+  | 'not_absolute'
+  /** one segment of the request path: it has no separator, though it can still be `..` */
+  | 'path_segment';
 
 export interface PyTaintState {
+  /** Of a tuple, the taint of each position: `return clause, params` */
+  positions?: (PyTaintState | null)[];
   certainty: 'definite' | 'potential';
   sourceLabel: string;
   sourceFile: string;
@@ -172,6 +176,7 @@ function cloneTaint(t: PyTaintState, extraStep?: TaintStep): PyTaintState {
     objectClass: t.objectClass,
     cleanFields: t.cleanFields,
     safeKeys: t.safeKeys,
+    positions: t.positions,
     sanitizers: new Set(t.sanitizers),
     steps,
     branchCondition: t.branchCondition,
@@ -197,6 +202,7 @@ function mergeTaint(a: PyTaintState | null, b: PyTaintState | null): PyTaintStat
   const primary = a.certainty === 'definite' ? a : b;
   const merged = cloneTaint(primary);
   merged.sanitizers = new Set([...a.sanitizers, ...b.sanitizers].filter((tag) => holds(a, tag) && holds(b, tag)));
+  merged.positions = a.positions?.length === b.positions?.length ? a.positions?.map((p, i) => mergeTaint(p, b.positions![i])) : undefined;
   merged.isFixedHostUrl = a.isFixedHostUrl && b.isFixedHostUrl;
   merged.safeKeys = a.safeKeys && b.safeKeys;
   merged.cleanFields = a.cleanFields && b.cleanFields && new Set([...a.cleanFields].filter((f) => b.cleanFields!.has(f)));
@@ -1086,6 +1092,7 @@ class PythonTaintSession {
           lines,
         );
         if (isIntRouteParam) taint.sanitizers.add('int_cast');
+        if (new RegExp(`(?:<|\\{)(?:string:)?${param}(?:>|\\})`).test(route.path)) taint.sanitizers.add('path_segment');
         env.set(param, taint);
       }
     }
@@ -1539,6 +1546,11 @@ class PythonTaintSession {
     env: Map<string, PyTaintState>,
     line: number,
   ): void {
+    const targets = target._type === 'Tuple' ? (target as PyListOrTuple).elts : [];
+    if (valTaint?.positions && valTaint.positions.length === targets.length && !targets.some((t) => t._type === 'Starred')) {
+      targets.forEach((t, i) => this.assignTarget(t, valTaint.positions![i], mod, env, line));
+      return;
+    }
     const names = extractTargetIdentifiers(target);
     for (const name of names) {
       if (valTaint) {
@@ -1659,7 +1671,9 @@ class PythonTaintSession {
           if (part._type === 'Constant') {
             constSqlFragment += extractConstString(part) || '';
           } else if (part._type === 'FormattedValue') {
-            const partTaint = this.evalExpr((part as PyFormattedValue).value, mod, fn, env, ctx);
+            let partTaint = this.evalExpr((part as PyFormattedValue).value, mod, fn, env, ctx);
+            // `f"{host_id}.json"` with no separator in the value names a file in the directory it is joined to.
+            if (partTaint?.sanitizers.has('path_segment') && /^\.\w/.test(extractConstString(js.values[js.values.indexOf(part) + 1]) || '')) partTaint = withSanitizer(partTaint, 'path_confined');
             if (partTaint) {
               combined = mergeTaint(combined, partTaint);
             }
@@ -1727,11 +1741,9 @@ class PythonTaintSession {
       case 'List':
       case 'Tuple':
       case 'Set': {
-        let acc: PyTaintState | null = null;
-        for (const el of (node as PyListOrTuple).elts || []) {
-          acc = mergeTaint(acc, this.evalExpr(el, mod, fn, env, ctx));
-        }
-        return acc;
+        const parts = ((node as PyListOrTuple).elts || []).map((el) => this.evalExpr(el, mod, fn, env, ctx));
+        const acc = parts.reduce<PyTaintState | null>((all, t) => mergeTaint(all, t), null);
+        return acc && node._type === 'Tuple' ? { ...cloneTaint(acc), positions: parts } : acc;
       }
 
       case 'Dict': {
@@ -2127,6 +2139,10 @@ class PythonTaintSession {
       (rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).fn : undefined) ??
       this.resolveTypedMethod(call, mod, fn);
 
+    // `cache.get(key)`: the key chooses an entry, it is not what comes back. An HTTP client's `get` answers with what the URL holds.
+    if (!projectFn && (shortName === 'get' || shortName === 'pop') && call.func._type === 'Attribute' && !receiverTaint && call.keywords.length === 0 &&
+        !/requests|http|client|session|objects|urllib/i.test(`${rawDotted} ${resolvedDotted}`)) return argTaints[1] || null;
+
     // String & stream methods: `.format(...)`, `.format_map(...)`, `.join(...)`, `.strip()`, `.read()`, `.getvalue()`, etc.
     if (!projectFn && (
       shortName === 'format' ||
@@ -2176,6 +2192,8 @@ class PythonTaintSession {
     if (!projectFn && PROPAGATING_CALLS.has(shortName)) {
       let acc = receiverTaint;
       for (const a of argTaints) acc = mergeTaint(acc, a);
+      // `%2F` turns into a separator here.
+      if (acc && /unquote|decode/.test(shortName)) (acc = cloneTaint(acc)).sanitizers.delete('path_segment');
       return acc;
     }
 
@@ -2459,7 +2477,8 @@ class PythonTaintSession {
       sink('PY-UNSIGNED-COOKIE', 'unsigned-cookie', 'Unsigned Client-Side Session', 'CWE-565', 'High', argTaints[0], 'Sign the cookie (itsdangerous, Flask session) and verify it before use.');
     }
     if (/^re\.(?:compile|search|match|fullmatch|findall|finditer|sub|split)$/.test(resolvedDotted) && argTaints[0]) {
-      sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[0], 'Pass untrusted text through re.escape() before building a pattern.');
+      // `re.compile(value)` on its own only asks whether the pattern is valid.
+      if (!/^\s*\w+\.compile\(.*\)\s*$/.test(mod.parsed.lines[line - 1] || '')) sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[0], 'Pass untrusted text through re.escape() before building a pattern.');
     }
   }
 
@@ -2797,6 +2816,9 @@ class PythonTaintSession {
     // `path.open()` on a path object built from input.
     const mode = extractConstString(call.args[0]);
     const isPathOpen = shortName === 'open' && rawDotted !== 'open' && !!receiverTaint && (call.args.length === 0 || /^[rwax]b?\+?$/.test(mode || ''));
+
+    // `send_file(BytesIO(data))` sends bytes, not a file somebody named.
+    if (isFileOpenSink && /(?:^|\.)(?:BytesIO|StringIO)$/.test(getDottedName((call.args[0] as PyCall | undefined)?.func) || '')) return;
 
     if (isFileSaveSink || isFileOpenSink || isPathOpen) {
       const pathTaint =

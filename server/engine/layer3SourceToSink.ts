@@ -55,6 +55,8 @@ interface PathTaintState {
   hasSeparatorBoundaryCheck: boolean;
   hasWeakPrefixCheckOnly: boolean;
   usedBasenameOnly: boolean;
+  /** `..` was refused, so joining it below a directory stays there; on its own it can still be absolute */
+  noDotDot?: boolean;
 }
 
 interface TaintValue {
@@ -304,6 +306,7 @@ function joinTaintValues(a: TaintValue, b: TaintValue): TaintValue {
     hasSeparatorBoundaryCheck: a.pathState.hasSeparatorBoundaryCheck && b.pathState.hasSeparatorBoundaryCheck,
     hasWeakPrefixCheckOnly: a.pathState.hasWeakPrefixCheckOnly || b.pathState.hasWeakPrefixCheckOnly,
     usedBasenameOnly: a.pathState.usedBasenameOnly || b.pathState.usedBasenameOnly,
+    noDotDot: a.pathState.noDotDot && b.pathState.noDotDot,
   };
   merged.inHtml = a.inHtml || b.inHtml;
   merged.inSql = a.inSql || b.inSql;
@@ -326,6 +329,7 @@ function combineTaint(parts: (TaintValue | null | undefined)[]): TaintValue | nu
     for (const context of [...merged.sanitizedFor]) if (!p.sanitizedFor.has(context)) merged.sanitizedFor.delete(context);
     merged.pathState.hasSeparatorBoundaryCheck &&= p.pathState.hasSeparatorBoundaryCheck;
     merged.pathState.usedBasenameOnly &&= p.pathState.usedBasenameOnly;
+    merged.pathState.noDotDot &&= p.pathState.noDotDot;
     merged.pathState.hasWeakPrefixCheckOnly ||= p.pathState.hasWeakPrefixCheckOnly;
     merged.inHtml ||= p.inHtml;
     merged.inSql ||= p.inSql;
@@ -646,6 +650,7 @@ interface GuardInfo {
   kind:
     | 'path-strong'
     | 'path-weak'
+    | 'no-dotdot'
     | 'nosql-scalar'
     | 'sql-numeric'
     | 'ssrf-allowlist'
@@ -699,6 +704,9 @@ function extractLiteralLists(ast: AstNode): Set<string> {
   });
   return names;
 }
+
+/** `^[a-z0-9][\w.-]*$`: no separator, and it cannot begin with a dot. */
+const PLAIN_FILE_NAME = /^\^\[(?:\w-\w|\w)+\]\[(?:[\w.-]|\\[\w.-])+\](?:[*+]|\{\d+(?:,\d*)?\})\$$/;
 
 /** `^(\d{4})-(0[1-9]|1[0-2])$`: anchored, and built only from digits, letters, `_`, `-` and classes of them. */
 function isClosedPattern(pattern: string): boolean {
@@ -787,6 +795,16 @@ function extractGuardFromCondition(
         }
       }
 
+      // `if (name.includes('..')) return`
+      if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'includes' && getStringValue(args[0]) === '..') {
+        const name = checkedName(code, callee.object as AstNode);
+        if (name) results.push({ kind: 'no-dotdot', varName: name, negated: !negated });
+      }
+      // `if (!isWithinRoot(root, target)) throw`
+      if (args.length >= 2 && /(?:within|inside)(?:Root|Base|Dir|Directory|Folder|Path)?$/i.test(nodeText(code, callee)) && args[1].type === 'Identifier') {
+        results.push({ kind: 'path-strong', varName: String(args[1].name), negated });
+      }
+
       if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'startsWith' && args.length >= 1) {
         const objName = checkedName(code, callee.object as AstNode);
         if (objName && !objName.includes('.')) {
@@ -857,7 +875,7 @@ function extractGuardFromCondition(
         }
         const tested = checkedName(code, args[0]);
         // With no dot or slash in the pattern, the value cannot walk out of a directory either.
-        if (pattern && isStrictCmdSafeRegex(pattern) && tested) results.push({ kind: /[./]|\\[SWD]/.test(pattern) ? 'safe-charset' : 'closed', varName: tested, negated });
+        if (pattern && isStrictCmdSafeRegex(pattern) && tested) results.push({ kind: /[./]|\\[SWD]/.test(pattern) && !PLAIN_FILE_NAME.test(pattern) ? 'safe-charset' : 'closed', varName: tested, negated });
       }
 
       // 2c. `/^[a-f0-9]{24}$/.test(id)`: one repeated character class with no dot or slash
@@ -946,6 +964,8 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
   if (guard.kind === 'path-strong') {
     updated.pathState.hasSeparatorBoundaryCheck = true;
     updated.sanitizedFor.add('path');
+  } else if (guard.kind === 'no-dotdot') {
+    updated.pathState.noDotDot = true;
   } else if (guard.kind === 'path-weak') {
     updated.pathState.hasWeakPrefixCheckOnly = true;
   } else if (guard.kind === 'sql-numeric') {
@@ -963,6 +983,11 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
     updated.pathState.hasSeparatorBoundaryCheck = true;
   }
   env.vars.set(guard.varName, updated);
+}
+
+/** `Audit.find = async function (filter) {...}` in the project's own module, which is not a Mongo model. */
+function definesMethod(code: string | undefined, object: string, method: string): boolean {
+  return !!code && !/\b(?:mongoose|mongodb)\b/i.test(code) && new RegExp(`\\b${object.replace(/\W/g, '\\$&')}\\.${method}\\s*=(?!=)`).test(code);
 }
 
 /** Names handed to a call that reads as a validator: `validate(schema, input)`, `schema.validate(req.body)`. */
@@ -1333,7 +1358,7 @@ export function runLayer3SourceToSink(
           if (((expr.arguments as AstNode[] | undefined) ?? []).some((a) => /^(?:Arrow)?FunctionExpression$/.test(a.type))) evaluateExpr({ ...expr, entered: true } as AstNode, curEnv);
           const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
           // Header and route values are always strings.
-          if (/^req\.(?:headers\.|params\b)/.test(directSource)) seal(value, ['nosql']);
+          if (/^req\.(?:headers[.[]|params\b|url\b|originalUrl\b)/.test(directSource)) seal(value, ['nosql']);
           // The still-encoded route of the request itself: no markup, line break or foreign host in it.
           if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
           return { value };
@@ -1475,6 +1500,7 @@ export function runLayer3SourceToSink(
             emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', raw, curFile, nodeLine(expr), nodeCol(expr), text);
           }
           const pinned: SanitizerContext[] = /^(?:[\w+.-]+:\/\/)?[^/?#\\:]+(?::[\dX]+)?[/?#]/.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
+          if (head && raw.pathState.noDotDot) pinned.push('path');
           const value = seal(raw, pinned);
           if (/<[a-zA-Z]/.test(text)) value.inHtml = true;
           if (SQL_TEXT.test(text)) value.inSql = true;
@@ -1617,7 +1643,13 @@ export function runLayer3SourceToSink(
           if (calleeName === 'URL' && args.length >= 1) {
             const { value } = evaluateExpr(args[0], curEnv);
             // The parser already resolved any `..` in the path.
-            if (value) return { value, props: new Map([['pathname', seal(cloneTaint(value), ['path', 'nosql', 'html'])]]) };
+            const props = new Map<string, TaintValue>(value ? [['pathname', seal(cloneTaint(value), ['path', 'nosql', 'html'])]] : []);
+            // The page's own address with a changed query still leads to this site; a value read out of it may not.
+            if (value && /^(?:window\.)?location\.href$/.test(nodeText(curCode, args[0]))) {
+              for (const part of ['searchParams', 'search', 'hash']) props.set(part, cloneTaint(value));
+              return { value: seal(cloneTaint(value), ['redirect']), props };
+            }
+            if (value) return { value, props };
           }
           if ((calleeName === 'Response' || calleeName === 'NextResponse') && args.length >= 2 && /text\/html/i.test(nodeText(curCode, args[1]))) {
             const tv = evaluateExpr(args[0], curEnv).value;
@@ -1877,6 +1909,8 @@ export function runLayer3SourceToSink(
                 line: nodeLine(expr),
                 snippet: nodeText(curCode, expr).slice(0, 120),
               });
+              // `path.join(DIR, name)`: only `..` could have led out of DIR.
+              if (pathHelper === 'join' && next.pathState.noDotDot && !evaluateExpr(args[0], curEnv).value) seal(next, ['path']);
               if (pathHelper === 'resolve' || pathHelper === 'normalize') {
                 next.pathState.isResolvedOrNormalized = true;
                 if (args.length >= 2) {
@@ -2360,7 +2394,7 @@ export function runLayer3SourceToSink(
             const evalRes = evaluateExpr(sqlArg, curEnv);
             // `query({ sql: ... })` (mysql) and `query({ text: ... })` (pg)
             const sqlTaint = evalRes.value ?? evalRes.props?.get('sql') ?? evalRes.props?.get('text') ?? null;
-            const namesDatabase = !/^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName) || (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
+            const namesDatabase = !(mName === 'execute' && /(?:executor|runner|sandbox|command|job|task|workflow|tool)s?$/i.test(objName)) && !/^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName) || (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
               (/(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode));
             // For `db.get(q)` and `t.any(q)` it is the text that shows a query is being run.
             const tainted = isUnsanitizedFor(sqlTaint, 'sql') && (namesDatabase || sqlTaint.inSql) ? sqlTaint : null;
@@ -2537,7 +2571,7 @@ export function runLayer3SourceToSink(
         }
 
         // ── SINK 2: NoSQL Injection (MongoDB / Mongoose) ──────────────────────
-        if (beCtx && node.type === 'CallExpression' && mName && !ownMethod && (NOSQL_SINKS.has(mName) || /^findById(?:And(?:Update|Delete))?$/.test(mName) || (mName === 'remove' && args[0]?.type === 'ObjectExpression')) && args.length >= 1) {
+        if (beCtx && node.type === 'CallExpression' && mName && !ownMethod && !definesMethod(graph.modulesByPath.get(sinkMod.imports.get(objName)?.targetFilePath ?? '')?.file.content, objName, mName) && (NOSQL_SINKS.has(mName) || /^findById(?:And(?:Update|Delete))?$/.test(mName) || (mName === 'remove' && args[0]?.type === 'ObjectExpression')) && args.length >= 1) {
           const filterArg = args[0];
           const isCallback =
             filterArg.type === 'ArrowFunctionExpression' || filterArg.type === 'FunctionExpression';
@@ -2899,7 +2933,9 @@ export function runLayer3SourceToSink(
           node.type === 'CallExpression' &&
           (mName ? FS_SINKS.has(mName) || (mName === 'download' && isResponseReceiver) : fsImports(sinkMod).has(calleeName)) &&
           !(hasFixedRoot && (mName === 'sendFile' || mName === 'download')) &&
-          args.length >= 1
+          args.length >= 1 &&
+          // `handle.writeFile(bytes)`: an open file, so its one argument is the content.
+          !(isMember && args.length < 2 && /^(?:writeFile|appendFile)$/.test(mName ?? ''))
         ) {
           const pathArg = args[0];
           const fsName = mName ?? calleeName;
@@ -3626,8 +3662,7 @@ export function runLayer3SourceToSink(
                 id?.type === 'Identifier' &&
                 typeof id.name === 'string' &&
                 init.type === 'CallExpression' &&
-                initCallee?.type === 'MemberExpression' &&
-                getMemberName(initCallee) === 'relative' &&
+                (getMemberName(initCallee) === 'relative' || initCallee?.name === 'relative') &&
                 Array.isArray(init.arguments) &&
                 init.arguments.length >= 2 &&
                 (init.arguments[1] as AstNode).type === 'Identifier'

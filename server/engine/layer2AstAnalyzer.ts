@@ -13,7 +13,7 @@ import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
-import { extendedFinding, findExtendedAstHits } from './extendedRules';
+import { extendedFinding, findExtendedAstHits, onlyPeeksAtToken } from './extendedRules';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { queryResultIsSent } from './jsUserRecords';
 
@@ -883,9 +883,9 @@ export function runLayer2AstAnalysis(
             if (algo === 'md5' || algo === 'sha1') {
               // A digest of a file, a cache key or an ETag protects nothing: require a credential nearby.
               const nearby = file.content.split('\n').slice(Math.max(0, nodeLine(node) - 4), nodeLine(node) + 2).join(' ');
-              const surrounding = (nearby + ' ' + file.path).toLowerCase();
-              const isPasswordContext = /pass|pwd|secret|auth(?!or\b)|cred/.test(surrounding);
-              if (isPasswordContext || /token|otp|signature|session.?id|reset/.test(surrounding)) addDetection({
+              const surrounding = nearby.toLowerCase();
+              const isPasswordContext = /pass(?!ive|age|ing|ed\b|es\b)|pwd|cred/.test(surrounding);
+              if (isPasswordContext || /secret|auth(?!or\b)|token|otp|signature|session.?id|reset/.test(surrounding)) addDetection({
                 node,
                 ruleId: 'BE-WEAK-HASH',
                 vulnFamily: 'weak-password-hash',
@@ -897,8 +897,8 @@ export function runLayer2AstAnalysis(
                 cweId: 'CWE-916',
                 owaspCategory: 'A02:2021 Cryptographic Failures',
                 severity: isPasswordContext ? 'Critical' : 'Medium',
-                confidence: 'High',
-                verificationStatus: 'Confirmed',
+                confidence: isPasswordContext ? 'High' : 'Medium',
+                verificationStatus: isPasswordContext ? 'Confirmed' : 'Needs Review',
                 verificationRationale: `Confirmed \`crypto.createHash("${algo}")\` invocation in AST.`,
                 line: nodeLine(node),
                 perspectives: [
@@ -938,8 +938,7 @@ export function runLayer2AstAnalysis(
             callee?.type === 'MemberExpression' &&
             getMemberName(callee) === 'decode' &&
             /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode)) &&
-            // Reading only the header (to pick a key by `kid`) trusts no claim.
-            !/^\)?\??\.header\b/.test(file.content.slice(node.end ?? 0, (node.end ?? 0) + 10))
+            !onlyPeeksAtToken(file.content, Number(node.start))
           ) {
             addDetection({
               node,
@@ -1165,20 +1164,22 @@ export function runLayer2AstAnalysis(
           // 5. Unrestricted file upload via multer
           if (callee?.type === 'Identifier' && callee.name === 'multer') {
             const argText = args[0] ? nodeText(file.content, args[0]) : '';
-            if (!/limits\s*:/.test(argText) || !/fileFilter\s*:/.test(argText)) {
+            // Which types to accept is the application's choice; a missing size limit never is.
+            const limited = /\blimits\b/.test(args[0]?.type === 'ObjectExpression' && !/\.\.\./.test(argText) ? argText : argText && file.content);
+            if (!limited) {
               addDetection({
                 node,
                 ruleId: 'BE-UNRESTRICTED-UPLOAD',
                 vulnFamily: 'unrestricted-file-upload',
-                title: 'File Upload Handler Missing Size Limits or File-Type Filter',
-                description: '`multer()` is configured without explicit `limits` and/or `fileFilter` validation.',
+                title: 'File Upload Handler Missing Size Limits',
+                description: '`multer()` is configured without explicit `limits`.',
                 vulnerabilityCategory: 'Unrestricted File Upload',
                 cweId: 'CWE-434',
                 owaspCategory: 'A04:2021 Insecure Design',
                 severity: 'High',
                 confidence: 'High',
                 verificationStatus: 'Strong Evidence',
-                verificationRationale: 'AST inspected `multer(...)` options and found missing `limits` or `fileFilter`.',
+                verificationRationale: 'AST inspected `multer(...)` options and found no `limits`.',
                 line: nodeLine(node),
                 perspectives: [
                   { perspective: 'user', categoryCode: 'UT-08', categoryName: 'Unsafe File Interaction' },
@@ -1993,7 +1994,7 @@ export function runLayer2AstAnalysis(
 
     if (runBackendChecks) {
       for (const hit of findExtendedAstHits(ast, file.content)) {
-        addDetection({ node: hit.node, ...extendedFinding(hit.ruleId, nodeLine(hit.node)), line: nodeLine(hit.node) });
+        addDetection({ ...extendedFinding(hit.ruleId, nodeLine(hit.node)), ...hit, line: nodeLine(hit.node) });
       }
     }
   }

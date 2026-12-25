@@ -4,6 +4,9 @@ import test from 'node:test';
 import type { IngestedFile } from '../../shared/types';
 import { runLayer2AstAnalysis } from '../../server/engine/layer2AstAnalyzer';
 import { backtracksExponentially, runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
+import { scopeDetections } from '../../server/engine/findingScope';
+import type { RawDetection } from '../../server/engine/layer1ConfigSecrets';
+import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
 import { parsePythonFiles } from '../../server/engine/python/pythonAstParser';
 import { judge } from '../grid/python/judge';
 
@@ -257,4 +260,113 @@ test('a chain of callbacks costs work per link, not double for each', () => {
   const result = runLayer3SourceToSink(files(route(chain, LOAD)), 'fullstack', { maxCallEdges: 60 });
   assert.equal(result.detections.filter((d) => d.cweId === 'CWE-89').length, 1);
   assert.deepEqual(result.limitations, []);
+});
+
+const js = (code: string, rule: string) => runLayer2AstAnalysis(files({ 'src/app.js': code }), 'fullstack').detections.filter((d) => d.ruleId === rule);
+const py = async (code: string, rule: string) =>
+  (await new PythonLanguageAdapter().analyze({ files: files({ 'app.py': code }), mode: 'fullstack' })).detections.filter((d) => d.ruleId === rule);
+const flask = (body: string, head = '', path = '/x') =>
+  `import os, sqlite3\nfrom flask import Flask, request, send_file\napp = Flask(__name__)\n${head}\n@app.route("${path}")\ndef view(${/<(\w+)>/.exec(path)?.[1] ?? ''}):\n    ${body.replace(/\n/g, '\n    ')}\n`;
+
+test('code weaknesses count only in files that ship', () => {
+  const at = (file: string, ruleId = 'TAINT-SQL-INJECTION', source = 'process.argv') =>
+    scopeDetections([{ ruleId, file, line: 1, engine: 'x', taintPath: [{ role: 'source', label: source, file, line: 1, snippet: '' }] } as unknown as RawDetection]).kept.length;
+  for (const file of ['test/a.test.js', 'tests/test_a.py', 'packages/a/examples/x.ts', 'docs/conf.py', 'scripts/gen.mjs', 'server/scripts/load.py']) assert.equal(at(file), 0, file);
+  for (const file of ['src/app.js', 'public/scripts/post.js', 'src/scripts/run.js', 'src/testimonials/a.js', 'prisma/seed.ts', 'src/docs/a.js']) assert.equal(at(file), 1, file);
+  assert.equal(at('scripts/server.js', 'TAINT-PATH-TRAVERSAL', 'req.query.file'), 1);
+  assert.equal(at('test/a.js', 'SEC-AWS-KEY'), 1);
+});
+
+test('one Python cause is reported once', () => {
+  const d = (engine: string, line: number) => ({ ruleId: 'PY-JWT-UNVERIFIED', file: 'a.py', line, engine }) as unknown as RawDetection;
+  const [tree, lines] = ['Python AST Security Engine', 'Layer 1 — Config & Secret Analyzer'];
+  assert.equal(scopeDetections([d(tree, 10), d(lines, 12)]).kept.length, 1);
+  assert.equal(scopeDetections([d(tree, 10), d(lines, 40)]).kept.length, 2);
+});
+
+test('a token read before it is verified matters only when its claims are used', () => {
+  const peek = (use: string) => js(`const jwt = require('jsonwebtoken');\nfunction f(token) {\n  ${use}\n}`, 'BE-JWT-DECODE-UNVERIFIED').length;
+  assert.equal(peek('const { exp } = jwt.decode(token);\n  return exp;'), 0);
+  assert.equal(peek('const user = jwt.decode(token);\n  return user.id;'), 1);
+});
+
+test('the Python twin: the issuer picks the key, the subject logs somebody in', async () => {
+  const peek = (use: string) => py(`import jwt\ndef f(token):\n    claims = jwt.decode(token, options={"verify_signature": False})\n    return ${use}\n`, 'PY-JWT-UNVERIFIED');
+  assert.equal((await peek('claims.get("iss")')).length, 0);
+  assert.ok((await peek('claims["sub"]')).length > 0);
+});
+
+test('a digest that is only the input of a slow hash does not store the password', () => {
+  const save = (kdf: string) => js(`const crypto = require('crypto');\nconst md5 = (s) => crypto.createHash('md5').update(s).digest('hex');\nfunction seal(v) { return ${kdf}; }\nfunction save(db, password) { db.put(seal(md5(password))); }`, 'BE-WEAK-PASSWORD-HASH').length;
+  assert.equal(save("crypto.pbkdf2Sync(v, 'x', 600000, 32, 'sha256')"), 0);
+  assert.equal(save("'v1:' + v"), 1);
+});
+
+test('merging into an object made on the spot changes no prototype', () => {
+  const merge = (out: string) => js(`function merge(target, source) {\n  const out = ${out};\n  for (const key of Object.keys(source)) {\n    if (typeof source[key] === 'object') out[key] = merge(out[key], source[key]);\n    else out[key] = source[key];\n  }\n  return out;\n}`, 'BE-PROTOTYPE-POLLUTION').length;
+  assert.equal(merge('{ ...target }'), 0);
+  assert.equal(merge('target'), 1);
+});
+
+test('path checks: a refused `..` below a directory, a plain file name, and a helper that throws', () => {
+  const read = (check: string, path: string, head = '') => flows(route(`const name = req.body.name;\n  ${check}\n  res.send(fs.readFileSync(${path}));`, `const fs = require('fs');\nconst path = require('path');\n${head}`), 'CWE-22');
+  assert.equal(read("if (name.includes('..')) return res.end();", "path.join('/srv/data', name)"), 0);
+  assert.equal(read("if (name.includes('..')) return res.end();", 'name'), 1);
+  assert.equal(read('if (!OK.test(name)) return res.end();', "path.join('/srv/data', name)", 'const OK = /^[a-z0-9][\\w.-]*$/;'), 0);
+  assert.equal(read('if (!OK.test(name)) return res.end();', "path.join('/srv/data', name)", 'const OK = /^[\\w./-]*$/;'), 1);
+  const helper = (refuse: string) => `function safeJoin(root, name) {\n  const to = path.resolve(root, name);\n  if (!isWithinRoot(root, to)) ${refuse}\n  return to;\n}`;
+  assert.equal(read('', "safeJoin('/srv/data', name)", helper("throw new Error('no');")), 0);
+  assert.equal(read('', "safeJoin('/srv/data', name)", helper("console.log('odd');")), 1);
+});
+
+test('an open file, a task runner and a project class are not the sinks they sound like', () => {
+  assert.equal(flows(route("const f = await fs.promises.open('/srv/a', 'w');\n  await f.writeFile(req.body.text);", "const fs = require('fs');"), 'CWE-22'), 0);
+  assert.equal(flows(route("await fs.promises.writeFile(req.body.path, 'x');", "const fs = require('fs');"), 'CWE-22'), 1);
+  assert.equal(flows(route('await ctx.executor.execute(req.body.code);'), 'CWE-89'), 0);
+  assert.equal(flows(route("await connection.execute('SELECT * FROM t WHERE a = ' + req.body.code);"), 'CWE-89'), 1);
+});
+
+test('the address of the page with a changed query is no open redirect', () => {
+  const page = (go: string) => flows({ 'src/page.js': `const url = new URL(window.location.href);\nurl.searchParams.set('lang', 'en');\nwindow.location.assign(${go});` }, 'CWE-601');
+  assert.equal(page('url.toString()'), 0);
+  assert.equal(page("url.searchParams.get('next')"), 1);
+});
+
+test('the key of a table chooses an entry, it is not the entry', async () => {
+  const pick = (value: string) => py(flask(`name = request.args.get("n")\npath = ${value}\nreturn open(path).read()`, 'FILES = {n: "/srv/" + n for n in os.listdir("/srv")}'), 'PY-PATH-TRAVERSAL');
+  assert.equal((await pick('FILES.get(name)')).length, 0);
+  assert.ok((await pick('FILES.get("a", name)')).length > 0);
+});
+
+test('each part of a returned pair keeps its own taint', async () => {
+  const search = (clause: string) => py(flask('where, params = build(request.args.get("q"))\nreturn str(sqlite3.connect("d").cursor().execute("SELECT * FROM t WHERE " + where, params).fetchall())', `def build(q):\n    return ${clause}, [q]\n`), 'PY-SQL-INJECTION');
+  assert.equal((await search('"a = ?"')).length, 0);
+  assert.ok((await search('"a = \'" + q + "\'"')).length > 0);
+});
+
+test('one route segment with an extension stays in its directory', async () => {
+  const load = (name: string) => py(flask(`return open(os.path.join("/srv", ${name})).read()`, '', '/h/<host>'), 'PY-PATH-TRAVERSAL');
+  assert.equal((await load('f"{host}.json"')).length, 0);
+  assert.ok((await load('host')).length > 0);
+});
+
+test('SQL put together from fixed pieces and placeholders', async () => {
+  const run = (setup: string, part: string) => py(`import sqlite3\nCOLUMNS = ("a", "b")\ndef save(db, rows, wide, name):\n    ${setup}\n    db.execute(f"INSERT INTO t (a, {${part}}) VALUES (?, ?)", rows)\n`, 'PY-SQL-INJECTION');
+  assert.equal((await run('cols = ", ".join(COLUMNS)', 'cols')).length, 0);
+  assert.equal((await run('cols = "b" if wide else "c"', 'cols')).length, 0);
+  assert.ok((await run('cols = name.strip()', 'cols')).length > 0);
+});
+
+test('ECB and predictable nonces are advice; DES and predictable tokens are not', async () => {
+  const level = async (code: string, rule: string) => (await py(code, rule))[0]?.confidence;
+  assert.equal(await level('from Crypto.Cipher import AES\ndef f(k):\n    return AES.new(k, AES.MODE_ECB)\n', 'PY-WEAK-HASH'), 'Medium');
+  assert.equal(await level('from Crypto.Cipher import DES\ndef f(k):\n    return DES.new(k)\n', 'PY-WEAK-HASH'), 'High');
+  assert.equal(await level('import random\ndef f():\n    nonce = random.randint(0, 9999)\n    return nonce\n', 'PY-INSECURE-RANDOM'), 'Medium');
+  assert.equal(await level('import random\ndef f():\n    token = random.randint(0, 9999)\n    return token\n', 'PY-INSECURE-RANDOM'), 'High');
+});
+
+test('an upload handler with a size limit', () => {
+  const up = (options: string) => js(`const multer = require('multer');\nconst upload = multer({ dest: 'up/'${options} });`, 'BE-UNRESTRICTED-UPLOAD').length;
+  assert.equal(up(', limits: { fileSize: 1000000 }'), 0);
+  assert.equal(up(''), 1);
 });

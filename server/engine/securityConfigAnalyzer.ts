@@ -160,7 +160,7 @@ function normalizePath(p: string): string {
   return p.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-function isTestPath(filePath: string): boolean {
+export function isTestPath(filePath: string): boolean {
   const lower = normalizePath(filePath).toLowerCase();
   return (
     /(?:^|\/)(?:tests?|specs?|__tests__|fixtures?|mocks?|e2e)\//.test(lower) ||
