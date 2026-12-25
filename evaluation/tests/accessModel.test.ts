@@ -224,3 +224,72 @@ test('Python: the same pattern in front of a link in a template', async () => {
   assert.equal(await found('^/[a-z]+'), 0);
   assert.equal(await found('.*'), 1);
 });
+
+const patchBoat = "exports.patch = async (req, res) => { await Boat.updateOne({ _id: req.params.id }, { name: req.body.name }); res.json({}); };";
+
+test('guards kept in a list or built by a factory count for what they check', () => {
+  const app = (list: string) => js({
+    'src/app.js': `const express = require('express');\nconst passport = require('passport');\nconst Gate = require('./gate');\nfunction build() {\n  const app = express();\n  const signed = [passport.authenticate('jwt'), Gate.terms];\n  app.use('/boats', ${list}, require('./boats'));\n  return app;\n}\nmodule.exports = build;\n`,
+    'src/gate.js': "const Gate = function () {};\nfunction allow(may) { return (req, res, next) => { if (!may(req.user)) return res.status(403).end(); next(); }; }\nGate.terms = (req, res, next) => next();\nGate.fleet = allow((u) => u.permissions.fleet);\nmodule.exports = Gate;\n",
+    'src/boats.js': "const router = require('express').Router();\nconst c = require('./controller');\nrouter.patch('/:id', c.patch);\nmodule.exports = router;\n",
+    'src/controller.js': `const Boat = require('./boat');\n${patchBoat}\n`,
+    'src/boat.js': 'module.exports = {};',
+  });
+  assert.deepEqual(app('signed, Gate.fleet'), []);
+  assert.ok(app('signed').some((d) => /IDOR/.test(d)));
+});
+
+test('Hono: routers built by a function and mounted behind a sign-in', () => {
+  const app = (use: string) => js({
+    'src/app.ts': `import { Hono } from 'hono';\nimport { signIn } from './sign';\nimport { boatRoutes } from './boats';\nexport function build(db) {\n  const v1 = new Hono();\n  ${use}\n  v1.route('/', boatRoutes(db));\n  return v1;\n}\n`,
+    'src/sign.ts': "export const signIn = (db) => async (c, next) => { const s = await db.session(c.req.header('authorization')); if (!s) return c.json({}, 401); c.set('user', s.user); await next(); };\n",
+    'src/boats.ts': "import { Hono } from 'hono';\nimport { signIn } from './sign';\nexport function boatRoutes(db) {\n  const app = new Hono();\n  app.get('/mine', signIn(db), (c) => c.json(db.prepare('SELECT * FROM boats WHERE sailor_id = ?').all(c.get('user').id)));\n  app.post('/boats', async (c) => { const b = await c.req.json(); db.prepare('INSERT INTO boats (name, sailor_id) VALUES (?, ?)').run(b.name, SHARED); return c.json({}); });\n  return app;\n}\n",
+  });
+  assert.deepEqual(app("v1.use('*', signIn(db));"), []);
+  assert.ok(app('').includes('BE-MISSING-AUTHZ boats.ts'));
+});
+
+test('a panel whose only accounts are administrators has nobody to keep apart', () => {
+  const app = (login: string) => js({
+    'src/app.js': `const express = require('express');\nconst app = express();\nconst signedIn = (req, res, next) => { if (!req.session.authenticated) return res.redirect('/login'); next(); };\napp.post('/login', async (req, res) => { ${login} res.redirect('/'); });\napp.use('/', signedIn, require('./boats'));\napp.listen(1);\n`,
+    'src/boats.js': `const router = require('express').Router();\nconst Boat = require('./boat');\nrouter.patch('/boats/:id', async (req, res) => { await Boat.updateOne({ _id: req.params.id }, { name: req.body.name }); res.json({}); });\nmodule.exports = router;\n`,
+    'src/boat.js': 'module.exports = {};',
+  }).filter((d) => /IDOR/.test(d));
+  assert.deepEqual(app('req.session.adminName = a.name; req.session.authenticated = true;'), []);
+  assert.ok(app('req.session.userId = u.id; req.session.authenticated = true;').length > 0);
+});
+
+test('a job the application queued itself has no caller; a message from a client has', () => {
+  const found = (code: string) => runLayer3SourceToSink([file('src/auth.ts', "import jwt from 'jsonwebtoken';\nexport const requireAuth = (req, res, next) => { req.user = jwt.verify(req.headers.authorization, process.env.KEY); next(); };\n"), file('src/w.ts', code)], 'fullstack').detections.filter((d) => /IDOR/.test(d.ruleId)).length;
+  assert.equal(found("import { Worker } from 'bullmq';\nnew Worker('boats', async (job) => { await prisma.boat.update({ where: { id: job.data.boatId }, data: { ready: true } }); });\n"), 0);
+  assert.equal(found("import { WebSocketServer } from 'ws';\nconst wss = new WebSocketServer({ port: 1 });\nwss.on('connection', (socket) => { socket.on('message', async (data) => { await prisma.boat.update({ where: { id: data.boatId }, data: { ready: true } }); }); });\n"), 1);
+});
+
+const FASTAPI = (route: string) => `from fastapi import APIRouter, Depends, HTTPException, Request\nfrom typing import Annotated\nfrom deps import Actor, ChiefCheck, ChiefOnly\nrouter = APIRouter()\n\n@router.get("/boats/mine")\ndef mine(actor: Actor):\n    return db.query(Boat).filter(Boat.owner_id == actor.id).all()\n\n@router.get("/boats/count")\ndef count(actor: Actor):\n    return db.query(Boat).filter(Boat.owner_id == actor.id).count()\n\n${route}`;
+const DEPS = 'from fastapi import Depends, HTTPException, Request\nfrom typing import Annotated\n\ndef current_sailor(request: Request):\n    user = sessions.get(request.headers["authorization"])\n    if not user:\n        raise HTTPException(status_code=401)\n    return user\n\ndef require_chief(request: Request):\n    user = current_sailor(request)\n    if user.role != "admin":\n        raise HTTPException(status_code=403)\n    return user\n\nActor = Annotated[User, Depends(current_sailor)]\nChiefOnly = Annotated[User, Depends(require_chief)]\nChiefCheck = Depends(require_chief)\n';
+const fastapi = async (route: string, deps = DEPS) => (await py({ 'boats.py': FASTAPI(route), 'deps.py': deps })).filter((d) => /ACCESS|IDOR/.test(d));
+
+test('FastAPI: dependencies behind a type alias or a constant', async () => {
+  const drop = (param: string, line = '') => `@router.delete("/boats/{boat_id}")\ndef drop(boat_id: int${param}):\n${line}    db.query(Boat).filter(Boat.id == boat_id).delete()\n    db.commit()\n`;
+  assert.deepEqual(await fastapi(drop(', chief: ChiefOnly')), []);
+  assert.deepEqual(await fastapi(drop('').replace('{boat_id}"', '{boat_id}", dependencies=[ChiefCheck]')), []);
+  assert.deepEqual(await fastapi(drop(', actor: Actor', '    ensure_owner(boat_id, actor.id)\n')), []);
+  assert.ok((await fastapi(drop(''))).length > 0);
+  assert.ok((await fastapi(drop(', actor: Actor'))).length > 0);
+  assert.deepEqual(await fastapi(drop(', _: User = Depends(RequirePermission("boat:drop"))')), []);
+});
+
+test('FastAPI: a service secret asked by a middleware covers its own application only', async () => {
+  const app = (added: string) => `import hmac\nfrom fastapi import FastAPI\nfrom boats import router\n\nclass ServiceSecret:\n    def __init__(self, app, secret):\n        self.app = app\n        self.secret = secret\n    async def __call__(self, scope, receive, send):\n        if hmac.compare_digest(supplied(scope), self.secret):\n            return await self.app(scope, receive, send)\n        await send({"type": "http.response.start", "status": 401})\n\napp = FastAPI()\n${added}app.include_router(router)\n`;
+  const drop = '@router.delete("/boats/{boat_id}")\ndef drop(boat_id: int):\n    db.query(Boat).filter(Boat.id == boat_id).delete()\n    db.commit()\n';
+  const found = async (added: string) => (await py({ 'app.py': app(added), 'boats.py': FASTAPI(drop), 'deps.py': DEPS })).filter((d) => /ACCESS|IDOR/.test(d));
+  assert.deepEqual(await found('app.add_middleware(ServiceSecret, secret=SECRET)\n'), []);
+  assert.ok((await found('')).length > 0);
+});
+
+test('Flask: one password for the whole application leaves no other owner', async () => {
+  const app = (signIn: string) => `from flask import Flask, request, session, redirect, abort\napp = Flask(__name__)\n\n@app.before_request\ndef gate():\n    if request.path != "/login" and not session.get("authenticated"):\n        abort(401)\n\n@app.route("/login", methods=["POST"])\ndef login():\n    ${signIn}\n    session["authenticated"] = True\n    return redirect("/")\n\n@app.route("/boats/<int:boat_id>/drop", methods=["POST"])\ndef drop(boat_id):\n    db.execute("DELETE FROM boats WHERE id = ?", (boat_id,))\n    return "ok"\n`;
+  const found = async (signIn: string) => (await py({ 'app.py': app(signIn) })).filter((d) => /IDOR/.test(d));
+  assert.deepEqual(await found('check(request.form["password"])'), []);
+  assert.ok((await found('session["user_id"] = check(request.form["name"])')).length > 0);
+});

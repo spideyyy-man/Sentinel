@@ -31,6 +31,7 @@ import {
   type PyDict,
   type PyListOrTuple,
 } from './pythonAstParser';
+import { hasOneAccount } from './pythonAccessModel';
 import {
   resolvePythonCallable,
   type PyFunctionSymbol,
@@ -85,15 +86,19 @@ interface AuthInspection {
 
 const ownText = (graph: PythonProjectGraph, fn: PyFunctionSymbol) => (graph.modules.get(fn.file)?.parsed.lines ?? []).slice(fn.line - 1, fn.endLine).join('\n');
 
+/** Answering that there is no such record says nothing about who may see it. */
+const NOT_A_REFUSAL = /\braise\s+(?:\w+\.)*(?:\w*NotFound\w*|Http404|\w*BadRequest\w*|\w*InvalidRequest\w*|\w*DoesNotExist|ValueError|KeyError|TypeError)\b|\babort\s*\(\s*4(?:00|04|10|22)\b|\braise\s+HTTPException\(\s*(?:status_code\s*=\s*)?(?:status\.HTTP_)?4(?:00|04|10|22)/g;
+
 /** The handler, or a helper it calls, turns somebody away; without that `session.get("user")` only personalises the page. */
 function refuses(graph: PythonProjectGraph, fn: PyFunctionSymbol): boolean {
-  const own = ownText(graph, fn);
+  const own = ownText(graph, fn).replace(NOT_A_REFUSAL, '');
   if (/\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]ed|forbidden|return[^\n]*(?:error|denied|log ?in)/i.test(own)) return true;
   let found = false;
   walkPyAst(fn.node, (n) => {
     if (found || n._type !== 'Call') return;
     const helper = resolvePythonCallable(graph, fn.file, getDottedName((n as PyCall).func) || '', fn.className).fn;
     if (helper) walkPyAst(helper.node, (m) => {
+      if ((m._type === 'Raise' || m._type === 'Call') && new RegExp(NOT_A_REFUSAL.source).test((graph.modules.get(helper.file)?.parsed.lines[(m.lineno || 1) - 1] ?? ''))) return;
       if (m._type === 'Raise' || (m._type === 'Call' && /(?:^|\.)abort$/.test(getDottedName((m as PyCall).func) || ''))) found = true;
     });
   });
@@ -108,9 +113,12 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
   let unresolvedAuthHelpers = 0;
   let findingsSuppressedByOwnershipCheck = 0;
 
+  const oneAccount = hasOneAccount(graph);
   for (const route of graph.routes) {
     if (!route.handlerFunction) continue;
     routesAnalyzed++;
+    // Neither another service nor the only account has a neighbour whose records it could reach.
+    if (route.serviceOnly || oneAccount) continue;
 
     // Only inspect routes that access a specific resource identifier via path param or query/body ID
     const resourceParam = findResourceIdentifierParam(route);
@@ -328,7 +336,8 @@ function inspectRouteAuthorization(
     if (/(?:user|auth|token|jwt|session|security|oauth|bearer|login|principal)/i.test(depLower)) {
       result.hasAuth = true;
     }
-    if (PRIVILEGED_ROLE_RE.test(dep.name)) {
+    // `Depends(require_permission("contract:manage"))`: somebody was given that right over all of them.
+    if (PRIVILEGED_ROLE_RE.test(dep.name) || /(?:require|request|check|has)_?\w*permission|rbac|super_?user/i.test(dep.name)) {
       result.hasPrivilegedAdminRole = true;
       result.hasAuth = true;
     }
@@ -347,6 +356,8 @@ function inspectRouteAuthorization(
     }
   }
 
+  if (tellsHelperWhoAsks(graph, route, resourceParam)) result.hasOwnershipOrTenantCheck = true;
+
   // 3. Walk handler body (and cross-file helpers/services) for auth checks, ownership checks, and resource lookups
   inspectFunctionForResourceAndAuth(
     graph,
@@ -359,6 +370,45 @@ function inspectRouteAuthorization(
   );
 
   return result;
+}
+
+const CALLER_EXPR = /^(?:flask_login\.)?current_user\b|^(?:self\.)?request\.user\b|^g\.(?:current_)?user\b/;
+/** Calls that keep a note of who did it, or make something new, decide nothing about the record. */
+const KEEPS_A_NOTE = /log|audit|track|notif|event|record|emit|send|publish|create|add|insert|print|render|respon|jsonify|dict|str|int|format/i;
+
+/** `load_owned(session_id, actor)`, `votes.get(user_id=user.id, revision=review["id"])`: the lookup is told both which record and for whom. */
+function tellsHelperWhoAsks(graph: PythonProjectGraph, route: PyRouteRecord, resourceParam: string): boolean {
+  const fn = route.handlerFunction!;
+  const callers = new Set(route.callerParams ?? []);
+  if (route.authMarkers.length) for (const p of fn.params) if (/^(?:current_)?user$/.test(p)) callers.add(p);
+  const wanted = new Set([resourceParam]);
+  const mentions = (node: PyAstNode | null | undefined, names: Set<string>, caller = false): boolean => {
+    let hit = nodeReferencesAnyVar(node, names);
+    if (!hit && caller) walkPyAst(node, (n) => {
+      if ((n._type === 'Attribute' || n._type === 'Name') && CALLER_EXPR.test(getDottedName(n) || '')) hit = true;
+    });
+    return hit;
+  };
+  // What is derived from the caller or fetched by the id stands for it further down.
+  for (let pass = 0; pass < 2; pass++) walkPyAst(fn.node, (n) => {
+    if (n._type !== 'Assign') return;
+    const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
+    for (const names of [callers, wanted]) {
+      if (!mentions(a.value, names, names === callers)) continue;
+      for (const t of a.targets) walkPyAst(t, (x) => { if (x._type === 'Name') names.add((x as unknown as { id: string }).id); });
+    }
+  });
+  let told = false;
+  for (const stmt of fn.node.body) walkPyAst(stmt, (n) => {
+    if (told || n._type !== 'Call') return;
+    const call = n as PyCall;
+    const name = (getDottedName(call.func) || '').split('.').pop() || '';
+    if (!name || KEEPS_A_NOTE.test(name)) return;
+    const values = [...(call.args || []), ...(call.keywords || []).map((k) => k.value)];
+    // Two different arguments: `f(record)` alone names no caller even when the record was fetched with one.
+    if (values.some((v, i) => mentions(v, callers, true) && values.some((w, j) => i !== j && mentions(w, wanted)))) told = true;
+  });
+  return told;
 }
 
 /** `helper(row)` that compares the owner or role and aborts is an authorization check. */

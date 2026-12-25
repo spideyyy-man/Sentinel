@@ -5,7 +5,7 @@
  */
 import type { PyAstNode, PyCall } from './pythonAstParser';
 import { extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
-import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
+import { appCovers, appMiddleware, resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
 const AUTH_NAME = /auth|login|logged|token|jwt|permission|role|admin|owner|current_?user|get_user|principal|api_?key|require|credential|protected|secur|session_user|super_?user|staff|current_/i;
@@ -15,13 +15,17 @@ const REFUSES = /\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]
 const ROLE_TEST = /\b(?:if|elif|while|assert|return)\b[^\n]*(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*(?:['"]\])?[\])]*\s*:|(?:is_?admin|is_?staff|is_?super_?user|\brole|\badmin|permissions?|privileges?|scopes?)\w*['"\])]*\s*(?:[=!]=|\b(?:not\s+)?in\b|\band\b|\bor\b)|\bnot\s+[\w.]*(?:is_?admin|\.admin|is_?staff|is_?super_?user)|has_perm|has_role|check_?(?:role|admin)|require_?(?:role|admin)|admin_required|admin_only/i;
 const OWNER_WORD = /(?:owner|user|author|creat(?:or|ed_by)|account|customer|tenant|org\w*|sender|recipient|sub)(?:_?id|_?name)?/i;
 const CHANGE = /\bDELETE\s+FROM\b|\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+[\w"'`{}.]+\s+SET\b|\bdb\.session\.(?:add|delete|merge)\s*\(|\bsession\.(?:add|delete|merge)\s*\(|\bdb\.(?:add|delete)\s*\(|\.objects\.\w*create\w*\(|\.(?:save|delete|insert_one|insert_many|update_one|update_many|delete_one|delete_many|bulk_create|create)\s*\(|\.(?:query|objects)\b.{0,80}\.(?:delete|update)\(/i;
+/** `body.update({...})` on a dict or a digest changes no record. */
+const RECORD_CHANGE = /\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b|\.(?:delete|delete_one|update_one)\s*\(|(?<!\b(?:\w*(?:body|data|payload|params|headers|kwargs|config|settings|context|ctx|result|response|info|state|values|meta|details?|options|env|dict|map|hash\w*|digest|hmac|md5|sha\d*)))\.update\s*\(/i;
 const READ = /\bSELECT\s|\.query\b|\.objects\b|\.(?:find|find_one|execute|scalars|first_or_404|get_or_404|fetchall|fetchone)\s*\(|\bselect\(/i;
 const CLIENT_VALUE = /\brequest\.(?:GET|POST|args|form|json|data|values|query_params|get_json|view_args|DELETE|PUT|files)\b|\bparse_args\(\)|\bapi\.payload\b/;
 const WIPES = /\bos\.(?:remove|unlink)\(|rmtree\(|drop_all\(|drop_database\(|\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\s+\w+\s*;?\s*['"]|init_?db|reset_?db/i;
-const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
+const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|authori[sz]e\b|authenticat|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
 const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
 const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|categor(?:y|ies)|tags?|menus?|books?)(?:\/[<{][^/]*)?\/?$/i;
+/** `/me/keys/{id}`: the caller's own corner, also inside an administration package. */
+const OWN_PATH = /(?:^|\/)(?:me|my|self)(?:\/|$)/i;
 const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.\s-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
@@ -29,7 +33,7 @@ export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'ma
 
 interface Route {
   mod: PyModuleInfo; fn: PyFunctionSymbol; path: string; methods: string[];
-  guards: string[]; own: string; text: string; login: boolean; role: boolean; inline: boolean;
+  guards: string[]; own: string; body: string; text: string; callers: string[]; injected: string[]; login: boolean; role: boolean; inline: boolean;
 }
 
 export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] {
@@ -81,8 +85,11 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     if (/DEFAULT_PERMISSION_CLASSES[\s\S]{0,120}IsAuthenticated/.test(mod.parsed.content)) hooks.set('*', 'IsAuthenticated');
   }
 
+  // Middleware that turns away whoever does not identify themselves, for the application it is added to.
+  const gates = appMiddleware(graph.modules).filter((m) => ASKS.test(m.text) && REFUSES.test(m.text));
+
   const routes: Route[] = [];
-  const add = (fn: PyFunctionSymbol, path: string, methods: string[], markers: string[], receiver: string) => {
+  const add = (fn: PyFunctionSymbol, path: string, methods: string[], markers: string[], receiver: string, callers: string[] = [], injected: string[] = [], dependencies: { name: string; file: string }[] = []) => {
     const mod = modOf(fn);
     if (!mod || !mods.includes(mod)) return;
     const own = source(fn);
@@ -100,17 +107,33 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       guards.push(`hook ${key}`);
       guardText += `\n${hooks.get(key)}`;
     }
+    for (const g of gates) if (appCovers(graph.modules, g.appFile, mod.file)) {
+      guards.push(g.cls.name);
+      guardText += `\n${g.text}`;
+    }
+    // A dependency counts for what it does, whatever it is called.
+    for (const d of dependencies) {
+      const { fn: target, cls } = resolvePythonCallable(graph, d.file, d.name);
+      const check = target ?? cls?.methods.get('__call__');
+      const body = check ? reach(check) : '';
+      if (!ASKS.test(body) || !REFUSES.test(body)) continue;
+      guards.push(d.name);
+      guardText += `\n${body}`;
+    }
     // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
     const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
-    routes.push({ mod, fn, path, methods, guards, own, text, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
+    const first = (fn.node.body?.[0] as PyAstNode | undefined)?.lineno ?? fn.line;
+    const body = strip(mod.parsed.lines.slice(first - 1, fn.endLine).join('\n'));
+    routes.push({ mod, fn, path, methods, guards, own, body, text, callers, injected, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
   };
   const known = new Set<string>();
   for (const r of graph.routes) {
     if (!r.handlerFunction) continue;
     known.add(r.handlerFunction.id);
+    if (r.serviceOnly) continue;
     const markers = [...r.authMarkers.filter((m) => m !== 'AllowAny'), ...r.dependencyCallables.filter((d) => AUTH_NAME.test(d.name)).map((d) => d.name), ...r.unresolvedAuthHelperNames];
     const on = r.decorators.find((d) => /\.(?:route|get|post|put|patch|delete|api_route)$/.test(d.dottedName))?.dottedName.split('.')[0] ?? '';
-    add(r.handlerFunction, r.path, r.methods, markers, on);
+    add(r.handlerFunction, r.path, r.methods, markers, on, r.callerParams, r.injectedParams, r.dependencyCallables.filter((d) => !AUTH_NAME.test(d.name)));
   }
   // Flask-RESTful, Flask-RESTX and MethodView: one class per path, one method per verb.
   for (const mod of mods) {
@@ -131,6 +154,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
 
   const out: AccessFinding[] = [];
   const report = (kind: AccessFinding['kind'], r: Route, line = r.fn.line) => out.push({ kind, mod: r.mod, line, from: r.fn.line, to: r.fn.endLine });
+  const oneAccount = hasOneAccount(graph);
   const guarded = routes.filter((r) => r.login && !PUBLIC.test(`${r.path} ${r.fn.name}`));
   const code = mods.map((m) => m.parsed.content).join('\n');
   const knowsRoles = /\bis_admin\b|\bis_staff\b|\bis_superuser\b|\brole\b\s*(?:=|['"]\s*[\]:)])|\.admin\b/i.test(code);
@@ -164,14 +188,14 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       continue;
     }
     if (r.role) continue;
-    if (ADMIN_PATH.test(`${about} ${r.mod.file}`)) {
+    if (ADMIN_PATH.test(`${about} ${r.mod.file}`) && !OWN_PATH.test(r.path)) {
       if (knowsRoles && !isPublic && !r.guards.some(isStaff) && (changes || READ.test(r.text))) report('admin', r);
       continue;
     }
     if (isPublic) continue;
     // Lines that only ask whether somebody is signed in say nothing about whose record this is.
     const used = r.text.split('\n').filter((l) => !/^\s*(?:if|elif)\b[^\n]*:\s*$/.test(l) || (/[=!]=/.test(l) && OWNER_WORD.test(l) && !/[=!]=\s*(?:True|False|None|['"])/.test(l))).join('\n');
-    const byDependency = r.guards.length > 0 && r.fn.params.some((p) => /^(?:current_?user|user|me|identity|principal|token_data|claims|username_from_token)$/i.test(p) && new RegExp(`\\b${p}\\b`).test(r.own.split('\n').slice(1).join('\n').replace(/^[^\n]*Depends[^\n]*$/gm, '')));
+    const byDependency = r.callers.some((p) => new RegExp(`\\b${p}\\b`).test(r.body)) || r.guards.length > 0 && r.fn.params.some((p) => /^(?:current_?user|user|me|identity|principal|token_data|claims|username_from_token)$/i.test(p) && new RegExp(`\\b${p}\\b`).test(r.own.split('\n').slice(1).join('\n').replace(/^[^\n]*Depends[^\n]*$/gm, '')));
     const usesCaller = ASKS.test(used) || byDependency;
     // `creator = User.objects.get(id=request.POST['creator_id'])`: the client says who is acting.
     const actor = /request\.(?:POST|form|json|data|get_json\(\))(?:\.get\(|\[)\s*['"](?:user|owner|creator|author|sender|account|customer)_?id['"]/;
@@ -179,13 +203,20 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       report('idor', r, lineOf(r, actor));
       continue;
     }
-    if (usesCaller) continue;
-    const keyed = CLIENT_VALUE.test(r.own) || r.fn.params.some((p) => !/^(?:self|request|db|session|current_?user|user|token)$/.test(p));
+    if (usesCaller || oneAccount) continue;
+    const keyed = CLIENT_VALUE.test(r.own) || r.fn.params.some((p) => !r.injected.includes(p) && !/^(?:self|request|db|session|current_?user|user|token)$/.test(p));
     if (!keyed) continue;
-    if (/\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET)\b|\.(?:delete|update|delete_one|update_one)\s*\(/i.test(r.text)) report('idor', r);
+    if (RECORD_CHANGE.test(r.text)) report('idor', r);
     else if (!changes && /\b(?:api_key|secret|password|token|email|balance|private)\b/i.test(r.own) && /\bWHERE\b|filter|\.get\(/i.test(r.text) && READ.test(r.text)) report('idor', r);
   }
   return out;
+}
+
+/** The sign-in records that somebody signed in and not who: one password for the whole application, so no record has another owner. */
+export function hasOneAccount(graph: PythonProjectGraph): boolean {
+  const code = [...graph.modules.values()].filter((m) => !TEST_PATH.test(m.file.replace(/\\/g, '/'))).map((m) => m.parsed.content).join('\n');
+  return /\bsession\[\s*['"](?:is_?)?(?:authenticated|authed|auth|logged_?in|admin)['"]\s*\]\s*=\s*True\b/i.test(code) &&
+    !/\bsession\[\s*['"]\w*(?:user|uid|e?mail|account|member|customer)\w*['"]\s*\]\s*=|\blogin_user\s*\(|\bcurrent_user\b|\bget_jwt|\bjwt\.|\brequest\.user\b|\bg\.user\b/i.test(code);
 }
 
 const comparesOwner = (text: string) => new RegExp(`${OWNER_WORD.source}\\w*['"\\])]*\\s*[!=]=\\s*[\\w.]*(?:user|session|identity|g\\.)`, 'i').test(text) || new RegExp(`(?:user|session)[\\w.[\\]'"()]*\\s*[!=]=\\s*[\\w.]*${OWNER_WORD.source}`, 'i').test(text);

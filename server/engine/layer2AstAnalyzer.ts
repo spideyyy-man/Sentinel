@@ -9,6 +9,7 @@ import {
   walkAst,
   type AstNode,
 } from './astParser';
+import { ASKS_CALLER_INLINE } from './crossFileAuthAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
@@ -1212,14 +1213,14 @@ export function runLayer2AstAnalysis(
               const fullText = nodeText(file.content, node);
               const hasAuthMw = args
                 .slice(1, -1)
-                .some((a) => /(auth|protect|verify|guard|session|jwt|require)/i.test(nodeText(file.content, a)));
+                .some((a) => /(auth|protect|verify|guard|session|jwt|require)/i.test(nodeText(file.content, a))) || ASKS_CALLER_INLINE.test(fullText);
               const hasOwnerCheck =
                 /req(?:\s+as\s+[^)]+\)?)?\??\.(?:user|session|auth)|userId|user_id|owner_id|ownerId|tenantId|tenant_id|orgId|org_id|organizationId|workspaceId|session\.user/i.test(
                   fullText,
                 );
               const touchesDb = /pool\.query|db\.|prisma\.|findById|findOne|SELECT\s+/i.test(fullText);
 
-              const publicRead = httpMethod === 'get' && !hasAuthMw && /\/(?:public|products?|posts?|articles?|categories|blogs?|news|catalog)\b/i.test(routePath);
+              const publicRead = httpMethod === 'get' && !hasAuthMw && /\/(?:public|products?|posts?|articles?|categories|blogs?|news|catalog|covers?|thumbnails?|avatars?)\b/i.test(routePath);
               const alreadyChecked =
                 /isAdmin|\.role\b|authorize|canAccess|checkOwner|isOwner|hasPermission|ensureOwner|requireOwner/i.test(fullText);
 

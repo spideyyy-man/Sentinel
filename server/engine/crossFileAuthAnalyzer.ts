@@ -107,6 +107,12 @@ const ORM_METHODS = new Set([
   'findOneAndUpdate', 'findOneAndDelete', 'updateOne', 'deleteOne', 'destroy',
 ]);
 
+/** `ensureRequestUser(req, res)`, `c.get('user')`: the handler itself finds out who is calling. */
+export const ASKS_CALLER_INLINE = /\b(?:ensure|require|get|current)(?:Request|Current|Server|Signed|Logged|Authenticated|Auth|Session)*(?:In)?(?:User|Session)(?:Id)?\(|\bc(?:tx)?\.(?:get\(\s*['"](?:user|userId|session|auth)['"]|var\.(?:user|session)\b)/;
+
+/** Pages made to be shown to anybody, also when a sign-in is asked first. */
+const SHOWN_TO_ANYBODY_RE = /(?:^|\/)(?:public|explore|discover|exists|(?:external-?)?embed|og|open-?graph|oembed)(?:\/|$)/i;
+
 const SKIPPED_PUBLIC_ROUTE_RE =
   /^\/(?:health|healthz|ready|status|metrics|public|static|assets|login|logout|signin|signup|register|favicon|robots|docs|swagger)\b/i;
 
@@ -407,7 +413,9 @@ function collectPrincipalVarsInBody(
       if (!id || !init) return;
 
       if (id.type === 'Identifier' && typeof id.name === 'string') {
-        if (extractPrincipalRef(init, code, vars, customReqPrincipalProps)) {
+        const call = init.type === 'AwaitExpression' ? (init.argument as AstNode) : init;
+        const asked = call.type === 'CallExpression' && ASKS_CALLER_INLINE.test(`${nodeText(code, call.callee as AstNode)}(`);
+        if (asked || extractPrincipalRef(init, code, vars, customReqPrincipalProps)) {
           if (!vars.has(id.name)) {
             vars.add(id.name);
             added = true;
@@ -1247,6 +1255,7 @@ export function runCrossFileAuthorizationAnalysis(
   for (const route of graph.expressRoutes) {
     if (graph.budget.abortSignal?.aborted) break;
     if (SKIPPED_PUBLIC_ROUTE_RE.test(route.routePath)) continue;
+    if (route.method === 'get' && SHOWN_TO_ANYBODY_RE.test(route.routePath)) continue;
 
     const handlerRef = route.handler?.resolved;
     if (!handlerRef) continue;
@@ -1283,6 +1292,8 @@ export function runCrossFileAuthorizationAnalysis(
       }
     }
 
+    // `/hooks/:hookId/:token`: whoever knows the secret in the address may use it.
+    if (!mwAssessment.hasAuthOnlyGuard && extractRouteParamNames(route.routePath).some((p) => /(?:token|secret|signature)$/i.test(p))) continue;
     const routeParams = extractRouteParamNames(route.routePath).filter(isObjectIdentifierParam);
     const isMutatingMethod = route.method === 'post' || route.method === 'put' || route.method === 'patch' || route.method === 'delete';
     const isSensitivePath = SENSITIVE_RESOURCE_PATH_RE.test(route.routePath);

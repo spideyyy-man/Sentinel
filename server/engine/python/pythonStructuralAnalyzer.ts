@@ -1332,7 +1332,7 @@ function checkAnonymousRoutes(graph: PythonProjectGraph, mod: PyModuleInfo, emit
   }
   for (const route of graph.routes) {
     const fn = route.handlerFunction;
-    if (!fn || route.file !== mod.file || (route.framework !== 'Flask' && route.framework !== 'FastAPI')) continue;
+    if (!fn || route.serviceOnly || route.file !== mod.file || (route.framework !== 'Flask' && route.framework !== 'FastAPI')) continue;
     const reset = route.methods.includes('POST') && /\/reset\/?$/.test(route.path);
     if (!route.methods.includes('DELETE') && !/\/admin\b/.test(route.path) && !reset) continue;
     if (route.authMarkers.length || route.hasUnresolvedAuthHelper || route.dependencyCallables.some((d) => AUTH_HINT.test(d.name))) continue;

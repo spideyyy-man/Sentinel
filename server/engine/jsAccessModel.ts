@@ -76,15 +76,23 @@ export interface AccessModelResult {
   settled: Set<string>;
   /** `file:line` of routes behind a guard that at least requires a sign-in. */
   guarded: Set<string>;
+  /** Handlers every route of which asks for a role: staff may set any field of the record they manage. */
+  privileged: { file: string; from: number; to: number }[];
 }
 
 export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult {
-  const result: AccessModelResult = { detections: [], settled: new Set(), guarded: new Set() };
+  const result: AccessModelResult = { detections: [], settled: new Set(), guarded: new Set(), privileged: [] };
   const mods = graph.allModules.filter((m) => !TEST_PATH.test(m.file.path));
   const code = mods.map((m) => m.file.content).join('\n');
 
   // `controller.user.update`: a name that exists once in the project names that function.
   const byName = new Map<string, Fn[]>();
+  /** Guards that are the result of a call or a list: `const signedIn = [authenticate(), gate]`, `Guards.edit = allow('edit')`. */
+  const made = new Map<string, { mod: ParsedModule; node: AstNode }[]>();
+  const keep = (mod: ParsedModule, name: string | null, value: AstNode | undefined) => {
+    if (!name || !value || !/^(?:CallExpression|ArrayExpression)$/.test(value.type) || /^(?:await\s+|new\s+)?[\w.]*(?:require|Router|express|Hono|Koa|fastify)\s*\(/i.test(textOf(mod, value))) return;
+    made.set(name, [...(made.get(name) ?? []), { mod, node: value }]);
+  };
   for (const mod of mods) {
     const fns = [...mod.functionsByName.values(), ...[...mod.methodsByOwner.values()].flatMap((m) => [...m.values()])];
     for (const f of fns) {
@@ -101,9 +109,23 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
         const inner = value?.type === 'CallExpression' ? args(value).find((a) => isFunction(a)) : undefined;
         const name = left.type === 'Identifier' ? String(left.name) : getMemberName(left);
         if (inner && name) byName.set(name, [...(byName.get(name) ?? []), { mod, node: inner }]);
+        keep(mod, name, value);
       }
     }
+    // A list of guards set up inside the function that builds the application.
+    if (/=\s*\[/.test(mod.file.content) && /\.use\s*\(/.test(mod.file.content)) walkAst(mod.ast, (n) => {
+      const init = n.type === 'VariableDeclarator' ? (n.init as AstNode | undefined) : undefined;
+      if (init?.type === 'ArrayExpression' && (n.id as AstNode).type === 'Identifier' && !made.get(String((n.id as AstNode).name))?.some((m) => m.node === init)) keep(mod, String((n.id as AstNode).name), init);
+    });
   }
+  const madeBy = (mod: ParsedModule, expr: AstNode) => {
+    const plain = expr.type === 'Identifier';
+    const name = plain ? String(expr.name) : expr.type === 'MemberExpression' ? getMemberName(expr) : null;
+    const found = (name && made.get(name)) || [];
+    const from = mod.imports.get(/^\w+/.exec(textOf(mod, expr))?.[0] ?? '')?.targetFilePath ?? mod.file.path;
+    const near = found.filter((f) => f.mod.file.path === from);
+    return near.length === 1 ? near[0] : !plain && found.length === 1 ? found[0] : null;
+  };
   const resolve = (mod: ParsedModule, callee: AstNode | undefined, owner?: string, loose = false): Fn | null => {
     const hit = resolveStaticCallee(graph, mod, callee, owner);
     if (hit) return { mod: hit.targetMod, node: hit.fn.node, owner: hit.fn.ownerObject };
@@ -126,7 +148,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (identity.test(m[2]) || (m[1] !== 'res.locals' && /user|decode|verif|session|jwt|claims|payload/i.test(m[3]) && !/^(?:body|query|params|files?|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[2]))) populated.add(m[2]);
   }
   const names = [...populated].join('|');
-  const ASKS = new RegExp(`\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
+  const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
 
   const cache = new Map<AstNode, { text: string; blind: boolean }>();
   /** The function's own text plus that of the project functions it calls, two levels down. */
@@ -167,20 +189,32 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     return out;
   };
 
-  const guardOf = (mod: ParsedModule, expr: AstNode): Guard | null => {
-    const text = uncommented(textOf(mod, expr)).slice(0, 200);
+  // The only identity a session of this project can hold is the administrator's.
+  const adminsOnly = /\bsession\??\.(?:is)?admin\w*\s*=(?!=)/i.test(code) && !/\bsession\??\.(?:user|member|customer|account|uid|passport)\w*\s*=(?!=)|\b(?:req|request)\.user\b/i.test(code);
+  const guardOf = (mod: ParsedModule, expr: AstNode, depth = 0): Guard | null => {
+    const set = depth < 3 ? madeBy(mod, expr) : null;
+    if (set?.node.type === 'ArrayExpression') {
+      const all = ((set.node.elements as AstNode[]) ?? []).filter(Boolean).map((e) => guardOf(set.mod, e, depth + 1)).filter((g): g is Guard => g !== null);
+      return all.length ? { text: textOf(mod, expr), login: true, role: all.some((g) => g.role), owner: all.some((g) => g.owner) } : null;
+    }
+    // `protect = asyncHandler(async (req, res, next) => ...)` is the function inside; `mayEdit = allow((u) => u.canEdit)` is what `allow` returns.
+    const factory = set && !args(set.node).some((a) => isFunction(a) && ((a.params as AstNode[]) ?? []).length > 1) ? set : null;
+    const call = factory ? ` = ${uncommented(textOf(factory.mod, factory.node)).slice(0, 200)}` : '';
+    const text = uncommented(textOf(mod, expr)).slice(0, 200) + call;
     // `(err, req, res, next)` answers after something failed; it lets nobody in or out.
     if (isFunction(expr) && ((expr.params as AstNode[]) ?? []).length === 4) return null;
-    const fn = isFunction(expr) ? { mod, node: expr } : resolve(mod, expr.type === 'CallExpression' ? (expr.callee as AstNode) : expr, undefined, true);
-    const body = fn ? reach(fn).text : '';
+    const fn = factory ? resolve(factory.mod, factory.node.callee as AstNode, undefined, true)
+      : isFunction(expr) ? { mod, node: expr } : resolve(mod, expr.type === 'CallExpression' ? (expr.callee as AstNode) : expr, undefined, true);
+    const body = (fn ? reach(fn).text : '') + call;
     const named = !isFunction(expr) && AUTH_NAME.test(text) && !/rout(?:er|es)\b|controller/i.test(text) && !NOT_A_GUARD.test(text);
-    const optional = NOT_A_GUARD.test(text);
+    const optional = NOT_A_GUARD.test(text) || (call !== '' && NOT_A_GUARD.test(call.slice(3)));
     const login = !optional && (named || (REFUSES.test(body) && ASKS.test(body)));
     if (!login) return null;
     const literal = classifyRoleCheckText(text);
     const inBody = ROLE_TEST.test(body) && !classifyRoleCheckText(body).hasNonPrivilegedRoleOnly && PRIVILEGED.test(body.match(/role[^\n;]{0,80}/i)?.[0] ?? body);
     const role = !literal.hasNonPrivilegedRoleOnly && (literal.hasPrivilegedRole || inBody ||
-      /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?access/i.test(text));
+      (adminsOnly && /\bsession\b/.test(body)) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
+      /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?(?:access|scope)/i.test(text));
     const owner = OWNER_GUARD.test(text) || (/\b(?:req|request|ctx)\)?\??\.params\b/.test(body) && ASKS.test(body) && OWNER_COMPARE.test(body));
     // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
     return { text, login, role: role && !/\.unless\(/.test(text), owner };
@@ -220,6 +254,15 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     return new RegExp(`\\b${root}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|express|Hono|Koa|fastify)\\b`, 'i').test(mod.file.content) ? `${mod.file.path}#${root}` : null;
   };
 
+  /** `app.route('/', bookRoutes(db))`: the router that function sets up and returns. */
+  const builtRouter = (mod: ParsedModule, expr: AstNode): string | null => {
+    const fn = expr.type === 'CallExpression' ? resolve(mod, expr.callee as AstNode, undefined, true) : null;
+    if (!fn) return null;
+    const body = textOf(fn.mod, fn.node);
+    const name = /\breturn\s+(\w+)\s*;?\s*\}\s*$/.exec(body)?.[1];
+    return name && new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|Hono)\\b`).test(body) ? `${fn.mod.file.path}#${name}` : null;
+  };
+
   for (const mod of mods) {
     if (!routeFiles.has(mod.file.path)) continue;
     walkAst(mod.ast, (n) => {
@@ -241,7 +284,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
       let base = object;
       while (base.type === 'CallExpression' && /^(?:use|get|post|put|patch|delete|all)$/.test(getMemberName(base.callee as AstNode) ?? '')) base = (base.callee as AstNode).object as AstNode;
       const receiver = textOf(mod, base);
-      if (/^(?:use|register|addHook)$/.test(method) && /^[\w$.]+$/.test(receiver)) {
+      if ((/^(?:use|register|addHook)$/.test(method) || (method === 'route' && list.length === 2)) && /^[\w$.]+$/.test(receiver)) {
         const path = getStringValue(list[0]);
         const options = list[1]?.type === 'ObjectExpression' ? /prefix\s*:\s*['"`]([^'"`]+)/.exec(textOf(mod, list[1]))?.[1] : undefined;
         const use: Use = { mod, receiver, pos: n.end ?? 0, prefix: method === 'addHook' ? '' : path ?? options ?? '', guards: [], targets: [] };
@@ -249,8 +292,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
           if (a.type === 'StringLiteral' || a.type === 'ObjectExpression') continue;
           const plugin = method === 'register' ? resolve(mod, a) : null;
           const param = plugin ? textOf(plugin.mod, ((plugin.node.params as AstNode[]) ?? [])[0]).split(':')[0] : '';
-          const target = param ? `${plugin!.mod.file.path}#${param}` : routerOf(mod, a);
-          const guard = target && !resolve(mod, a) ? null : target && param ? null : guardOf(mod, a);
+          const target = param ? `${plugin!.mod.file.path}#${param}` : builtRouter(mod, a) ?? routerOf(mod, a);
+          const guard = target && !resolve(mod, a) && !madeBy(mod, a) ? null : target && param ? null : guardOf(mod, a);
           if (guard) use.guards.push(guard);
           else if (target) use.targets.push(target);
         }
@@ -439,6 +482,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
       report('BE-BOLA-IDOR', r, 'Record Read by a Client-Supplied Key Without Looking at the Caller');
     }
   }
+  const byRole = new Map<AstNode, boolean>();
+  for (const r of routes) byRole.set(r.handler.node, (byRole.get(r.handler.node) ?? true) && r.guards.some((g) => g.role || staff(g)));
+  for (const r of routes) if (byRole.get(r.handler.node)) result.privileged.push({ file: r.handler.mod.file.path, from: nodeLine(r.handler.node), to: r.handler.node.loc?.end.line ?? nodeLine(r.handler.node) });
   tenantFromClient(mods, result.detections);
   if (!/\bwhitelist\s*:\s*true/.test(code)) mergedIntoRecord(mods, result.detections);
   return result;

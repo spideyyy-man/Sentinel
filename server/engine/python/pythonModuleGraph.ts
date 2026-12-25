@@ -154,6 +154,12 @@ export interface PyRouteRecord {
   dependencyCallables: { name: string; resolved?: PyFunctionSymbol; line: number; file: string }[];
   /** Django/Flask auth decorator or CBV mixin names attached to this route */
   authMarkers: string[];
+  /** Parameters the framework fills in from a dependency; the client cannot choose them. */
+  injectedParams?: string[];
+  /** Injected parameters that hold who is calling. */
+  callerParams?: string[];
+  /** Behind an application-wide shared secret: the caller is another service, never a user. */
+  serviceOnly?: boolean;
   /** Prefix from Blueprint / APIRouter / Django include() */
   prefix?: string;
   /** True when a route-level auth decorator/dependency could not be resolved to a known pattern or local symbol */
@@ -337,13 +343,71 @@ function extractDependsNamesFromNode(node: PyAstNode | null | undefined): { name
       const dotted = getDottedName(call.func) || '';
       const short = dotted.split('.').pop() || '';
       if ((short === 'Depends' || short === 'Security') && call.args.length > 0) {
-        const depName = getDottedName(call.args[0]);
+        // `Depends(RequirePermission('x'))`: the factory names what is checked.
+        const target = call.args[0]._type === 'Call' ? (call.args[0] as PyCall).func : call.args[0];
+        const depName = getDottedName(target);
         if (depName) {
           out.push({ name: depName, line: call.lineno || 1 });
         }
       }
     }
   });
+  return out;
+}
+
+/** As above, following names: `AdminDep = Annotated[User, Depends(require_admin)]`, `SignedIn = Depends(verify)`, in whichever module they are set. */
+function collectDependencies(modules: Map<string, PyModuleInfo>, file: string, node: PyAstNode | null | undefined, depth = 0): { name: string; line: number; file: string }[] {
+  const out = extractDependsNamesFromNode(node).map((d) => ({ ...d, file }));
+  if (!node || depth > 3) return out;
+  walkPyAst(node, (n) => {
+    // What a dependency depends on is its own business.
+    if (n._type === 'Call') return false;
+    const name = n._type === 'Name' || n._type === 'Attribute' ? getDottedName(n) : null;
+    if (!name) return;
+    const parts = name.split('.');
+    const imp = modules.get(file)?.imports.get(parts[0]);
+    const at = imp?.resolvedFile ?? file;
+    const symbol = parts.length > 1 ? parts[parts.length - 1] : imp?.resolvedSymbol || imp?.importedName || name;
+    if (parts.length > 1 && !imp) return false;
+    const value = modules.get(at)?.topLevelAssigns.get(symbol)?.value;
+    if (value && value !== node) for (const d of collectDependencies(modules, at, value, depth + 1)) out.push({ ...d, line: n.lineno || d.line });
+    return false;
+  });
+  return out;
+}
+
+/** A dependency that yields the caller, as opposed to a database session, a service or a setting. */
+const CALLER_DEPENDENCY = /user|auth|principal|actor|identity|admin|caller|login|jwt|claims|permission|role|member|account|tenant|api_?key|(?:^|\.)(?:require|verify|current)/i;
+const TOOL_DEPENDENCY = /(?:^|_|\.)db|database|session$|service|repo|client|settings|config|manager|factory|limit/i;
+
+const APP_INSTANCE = /\b(?:FastAPI|Flask|Starlette)\s*\(/;
+
+/** Application-wide middleware applies to the routes of its own application, not to a sibling service in the same repository. */
+export function appCovers(modules: Map<string, PyModuleInfo>, appFile: string, routeFile: string): boolean {
+  const shared = (other: string) => {
+    const a = normalizePath(other).split('/').slice(0, -1);
+    const b = normalizePath(routeFile).split('/').slice(0, -1);
+    const end = a.findIndex((part, i) => part !== b[i]);
+    return end < 0 ? a.length : end;
+  };
+  const mine = shared(appFile);
+  return ![...modules.values()].some((m) => m.file !== appFile && !/(?:^|\/)tests?\//.test(m.file) && APP_INSTANCE.test(m.parsed.content) && shared(m.file) > mine);
+}
+
+/** Classes added with `app.add_middleware(X)`, with their source. */
+export function appMiddleware(modules: Map<string, PyModuleInfo>): { appFile: string; cls: PyClassSymbol; text: string }[] {
+  const out: { appFile: string; cls: PyClassSymbol; text: string }[] = [];
+  for (const mod of modules.values()) {
+    if (!mod.parsed.ok || !mod.parsed.ast || !/\.add_middleware\(/.test(mod.parsed.content)) continue;
+    walkPyAst(mod.parsed.ast, (n) => {
+      if (n._type !== 'Call' || !/\.add_middleware$/.test(getDottedName((n as PyCall).func) || '')) return;
+      const name = getDottedName((n as PyCall).args[0]) || '';
+      const imp = mod.imports.get(name);
+      const home = modules.get(imp?.resolvedFile ?? mod.file);
+      const cls = home?.classes.get(imp?.resolvedSymbol || imp?.importedName || name);
+      if (home && cls) out.push({ appFile: mod.file, cls, text: home.parsed.lines.slice(cls.line - 1, cls.endLine).join('\n').replace(/("""|''')[\s\S]*?\1/g, '') });
+    });
+  }
   return out;
 }
 
@@ -760,6 +824,9 @@ export function buildPythonProjectGraph(
   // Discover Django `urlpatterns` routes (including cross-file `include()`)
   discoverDjangoUrlPatterns(modules, routes);
   discoverSpecRoutes(modules, otherFiles, routes);
+  // One secret for the whole application, and nobody looked up: another service is calling.
+  const secrets = appMiddleware(modules).filter((m) => /compare_digest\([^\n]*(?:secret|key|token)/i.test(m.text) && /\b40[13]\b|HTTP_40[13]/.test(m.text) && !/\buser|jwt|decode\(|session/i.test(m.text));
+  for (const r of routes) if (secrets.some((m) => appCovers(modules, m.appFile, r.file))) r.serviceOnly = true;
 
   const detectedRoutes: DetectedRoute[] = routes.map((r) => ({
     method: r.methods.join('|'),
@@ -1070,8 +1137,7 @@ function collectRouterMountPrefixes(modules: Map<string, PyModuleInfo>): Map<str
 
       const prefixNode = getKeywordArg(call, 'url_prefix') || getKeywordArg(call, 'prefix');
       const prefix = extractConstString(prefixNode) || '';
-      const depsNode = getKeywordArg(call, 'dependencies');
-      const deps = extractDependsNamesFromNode(depsNode).map((d) => d.name);
+      const deps = collectDependencies(modules, file, getKeywordArg(call, 'dependencies')).map((d) => d.name);
 
       // Resolve where the blueprint/router variable lives
       const parts = routerRef.split('.');
@@ -1262,31 +1328,29 @@ function discoverDecoratorRoutes(
       const authMarkers: string[] = [];
       const unresolvedAuthHelperNames: string[] = [];
       const depCallables: PyRouteRecord['dependencyCallables'] = [];
+      const injected = new Set<string>();
+      const callers = new Set<string>();
+      const inject = (param: string, node: PyAstNode | null | undefined) => {
+        for (const d of collectDependencies(modules, file, node)) {
+          depCallables.push(d);
+          injected.add(param);
+          if (CALLER_DEPENDENCY.test(d.name) && !TOOL_DEPENDENCY.test(d.name)) callers.add(param);
+        }
+      };
 
       // Router-level & mount-level dependencies (FastAPI)
-      for (const depName of [...(routerMeta?.dependencies || []), ...(mountMeta?.dependencies || [])]) {
+      const routerCall = mod.topLevelAssigns.get(routerVarName)?.value;
+      if (routerCall?._type === 'Call') depCallables.push(...collectDependencies(modules, file, getKeywordArg(routerCall as PyCall, 'dependencies')));
+      for (const depName of mountMeta?.dependencies || []) {
         depCallables.push({ name: depName, line: routerMeta?.line || fn.line, file });
       }
 
       // Route decorator `dependencies=[Depends(...)]`
-      const decDeps = extractDependsNamesFromNode(getKeywordArg(call, 'dependencies'));
-      for (const d of decDeps) {
-        depCallables.push({ name: d.name, line: d.line, file });
-      }
+      depCallables.push(...collectDependencies(modules, file, getKeywordArg(call, 'dependencies')));
 
       // Parameter default `user=Depends(get_current_user)` and `Annotated[..., Depends(...)]`
-      for (const defNode of Object.values(fn.paramDefaults)) {
-        for (const d of extractDependsNamesFromNode(defNode)) {
-          depCallables.push({ name: d.name, line: d.line, file });
-        }
-      }
-      for (const arg of [...(fn.node.args.posonlyargs || []), ...(fn.node.args.args || []), ...(fn.node.args.kwonlyargs || [])]) {
-        if (arg.annotation) {
-          for (const d of extractDependsNamesFromNode(arg.annotation)) {
-            depCallables.push({ name: d.name, line: d.line, file });
-          }
-        }
-      }
+      for (const [param, defNode] of Object.entries(fn.paramDefaults)) inject(param, defNode);
+      for (const arg of [...(fn.node.args.posonlyargs || []), ...(fn.node.args.args || []), ...(fn.node.args.kwonlyargs || [])]) inject(arg.arg, arg.annotation);
 
       // Inspect decorators for auth checks
       for (const dec of fn.decorators) {
@@ -1315,6 +1379,8 @@ function discoverDecoratorRoutes(
         decorators: fn.decorators,
         dependencyCallables: depCallables,
         authMarkers,
+        injectedParams: [...injected],
+        callerParams: [...callers],
         prefix: combinedPrefix !== '/' ? combinedPrefix : undefined,
         hasUnresolvedAuthHelper: unresolvedAuthHelperNames.length > 0,
         unresolvedAuthHelperNames,

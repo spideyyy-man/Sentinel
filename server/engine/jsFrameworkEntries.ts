@@ -78,6 +78,11 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   const message = (fn: AstNode | undefined, index: number) => {
     if (fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type)) add(fn, [params(fn)[index]], 'req.body (message)', false);
   };
+  // The application queued the job itself; nobody is signed in while it runs.
+  const job = (fn: AstNode | undefined) => {
+    message(fn, 0);
+    if (fn && entries.has(fn)) entries.get(fn)!.unowned = false;
+  };
   if (sockets || brokers) {
     walkAst(ast, (n) => {
       if (n.type === 'CallExpression') {
@@ -92,11 +97,11 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
           if (sockets && /socket|ws|conn|client|peer/i.test(receiver) && !/server|wss|^io$/i.test(receiver)) message(list[1], 0);
           if (brokers && event === 'message') message(list[1], /mqtt/.test(code) ? 1 : 0);
         }
-        if (method === 'process' && brokers) message(list[list.length - 1], 0);
+        if (method === 'process' && brokers) job(list[list.length - 1]);
       }
       if (n.type === 'ObjectProperty' && (n.key as AstNode).name === 'eachMessage') message(n.value as AstNode, 0);
       if (n.type === 'ObjectMethod' && (n.key as AstNode).name === 'eachMessage') add(n, [params(n)[0]], 'req.body (message)', false);
-      if (n.type === 'NewExpression' && brokers && /^Worker$/.test(nodeText(code, n.callee as AstNode))) message((n.arguments as AstNode[])[1], 0);
+      if (n.type === 'NewExpression' && brokers && /^Worker$/.test(nodeText(code, n.callee as AstNode))) job((n.arguments as AstNode[])[1]);
     });
   }
 
