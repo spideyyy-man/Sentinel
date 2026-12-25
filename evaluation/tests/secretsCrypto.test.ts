@@ -1,8 +1,7 @@
-import { computeIngestionPriority } from '../../shared/ingestionFilter';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runScanPipeline } from '../../server/engine/scanOrchestrator';
-import { classifyPathForIngestion } from '../../shared/ingestionFilter';
+import { classifyPathForIngestion, computeIngestionPriority } from '../../shared/ingestionFilter';
 
 const SECRET = [259, 321, 798];
 const CRYPTO = [256, 326, 327, 328, 759, 760, 916];
