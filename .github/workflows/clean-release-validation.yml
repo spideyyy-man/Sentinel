@@ -395,9 +395,10 @@ jobs:
           awk 'NR % 10 == ${{ matrix.shard }}' "$list" | while read -r name repo sha _; do
             dir="$RUNNER_TEMP/targets/$name"
             git init -q "$dir"
+            start=$SECONDS
             if git -C "$dir" fetch -q --depth 1 "https://github.com/$repo.git" "$sha" && git -C "$dir" -c core.symlinks=false checkout -q FETCH_HEAD \
               && timeout 600 npx --no-install tsx evaluation/benchmark/sentinel-dump.ts "$dir" "$out/$name.json" > "$out/$name.log" 2>&1; then
-              echo "$name $(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).length' "$out/$name.json")" | tee -a "$out/summary-${{ matrix.shard }}.txt"
+              echo "$name $(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).length' "$out/$name.json") seconds=$(( SECONDS - start ))" | tee -a "$out/summary-${{ matrix.shard }}.txt"
             else
               echo "$name FAILED" | tee -a "$out/failures.txt"
             fi

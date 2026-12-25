@@ -25,8 +25,8 @@ export const DEFAULT_CROSS_FILE_BUDGET: CrossFileAnalysisBudget = {
   maxModules: 1000,
   maxImportDepth: 8,
   maxCallDepth: 6,
-  maxCallEdges: 5000,
-  maxTaintSteps: 300_000,
+  maxCallEdges: 100_000,
+  maxTaintSteps: 5_000_000,
   maxAnalysisMs: 25_000,
 };
 
