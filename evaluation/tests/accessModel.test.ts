@@ -216,3 +216,11 @@ test('Python: a redirect target matched against a same-site pattern', async () =
   assert.equal(await found('^/[a-z]+'), 0);
   assert.equal(await found('^/'), 1);
 });
+
+test('Python: the same pattern in front of a link in a template', async () => {
+  const found = async (pattern: string) => (await new PythonLanguageAdapter().analyze({ mode: 'fullstack', files: [
+    file('templates/back.html', '<a href="{{ back }}">Back</a>'),
+    file('app.py', `import re\nfrom flask import Flask, request, render_template\napp = Flask(__name__)\n\ndef local(target, fallback):\n    if not target or not re.match(r"${pattern}", target):\n        return fallback\n    return target\n\n@app.route("/go")\ndef go():\n    return render_template("back.html", back=local(request.args.get("to"), "/"))\n`)] })).detections.filter((d) => /XSS/.test(d.ruleId)).length;
+  assert.equal(await found('^/[a-z]+'), 0);
+  assert.equal(await found('.*'), 1);
+});
