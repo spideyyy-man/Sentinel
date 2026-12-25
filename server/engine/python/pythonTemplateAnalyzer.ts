@@ -220,7 +220,18 @@ function sanitisedFields(graph: PythonProjectGraph): Set<string> {
 }
 
 /** `obj.attr|safe`, leaving out framework-generated and already-cleaned values. */
-function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<string>): boolean {
+function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<string>, loops: ParsedTemplateFile['loopBindings']): boolean {
+  // Bootstrap-Flask prints the columns named here without escaping.
+  if (/\brender_table\(.*\bsafe_columns\s*=\s*[[(]\s*['"]/s.test(expr.rawExpr)) return true;
+  // A project's own filter after `safe` returns plain text, which is escaped again; the built-in text filters keep the mark.
+  if (expr.filters.includes('safe') && expr.filters.slice(expr.filters.indexOf('safe') + 1).some((f) => !/^(?:safe|upper|lower|trim|title|capitalize|capfirst|truncate\w*|linebreaks\w*|default|indent|replace|wordwrap)$/.test(f))) return false;
+  // `data: {{ points|safe }}` holds serialised data, and a form's own target is chosen by the server.
+  if ((expr.context === 'javascript' && !expr.isInsideJsString) || expr.attributeName === 'action') return false;
+  // `{% for id, text in rows %}{{ text|safe }}`, `{{ row[2]|safe }}` and `{{ decode(text)|safe }}` print a stored column.
+  const looped = (name: string) => loops.some((l) => l.itemVar === name && expr.line >= l.startLine && expr.line <= l.endLine);
+  const column = expr.macroCall ? /(?:^|\.)b(?:ase)?64\w*$|decode$/.test(expr.macroCall.name) && expr.macroCall.args.some((a) => looped(a.split(/[.[]/)[0])) ? expr.macroCall.args[0] : ''
+    : looped(expr.baseVar) && /^\w+(?:\[[^\]]+\])?$/.test(expr.fullVarPath) ? expr.fullVarPath : '';
+  if (column && expr.filters.join() === 'safe') return !!expr.macroCall || !/(?:html|id|url|markup|icon|svg)$|^(?:form|field|error|message|item|tag|option|link|menu|widget)s?$/i.test(column.replace(/['"\]]+$/, ''));
   if (expr.macroCall || !(expr.filters.includes('safe') || expr.autoescapeOverride === 'off')) return false;
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
   const parts = expr.fullVarPath.split('.');
@@ -1274,6 +1285,12 @@ class PythonRenderContextExtractor {
   }
 
   private extractUrlGuard(test: PyAstNode): { varName: string; tag: TemplateSanitizer; positiveSafe: boolean } | null {
+    // `if not url or not re.match(...)`: past it every operand is false; inside `A and B` every one is true.
+    if (test._type === 'BoolOp') {
+      const { op, values } = test as unknown as { op: string | { _type?: string }; values: PyAstNode[] };
+      const all = (typeof op === 'string' ? op : op?._type) === 'And';
+      return values.map((v) => this.extractUrlGuard(v)).find((g) => g?.positiveSafe === all) ?? null;
+    }
     let negated = false;
     let inner = test;
     if (inner._type === 'UnaryOp') {
@@ -1290,6 +1307,10 @@ class PythonRenderContextExtractor {
       const short = dotted.split('.').pop() || '';
       if (short === 'url_has_allowed_host_and_scheme' || short === 'is_safe_url') {
         const argVar = getDottedName(c.args[0]);
+        if (argVar) return { varName: argVar, tag: 'url_allowlist', positiveSafe: !negated };
+      }
+      if (dotted === 're.match' && /^\^\/\[(?!\^)[\w-]+\]/.test(extractConstString(c.args[0]) || '')) {
+        const argVar = getDottedName(c.args[1]);
         if (argVar) return { varName: argVar, tag: 'url_allowlist', positiveSafe: !negated };
       }
       if (short === 'startswith' && c.func._type === 'Attribute') {
@@ -1710,7 +1731,9 @@ class PythonRenderContextExtractor {
       shortName === 'upper' ||
       shortName === 'replace' ||
       shortName === 'join' ||
-      shortName === 'get'
+      shortName === 'get' ||
+      // Removing a few patterns leaves the rest of the text; `[^a-z]` and whole-tag patterns are the ones that clean.
+      (rawDotted === 're.sub' && !/^\(?(?:\[\^|\\W|<\.|<\[\^)/.test(extractConstString(call.args[0]) ?? ''))
     ) {
       let recvT: PyCtxTaint | null = null;
       if (call.func._type === 'Attribute') {
@@ -2477,7 +2500,7 @@ export function runPythonTemplateAnalysis(
   for (const tmpl of parsedByPath.values()) {
     if (!isInTemplatesDir(tmpl.file) && !tmpl.lines.some((l) => l.includes('{%'))) continue;
     for (const expr of tmpl.expressions) {
-      if (!isUntracedSafeAttribute(expr, cleaned) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
+      if (!isUntracedSafeAttribute(expr, cleaned, tmpl.loopBindings) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
       const key = `${tmpl.file}:${expr.line}:raw_html:${expr.baseVar}`;
       if (emittedKeys.has(key)) continue;
       emittedKeys.add(key);

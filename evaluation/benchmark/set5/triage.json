@@ -603,6 +603,94 @@
    "cwes": [
     117
    ]
+  },
+  {
+   "id": "faultshop-d1",
+   "project": "faultshop",
+   "class": "exposure",
+   "note": "whole user rows with their passwords returned by the admin API",
+   "locations": [
+    [
+     "app.py",
+     411,
+     413
+    ]
+   ],
+   "cwes": [
+    213,
+    200
+   ]
+  },
+  {
+   "id": "node-express-mongoose-demo-d1",
+   "project": "node-express-mongoose-demo",
+   "class": "exposure",
+   "note": "raw exception text shown in the article form",
+   "locations": [
+    [
+     "app/controllers/articles.js",
+     78,
+     78
+    ],
+    [
+     "app/controllers/articles.js",
+     108,
+     108
+    ]
+   ],
+   "cwes": [
+    209
+   ]
+  },
+  {
+   "id": "node-express-mongoose-demo-d2",
+   "project": "node-express-mongoose-demo",
+   "class": "exposure",
+   "note": "account existence disclosed at login",
+   "locations": [
+    [
+     "config/passport/local.js",
+     28,
+     31
+    ]
+   ],
+   "cwes": [
+    204
+   ]
+  },
+  {
+   "id": "penetration-testing-challenge-d1",
+   "project": "penetration-testing-challenge",
+   "class": "logging",
+   "note": "refresh tokens written to the log",
+   "locations": [
+    [
+     "application/db/tokenStore.db.js",
+     10,
+     10
+    ],
+    [
+     "application/db/tokenStore.db.js",
+     17,
+     17
+    ]
+   ],
+   "cwes": [
+    532
+   ]
+  },
+  {
+   "id": "vulnshop-a-upload",
+   "project": "vulnshop",
+   "class": "access",
+   "note": "admin upload route without a role check",
+   "locations": [
+    [
+     "server/src/index.ts",
+     88,
+     88
+    ]
+   ]
   }
  ],
  "aliases": {
@@ -771,6 +859,21 @@
      "routes/reviews.js",
      68,
      68
+    ],
+    [
+     "routes/admin.js",
+     242,
+     242
+    ],
+    [
+     "routes/customer.js",
+     226,
+     226
+    ],
+    [
+     "routes/order.js",
+     286,
+     286
     ]
    ],
    "cwes": [
@@ -1079,7 +1182,8 @@
    ],
    "cwes": [
     20,
-    940
+    940,
+    346
    ]
   },
   "vulnerable-typescript-app-003": {
@@ -1330,6 +1434,30 @@
    ],
    "cwes": [
     352
+   ]
+  },
+  "DSVPWA-009": {
+   "locations": [
+    [
+     "dsvpwa/attacks.py",
+     113,
+     113
+    ],
+    [
+     "dsvpwa/attacks.py",
+     501,
+     501
+    ]
+   ],
+   "cwes": []
+  },
+  "flask-todolist-003": {
+   "locations": [
+    [
+     "app/api/views.py",
+     20,
+     29
+    ]
    ]
   }
  },
@@ -3493,6 +3621,10 @@
   "kutt|server/routes/auth.routes.js|13|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "kutt|server/routes/auth.routes.js|45|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
   },
   "kutt|server/routes/auth.routes.js|48|redos,dos": {
    "verdict": "debatable",
@@ -5749,6 +5881,18 @@
   "VulnWebApp|web/templates/index.html|67|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "VulnWebApp|run.py|270|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "callback written to a downloaded file: reflected file download rather than script in the page"
+  },
+  "vuln-nodejs-app|views/webmessage-api-token.ejs|36|csrf,cors,postmessage": {
+   "verdict": "debatable",
+   "why": "message from any origin only fills a read-out field"
+  },
+  "penetration-testing-challenge|application/routes/post.router.js|103|massassign,access": {
+   "verdict": "fp",
+   "why": "posts are shown to every signed-in user; this page only displays one before deletion"
   }
  }
 }

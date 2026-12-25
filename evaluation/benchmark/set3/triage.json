@@ -896,9 +896,27 @@
     ]
    ],
    "cwes": []
+  },
+  "Vulnerable_Tornado_App-012": {
+   "locations": [
+    [
+     "server.py",
+     106,
+     107
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {
+  "HackMEAN|api/hackmean_controller.js|276|nosqli": {
+   "verdict": "debatable",
+   "why": "an operator object passes this existence check, but nothing is read from or written to the post it matches"
+  },
+  "shopease-security-training|src/modules/cart/cart.controller.ts|50|nosqli": {
+   "verdict": "debatable",
+   "why": "an operator object can reach findById, but it only picks some product that anyone may add to the cart"
+  },
   "brokencrystals|src/chat/chat.service.ts|50|exposure,logging": {
    "verdict": "debatable",
    "why": "the whole chat message list is logged; not a credential by itself"
@@ -2086,6 +2104,10 @@
   "waitress|src/waitress/proxy_headers.py|214|exposure,logging": {
    "verdict": "debatable",
    "why": "request header value written to the log"
+  },
+  "HackMEAN|api/hackmean_controller.js|12|massassign,access": {
+   "verdict": "debatable",
+   "why": "any signed-in user can list user names, nothing else of the account is returned"
   }
  }
 }

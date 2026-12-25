@@ -26,14 +26,16 @@ import {
   type PyDict,
   type PyJoinedStr,
 } from './pythonAstParser';
+import { findRouteAccessGaps } from './pythonAccessModel';
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 import { checkBrowserTrust } from './pythonBrowserTrust';
+import { checkHtmlOutput } from './pythonHtmlOutput';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:x+|\*+|\.+|change_?me$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
-const SECURITY_CONTEXT = /token|session|sess_?id|passw|pwd|secret|otp|nonce|salt|api_?key|reset|csrf|auth|captcha|verif|pin_?code|cookie|referr|invite|coupon|voucher|(?:^|_)gen(?:erate)?_code$/i;
-const PASSWORD_CONTEXT = /passw|pwd|passphrase/i;
+const SECURITY_CONTEXT = /token|session|sess_?id|passw|pwd|secret|otp|nonce|salt|api_?key|reset|csrf|auth|captcha|verif|pin_?code|cookie|referral|invite|coupon|voucher|(?:^|_)gen(?:erate)?_code$/i;
+const PASSWORD_CONTEXT = /passw|pwd|pword|passphrase|(?:^|_)pass(?:$|_)/i;
 const BROAD_EXCEPTIONS = /^(?:|Exception|BaseException)$|(?:Database|Operational|Programming|Integrity|SQLAlchemy)Error$|^(?:sqlite3|psycopg2|pymysql)\.Error$/;
 
 interface Rule {
@@ -65,8 +67,10 @@ const SECRET = rule('PY-HARDCODED-SECRET', 'py-hardcoded-secret', 'Hard-coded se
 const RANDOM = rule('PY-INSECURE-RANDOM', 'weak-random', 'Predictable random value used for a security purpose', 'Weak Randomness', 'CWE-330', 'Medium', 'Use the secrets module (secrets.token_urlsafe, secrets.choice).');
 const HASH = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a fast, broken digest', 'Weak Cryptography', 'CWE-327', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.');
 const HASH_CHAIN = rule('PY-WEAK-HASH', 'weak-hash', 'SHA-1 selected by configuration', 'Weak Cryptography', 'CWE-327', 'Medium', 'Use SHA-256 or stronger.', 'Needs Review');
+const HASH_FAST = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a single unsalted digest', 'Weak Cryptography', 'CWE-916', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.', 'Needs Review');
 const CIPHER = rule('PY-WEAK-HASH', 'weak-cipher', 'Broken cipher or ECB mode', 'Weak Cryptography', 'CWE-327', 'High', 'Use an authenticated cipher such as AES-GCM or Fernet.');
 const TLS = rule('PY-TLS-DISABLED', 'tls-disabled', 'TLS certificate verification disabled', 'Insecure Transport', 'CWE-295', 'High', 'Keep certificate verification enabled.');
+const OLD_TLS = rule('PY-WEAK-HASH', 'weak-tls', 'Broken TLS version or option allowed', 'Weak Cryptography', 'CWE-327', 'High', 'Use ssl.create_default_context() and leave its options alone.');
 const JWT = rule('PY-JWT-UNVERIFIED', 'jwt-unverified', 'JWT accepted without signature verification', 'Broken Authentication', 'CWE-347', 'Critical', 'Verify with a key and a fixed algorithm list that excludes "none".');
 const COOKIE = rule('PY-INSECURE-CONFIG', 'py-cookie-flags', 'Session cookie set without HttpOnly', 'Insecure Cookie Configuration', 'CWE-1004', 'Low', 'Pass httponly=True, secure=True and samesite="Lax".');
 const SQL = rule('PY-SQL-INJECTION', 'sql-injection', 'SQL statement built by string formatting', 'SQL Injection', 'CWE-89', 'High', 'Pass values as query parameters instead of formatting them into the SQL text.', 'Needs Review');
@@ -82,6 +86,8 @@ const JWT_CLAIMS = rule('PY-JWT-UNVERIFIED', 'jwt-unverified', 'JWT claims read 
 const MKTEMP = rule('PY-INSECURE-TEMP', 'insecure-temp', 'Race-prone temporary file name', 'Insecure Temporary File', 'CWE-377', 'Medium', 'Use tempfile.NamedTemporaryFile or tempfile.mkstemp.');
 const MASS_ASSIGN = rule('PY-MASS-ASSIGNMENT', 'mass-assignment', 'Every model field is writable from request data', 'Mass Assignment', 'CWE-915', 'Medium', 'List the writable fields explicitly.', 'Needs Review');
 const OPEN_ACCESS = rule('PY-BROKEN-ACCESS', 'broken-access', 'Records can be changed without authentication', 'Broken Access Control', 'CWE-862', 'High', 'Require an authenticated, authorised user.', 'Needs Review');
+const ADMIN_LOGIN = rule('PY-BROKEN-ACCESS', 'broken-access', 'Administrative route requires only a signed-in user', 'Broken Access Control', 'CWE-862', 'High', 'Check the role of the caller as well.', 'Needs Review');
+const CLIENT_PRICE = rule('PY-CLIENT-PRICE', 'client-price', 'Order amount taken from the request', 'Business Logic', 'CWE-602', 'Medium', 'Look the price up on the server and compute the total from it.', 'Needs Review');
 const UNSCOPED = rule('PY-IDOR-BOLA', 'idor-bola', 'Record fetched by client-supplied id without an owner check', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Filter the lookup by the current user, or check permission on the result.', 'Needs Review');
 
 const SECRET_RESPONSE = rule('PY-INFO-EXPOSURE', 'secret-response', 'Password or password hash returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Serialise an explicit list of public fields.', 'Needs Review');
@@ -105,6 +111,8 @@ function literalSecret(value: PyAstNode | null | undefined, name: string): boole
   const raw = (value as unknown as { value: unknown }).value;
   const text = typeof raw === 'string' ? raw : (raw as { __bytes__?: boolean; value?: string } | null)?.__bytes__ ? (raw as { value: string }).value : null;
   if (!text || text.length < 3 || /\s|^\/|^https?:/i.test(text) || PLACEHOLDER.test(text)) return false;
+  // `'Password': 'Updated.'` is a message.
+  if (/^[A-Z][a-z]+[.!]$/.test(text)) return false;
   const flat = (s: string) => s.toLowerCase().replace(/[_-]/g, '');
   // `PASSWORD_FIELD = "password"` and `"pwd": "pwd"` name a field, they do not hold a credential.
   return !flat(text).includes(flat(name)) && !flat(name).includes(flat(text));
@@ -120,7 +128,7 @@ function contains(node: PyAstNode | null | undefined, test: (n: PyAstNode) => bo
 }
 
 /** `from random import choice` -> `choice` resolves to `random.choice`. */
-function resolve(mod: PyModuleInfo, dotted: string): string {
+export function resolve(mod: PyModuleInfo, dotted: string): string {
   const [head, ...rest] = dotted.split('.');
   const imp = mod.imports.get(head);
   if (!imp || (!imp.importedName && imp.rawModule.startsWith(`${head}.`))) return dotted;
@@ -129,13 +137,14 @@ function resolve(mod: PyModuleInfo, dotted: string): string {
 }
 
 /** True when a formatted value sits where SQL expects data (inside quotes or after a comparison). */
-function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set()): boolean {
+function formatsSqlData(node: PyAstNode, numeric: Set<string> = new Set(), mod?: PyModuleInfo): boolean {
   // `numeric` also holds names only ever bound to values that cannot carry SQL (see `harmlessNames`).
   const literals: string[] = [];
   let dynamic = 0;
   const isSafeValue = (v: PyAstNode): boolean => {
     if (v._type === 'Constant') return true;
     if (v._type === 'Name' && numeric.has(getDottedName(v)!)) return true;
+    if (mod && isHarmlessValue(mod, v, new Map())) return true;
     const d = getDottedName(v);
     if (d && /^[A-Z0-9_]+$/.test(d.split('.').pop() || '')) return true;
     if (v._type === 'Call') {
@@ -200,13 +209,19 @@ function isHarmlessValue(mod: PyModuleInfo, value: PyAstNode, known: Map<string,
     return table?._type === 'Dict' && (table as PyDict).values.every((v) => v._type === 'Constant');
   };
   if (value._type === 'Subscript') {
-    const base = (value as unknown as { value: PyAstNode }).value;
+    const base = (value as unknown as { value: PyAstNode; slice: PyAstNode }).value;
+    // `config["DB_NAME"]`: the operator's own settings
+    if (/(?:^|[._])(?:config|settings|conf)$/i.test(getDottedName(base) || '') && extractConstString((value as unknown as { slice: PyAstNode }).slice) !== null) return true;
     return constantTable(base) || resolve(mod, getDottedName(base) || '') === 'os.environ';
   }
   if (value._type !== 'Call') return false;
   const call = value as PyCall;
   const d = resolve(mod, getDottedName(call.func) || '');
   if (/^(?:int|float|len)$/.test(d) || d === 'os.getenv' || d === 'os.environ.get') return true;
+  // `hash_password("demo")`: a project function given nothing but constants, unless it reads input by itself.
+  const own = call.func._type === 'Name' ? mod.functions.get(getDottedName(call.func)!) : undefined;
+  if (own && call.args.length > 0 && [...call.args, ...call.keywords.map((k) => k.value)].every((a) => a._type === 'Constant') &&
+      !contains(own.node, (n) => /^(?:request|input|environ|session|cursor|conn|db)$/.test(n._type === 'Name' ? getDottedName(n)! : ''))) return true;
   if (d === 'str') return !!call.args[0] && isHarmlessValue(mod, call.args[0], known);
   return call.func._type === 'Attribute' && (call.func as unknown as { attr: string }).attr === 'get' &&
     constantTable((call.func as unknown as { value: PyAstNode }).value) && (!call.args[1] || call.args[1]._type === 'Constant');
@@ -235,6 +250,12 @@ function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
     if (n._type === 'Call') {
       const [name, method] = (getDottedName((n as PyCall).func) || '').split('.');
       if (method === 'update' && state.get(name) && !(n as PyCall).args.every(allowedKeys)) state.set(name, false);
+    }
+    // `for name in ["a", "b"]:`
+    if (n._type === 'For') {
+      const loop = n as unknown as { target: PyAstNode; iter: PyAstNode };
+      const constant = literalList(loop.iter) || lists.has(getDottedName(loop.iter) || '');
+      for (const name of extractTargetIdentifiers(loop.target)) state.set(name, constant);
     }
     if (n._type === 'Assign') {
       const a = n as unknown as PyAssign;
@@ -286,19 +307,28 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
     let credentials = false;
     let compared = false;
     const isOrigin = (node: PyAstNode | undefined): boolean => !!node && (origins.has(getDottedName(node) || '') ||
-      contains(node, (x) => /^origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.headers/.test(getDottedName(x) || '')));
+      /(?:^|\.)request\.origin$/.test(getDottedName(node) || '') ||
+      contains(node, (x) => /^(?:HTTP_)?origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.(?:headers|META|environ)/.test(getDottedName(x) || '')));
+    const header = (name: string, value: PyAstNode, line: number) => {
+      if (/^access-control-allow-origin$/i.test(name) && isOrigin(value)) echo = line;
+      if (/^access-control-allow-credentials$/i.test(name) && (extractConstBool(value) === true || /^true$/i.test(extractConstString(value) || ''))) credentials = true;
+    };
+    // `if origin is not None` only asks whether the header was sent.
+    const presence = (x: PyAstNode) => x._type === 'Compare' && (x as unknown as { comparators: PyAstNode[] }).comparators.every((c) => c._type === 'Constant' && !extractConstString(c));
+    const asks = (x: PyAstNode) => x._type === 'Call' && !/\.get$/.test(getDottedName((x as PyCall).func) || '');
     walkPyAst(fn.node, (n) => {
       if (n._type === 'If') {
         const test = (n as unknown as { test: PyAstNode }).test;
-        if (contains(test, (x) => x._type === 'Compare' || x._type === 'Call') && contains(test, (x) => origins.has(getDottedName(x) || ''))) compared = true;
+        if (contains(test, (x) => (x._type === 'Compare' && !presence(x)) || asks(x)) && contains(test, isOrigin)) compared = true;
       }
+      // `resp.headers.add(name, value)` and `{'Access-Control-Allow-Origin': origin}`
+      if (n._type === 'Call' && /(?:headers\.(?:add|set|setdefault)|\.set_header|\.send_header)$/.test(getDottedName((n as PyCall).func) || '') && (n as PyCall).args.length >= 2) header(extractConstString((n as PyCall).args[0]) || '', (n as PyCall).args[1], n.lineno || fn.line);
+      if (n._type === 'Dict') (n as PyDict).keys.forEach((k, i) => header((k && extractConstString(k)) || '', (n as PyDict).values[i], (n as PyDict).values[i].lineno || fn.line));
       if (n._type !== 'Assign') return;
       const a = n as unknown as PyAssign;
       for (const t of a.targets) {
         if (t._type === 'Name') { if (isOrigin(a.value)) origins.add(getDottedName(t)!); continue; }
-        const header = t._type === 'Subscript' ? extractConstString((t as unknown as { slice: PyAstNode }).slice) || '' : '';
-        if (/^access-control-allow-origin$/i.test(header) && isOrigin(a.value)) echo = n.lineno || fn.line;
-        if (/^access-control-allow-credentials$/i.test(header) && /^true$/i.test(extractConstString(a.value) || '')) credentials = true;
+        if (t._type === 'Subscript') header(extractConstString((t as unknown as { slice: PyAstNode }).slice) || '', a.value, n.lineno || fn.line);
       }
     });
     if (echo && credentials && !compared) emit(CORS, echo);
@@ -321,6 +351,11 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
       }
       const line = node.lineno || 1;
 
+      if (node._type === 'AugAssign') {
+        // `ctx.options &= ~ssl.OP_NO_SSLv3` switches a retired protocol back on.
+        const change = node as unknown as { op?: unknown; target: PyAstNode; value: PyAstNode };
+        if (/\.options$/.test(getDottedName(change.target) || '') && change.value._type === 'UnaryOp' && contains(change.value, (x) => /^ssl\.OP_NO_(?:SSLv2|SSLv3|TLSv1|TLSv1_1|COMPRESSION)$/.test(resolve(mod, getDottedName(x) || '')))) emit(OLD_TLS, line);
+      }
       if (node._type === 'Assign' || node._type === 'AnnAssign') {
         const assign = node as unknown as PyAssign & { target?: PyAstNode };
         // A context that stops checking the peer. A server context (CLIENT_AUTH, TLS_SERVER) never had one to check.
@@ -336,11 +371,19 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         }
         const targets = assign.targets || (assign.target ? [assign.target] : []);
         if (!assign.value) return;
+        // `app.debug = True` on the app object is the same switch as `app.run(debug=True)`.
+        if (extractConstBool(assign.value) === true && targets.some((t) => {
+          const [app, ...field] = (getDottedName(t._type === 'Subscript' ? (t as unknown as { value: PyAstNode }).value : t) || '').split('.');
+          return mod.routerInstances.get(app)?.kind === 'Flask' && (field.join('.') === 'debug' || (field.join('.') === 'config' && targetName(t) === 'DEBUG'));
+        })) emit(CONSOLE, line);
         for (const t of targets) {
           const name = targetName(t);
           if (t._type === 'Name') locals.set(name, assign.value);
           if (isLiteralName(name) && literalSecret(assign.value, name)) emit(SECRET, line);
-          if (formatsSqlData(assign.value, numeric)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
+          // Bytes of exactly an AES key's length, in a name that says key.
+          const bytes = (assign.value as unknown as { value?: { __bytes__?: boolean; value?: string } | null }).value;
+          if (scope === ast && assign.value._type === 'Constant' && bytes?.__bytes__ && /^(?:(?:AES|ENCRYPTION|CIPHER|CRYPTO|SIGNING|MASTER|HMAC|FERNET)_?)?KEY$/i.test(name) && [16, 24, 32, 44].includes(bytes.value?.length ?? 0)) emit(SECRET, line);
+          if (formatsSqlData(assign.value, numeric, mod)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
           if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(RANDOM, line);
         }
       } else if (node._type === 'Return') {
@@ -390,12 +433,56 @@ function calledNames(node: PyAstNode): string[] {
   return names;
 }
 
+/** A name bound only to a list of literal strings longer than one character. */
+function literalWords(mod: PyModuleInfo, name: PyAstNode): boolean {
+  let lists = 0;
+  let other = false;
+  walkPyAst(mod.parsed.ast!, (n) => {
+    if (n._type !== 'Assign' || !(n as unknown as PyAssign).targets.some((t) => getDottedName(t) === getDottedName(name))) return;
+    const value = (n as unknown as PyAssign).value as unknown as { _type: string; elts?: PyAstNode[] };
+    if (/^(?:List|Tuple)$/.test(value._type) && value.elts?.length && value.elts.every((e) => (extractConstString(e) || '').length > 1)) lists++;
+    else other = true;
+  });
+  return lists > 0 && !other;
+}
+
+/** `random.choice(WORDS)` picks a ready-made word from a written list; characters picked from an alphabet build a value. */
+function picksFromWords(mod: PyModuleInfo, list: PyAstNode | undefined): boolean {
+  if (list?._type === 'Name') return literalWords(mod, list);
+  const words = list?._type === 'List' || list?._type === 'Tuple' ? (list as unknown as { elts: PyAstNode[] }).elts : [];
+  return words.length > 0 && words.every((e) => (extractConstString(e) || '').length > 1);
+}
+
 function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
+  // Faker invents people for seed data.
+  const root = node._type === 'Call' ? (getDottedName((node as PyCall).func) || '').split('.')[0] : '';
+  if (root && contains(mod.parsed.ast, (n) => n._type === 'Assign' && (n as unknown as PyAssign).targets.some((t) => getDottedName(t) === root) &&
+    /(?:^|\.)Faker$/.test(getDottedName(((n as unknown as PyAssign).value as PyCall).func) || ''))) return false;
+  // `generate(length=randint(20, 64))`: only the size is random.
+  const sizes = new Set<PyAstNode>();
+  walkPyAst(node, (n) => {
+    if (n._type === 'Call') for (const k of (n as PyCall).keywords) if (/^(?:length|size|k|n|max_length|min_length)$/.test(k.arg || '')) sizes.add(k.value);
+    return;
+  });
   return contains(node, (n) => {
     if (n._type !== 'Call') return false;
+    if (sizes.has(n)) return false;
     const d = resolve(mod, getDottedName((n as PyCall).func) || '');
+    if (d === 'random.choice' && picksFromWords(mod, (n as PyCall).args[0])) return false;
     return /^random\.(?:random|randint|randrange|choice|choices|sample|getrandbits|uniform)$/.test(d) || d === 'uuid.uuid1';
   });
+}
+
+/** `password`, `password.encode()`, `bytes(password, "utf-8")`: nothing else (a salt, a server key) is mixed in. */
+function isBarePassword(node: PyAstNode): boolean {
+  if (node._type === 'Call') {
+    const call = node as PyCall;
+    const name = getDottedName(call.func) || '';
+    if (call.func._type === 'Attribute' && (call.func as unknown as { attr: string }).attr === 'encode') return isBarePassword((call.func as unknown as { value: PyAstNode }).value);
+    return /^(?:bytes|str|str\.encode)$/.test(name) && !!call.args[0] && isBarePassword(call.args[0]);
+  }
+  const name = node._type === 'Subscript' ? extractConstString((node as unknown as { slice: PyAstNode }).slice) || '' : (getDottedName(node) || '').split('.').pop() || '';
+  return /^(?:\w*_)?(?:password|passwd|pwd|passw)$/i.test(name);
 }
 
 function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit, locals: Map<string, PyAstNode>): void {
@@ -420,16 +507,24 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
       /^\^?\.\*(?!\\\.)/.test(extractConstString(getKeywordArg(call, 'allow_origin_regex')) || '')) emit(CORS, line);
 
   const algorithm = extractConstString(call.args[0]) ?? extractConstString(moduleConstant(mod, call.args[0])?.node);
+  // The payload of a token is readable by whoever holds it.
+  if (d === 'jwt.encode' && call.args[0]?._type === 'Dict') {
+    const claims = call.args[0] as PyDict;
+    claims.keys.forEach((k, i) => { if (k && PASSWORD_FIELD.test(extractConstString(k) || '') && claims.values[i]._type !== 'Constant') emit(SECRET_RESPONSE, line); });
+  }
   if (d === 'hashlib.new' && /^sha1$/i.test(algorithm || '') && moduleConstant(mod, call.args[0])) emit(HASH_CHAIN, line);
   if (/^hashlib\.(?:md5|sha1)$/.test(d) || (d === 'hashlib.new' && /^(?:md5|sha1)$/i.test(algorithm || ''))) {
     const passwordData = call.args.some((a) => contains(a, (n) => PASSWORD_CONTEXT.test(getDottedName(n) || extractConstString(n) || '')));
     if (passwordData || PASSWORD_CONTEXT.test(scopeName)) emit(HASH, line);
   }
+  // One round of SHA-2 is fast too. Only when the digest of the bare password is all the function does with it.
+  if (/^hashlib\.(?:sha224|sha256|sha384|sha512|sha3_\d+)$/.test(d) && call.args[0] && isBarePassword(call.args[0])) emit(HASH_FAST, line);
   if (/(?:^|\.)(?:Crypto\.Cipher|Cryptodome\.Cipher)\.(?:DES|DES3|ARC2|ARC4|Blowfish|XOR)\.new$/.test(d) || /(?:algorithms\.(?:TripleDES|ARC4|Blowfish|IDEA)|modes\.ECB)$/.test(d)) {
     emit(CIPHER, line);
   }
   if (/^(?:requests|httpx)\./.test(d) && extractConstBool(getKeywordArg(call, 'verify')) === false) emit(TLS, line);
   if (d === 'ssl._create_unverified_context') emit(TLS, line);
+  if (d === 'ssl.SSLContext' && /^ssl\.PROTOCOL_(?:SSLv2|SSLv3|TLSv1|TLSv1_1)$/.test(resolve(mod, getDottedName(call.args[0]) || ''))) emit(OLD_TLS, line);
   const requirement = getKeywordArg(call, 'cert_reqs');
   if (requirement && resolve(mod, getDottedName(requirement) || '') === 'ssl.CERT_NONE' && extractConstBool(getKeywordArg(call, 'server_side')) !== true) emit(TLS, line);
 
@@ -455,13 +550,15 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   const httpOnly = getKeywordArg(call, 'httponly') ??
     (flags?._type === 'Dict' ? (flags as PyDict).values[(flags as PyDict).keys.findIndex((k) => !!k && extractConstString(k) === 'httponly')] : undefined);
   const clears = ['expires', 'max_age'].some((k) => (getKeywordArg(call, k) as unknown as { value?: unknown } | undefined)?.value === 0);
-  if (attr === 'set_cookie' && !clears && /sess|token|auth|sid|jwt/i.test(extractConstString(call.args[0]) || '') && extractConstBool(httpOnly) !== true) {
+  const cookieArg = call.args[0] ?? getKeywordArg(call, 'key') ?? getKeywordArg(call, 'name');
+  const cookieName = extractConstString(cookieArg) ?? extractConstString(moduleConstant(mod, cookieArg)?.node) ?? '';
+  if (attr === 'set_cookie' && !clears && /sess|token|auth|sid|jwt/i.test(cookieName) && extractConstBool(httpOnly) !== true) {
     emit(COOKIE, line);
   }
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {
     const query = call.args[0];
     const text = query._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((query as PyCall).func) || '') ? (query as PyCall).args[0] : query;
-    if (text && (formatsSqlData(text, numeric) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
+    if (text && (formatsSqlData(text, numeric, mod) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
   }
 }
 
@@ -519,6 +616,9 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
       });
       return found;
     };
+    // `self.send_error(code, text)` answers the failure itself, so a later write carries the normal page.
+    const answersError = contains(fn.node, (x) => x._type === 'Call' && getDottedName((x as PyCall).func) === 'self.send_error' && (x as PyCall).args.length > 1);
+    let wroteError = false;
     const respond = (value: PyAstNode, line: number) => {
       if (isError(value) || leaks(value)) emit(TRACE, line);
       if (bareEnviron(value)) emit(ENVIRON, line);
@@ -530,7 +630,10 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         const a = n as unknown as { targets?: PyAstNode[]; target?: PyAstNode; value: PyAstNode };
         for (const t of a.targets || [a.target!]) {
           for (const name of extractTargetIdentifiers(t)) {
-            if (leaks(a.value)) tainted.add(name);
+            if (leaks(a.value)) {
+              if (answersError && !tainted.has(name) && contains(a.value, (x) => x._type === 'Call' && /^traceback\./.test(resolve(mod, getDottedName((x as PyCall).func) || '')) || x._type === 'Name' && errorNames.has(getDottedName(x)!))) { emit(TRACE, line); wroteError = true; }
+              tainted.add(name);
+            }
             if (bareEnviron(a.value)) environNames.add(name);
           }
         }
@@ -541,12 +644,16 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
         const value = (n as unknown as { value?: PyAstNode }).value;
         if (value) respond(value, line);
       } else if (n._type === 'Call' && getDottedName((n as PyCall).func) === 'self.wfile.write') {
-        for (const arg of (n as PyCall).args) respond(arg, line);
+        for (const arg of (n as PyCall).args) if (!wroteError) respond(arg, line); else if (bareEnviron(arg)) emit(ENVIRON, line);
+      } else if (n._type === 'Call' && /^(?:flask\.flash|django\.contrib\.messages\.(?:add_message|debug|info|success|warning|error))$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) {
+        // A flash message is shown on the next page.
+        if ((n as PyCall).args.some((a) => isError(a) || leaks(a))) emit(TRACE, line);
       }
     });
   }
 }
 
+const SECRET_FIELD_OUT = /^(?:secret_?key|jwt_secret|db_pass(?:word)?|database_password|private_?key|password_hash|hashed_password)$/i;
 const PASSWORD_FIELD = /^(?:new_|old_|current_)?(?:hashed_)?pass(?:word|wd)(?:_hash)?$/i;
 const PRIVILEGE_FIELD = /^(?:is_admin|is_superuser|is_staff|admin|role|roles)$/i;
 
@@ -568,12 +675,19 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
     // `data["password"] = user.password` before `return jsonify(data)`.
     const copied = new Map<string, number>();
     const visited = new Set<PyAstNode>();
+    const appended = new Map<string, PyAstNode[]>();
+    /** Names holding whole rows of `SELECT * FROM users`, with the line that loaded them. */
+    const rows = new Map<string, number>();
+    const accountQuery = (node: PyAstNode | undefined): boolean => !!node && (node._type === 'Name'
+      ? !!assigned.get(getDottedName(node)!) && assigned.get(getDottedName(node)!)!._type !== 'Name' && accountQuery(assigned.get(getDottedName(node)!))
+      : contains(node, (n) => /^\s*SELECT\s+\*\s+FROM\s+(?:users?|accounts?|employees|customers|members)\b/i.test(extractConstString(n) || '')));
     const visit = (node: PyAstNode) => {
       if (visited.has(node)) return;
       visited.add(node);
       if (node._type === 'Name') {
-        const line = copied.get(getDottedName(node)!);
+        const line = copied.get(getDottedName(node)!) ?? rows.get(getDottedName(node)!);
         if (line) emitIn(mod)(SECRET_RESPONSE, line);
+        appended.get(getDottedName(node)!)?.forEach(visit);
         const value = assigned.get(getDottedName(node)!);
         if (value) visit(value);
         return;
@@ -582,7 +696,7 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
         const dict = node as PyDict;
         dict.values.forEach((value, i) => {
           const key = dict.keys[i] ? extractConstString(dict.keys[i]!) : null;
-          if (key && PASSWORD_FIELD.test(key) && value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, value.lineno || fn.line);
+          if (key && (PASSWORD_FIELD.test(key) || SECRET_FIELD_OUT.test(key)) && value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, value.lineno || fn.line);
           visit(value);
         });
         return;
@@ -591,18 +705,55 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
         const call = node as PyCall;
         const raw = getDottedName(call.func) || '';
         const target = raw ? resolvePythonCallable(graph, mod.file, raw, fn.className).fn : undefined;
+        if (raw === 'dict') for (const k of call.keywords) if (k.arg && PASSWORD_FIELD.test(k.arg) && k.value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, k.value.lineno || fn.line);
         if (target) returns(target, depth + 1);
         else if (/(?:^|\.)(?:jsonify|dumps|dict|list|Response|JSONResponse|make_response)$/.test(raw)) [...call.args, ...call.keywords.map((k) => k.value)].forEach(visit);
         return;
       }
-      if (node._type === 'ListComp' || node._type === 'GeneratorExp') visit((node as unknown as { elt: PyAstNode }).elt);
+      if (node._type === 'BinOp') {
+        visit((node as PyBinOp).left);
+        visit((node as PyBinOp).right);
+      } else if (node._type === 'ListComp' || node._type === 'GeneratorExp') {
+        const comp = node as unknown as { elt: PyAstNode; generators: { iter: PyAstNode; target: PyAstNode }[] };
+        visit(comp.elt);
+        // `[dict(row) for row in rows]` is still the rows.
+        const item = comp.elt._type === 'Call' && getDottedName((comp.elt as PyCall).func) === 'dict' && !(comp.elt as PyCall).keywords.length ? (comp.elt as PyCall).args[0] : comp.elt;
+        const source = comp.generators[0];
+        if (item?._type === 'Name' && source && getDottedName(source.target) === getDottedName(item)) visit(source.iter);
+      }
       else if (node._type === 'List' || node._type === 'Tuple') (node as unknown as { elts: PyAstNode[] }).elts.forEach(visit);
     };
+    /** Whether the last statement each cursor ran reads whole account rows. */
+    const cursors = new Map<string, boolean>();
+    const loadsRows = (value: PyAstNode): boolean => {
+      const call = (value._type === 'Await' ? (value as unknown as { value: PyAstNode }).value : value) as PyCall;
+      if (call._type !== 'Call') return false;
+      const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode }).value : undefined;
+      const raw = getDottedName(call.func) || '';
+      if (/\.fetch(?:all|one|many)$/.test(raw)) return !!receiver && (receiver._type === 'Call' ? accountQuery((receiver as PyCall).args[0]) : cursors.get(getDottedName(receiver) || '') === true);
+      return /(?:^|[._])(?:query|query_db|execute_query|run_query|fetch_all|fetch_one|fetchall|fetchone)$/i.test(raw) && accountQuery(call.args[0]);
+    };
     walkPyAst(fn.node, (n) => {
+      if (n._type === 'Call') {
+        const call = n as PyCall;
+        const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode; attr: string }) : undefined;
+        if (receiver?.attr === 'execute') cursors.set(getDottedName(receiver.value) || '', accountQuery(call.args[0]));
+        if (receiver?.attr === 'append' && call.args[0]) appended.set(getDottedName(receiver.value) || '', [...(appended.get(getDottedName(receiver.value) || '') ?? []), call.args[0]]);
+      }
       if (n._type === 'Assign') for (const t of (n as unknown as PyAssign).targets) {
-        if (t._type === 'Name') assigned.set(getDottedName(t)!, (n as unknown as PyAssign).value);
+        const value = (n as unknown as PyAssign).value;
+        if (t._type === 'Name') {
+          assigned.set(getDottedName(t)!, value);
+          rows.delete(getDottedName(t)!);
+          if (loadsRows(value)) rows.set(getDottedName(t)!, n.lineno || fn.line);
+        }
         const item = t as unknown as { value?: PyAstNode; slice?: PyAstNode };
-        if (t._type === 'Subscript' && PASSWORD_FIELD.test(extractConstString(item.slice!) || '') && (n as unknown as PyAssign).value._type === 'Attribute') copied.set(getDottedName(item.value!) || '', n.lineno || fn.line);
+        if (t._type === 'Subscript' && PASSWORD_FIELD.test(extractConstString(item.slice!) || '') && /^(?:Attribute|Subscript)$/.test(value._type)) {
+          // `response["user"]["password"] = row[2]` fills `response`.
+          let base = item.value!;
+          while (base._type === 'Subscript') base = (base as unknown as { value: PyAstNode }).value;
+          copied.set(getDottedName(base) || '', n.lineno || fn.line);
+        }
       }
       if (n._type === 'Return') {
         const value = (n as unknown as { value?: PyAstNode }).value;
@@ -613,8 +764,8 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
   for (const route of graph.routes) if (route.handlerFunction) returns(route.handlerFunction, 0);
 }
 
-const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?n[o']t\s+exist|unknown)|\bno such (?:user|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
-const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b/i;
+const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?(?:n[o']t| not)\s+exist|unknown)|\bno such (?:user|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
+const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?(?:n[o']t| not) match)\b/i;
 const HASHING = /bcrypt|argon2|scrypt|pbkdf2|hashlib|passlib|generate_password_hash|make_password|set_password|hash_password|get_password_hash|password_hash/i;
 
 /** Debug consoles, enumerable login failures and columns that keep secrets in the clear. */
@@ -622,10 +773,17 @@ function checkDataExposure(mod: PyModuleInfo, emit: Emit, hashes: boolean): void
   for (const fn of mod.allFunctions) {
     let unknown = 0;
     let wrong = false;
+    let near = 0;
     walkPyAst(fn.node, (n) => {
+      // What goes to the log is not an answer.
+      if (n._type === 'Call' && /^(?:print|(?:\w*\.)*(?:logging|logger|log|_logger)\.\w+)$/i.test(getDottedName((n as PyCall).func) || '')) return false;
       const text = extractConstString(n) || '';
+      // `"username " + name + " not found"`
+      if (/^(?:user(?:name)?|account|e-?mail)\s$/i.test(text)) near = n.lineno || fn.line;
+      if (near && /^\s(?:not found|does not exist|is unknown)/i.test(text)) unknown = near;
       if (UNKNOWN_ACCOUNT.test(text)) unknown = n.lineno || fn.line;
       if (WRONG_PASSWORD.test(text)) wrong = true;
+      return;
     });
     // A signed-in caller changing their own password learns nothing about other accounts.
     if (unknown && wrong && !contains(fn.node, (n) => /^(?:request\.user|current_user)\b/.test(getDottedName(n) || ''))) emit(ENUMERATION, unknown);
@@ -659,6 +817,59 @@ function checkDataExposure(mod: PyModuleInfo, emit: Emit, hashes: boolean): void
     }
     return;
   });
+}
+
+/**
+ * The value put where a statement says `password = `: 'raw' for the password itself, 'hashed' for the result of a
+ * digest call or a name that holds one.
+ */
+function passwordInSql(mod: PyModuleInfo, node: PyAstNode): 'raw' | 'hashed' | null {
+  const before = /\b(?:SELECT|UPDATE|DELETE)\b[\s\S]*\b(?:password|passwd|pwd)\s*=\s*['"]?/i;
+  const placeholderAt = (text: string, placeholder: RegExp) => {
+    const hit = before.exec(text);
+    return hit && placeholder.test(text.slice(hit[0].length).slice(0, 2)) ? (hit[0].match(/%s|\{\w*\}/g) || []).length : -1;
+  };
+  let value: PyAstNode | undefined;
+  if (node._type === 'BinOp') {
+    const { left, right } = node as PyBinOp;
+    const text = extractConstString(left);
+    if (text !== null) {
+      const at = placeholderAt(text, /^%s/);
+      if (at >= 0) value = right._type === 'Tuple' ? (right as unknown as { elts: PyAstNode[] }).elts[at] : at === 0 ? right : undefined;
+    }
+    const parts: PyAstNode[] = [];
+    const flatten = (n: PyAstNode) => {
+      if (n._type !== 'BinOp') return void parts.push(n);
+      flatten((n as PyBinOp).left);
+      flatten((n as PyBinOp).right);
+    };
+    if (!value) {
+      flatten(node);
+      const at = parts.findIndex((x, i) => i > 0 && /\b(?:password|passwd|pwd)\s*=\s*['"]?\s*$/i.test(extractConstString(parts[i - 1]) || ''));
+      if (at > 0 && parts.some((x) => /^\s*(?:SELECT|UPDATE|DELETE)\b/i.test(extractConstString(x) || ''))) value = parts[at];
+    }
+  } else if (node._type === 'JoinedStr') {
+    const parts = (node as PyJoinedStr).values;
+    const at = parts.findIndex((x, i) => i > 0 && x._type === 'FormattedValue' && /\b(?:password|passwd|pwd)\s*=\s*['"]?$/i.test(extractConstString(parts[i - 1]) || ''));
+    if (at > 0 && /^\s*(?:SELECT|UPDATE|DELETE)\b/i.test(extractConstString(parts[0]) || '')) value = (parts[at] as unknown as { value: PyAstNode }).value;
+  } else if (node._type === 'Call') {
+    const call = node as PyCall;
+    const func = call.func as unknown as { attr?: string; value: PyAstNode };
+    const at = func.attr === 'format' ? placeholderAt(extractConstString(func.value) || '', /^\{/) : -1;
+    if (at >= 0) value = call.args[at];
+  }
+  if (!value) return null;
+  const digest = /hash|md5|sha\d|crypt|digest|pbkdf|scrypt/i;
+  if (value._type === 'Call' && digest.test(getDottedName((value as PyCall).func) || '') || contains(value, (n) => n._type === 'Call' && digest.test(getDottedName((n as PyCall).func) || ''))) return 'hashed';
+  const name = value._type === 'Subscript' ? extractConstString((value as unknown as { slice: PyAstNode }).slice) || '' : getDottedName(value) || '';
+  if (digest.test(name)) return 'hashed';
+  if (value._type === 'Name') {
+    const line = value.lineno || 0;
+    const fn = mod.allFunctions.filter((f) => (f.node.lineno || 0) <= line && (((f.node as unknown as { end_lineno?: number }).end_lineno) || 0) >= line).pop();
+    if (fn && contains(fn.node, (n) => n._type === 'Assign' && (n as unknown as PyAssign).targets.some((t) => getDottedName(t) === name) &&
+      contains((n as unknown as PyAssign).value, (c) => c._type === 'Call' && digest.test(getDottedName((c as PyCall).func) || '')))) return 'hashed';
+  }
+  return /(?:pass|passw|password|passwd|pwd|pword)$/i.test(name) ? 'raw' : null;
 }
 
 /** Request-body fields that decide privilege, and passwords that are never hashed. */
@@ -770,7 +981,11 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
       const query = (node as PyCall).args[0];
       const text = query && contains(query, (n) => /\bpassword\s*=\s*['"]?(?:%s|\{)/i.test(extractConstString(n) || ''));
       // The placeholder is quoted, so the value is interpolated rather than bound.
-      if (text && (query._type === 'BinOp' || query._type === 'JoinedStr' || (query._type === 'Call' && ((query as PyCall).func as unknown as { attr?: string }).attr === 'format'))) emit(PLAINTEXT, node.lineno || 1);
+      if (text && passwordInSql(mod, query) !== 'hashed' && (query._type === 'BinOp' || query._type === 'JoinedStr' || (query._type === 'Call' && ((query as PyCall).func as unknown as { attr?: string }).attr === 'format'))) emit(PLAINTEXT, node.lineno || 1);
+    }
+    // The same comparison in a statement that is built first and run later, or joined with `+`.
+    if (/^(?:BinOp|JoinedStr|Call)$/.test(node._type)) {
+      if (passwordInSql(mod, node) === 'raw') { emit(PLAINTEXT, node.lineno || 1); return false; }
     }
     return;
   });
@@ -822,7 +1037,9 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     return emit;
   };
   checkSecretResponses(graph, emitIn);
-  checkBrowserTrust([...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase())), emitIn);
+  const sources = [...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_FILE.test(m.file.toLowerCase()));
+  checkBrowserTrust(sources, emitIn);
+  checkHtmlOutput(sources, emitIn);
   const hashes = [...graph.modules.values()].some((m) => HASHING.test(m.parsed.content));
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast || TEST_FILE.test(mod.file.toLowerCase())) continue;
@@ -837,12 +1054,20 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     checkClassesAndCalls(graph, mod, emit);
     checkAnonymousRoutes(graph, mod, emit, (from, to) => alreadyFound.some((d) => d.file === mod.file && d.cweId !== 'CWE-532' && d.vulnFamily === 'idor-bola' && d.line >= from && d.line <= to));
   }
+  const kinds = { open: OPEN_ACCESS, reset: OPEN_ACCESS, admin: ADMIN_LOGIN, idor: UNSCOPED, mass: MASS_ASSIGN, price: CLIENT_PRICE };
+  const byRules = [...alreadyFound, ...detections];
+  for (const gap of findRouteAccessGaps(graph)) {
+    const families = gap.kind === 'price' ? /^client-price$/ : gap.kind === 'mass' ? /^mass-assignment$/ : /^(?:idor-bola|broken-access)$/;
+    // One route, one finding: a traced or more specific one stays.
+    if (byRules.some((d) => d.file === gap.mod.file && families.test(d.vulnFamily) && d.line >= gap.from && d.line <= gap.to)) continue;
+    emitIn(gap.mod)(kinds[gap.kind], gap.line);
+  }
   return detections;
 }
 
 // ── Secrets in logs ─────────────────────────────────────────────────────────
 
-const LOGGED_NAME = /(?:^|_)(?:password|passwd|pwd|secret|secret_?key|api_?key|private_?key|token|authorization|session_?(?:id|key)|credentials?|cookies?)$/i;
+const LOGGED_NAME = /(?:^|_)(?:(?:reset|otp|verification|login|mfa|sms)_?code|otp|password|passwd|pwd|secret|secret_?key|api_?key|private_?key|token|authorization|session_?(?:id|key)|credentials?|cookies?)$/i;
 const NOT_A_SECRET = /^(?:has|is|num|len|next|page|csrf)_/i;
 const LOG_METHOD = /^(?:debug|info|warning|warn|error|exception|critical|log)$/;
 /** Calls that hand their argument through unchanged; anything else (len, bool, mask, hash) is assumed to reduce it. */
@@ -943,6 +1168,8 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
   for (const fn of mod.allFunctions) {
     const scope: LogScope = { graph, mod, tainted: new Set() };
     for (const [param, type] of Object.entries(fn.paramAnnotations)) if (classDeclaresSecret(graph, mod, type)) scope.tainted.add(param);
+    // The one-time code a delivery helper is handed: `def send_reset_code(phone, code)`.
+    if (fn.params.includes('code') && /(?:reset|verif|otp|login|send)\w*_code/i.test(fn.name)) scope.tainted.add('code');
 
     const isTask = decoratorNames(fn).some((d) => /^(?:shared_task|task)$/.test(d));
     const fetched = new Set<string>();

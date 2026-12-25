@@ -15,6 +15,7 @@ import { getRulePerspectives } from './threatMappingRegistry';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { extendedFinding, findExtendedAstHits } from './extendedRules';
 import { runJsSecurityRules } from './jsSecurityRules';
+import { queryResultIsSent } from './jsUserRecords';
 
 const JS_TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -85,16 +86,6 @@ function isScalarCoercedExpr(code: string, node: AstNode | null | undefined): bo
     if (/ObjectId$/.test(calleeName)) return true;
   }
   return false;
-}
-
-/** True when a function holding the query also sends a response body. */
-function answersWithQueryResult(ast: AstNode, code: string, literal: AstNode): boolean {
-  let answers = false;
-  walkAst(ast, (n) => {
-    if (!/Function|Method/.test(n.type) || Number(n.start) > Number(literal.start) || Number(n.end) < Number(literal.end)) return;
-    if (/\b(?:res|response|reply)\b[\w.()]*\.(?:json|send|render|end)\s*\(/.test(nodeText(code, n))) answers = true;
-  });
-  return answers;
 }
 
 /** Express route parameters are always strings, so they cannot carry query operators. */
@@ -300,13 +291,40 @@ export function runLayer2AstAnalysis(
       });
     }
 
+    // `let msg = ''; if (x) msg = '<b>a</b>';`: every value the name ever holds is written in the code.
+    const constantOnly = new Map<string, boolean>();
+    const assigned = (target: AstNode | undefined, value: AstNode | undefined) => {
+      if (target?.type === 'Identifier') constantOnly.set(String(target.name), constantOnly.get(String(target.name)) !== false && (!value || isConstantLiteralExpr(value)));
+      else if (target) walkAst(target, (t) => { if (t.type === 'Identifier') constantOnly.set(String(t.name), false); });
+    };
+    if (runFrontendChecks && /(?:inner|outer|Adjacent)HTML|document\.write/.test(file.content)) {
+      walkAst(ast, (n) => {
+        if (n.type === 'VariableDeclarator') assigned(n.id as AstNode, n.init as AstNode | undefined);
+        else if (n.type === 'AssignmentExpression') { if ((n.left as AstNode).type !== 'MemberExpression') assigned(n.left as AstNode, n.right as AstNode); }
+        else if (/^For(?:Of|In)Statement$/.test(n.type)) assigned((((n.left as AstNode).declarations as AstNode[] | undefined)?.[0].id ?? n.left) as AstNode, n);
+        for (const param of (n.params as AstNode[] | undefined) ?? []) assigned(param, param);
+      });
+    }
+
+    /** `this.setHtml = function (html) { node.innerHTML = html; }` only names the DOM property; its callers are judged. */
+    const domSetters = new Set<AstNode>();
+    if (runFrontendChecks && /innerHTML/.test(file.content)) {
+      walkAst(ast, (n, parent) => {
+        const member = n.type === 'FunctionExpression' && parent?.type === 'AssignmentExpression' ? getMemberName(parent.left as AstNode)
+          : /^(?:ObjectMethod|ClassMethod)$/.test(n.type) ? String((n.key as AstNode).name ?? '')
+            : n.type === 'FunctionExpression' && parent?.type === 'ObjectProperty' ? String((parent.key as AstNode).name ?? '') : null;
+        const params = (n.params as AstNode[] | undefined)?.map((x) => String(x.name ?? '')) ?? [];
+        if (member === null || !params.some((x) => x && (/html/i.test(member) || /html$/i.test(x)))) return;
+        walkAst(n.body as AstNode, (a) => {
+          if (a.type === 'AssignmentExpression' && (a.right as AstNode).type === 'Identifier' && params.includes(String((a.right as AstNode).name))) domSetters.add(a);
+        });
+      });
+    }
+
     const isSanitizedHtmlExpr = (expr: AstNode | null | undefined): boolean => {
       if (!expr) return false;
       if (containsHtmlSanitizer(file.content, expr)) return true;
-      if (expr.type === 'Identifier' && typeof expr.name === 'string' && htmlSanitizedVars.has(expr.name)) {
-        return true;
-      }
-      return false;
+      return expr.type === 'Identifier' && (htmlSanitizedVars.has(String(expr.name)) || constantOnly.get(String(expr.name)) === true);
     };
 
     walkAst(ast, (node, parent) => {
@@ -390,7 +408,7 @@ export function runLayer2AstAnalysis(
           const right = node.right as AstNode | undefined;
           if (left?.type === 'MemberExpression') {
             const prop = getMemberName(left);
-            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)) {
+            if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !domSetters.has(node) && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)) {
               const isDirectDom = hasDirectDomSourceRef(file.content, right);
               const line = nodeLine(node);
               addDetection({
@@ -640,9 +658,13 @@ export function runLayer2AstAnalysis(
             getStringValue(args[0]) === 'message'
           ) {
             const handlerNode = args[1];
+            // Sockets, ports and workers only talk to the script that opened them; a service worker only to its own pages.
+            const target = callee?.type === 'Identifier' ? 'window' : nodeText(file.content, callee!.object as AstNode);
+            const fromAnySite = /^(?:window|globalThis|top|parent)$/.test(target)
+              || (target === 'self' && !/worker/i.test(file.path) && !/\b(?:skipWaiting|importScripts|WorkerGlobalScope)\b/.test(file.content));
             if (
-              handlerNode.type === 'ArrowFunctionExpression' ||
-              handlerNode.type === 'FunctionExpression'
+              fromAnySite &&
+              (handlerNode.type === 'ArrowFunctionExpression' || handlerNode.type === 'FunctionExpression')
             ) {
               const handlerText = nodeText(file.content, handlerNode);
               const firstParam = ((handlerNode.params as AstNode[] | undefined) || [])[0];
@@ -1558,9 +1580,9 @@ export function runLayer2AstAnalysis(
             node.type === 'CallExpression' &&
             (calleeName === 'require' || callee?.type === 'Import') &&
             args.length >= 1 &&
-            !isConstantLiteralExpr(args[0])
+            // A module name computed from the project's own values is ordinary code; the taint engine reports input that arrives indirectly.
+            hasDirectUntrustedRequestRef(file.content, args[0])
           ) {
-            const directUntrusted = hasDirectUntrustedRequestRef(file.content, args[0]);
             const label = callee?.type === 'Import' ? 'import()' : 'require()';
             addDetection({
               node,
@@ -1572,12 +1594,10 @@ export function runLayer2AstAnalysis(
               vulnerabilityCategory: 'Unsafe Dynamic Module Loading',
               cweId: 'CWE-95',
               owaspCategory: 'A03:2021 Injection',
-              severity: directUntrusted ? 'High' : 'Low',
-              confidence: directUntrusted ? 'High' : 'Low',
-              verificationStatus: directUntrusted ? 'Strong Evidence' : 'Needs Review',
-              verificationRationale: directUntrusted
-                ? `AST confirmed untrusted HTTP request input controlling dynamic \`${label}\` module path.`
-                : `AST detected dynamic expression in \`${label}\`. Verify the module name is strictly allowlisted.`,
+              severity: 'High',
+              confidence: 'High',
+              verificationStatus: 'Strong Evidence',
+              verificationRationale: `AST confirmed untrusted HTTP request input controlling dynamic \`${label}\` module path.`,
               line,
               perspectives: getRulePerspectives('BE-DYNAMIC-CODE-EXEC', { isFrontend: false }),
               userFriendlyExplanation:
@@ -1882,7 +1902,7 @@ export function runLayer2AstAnalysis(
         // 10. Broad SELECT * FROM users OR unprojected User.find() returned directly in API responses
         if (node.type === 'StringLiteral' || node.type === 'TemplateLiteral') {
           const raw = nodeText(file.content, node);
-          if (/SELECT\s+\*\s+FROM\s+users\b/i.test(raw) && answersWithQueryResult(ast, file.content, node)) {
+          if (/SELECT\s+\*\s+FROM\s+(?:\w+\s+(?:\w+\s+)?(?:(?:INNER|LEFT|RIGHT|OUTER)\s+)*JOIN\s+)?users\b/i.test(raw) && queryResultIsSent({ ast, code: file.content }, node)) {
             addDetection({
               node,
               ruleId: 'BE-EXCESSIVE-USER-DATA',

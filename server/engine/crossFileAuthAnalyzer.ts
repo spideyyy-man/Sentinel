@@ -774,6 +774,8 @@ function extractObjectIdBindings(
 
   const isAllowedSourceKey = (sourceKind: 'params' | 'query' | 'body', keyName: string): boolean => {
     if (SECRET_PARAM_RE.test(keyName)) return false;
+    // `/trains/:from-:to` is a search, not somebody's record.
+    if (/^(?:from|to|start|end|since|until|page|limit|sort|lang|locale|date|year|month)$/i.test(keyName)) return false;
     if (sourceKind === 'params') {
       return routeParamSet.size === 0 || routeParamSet.has(keyName);
     }
@@ -1228,6 +1230,8 @@ function traceDataAccessInFunction(
  */
 export function runCrossFileAuthorizationAnalysis(
   graph: ProjectTaintGraph,
+  /** `file:line` of routes whose guard already decides who may act on the record */
+  settled: ReadonlySet<string> = new Set(),
 ): CrossFileAuthAnalysisResult {
   const detections: RawDetection[] = [];
   const emittedKeys = new Set<string>();
@@ -1247,6 +1251,10 @@ export function runCrossFileAuthorizationAnalysis(
     const handlerRef = route.handler?.resolved;
     if (!handlerRef) continue;
     routesAnalyzed++;
+    if (settled.has(`${route.registrationFile}:${route.registrationLine}`)) {
+      routesProvenAuthorized++;
+      continue;
+    }
 
     const regMod = graph.modulesByPath.get(route.registrationFile);
     const mwAssessment = assessMiddlewares(route, regMod);

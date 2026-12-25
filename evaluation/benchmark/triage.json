@@ -583,9 +583,12 @@
      60
     ]
    ]
-  }
+  },
+  {"id":"VAmPI-a1","project":"VAmPI","class":"access","note":"user records with e-mail addresses readable without signing in","locations":[["api_views/users.py",19,21],["api_views/users.py",45,47]]}
  ],
  "aliases": {
+  "dvws-node-22": {"locations": [], "cwes": [862]},
+  "VAmPI-04": {"locations": [], "cwes": [862]},
   "dvws-node-56": {"locations": [["src/controllers/support-tickets.js", 24, 27]], "cwes": []},
   "DSVW-05": {
    "locations": [
@@ -854,6 +857,16 @@
      23
     ]
    ]
+  },
+  "vulnerable-node-20": {
+   "locations": [
+    [
+     "routes/api/v1.js",
+     17,
+     17
+    ]
+   ],
+   "cwes": []
   }
  },
  "verdicts": {
@@ -1841,9 +1854,15 @@
    "verdict": "debatable",
    "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
   },
+  "dvws-node|index.html|24|xss,xmlinj": {
+   "verdict": "debatable",
+   "why": "HTML escaping switched off, but the page binds only the own login name or a server error"
+  },
   "flask|examples/tutorial/flaskr/blog.py|115|csrf": {
    "verdict": "debatable",
    "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
-  }
+  },
+  "nodejs-goof|routes/index.js|165|massassign,access": {"verdict":"debatable","why":"the to-do list is open to every visitor by design; only the admin and account pages ask for a login"},
+  "nodejs-goof|routes/index.js|254|massassign,access": {"verdict":"debatable","why":"the to-do list is open to every visitor by design; only the admin and account pages ask for a login"}
  }
 }

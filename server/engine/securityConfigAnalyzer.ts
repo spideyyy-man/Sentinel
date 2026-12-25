@@ -29,10 +29,63 @@ import {
   walkAst,
 } from './astParser';
 import { buildCodeEvidence } from './evidenceHelper';
+import { docstringLines } from './hardcodedCredentials';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
 const MAX_CONFIG_FILES = 200;
+const REQUEST_ORIGIN = /\b(?:\w*req|request|ctx)\.(?:headers\??\.origin\b|headers\[['"]origin['"]\]|(?:get|header)\(['"]origin['"]\))/i;
+const FUNCTION_NODE = /^(?:Function\w*|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/;
+
+/** Functions that send credentials to whichever origin asks. One that compares the origin with anything has a list of its own. */
+function credentialedOrigins(ast: AstNode, src: string): { line: number; wildcard: boolean }[] {
+  const found: { line: number; wildcard: boolean }[] = [];
+  walkAst(ast, (fn) => {
+    if (!FUNCTION_NODE.test(fn.type)) return;
+    const held = new Set<string>();
+    let echo = 0;
+    let wildcard = 0;
+    let credentials = false;
+    let compared = false;
+    const isOrigin = (n: AstNode | null | undefined) => !!n && (REQUEST_ORIGIN.test(nodeText(src, n)) || held.has(nodeText(src, n)));
+    const header = (name: string, value: AstNode, line: number) => {
+      if (/^access-control-allow-origin$/i.test(name)) {
+        // `origin || '*'` still answers with the caller's origin.
+        const sides = value.type === 'LogicalExpression' ? [value.left as AstNode, value.right as AstNode] : [value];
+        if (sides.some(isOrigin)) echo = line;
+        else if (getStringValue(value) === '*') wildcard = line;
+      }
+      if (/^access-control-allow-credentials$/i.test(name) && /^['"`]?true['"`]?$/i.test(nodeText(src, value))) credentials = true;
+    };
+    walkAst(fn.body as AstNode, (n) => {
+      if (FUNCTION_NODE.test(n.type)) return false;
+      if (n.type === 'VariableDeclarator' && n.init) {
+        const id = n.id as AstNode;
+        if (id.type === 'Identifier' && isOrigin(n.init as AstNode) && !/\?|=>/.test(nodeText(src, n.init as AstNode).replace(/\?\?|\?\./g, ''))) held.add(String(id.name));
+        if (id.type === 'ObjectPattern' && /\b(?:req|request)\.headers$/.test(nodeText(src, n.init as AstNode)) && /\borigin\b(?!\s*:)/.test(nodeText(src, id))) held.add('origin');
+      }
+      if (n.type === 'BinaryExpression') {
+        const [left, right] = [n.left as AstNode, n.right as AstNode];
+        const absent = (x: AstNode) => /^(?:undefined|null|''|""|'undefined'|"undefined")$/.test(nodeText(src, x));
+        if ((isOrigin(left) && !absent(right)) || (isOrigin(right) && !absent(left))) compared = true;
+      }
+      if (n.type === 'MemberExpression' && n.computed && isOrigin(n.property as AstNode)) compared = true;
+      if (n.type === 'CallExpression') {
+        const callee = n.callee as AstNode;
+        const method = getMemberName(callee) ?? '';
+        const values = (n.arguments as AstNode[]) ?? [];
+        const name = getStringValue(values[0]) || '';
+        if (/^(?:setHeader|header|set|append)$/.test(method) && values.length >= 2) header(name, values[1], nodeLine(n));
+        else if (!/^(?:log|info|debug|warn|error|get|header|setHeader|set|writeHead)$/.test(method) && (values.some(isOrigin) || isOrigin(callee.object as AstNode))) compared = true;
+      }
+      // `res.set({ 'Access-Control-Allow-Origin': origin, ... })`
+      if (n.type === 'ObjectProperty') header(getStringValue(n.key as AstNode) || '', n.value as AstNode, nodeLine(n));
+      return undefined;
+    });
+    if (credentials && !compared && (echo || wildcard)) found.push({ line: echo || wildcard, wildcard: !echo });
+  });
+  return found;
+}
 const MAX_CONFIG_FILE_BYTES = 256_000;
 const MAX_OVERRIDE_DEPTH = 10;
 
@@ -1154,7 +1207,7 @@ export function runSecurityConfigAnalysis(
 
       // 2. Hardcoded SECRET_KEY or weak env fallback
       const secretAssign = mod.assignments.get('SECRET_KEY');
-      if (secretAssign && !safelyOverriddenBaseKeys.has(`${np}::SECRET_KEY`)) {
+      if (secretAssign && !safelyOverriddenBaseKeys.has(`${np}::SECRET_KEY`) && !docstringLines(np, mod.file.content.split(/\r?\n/)).has(secretAssign.line)) {
         const rawCandidate = secretAssign.envFallbackValue || secretAssign.stringValue;
         if (rawCandidate && !isLikelyPlaceholderSecret(rawCandidate)) {
           const isFallback = Boolean(secretAssign.envFallbackValue);
@@ -1272,7 +1325,9 @@ export function runSecurityConfigAnalysis(
 
       // 4. Flask WTF_CSRF_ENABLED = False
       const wtfCsrf = mod.assignments.get('WTF_CSRF_ENABLED');
-      if (wtfCsrf && wtfCsrf.boolValue === false) {
+      // Test clients post without tokens, so a testing config switches the check off on purpose.
+      const testConfig = !!wtfCsrf && /^class\s+\w*test/i.test(mod.file.content.split('\n').slice(0, wtfCsrf.line).reverse().find((l) => /^\S/.test(l) && !/^[#)\]}]/.test(l)) ?? '');
+      if (wtfCsrf && wtfCsrf.boolValue === false && !testConfig) {
         emitOnce(`CFG-CTX-CSRF:wtf:${np}:${wtfCsrf.line}`, {
           ruleId: 'CFG-CTX-CSRF',
           vulnFamily: 'ctx-flask-wtf-csrf-disabled',
@@ -1995,8 +2050,6 @@ export function runSecurityConfigAnalysis(
       let firstRouteLine = Number.MAX_SAFE_INTEGER;
       let firstRouteDesc = '';
       const lateSecurityMiddleware: { name: string; line: number }[] = [];
-      let reflectsOriginLine: number | null = null;
-      let setsAllowCredentialsTrue = false;
 
       walkAst(ast, (node) => {
         if (node.type === 'LogicalExpression' && (node.operator === '||' || node.operator === '??')) {
@@ -2271,20 +2324,6 @@ export function runSecurityConfigAnalysis(
           }
         }
 
-        if ((methodName === 'setHeader' || methodName === 'header' || methodName === 'set') && args.length >= 2) {
-          const hName = (getStringValue(args[0]) || '').toLowerCase();
-          const hValTxt = nodeText(src, args[1]);
-          if (
-            hName === 'access-control-allow-origin' &&
-            /req\.(?:headers\.origin|headers\[['"]origin['"]\]|get\(['"]origin['"]\))/i.test(hValTxt)
-          ) {
-            reflectsOriginLine = line;
-          }
-          if (hName === 'access-control-allow-credentials' && /true/i.test(hValTxt)) {
-            setsAllowCredentialsTrue = true;
-          }
-        }
-
         if (calleeText === 'session' || calleeText === 'expressSession') {
           const opt = args[0];
           if (opt && opt.type === 'ObjectExpression') {
@@ -2410,20 +2449,20 @@ export function runSecurityConfigAnalysis(
         }
       });
 
-      if (reflectsOriginLine !== null && setsAllowCredentialsTrue) {
+      for (const { line: reflectsOriginLine, wildcard } of credentialedOrigins(ast, src)) {
         emitOnce(`CFG-CTX-CORS:reflected:${np}:${reflectsOriginLine}`, {
           ruleId: 'CFG-CTX-CORS',
           vulnFamily: 'ctx-express-reflected-origin-creds',
           sinkKey: `${np}:reflected-origin@${reflectsOriginLine}`,
-          title: 'Reflected Origin Header Combined with Access-Control-Allow-Credentials: true',
-          description: `Response handler in "${np}:${reflectsOriginLine}" copies \`req.headers.origin\` directly into \`Access-Control-Allow-Origin\` while enabling \`Access-Control-Allow-Credentials: true\`.`,
+          title: wildcard ? 'Wildcard Access-Control-Allow-Origin Combined with Access-Control-Allow-Credentials: true' : 'Reflected Origin Header Combined with Access-Control-Allow-Credentials: true',
+          description: wildcard ? `Response handler in "${np}:${reflectsOriginLine}" allows every origin and asks for credentials. Browsers refuse that pair, so credentialed requests fail; the usual "repair" is to reflect the caller's origin.` : `Response handler in "${np}:${reflectsOriginLine}" copies \`req.headers.origin\` directly into \`Access-Control-Allow-Origin\` while enabling \`Access-Control-Allow-Credentials: true\`.`,
           vulnerabilityCategory: 'CORS Misconfiguration',
           cweId: 'CWE-942',
           owaspCategory: 'A05:2021 - Security Misconfiguration',
-          severity: 'High',
-          confidence: 'High',
-          verificationStatus: 'Confirmed',
-          verificationRationale: `Babel AST confirmed direct reflection of \`req.headers.origin\` alongside \`Access-Control-Allow-Credentials: true\` in ${np}.`,
+          severity: wildcard ? 'Medium' : 'High',
+          confidence: wildcard ? 'Medium' : 'High',
+          verificationStatus: wildcard ? 'Needs Review' : 'Confirmed',
+          verificationRationale: wildcard ? `Both headers are set in the same function of ${np}.` : `Babel AST confirmed direct reflection of \`req.headers.origin\` alongside \`Access-Control-Allow-Credentials: true\` in ${np}.`,
           engine: 'Contextual Security Configuration & Relationship Analyzer',
           file: np,
           line: reflectsOriginLine,

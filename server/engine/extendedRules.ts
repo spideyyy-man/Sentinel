@@ -166,6 +166,26 @@ const RULES = {
     example: 'if (request.headers.origin !== APP_ORIGIN) return socket.destroy();',
     verify: 'Connect with a foreign Origin and confirm the handshake fails.',
   }),
+  'BE-PREDICTABLE-SESSION-ID': rule({
+    family: 'predictable-session-id', title: 'Session Id Is a Counter',
+    description: 'The session cookie holds a number that grows by one for every sign-in.',
+    category: 'Broken Authentication', cwe: 'CWE-340', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'High',
+    attack: 'An attacker signs in, then tries the numbers next to their own.',
+    impact: 'Takeover of any active session.',
+    fix: 'Use an unguessable id such as crypto.randomUUID().',
+    example: 'const sid = crypto.randomUUID();',
+    verify: 'Sign in twice and confirm the two ids are unrelated.',
+  }),
+  'BE-LOGOUT-SESSION-KEPT': { ...rule({
+    family: 'logout-session-kept', title: 'Logout Leaves the Session Valid on the Server',
+    description: 'Sessions are stored on the server, but logging out only clears the browser\'s cookie and nothing ever removes the stored session.',
+    category: 'Session Management Misconfiguration', cwe: 'CWE-613', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Medium',
+    attack: 'A copied session id keeps working after the user signs out.',
+    impact: 'Account access after logout.',
+    fix: 'Delete the stored session when the user signs out.',
+    example: "sessions.delete(req.cookies.sid);",
+    verify: 'Sign out, replay the old cookie and confirm it is refused.',
+  }), ...HEURISTIC },
   'BE-SESSION-FIXATION': rule({
     family: 'session-fixation', title: 'Session Kept Across Login',
     description: 'The login handler writes the identity into the session without regenerating the session id.',
@@ -187,8 +207,8 @@ const RULES = {
     verify: 'Confirm the stored column holds a salted hash.',
   }),
   'BE-WEAK-PASSWORD-HASH': rule({
-    family: 'weak-password-hash', title: 'Password Hashed With MD5 / SHA-1',
-    description: 'A password is hashed with a fast, broken digest.',
+    family: 'weak-password-hash', title: 'Password Hashed With a Fast Digest',
+    description: 'A password is hashed with a fast digest such as MD5, SHA-1 or a single unsalted SHA-2.',
     category: 'Cryptographic Weakness', cwe: 'CWE-916', owasp: 'A02:2021 Cryptographic Failures', severity: 'High',
     attack: 'After a leak the digests are cracked offline.',
     impact: 'Mass account compromise.',
@@ -285,6 +305,26 @@ const RULES = {
     fix: 'Render it as text, or sanitize with an allowlist sanitizer.',
     example: '{@html DOMPurify.sanitize(body)}',
     verify: 'Place an HTML probe in the value and confirm it appears as text.',
+  }), ...HEURISTIC },
+  'BE-STORED-HTML': { ...rule({
+    family: 'xss', title: 'Stored Value Written Into HTML Without Encoding',
+    description: 'A handler builds HTML by hand around a database value or placeholder and does not encode it.',
+    category: 'Cross-Site Scripting (XSS)', cwe: 'CWE-79', owasp: 'A03:2021 Injection', severity: 'High',
+    attack: 'A user saves markup with a script handler; everyone who opens the page runs it.',
+    impact: 'Script execution in the victim session.',
+    fix: 'Encode each value for HTML, or render the page with an auto-escaping template.',
+    example: '`<li>${escapeHtml(row.title)}</li>`',
+    verify: 'Save an HTML probe in the field and confirm the page shows it as text.',
+  }), ...HEURISTIC },
+  'FE-POSTMESSAGE-TRUST': { ...rule({
+    family: 'postmessage-origin', title: 'Window Message Exchanged Without Naming the Other Site',
+    description: 'A message listener does not check who sent the message, or a secret is posted to any origin.',
+    category: 'Origin Validation Error (postMessage)', cwe: 'CWE-346', owasp: 'A01:2021 Broken Access Control', severity: 'Medium',
+    attack: 'A hostile page opens or frames this one, then sends messages to it or receives the secret.',
+    impact: 'Forged actions or a stolen token.',
+    fix: 'Compare event.origin with the trusted origin, and name that origin when posting.',
+    example: "opener.postMessage(token, 'https://app.example.com');",
+    verify: 'Exchange messages with a page on another origin and confirm they are ignored.',
   }), ...HEURISTIC },
   'SEC-HARDCODED-CREDENTIAL': { ...rule({
     family: 'secret-hardcoded-credential', title: 'Hardcoded Password or Key',
@@ -690,7 +730,7 @@ export function findExtendedTextHits(path: string, lines: string[]): { ruleId: E
     const assigned = /^\s*(?:self\.)?(\w+)\s*=(?!=)(.*)$/.exec(l);
     if (
       assigned && SECRET_NAME.test(assigned[1].replace(/_/g, '')) &&
-      /(?<![\w.])random\.(?:random|randint|randrange|choice|choices|getrandbits)\(/.test(assigned[2])
+      /(?<![\w.])random\.(?:random|randint|randrange|choice|choices|getrandbits)\(/.test(assigned[2].replace(/\b(?:length|size)\s*=\s*random\./g, ''))
     ) add('PY-INSECURE-RANDOM', i);
     if (
       usesJwt &&

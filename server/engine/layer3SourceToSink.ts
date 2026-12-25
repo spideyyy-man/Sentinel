@@ -26,6 +26,7 @@ import {
 } from './commandInjectionAnalyzer';
 import { findFrameworkEntries, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
+import { analyzeRouteAccess } from './jsAccessModel';
 import {
   buildProjectTaintGraph,
   type CrossFileAnalysisBudget,
@@ -33,6 +34,7 @@ import {
   DEFAULT_CROSS_FILE_BUDGET,
   type ParsedModule,
   type ProjectTaintGraph,
+  resolveExportedOwnerFromModule,
   resolveStaticCallee,
 } from './taintGraph';
 import { getRulePerspectives } from './threatMappingRegistry';
@@ -69,6 +71,8 @@ interface TaintValue {
   branchConditions: string[];
   /** Concatenated with HTML markup somewhere along the way */
   inHtml?: boolean;
+  /** Built into text that reads as a SQL statement, whatever the call that later runs it is named */
+  inSql?: boolean;
 }
 
 interface EvalResult {
@@ -103,6 +107,8 @@ interface TaintEnv {
   params?: Set<string>;
   /** Contexts proven safe for an expression checked in place: `if (!ok(req.query.x)) return` */
   checked?: Map<string, SanitizerContext[]>;
+  /** `const ok = validate(input)`, `const m = RE.exec(input)`: what a later test of the result says about the input */
+  outcomes?: Map<string, { names: string[]; closed: boolean }>;
 }
 
 interface AnalysisBudget {
@@ -151,6 +157,8 @@ export interface Layer3Result {
   provenSafeSinks: string[];
   /** `file:line` keys for Express routes proven authorized (owner/tenant/admin) by Layer 3 */
   provenAuthorizedRoutes: string[];
+  /** `file:line` keys for routes behind a guard, wherever the router is mounted */
+  guardedRoutes?: string[];
 }
 
 const FS_SINKS = new Set([
@@ -208,6 +216,7 @@ function cloneTaint(tv: TaintValue): TaintValue {
     certainty: tv.certainty,
     branchConditions: [...tv.branchConditions],
     inHtml: tv.inHtml,
+    inSql: tv.inSql,
   };
 }
 
@@ -253,7 +262,19 @@ function cloneEnv(env: TaintEnv): TaintEnv {
     redirects: env.redirects,
     params: env.params,
     checked: new Map(env.checked),
+    outcomes: new Map(env.outcomes),
   };
+}
+
+/** Everything in a scope that can change what its analysis finds. */
+function envKey(env: TaintEnv): string {
+  const taint = (t: TaintValue) => [t.sourceLabel, t.sourceFile, t.sourceLine, [...t.sanitizedFor].sort(), t.pathState, t.certainty, t.branchConditions, t.inHtml, t.inSql];
+  return JSON.stringify([
+    [...env.vars].map(([k, t]) => [k, taint(t)]),
+    [...env.props].map(([k, fields]) => [k, [...fields].map(([f, t]) => [f, taint(t)])]),
+    [...env.provenHtmlSanitizedVars], [...env.relativePathOf], [...env.localFns].map(([k, fn]) => [k, fn.start]), [...env.requestAliases],
+    [...env.localCpAliases], [...env.localRegexes], env.unowned, env.redirects, [...(env.params ?? [])], [...(env.checked ?? [])], [...(env.outcomes ?? [])],
+  ]);
 }
 
 function createEmptyEnv(): TaintEnv {
@@ -284,6 +305,8 @@ function joinTaintValues(a: TaintValue, b: TaintValue): TaintValue {
     hasWeakPrefixCheckOnly: a.pathState.hasWeakPrefixCheckOnly || b.pathState.hasWeakPrefixCheckOnly,
     usedBasenameOnly: a.pathState.usedBasenameOnly || b.pathState.usedBasenameOnly,
   };
+  merged.inHtml = a.inHtml || b.inHtml;
+  merged.inSql = a.inSql || b.inSql;
   merged.certainty =
     a.certainty === 'definite' && b.certainty === 'definite' ? 'definite' : 'potential';
   for (const cond of b.branchConditions) {
@@ -292,6 +315,36 @@ function joinTaintValues(a: TaintValue, b: TaintValue): TaintValue {
     }
   }
   return merged;
+}
+
+/** A value built from several others is only as safe as its least checked part. */
+function combineTaint(parts: (TaintValue | null | undefined)[]): TaintValue | null {
+  const held = parts.filter((p): p is TaintValue => Boolean(p));
+  if (held.length === 0) return null;
+  const merged = cloneTaint(held.reduce((least, p) => (p.sanitizedFor.size < least.sanitizedFor.size ? p : least)));
+  for (const p of held) {
+    for (const context of [...merged.sanitizedFor]) if (!p.sanitizedFor.has(context)) merged.sanitizedFor.delete(context);
+    merged.pathState.hasSeparatorBoundaryCheck &&= p.pathState.hasSeparatorBoundaryCheck;
+    merged.pathState.usedBasenameOnly &&= p.pathState.usedBasenameOnly;
+    merged.pathState.hasWeakPrefixCheckOnly ||= p.pathState.hasWeakPrefixCheckOnly;
+    merged.inHtml ||= p.inHtml;
+    merged.inSql ||= p.inSql;
+  }
+  return merged;
+}
+
+const wholeOf = (res: EvalResult): TaintValue | null => res.value ?? combineTaint([...(res.props?.values() ?? [])]);
+
+const SQL_TEXT = /^[\s('"`]*(?:SELECT\b[\s\S]+\bFROM\b|INSERT\s+INTO\b|UPDATE\b[\s\S]+\bSET\b|DELETE\s+FROM\b|REPLACE\s+INTO\b|WITH\b[\s\S]+\bAS\s*\()/i;
+
+/** `a + 'b' + c` and `${a}b${c}` as one list of literal texts and expressions. */
+function textParts(node: AstNode): (string | AstNode)[] {
+  if (node.type === 'StringLiteral') return [String(node.value)];
+  if (node.type === 'ParenthesizedExpression') return textParts(node.expression as AstNode);
+  if (node.type === 'BinaryExpression' && node.operator === '+') return [...textParts(node.left as AstNode), ...textParts(node.right as AstNode)];
+  if (node.type !== 'TemplateLiteral') return [node];
+  const expressions = (node.expressions as AstNode[] | undefined) ?? [];
+  return ((node.quasis as { value: { raw: string } }[]) ?? []).flatMap((q, i) => [q.value.raw, ...(expressions[i] ? textParts(expressions[i]) : [])]);
 }
 
 /**
@@ -519,22 +572,31 @@ function detectDirectUntrustedSource(
 
   if (allowBackend) {
     // Koa: `ctx.request.body`, `ctx.query`
-    const koa = text.match(/^ctx\.(?:request\.)?(body|query|params|headers)\b((?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
+    const koa = text.match(/^ctx\.(?:request\.)?(body|query|params|headers|path)\b((?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
     if (koa) return `req.${koa[1]}${koa[2]}`;
+    // Hono: `c.req.query('x')`, `await c.req.json()`
+    const hono = text.match(/^(?:c|ctx|context)\.req\.(query|queries|param|header|json|parseBody|formData|text)\(/);
+    if (hono) return `req.${({ param: 'params', header: 'headers', query: 'query', queries: 'query' } as Record<string, string>)[hono[1]] ?? 'body'}`;
+    // Function-as-a-service: the event of an HTTP trigger
+    const event = text.match(/^(?:event|evt)\.(body|rawQueryString|(?:multiValue)?[qQ]ueryStringParameters|pathParameters)\b((?:\??\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
+    if (event) return `req.${event[1] === 'body' ? 'body' : event[1] === 'pathParameters' ? 'params' : 'query'}${event[2]}`;
     if (/^(?:req|request)\.nextUrl\.searchParams\.get\(|^new URL\((?:req|request)\.url\)\.searchParams\.get\(/.test(text)) return 'req.query';
     if (/^(?:req|request)\.(?:json|formData|text)\(\)$/.test(text)) return 'req.body';
 
     const reqMatch = text.match(
-      /^(?:req|request)\.(body|query|params|headers|cookies|originalUrl|url|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
+      /^(?:req|request)\.(body|query|params|headers|cookies|originalUrl|url|baseUrl|path(?!\w)|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
     );
     if (reqMatch) return reqMatch[0];
+    // Hapi keeps the parsed body in `payload`.
+    const hapi = text.match(/^request\.payload((?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
+    if (hapi) return `req.body${hapi[1]}`;
 
     if (requestAliases && requestAliases.size > 0) {
       for (const alias of requestAliases) {
         if (text.startsWith(`${alias}.`)) {
           const rest = text.slice(alias.length + 1);
           const aliasMatch = rest.match(
-            /^(body|query|params|headers|cookies|originalUrl|url|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
+            /^(body|query|params|headers|cookies|originalUrl|url|baseUrl|path(?!\w)|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
           );
           if (aliasMatch) return `req.${aliasMatch[0]}`;
         }
@@ -557,6 +619,8 @@ function detectDirectUntrustedSource(
 
   return null;
 }
+
+const isRequestName = (text: string, env: TaintEnv) => /^(?:req|request|ctx\.req)$/.test(text) || env.requestAliases.has(text);
 
 function stmtAlwaysExits(stmt: AstNode | null | undefined): boolean {
   if (!stmt) return false;
@@ -623,9 +687,24 @@ function extractLiteralLists(ast: AstNode): Set<string> {
   walkAst(ast, (node) => {
     if (node.type !== 'VariableDeclarator') return;
     const id = node.id as AstNode | undefined;
-    if (id?.type === 'Identifier' && isLiteralList(unwrapTsExpr(node.init as AstNode | undefined))) names.add(String(id.name));
+    const init = unwrapTsExpr(node.init as AstNode | undefined);
+    if (id?.type !== 'Identifier') return;
+    if (isLiteralList(init)) names.add(String(id.name));
+    // `Object.keys(FILES)` and `Object.values(FILES)` of a fixed table are such lists too.
+    const table = init?.type === 'ObjectExpression' ? ((init.properties as AstNode[]) ?? []) : [];
+    if (table.length > 0 && table.every((p) => p.type === 'ObjectProperty' && !p.computed)) {
+      names.add(`Object.keys(${String(id.name)})`);
+      if (table.every((p) => isConstantLiteralNode(p.value as AstNode))) names.add(`Object.values(${String(id.name)})`);
+    }
   });
   return names;
+}
+
+/** `^(\d{4})-(0[1-9]|1[0-2])$`: anchored, and built only from digits, letters, `_`, `-` and classes of them. */
+function isClosedPattern(pattern: string): boolean {
+  // Outside a group, `|` would leave one side unanchored.
+  if (/\|/.test(pattern.replace(/\([^()]*\)/g, ''))) return false;
+  return /^\^(?:\\[dw]|\[(?:[\w-]|\\[dw])+\]|\((?:\?:)?|\)|\||[\w-]|\{\d+(?:,\d*)?\}|[+*?])+\$$/.test(pattern);
 }
 
 function isLiteralList(node: AstNode | undefined): boolean {
@@ -687,6 +766,12 @@ function extractGuardFromCondition(
       return;
     }
 
+    // `const m = SAFE.exec(x); if (!m) return`
+    if (node.type === 'Identifier') {
+      const outcome = env.outcomes?.get(String(node.name));
+      if (outcome?.closed) for (const varName of outcome.names) results.push({ kind: 'closed', varName, negated });
+    }
+
     // 1. Path startsWith check: `resolvedPath.startsWith(baseDir + path.sep)` vs weak `resolvedPath.startsWith(baseDir)`
     if (node.type === 'CallExpression') {
       const callee = node.callee as AstNode | undefined;
@@ -694,7 +779,7 @@ function extractGuardFromCondition(
       // Membership in a literal list, whatever the list is called.
       if (callee?.type === 'MemberExpression' && /^(?:includes|has)$/.test(getMemberName(callee) ?? '') && args.length >= 1) {
         const list = unwrapTsExpr(callee.object as AstNode)!;
-        if ((list.type === 'Identifier' && literalLists?.has(String(list.name))) || isLiteralList(list)) {
+        if (literalLists?.has(nodeText(code, list)) || isLiteralList(list)) {
           const hosts = hostSources(code, args[0], env.relativePathOf);
           for (const varName of hosts) results.push({ kind: 'fixed-host', varName, negated });
           const name = hosts.length ? null : checkedName(code, args[0]);
@@ -791,6 +876,20 @@ function extractGuardFromCondition(
       }
     }
 
+    // `ObjectId.isValid(id)` and validator.js checks refuse objects.
+    if (node.type === 'CallExpression' && /(?:ObjectI[dD]\.isValid|isValidObjectId|\bvalidator\.is[A-Z]\w*|\bisMongoId)$/.test(nodeText(code, node.callee as AstNode))) {
+      const name = checkedName(code, (node.arguments as AstNode[])[0]);
+      if (name) results.push({ kind: 'nosql-scalar', varName: name, negated });
+    }
+
+    // `x.length > 0`: an operator object such as `{ $ne: null }` has no length.
+    if (node.type === 'BinaryExpression' && /^(?:[<>]=?|[=!]==?)$/.test(String(node.operator))) {
+      for (const side of [node.left, node.right] as AstNode[]) {
+        const name = getMemberName(side) === 'length' ? checkedName(code, side.object as AstNode) : null;
+        if (name) results.push({ kind: 'nosql-scalar', varName: name, negated: String(node.operator).startsWith('!') ? !negated : negated });
+      }
+    }
+
     // 4. `typeof x === 'string'` or `typeof x !== 'string'`
     if (node.type === 'BinaryExpression' && (node.operator === '===' || node.operator === '==' || node.operator === '!==' || node.operator === '!=')) {
       const left = node.left as AstNode | undefined;
@@ -801,12 +900,13 @@ function extractGuardFromCondition(
         if (typeofNode?.type === 'UnaryExpression' && typeofNode.operator === 'typeof') {
           const arg = typeofNode.argument as AstNode | undefined;
           const typeStr = getStringValue(literalNode);
-          if (arg?.type === 'Identifier' && typeof arg.name === 'string' && typeStr) {
+          const typed = checkedName(code, arg);
+          if (typed && typeStr) {
             const effNegated = isNotEqual ? !negated : negated;
             if (typeStr === 'string' || typeStr === 'boolean') {
-              results.push({ kind: 'nosql-scalar', varName: arg.name, negated: effNegated });
+              results.push({ kind: 'nosql-scalar', varName: typed, negated: effNegated });
             } else if (typeStr === 'number') {
-              results.push({ kind: 'sql-numeric', varName: arg.name, negated: effNegated });
+              results.push({ kind: 'sql-numeric', varName: typed, negated: effNegated });
             }
           }
         }
@@ -829,9 +929,13 @@ function extractGuardFromCondition(
 
 function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
   const contexts: SanitizerContext[] | null = guard.kind === 'closed' ? ALL_CONTEXTS
+    : guard.kind === 'nosql-scalar' ? ['nosql']
     : guard.kind === 'safe-charset' ? ['sql', 'nosql', 'cmd', 'redirect', 'html', 'code', 'log']
       : guard.kind === 'fixed-host' ? ['ssrf', 'redirect'] : null;
   const tv = env.vars.get(guard.varName);
+  // What holds for the object holds for the fields kept apart from it.
+  const forFields = contexts ?? (guard.kind === 'redirect-relative' ? ['redirect'] : guard.kind === 'ssrf-allowlist' ? ['ssrf'] : []) as SanitizerContext[];
+  for (const [field, held] of env.props.get(guard.varName) ?? []) env.props.get(guard.varName)!.set(field, seal(cloneTaint(held), forFields));
   if (contexts) {
     if (tv) env.vars.set(guard.varName, seal(cloneTaint(tv), contexts));
     else if (guard.varName.includes('.')) (env.checked ??= new Map()).set(guard.varName, contexts);
@@ -844,8 +948,6 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
     updated.sanitizedFor.add('path');
   } else if (guard.kind === 'path-weak') {
     updated.pathState.hasWeakPrefixCheckOnly = true;
-  } else if (guard.kind === 'nosql-scalar') {
-    updated.sanitizedFor.add('nosql');
   } else if (guard.kind === 'sql-numeric') {
     updated.sanitizedFor.add('nosql');
     updated.sanitizedFor.add('sql');
@@ -861,6 +963,43 @@ function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
     updated.pathState.hasSeparatorBoundaryCheck = true;
   }
   env.vars.set(guard.varName, updated);
+}
+
+/** Names handed to a call that reads as a validator: `validate(schema, input)`, `schema.validate(req.body)`. */
+function validatedNames(code: string, node: AstNode | undefined): string[] {
+  const names: string[] = [];
+  walkAst(node, (n) => {
+    if (n.type !== 'CallExpression' || !/valid|schema/i.test(nodeText(code, n.callee as AstNode))) return;
+    for (const a of n.arguments as AstNode[]) names.push(checkedName(code, a) ?? '');
+  });
+  return names.filter(Boolean);
+}
+
+/** A schema fixes the type of each field, so no operator object is left in what was checked or in what it was built from. */
+function applyValidation(env: TaintEnv, names: string[]): void {
+  const checked = (env.checked ??= new Map());
+  const covers = (text: string) => names.some((n) => text === n || text.startsWith(`${n}.`));
+  for (const name of names) {
+    checked.set(name, ['nosql']);
+    for (const tv of env.props.get(name)?.values() ?? []) if (/\.\w+\./.test(tv.sourceSnippet)) checked.set(tv.sourceSnippet, ['nosql']);
+  }
+  for (const [name, tv] of env.vars) if (covers(name) || covers(tv.sourceSnippet)) tv.sanitizedFor.add('nosql');
+  for (const [name, fields] of env.props) for (const tv of fields.values()) if (covers(name) || covers(tv.sourceSnippet)) tv.sanitizedFor.add('nosql');
+}
+
+/** Fields an express-validator chain turns into strings or numbers: `body('name').trim().escape()`. */
+function coercedFields(code: string): string[] {
+  const chains = /\b(?:body|check|query|cookie)\(\s*['"]([\w.]+)['"][^()]*\)((?:\s*\.\s*\w+\((?:[^()]|\([^()]*\))*\))+)/g;
+  return [...code.matchAll(chains)].filter((m) => /\.(?:trim|escape|isString|toLowerCase|toUpperCase|normalizeEmail|toInt|toFloat|toBoolean|toDate)\(/.test(m[2]))
+    .flatMap((m) => [`req.body.${m[1]}`, `req.query.${m[1]}`]);
+}
+
+/** `for (k in src) isObject(src[k]) ? merge(dst[k], src[k]) : dst[k] = src[k]` with no look at the key. */
+function isUncheckedDeepMerge(code: string, fn: { name: string; params: AstNode[]; body: AstNode }): boolean {
+  const text = nodeText(code, fn.body);
+  if (fn.params.length < 2 || !fn.name || !new RegExp(`\\b${fn.name}\\s*\\(`).test(text)) return false;
+  if (/__proto__|['"]constructor['"]|Object\.create\(null\)|new Map\b/.test(text)) return false;
+  return /\bfor\s*\([^)]*\bin\b|Object\.(?:keys|entries)\(/.test(text) && /\w\[\w+\]\s*=[^=]/.test(text);
 }
 
 function getPropertyTaintOrWhole(
@@ -958,6 +1097,8 @@ export function runLayer3SourceToSink(
   };
 
   const hasAuth = usesAuthentication(files.map((f) => f.content));
+  /** Names given to `graphqlHTTP({ rootValue })`, often an object from another file. */
+  const graphqlRoots = new Set(files.flatMap((f) => [...f.content.matchAll(/\brootValue(?:\s*:\s*(?:[\w$]+\.)*([\w$]+))?\s*[,}\n]/g)].map((m) => m[1] ?? 'rootValue')));
   const taintStartMs = Date.now();
   const budget: AnalysisBudget = {
     callInvocations: 0,
@@ -1049,6 +1190,42 @@ export function runLayer3SourceToSink(
   const emitPollution = (tv: TaintValue, sFile: IngestedFile, line: number, column: number, snippet: string, sink: string) =>
     emitFinding('TAINT-PROTOTYPE-POLLUTION', 'prototype-pollution', 'CWE-1321', 'High', `Prototype Pollution: Request Keys Reach \`${sink}\``, 'Reject `__proto__`, `constructor` and `prototype` keys, or store entries in a Map.', tv, sFile, line, column, snippet);
 
+  const tableFunctions = (m: ParsedModule, name: string): string[] => {
+    const imp = m.imports.get(name);
+    const from = imp ? graph.modulesByPath.get(imp.targetFilePath) : m;
+    const owned = imp && from ? resolveExportedOwnerFromModule(graph, from, imp.importedName) : null;
+    const methods = imp ? owned?.targetMod.methodsByOwner.get(owned.ownerName) ?? (imp.importedName === '*' ? from?.exportedFunctions : undefined) : m.methodsByOwner.get(name);
+    // shortcut: 20 entries per table, raise it if large command tables turn up.
+    return [...(methods?.keys() ?? [])].slice(0, 20);
+  };
+  /** Results per call or inline callback and scope: a call is evaluated more than once, and nesting would double the work at each level. */
+  const knownRuns = new WeakMap<AstNode, Map<string, { ret: EvalResult; env: TaintEnv }>>();
+  const analyzeOnce = (node: AstNode, context: string, env: TaintEnv, run: () => EvalResult) => {
+    // A promise capture is written to from inside, and a received callback sees a scope outside this one: neither can be replayed.
+    const key = env.promiseResolveCapture || [...env.localFns.values()].some((fn) => callbackScopes.has(fn)) ? null : `${context}|${envKey(env)}`;
+    const runs = knownRuns.get(node) ?? new Map<string, { ret: EvalResult; env: TaintEnv }>();
+    knownRuns.set(node, runs);
+    let done = key === null ? undefined : runs.get(key);
+    if (!done) {
+      budget.callInvocations++;
+      done = { ret: run(), env };
+      if (key !== null && !isBudgetExhausted(budget)) runs.set(key, done);
+    }
+    // Guards edit values in place, so each caller gets its own copy.
+    const { value, props } = done.ret;
+    return { ret: { ...done.ret, value: value && cloneTaint(value), props: props && new Map([...props].map(([k, t]) => [k, cloneTaint(t)])) }, env: done.env };
+  };
+  /** Where a function passed as an argument was written. */
+  const callbackScopes = new WeakMap<AstNode, { mod: ParsedModule; env: TaintEnv; owner?: string }>();
+  /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
+  const sendsImportedHtmlHeaders = (m: ParsedModule): boolean => {
+    const name = /\.writeHead\(\s*\w+\s*,\s*(\w+)\s*\)/.exec(m.file.content)?.[1];
+    if (!name) return false;
+    const declares = new RegExp(`\\b${name}\\s*=\\s*\\{[^}]*text/html`, 'i');
+    return graph.allModules.some((other) => declares.test(other.file.content)
+      && new RegExp(`['"][./\\w-]*/${other.file.path.split('/').pop()!.replace(/\.\w+$/, '')}(?:\\.\\w+)?['"]`).test(m.file.content));
+  };
+
   const fsImportCache = new Map<string, Set<string>>();
   /** Local names imported from `fs` / `fs/promises`: `import { readFile } from 'node:fs/promises'`. */
   const fsImports = (m: ParsedModule) => {
@@ -1078,7 +1255,7 @@ export function runLayer3SourceToSink(
     if (!allowFrontend && !allowBackend) return;
     filesAnalyzed++;
 
-    const entries = findFrameworkEntries(mod.ast, mod.file.content, mod.file.path, hasAuth);
+    const entries = findFrameworkEntries(mod.ast, mod.file.content, mod.file.path, hasAuth, graphqlRoots);
 
     const analyzeBody = (
       currentMod: ParsedModule,
@@ -1102,8 +1279,33 @@ export function runLayer3SourceToSink(
 
       const evaluateExpr = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
         const result = evaluateExprRaw(expr, curEnv);
-        const contexts = result.value && expr && curEnv.checked?.size ? curEnv.checked.get(nodeText(currentMod.file.content, unwrapTsExpr(expr)!)) : undefined;
+        // The name of an uploaded file is the client's text, whatever the file object itself is.
+        if (result.value && /^req\.files\b/.test(result.value.sourceLabel) && /^(?:name|originalname)$/.test(getMemberName(expr) ?? '')) {
+          result.value = cloneTaint(result.value);
+          result.value.sanitizedFor.delete('html');
+        }
+        if (!result.value || !expr || !curEnv.checked?.size) return result;
+        const text = nodeText(currentMod.file.content, unwrapTsExpr(expr)!);
+        let contexts = curEnv.checked.get(text);
+        // A checked `req.body` covers `req.body.name`.
+        for (let at = text.lastIndexOf('.'); !contexts && at > 0; at = text.lastIndexOf('.', at - 1)) contexts = curEnv.checked.get(text.slice(0, at));
         return contexts ? { ...result, value: seal(cloneTaint(result.value!), contexts) } : result;
+      };
+      /** What an inline callback assigned to, or pushed onto, variables of the function around it. */
+      const exportAssignments = (fnArg: AstNode, from: TaintEnv, to: TaintEnv) => {
+        const own = new Set(((fnArg.params as AstNode[] | undefined) ?? []).map((p) => String(p.name)));
+        const written = new Set<string>();
+        walkAst(fnArg.body as AstNode, (n) => {
+          if (n.type === 'VariableDeclarator') own.add(String((n.id as AstNode).name));
+          if (n.type === 'AssignmentExpression' && (n.left as AstNode).type === 'Identifier') written.add(String((n.left as AstNode).name));
+          if (n.type !== 'CallExpression' || !/^(?:push|unshift)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
+          const list = unwrapTsExpr((n.callee as AstNode).object as AstNode)!;
+          if (list.type === 'Identifier') written.add(String(list.name));
+        });
+        for (const name of written) {
+          const held = own.has(name) ? undefined : from.vars.get(name);
+          if (held) to.vars.set(name, cloneTaint(held));
+        }
       };
       const evaluateExprRaw = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
         if (!expr) return { value: null };
@@ -1119,7 +1321,7 @@ export function runLayer3SourceToSink(
         }
 
         // 2. Direct untrusted source expression (req.body.x, window.location.search, event.data, etc.)
-        const directSource = detectDirectUntrustedSource(
+        const directSource = expr.entered ? null : detectDirectUntrustedSource(
           curCode,
           expr,
           isFrontendCtx,
@@ -1127,7 +1329,13 @@ export function runLayer3SourceToSink(
           curEnv.requestAliases,
         );
         if (directSource) {
+          // `req.body.items.forEach((item) => ...)`: the callback is handed what was sent.
+          if (((expr.arguments as AstNode[] | undefined) ?? []).some((a) => /^(?:Arrow)?FunctionExpression$/.test(a.type))) evaluateExpr({ ...expr, entered: true } as AstNode, curEnv);
           const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
+          // Header and route values are always strings.
+          if (/^req\.(?:headers\.|params\b)/.test(directSource)) seal(value, ['nosql']);
+          // The still-encoded route of the request itself: no markup, line break or foreign host in it.
+          if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
           return { value };
         }
         // `req.files.field` (express-fileupload) matters only when stored; multer keeps server paths there, so no other sink sees it.
@@ -1206,7 +1414,7 @@ export function runLayer3SourceToSink(
           for (const p of (expr.properties as AstNode[] | undefined) || []) {
             if (p.type === 'SpreadElement') {
               const spEval = evaluateExpr(p.argument as AstNode, curEnv);
-              if (spEval.value) spreadTaint = spEval.value;
+              if (spEval.value) spreadTaint = combineTaint([spreadTaint, spEval.value]);
               if (spEval.props) {
                 for (const [k, tv] of spEval.props.entries()) propMap.set(k, cloneTaint(tv));
               }
@@ -1231,8 +1439,7 @@ export function runLayer3SourceToSink(
                   );
                 } else if (valEval.props && valEval.props.size > 0) {
                   // Nested tainted object property
-                  const firstNested = valEval.props.values().next().value as TaintValue;
-                  propMap.set(keyName, cloneTaint(firstNested));
+                  propMap.set(keyName, wholeOf(valEval)!);
                 }
               }
             }
@@ -1245,50 +1452,45 @@ export function runLayer3SourceToSink(
 
         // 7. ArrayExpression
         if (expr.type === 'ArrayExpression') {
-          for (const el of (expr.elements as (AstNode | null)[] | undefined) || []) {
-            if (!el) continue;
-            const r = evaluateExpr(el, curEnv);
-            if (r.value) return { value: r.value };
-          }
-          return { value: null };
+          const elements = ((expr.elements as (AstNode | null)[] | undefined) || []).filter((el): el is AstNode => Boolean(el));
+          return { value: combineTaint(elements.map((el) => wholeOf(evaluateExpr((el.type === 'SpreadElement' ? el.argument : el) as AstNode, curEnv)))) };
         }
 
         // 8. TemplateLiteral & BinaryExpression (`+`)
         // Built text is a string (no operator object), and a literal `/path` or `https://host/` head pins where it points.
-        const asText = (tv: TaintValue): TaintValue => {
-          const head = literalHead(expr);
-          const pinned: SanitizerContext[] = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
-          return seal(cloneTaint(tv), pinned);
-        };
-        if (expr.type === 'TemplateLiteral') {
-          for (const sub of (expr.expressions as AstNode[] | undefined) || []) {
-            const r = evaluateExpr(sub, curEnv);
-            if (r.value) {
-              const value = asText(r.value);
-              // The text itself says it is an LDAP filter, whoever later runs the search.
-              if (isBackendCtx && isUnsanitizedFor(r.value, 'sql') && /^\((?:[&|!]\(|(?:uid|cn|sAMAccountName|objectClass|mail)=)/.test(String(((expr.quasis as AstNode[])[0]?.value as { raw?: string } | undefined)?.raw ?? ''))) {
-                emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', r.value, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr));
-              }
-              if (/<[a-zA-Z]/.test(nodeText(curCode, expr))) value.inHtml = true;
-              return { value };
-            }
+        if (expr.type === 'TemplateLiteral' || (expr.type === 'BinaryExpression' && expr.operator === '+')) {
+          let head = '';
+          const held: TaintValue[] = [];
+          for (const part of textParts(expr)) {
+            const tv = typeof part === 'string' ? null : evaluateExpr(part, curEnv).value;
+            if (tv) held.push(tv);
+            // `X` stands for a value of the project's own, such as a configured base URL.
+            else if (held.length === 0) head += typeof part === 'string' ? part : 'X';
           }
-          return { value: null };
+          const raw = combineTaint(held);
+          if (!raw) return { value: null };
+          const text = nodeText(curCode, expr);
+          // The text itself says it is an LDAP filter, whoever later runs the search.
+          if (isBackendCtx && expr.type === 'TemplateLiteral' && isUnsanitizedFor(raw, 'sql') && /^\((?:[&|!]\(|(?:uid|cn|sAMAccountName|objectClass|mail)=)/.test(head)) {
+            emitFinding('TAINT-LDAP-INJECTION', 'ldap-injection', 'CWE-90', 'High', 'LDAP Injection: Untrusted Input Built Into a Search Filter', 'Escape the value for LDAP filters or check it against an allow-list.', raw, curFile, nodeLine(expr), nodeCol(expr), text);
+          }
+          const pinned: SanitizerContext[] = /^(?:[\w+.-]+:\/\/)?[^/?#\\:]+(?::[\dX]+)?[/?#]/.test(head) ? ['nosql', 'redirect', 'ssrf'] : /^\/[^/\\]/.test(head) ? ['nosql', 'redirect'] : ['nosql'];
+          const value = seal(raw, pinned);
+          if (/<[a-zA-Z]/.test(text)) value.inHtml = true;
+          if (SQL_TEXT.test(text)) value.inSql = true;
+          return { value };
         }
-        if (expr.type === 'BinaryExpression' && expr.operator === '+') {
-          const left = evaluateExpr(expr.left as AstNode, curEnv);
-          const right = evaluateExpr(expr.right as AstNode, curEnv);
-          if (left.value && right.value) {
-            // Merge sanitizers conservatively (intersection only)
-            const merged = cloneTaint(left.value);
-            for (const s of Array.from(merged.sanitizedFor)) {
-              if (!right.value.sanitizedFor.has(s)) merged.sanitizedFor.delete(s);
-            }
-            return { value: asText(merged) };
-          }
-          const joined = left.value || right.value ? asText((left.value ?? right.value)!) : null;
-          if (joined && /<[a-zA-Z]/.test(nodeText(curCode, expr))) joined.inHtml = true;
-          return { value: joined };
+        if (expr.type === 'AssignmentExpression') {
+          processAssignment(expr, curEnv);
+          return (expr.left as AstNode).type === 'Identifier' ? evaluateExpr(expr.left as AstNode, curEnv) : { value: null };
+        }
+        if (expr.type === 'SequenceExpression') {
+          return ((expr.expressions as AstNode[]) ?? []).map((e) => evaluateExpr(e, curEnv)).pop() ?? { value: null };
+        }
+        // The result is a flag or a number, but calls inside still run.
+        if (expr.type === 'UnaryExpression' || expr.type === 'BinaryExpression') {
+          for (const side of [expr.argument, expr.left, expr.right] as (AstNode | undefined)[]) evaluateExpr(side, curEnv);
+          return { value: null };
         }
 
         // 9. LogicalExpression (`a || 'default'`, `a ?? 'default'`, `cond && expr`) & ConditionalExpression
@@ -1412,12 +1614,10 @@ export function runLayer3SourceToSink(
             }
             return { value: null };
           }
-          if (calleeName === 'URL' && args.length >= 1 && /^(?:req|request)\.url$/.test(nodeText(curCode, args[0]))) {
-            return evaluateExpr(args[0], curEnv);
-          }
           if (calleeName === 'URL' && args.length >= 1) {
-            const inner = evaluateExpr(args[0], curEnv);
-            if (inner.value) return inner;
+            const { value } = evaluateExpr(args[0], curEnv);
+            // The parser already resolved any `..` in the path.
+            if (value) return { value, props: new Map([['pathname', seal(cloneTaint(value), ['path', 'nosql', 'html'])]]) };
           }
           if ((calleeName === 'Response' || calleeName === 'NextResponse') && args.length >= 2 && /text\/html/i.test(nodeText(curCode, args[1]))) {
             const tv = evaluateExpr(args[0], curEnv).value;
@@ -1448,13 +1648,11 @@ export function runLayer3SourceToSink(
           const callee = expr.callee as AstNode | undefined;
           const args = (expr.arguments as AstNode[] | undefined) || [];
           const calleeText = nodeText(curCode, callee);
-          // `compile(source)(data)`: the inner call is a sink of its own.
-          if (callee?.type === 'CallExpression') evaluateExpr(callee, curEnv);
           const isMember = callee?.type === 'MemberExpression' || callee?.type === 'OptionalMemberExpression';
           const mName = isMember ? getMemberName(callee) : null;
 
           // Evaluate sinks first (so `db.query(...)`, `User.find(...)`, etc. are checked even inside expressions)
-          checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
+          if (!expr.dispatched) checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
           const built = unwrapTsExpr(expr.callee as AstNode);
           // `dot.compile(source)()` runs the compiler inside the callee.
           if (built?.type === 'NewExpression' || built?.type === 'CallExpression') evaluateExpr(built, curEnv);
@@ -1561,7 +1759,13 @@ export function runLayer3SourceToSink(
                 snippet: nodeText(curCode, expr).slice(0, 120),
               });
               // A component-encoded value has no `<`, `:` or `/` left.
-              if (calleeText === 'encodeURIComponent') seal(next, ['html', 'redirect']);
+              if (calleeText === 'encodeURIComponent') seal(next, ['html', 'redirect', 'path']);
+              // `%2e%2e%2f` only becomes a path step now, after any earlier check.
+              else if (calleeText !== 'encodeURI' && !next.sanitizedFor.has('code')) {
+                next.sanitizedFor.delete('path');
+                next.sanitizedFor.delete('html');
+                next.pathState.hasSeparatorBoundaryCheck = false;
+              }
               return { value: next };
             }
             return { value: null };
@@ -1664,14 +1868,7 @@ export function runLayer3SourceToSink(
             ? (/\bpath\b/.test(nodeText(curCode, callee.object as AstNode)) ? mName : null)
             : callee?.type === 'Identifier' && new RegExp(`(?:import\\s*\\{[^}]*\\b${calleeText}\\b[^}]*\\}\\s*from|\\{[^}]*\\b${calleeText}\\b[^}]*\\}\\s*=\\s*require\\()\\s*['"](?:node:)?path['"]`).test(curCode) ? calleeText : null;
           if (pathHelper === 'resolve' || pathHelper === 'join' || pathHelper === 'normalize') {
-            let found: TaintValue | null = null;
-            for (const a of args) {
-              const ev = evaluateExpr(a, curEnv);
-              if (ev.value) {
-                found = ev.value;
-                break;
-              }
-            }
+            const found = combineTaint(args.map((a) => evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv).value));
             if (found) {
               const next = appendStep(found, {
                 role: 'propagator',
@@ -1752,7 +1949,7 @@ export function runLayer3SourceToSink(
               objEval.value
             ) {
               // These throw unless the value is a string, so it cannot be a query-operator object afterwards.
-              if (/^(?:trim|toLowerCase|toUpperCase)$/.test(mName)) {
+              if (/^(?:trim|trimStart|trimEnd|toLowerCase|toUpperCase|replace|replaceAll|split|substring|substr|padStart|normalize)$/.test(mName)) {
                 const next = cloneTaint(objEval.value);
                 next.sanitizedFor.add('nosql');
                 return { value: next };
@@ -1771,24 +1968,36 @@ export function runLayer3SourceToSink(
           }
 
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.from|jwt\.decode|qs\.parse|querystring\.parse)$/.test(calleeText) && args.length >= 1) {
-            const inner = evaluateExpr(args[0], curEnv);
-            const value = inner.value ?? inner.props?.values().next().value ?? null;
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone)$/.test(calleeText) && args.length >= 1) {
+            const value = wholeOf(evaluateExpr(args[0], curEnv));
             if (!value) return { value: null };
             const next = cloneTaint(value);
             // Parsing rebuilds objects from text, so an earlier string-only proof no longer holds.
-            if (calleeText !== 'JSON.stringify') next.sanitizedFor.delete('nosql');
+            if (/^(?:JSON|jwt|qs)\.(?:parse|decode)$/.test(calleeText)) next.sanitizedFor.delete('nosql');
+            if (/^url\.parse$/i.test(calleeText)) next.sanitizedFor.add('nosql');
             return { value: next };
           }
-          if (calleeText === 'Object.assign') {
-            const value = args.map((a) => evaluateExpr(a, curEnv).value).find(Boolean);
+          // Rendering a template keeps the text of the template itself.
+          if (/^(?:ejs|pug|jade|nunjucks|[mM]ustache|Eta|eta)\.(?:render|renderString)$/.test(calleeText) && args.length >= 1) {
+            const value = evaluateExpr(args[0], curEnv).value;
             return { value: value ? cloneTaint(value) : null };
+          }
+          if (calleeText === 'eval' && args.length >= 1) {
+            const value = evaluateExpr(args[0], curEnv).value;
+            return { value: value ? { ...cloneTaint(value), certainty: 'potential' } : null };
+          }
+          if (calleeText === 'Object.assign') {
+            return { value: combineTaint(args.map((a) => evaluateExpr(a, curEnv).value)) };
+          }
+          // Verifying a token throws unless it is a string.
+          if (/(?:jwt|jsonwebtoken|jose)\w*\.(?:verify|jwtVerify)$/i.test(calleeText) && args[0]?.type === 'Identifier') {
+            applyGuardToEnv(curEnv, { kind: 'nosql-scalar', varName: String(args[0].name), negated: false });
           }
           // `list.push(input)` makes the list carry the input.
           const pushed = isMember && (mName === 'push' || mName === 'unshift') ? unwrapTsExpr(callee.object as AstNode) : undefined;
           if (pushed?.type === 'Identifier') {
-            const value = args.map((a) => evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv).value).find(Boolean);
-            if (value) curEnv.vars.set(String(pushed.name), cloneTaint(value));
+            const added = combineTaint(args.map((a) => wholeOf(evaluateExpr((a.type === 'SpreadElement' ? a.argument : a) as AstNode, curEnv))));
+            if (added) curEnv.vars.set(String(pushed.name), combineTaint([curEnv.vars.get(String(pushed.name)), added])!);
             return { value: null };
           }
 
@@ -1811,7 +2020,22 @@ export function runLayer3SourceToSink(
 
           if (/^Object\.(?:entries|keys|values)$/.test(calleeText) && args.length >= 1) {
             const res = evaluateExpr(args[0], curEnv);
-            return { value: res.value ?? res.props?.values().next().value ?? null };
+            return { value: wholeOf(res) };
+          }
+
+          // `handlers[action](input)`: any function of the table may run.
+          const dispatched = callee?.type === 'Identifier' ? curEnv.localFns.get(String(callee.name)) : callee;
+          const table = dispatched?.type === 'MemberExpression' && dispatched.computed && getMemberName(dispatched) === null && (dispatched.property as AstNode).type !== 'NumericLiteral' ? unwrapTsExpr(dispatched.object as AstNode) : undefined;
+          const tabled = table?.type === 'Identifier' && depth < budget.maxDepth ? tableFunctions(currentMod, String(table.name)) : [];
+          if (tabled.length > 0) {
+            const results = tabled.map((name) => evaluateExpr({
+              ...expr,
+              dispatched: true,
+              callee: { ...dispatched, computed: false, property: { ...(dispatched!.property as AstNode), type: 'Identifier', name } },
+            } as AstNode, curEnv));
+            const value = combineTaint(results.map((r) => r.value));
+            if (value) value.certainty = 'potential';
+            return { value };
           }
 
           // Closure-aware local helper call (`const searchCriteria = () => ...; searchCriteria()`)
@@ -1819,6 +2043,7 @@ export function runLayer3SourceToSink(
             callee?.type === 'Identifier' &&
             typeof callee.name === 'string' &&
             curEnv.localFns.has(callee.name) &&
+            curEnv.localFns.get(callee.name)!.type !== 'MemberExpression' &&
             depth < budget.maxDepth &&
             budget.callInvocations < budget.maxCalls &&
             !isBudgetExhausted(budget)
@@ -1827,7 +2052,9 @@ export function runLayer3SourceToSink(
             const localFnId = `${curFile.path}::local::${callee.name}@${nodeLine(localFnNode)}`;
             if (!callStack.has(localFnId) && localFnNode.body) {
               budget.callInvocations++;
-              const closureEnv = cloneEnv(curEnv);
+              // A callback received as an argument still sees the scope it was written in.
+              const origin = callbackScopes.get(localFnNode);
+              const closureEnv = cloneEnv(origin?.env ?? curEnv);
               const fnParams = (localFnNode.params as AstNode[] | undefined) || [];
               const argEvals = args.map((a) => evaluateExpr(a, curEnv));
               for (let i = 0; i < fnParams.length; i++) {
@@ -1842,14 +2069,14 @@ export function runLayer3SourceToSink(
               const nextStack = new Set(callStack);
               nextStack.add(localFnId);
               const ret = analyzeBody(
-                currentMod,
+                origin?.mod ?? currentMod,
                 localFnNode.body as AstNode,
                 closureEnv,
                 depth + 1,
                 nextStack,
                 isFrontendCtx,
                 isBackendCtx,
-                enclosingOwnerName,
+                origin ? origin.owner : enclosingOwnerName,
               );
               if (ret.value || (ret.props && ret.props.size > 0) || ret.provenHtmlSanitized) {
                 return ret;
@@ -1877,7 +2104,7 @@ export function runLayer3SourceToSink(
                 (ae) => ae.value !== null || (ae.props && ae.props.size > 0),
               );
               const passesRequestObj = argTexts.some(
-                (t) => t === 'req' || t === 'request' || curEnv.requestAliases.has(t),
+                (t) => isRequestName(t, curEnv),
               );
               const resolved = resolveStaticCallee(graph, currentMod, callee, enclosingOwnerName);
               if (resolved && !callStack.has(resolved.fn.id)) {
@@ -1887,9 +2114,14 @@ export function runLayer3SourceToSink(
                   anyArgTainted ||
                   passesRequestObj ||
                   args.length === 0 ||
+                  // An inline callback brings the input of the scope around it.
+                  ((curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0) && args.some((a) => /^(?:Arrow)?FunctionExpression$/.test(a.type))) ||
                   resolved.fn.file.path === curFile.path
                 ) {
-                  budget.callInvocations++;
+                  if (isBackendCtx && isUncheckedDeepMerge(resolved.fn.file.content, resolved.fn)) {
+                    const merged = argEvals.slice(1).map(wholeOf).find((tv) => tv && /^req\.body/.test(tv.sourceLabel) && isUnsanitizedFor(tv, 'code'));
+                    if (merged) emitPollution(merged, curFile, nodeLine(expr), nodeCol(expr), nodeText(curCode, expr), `${resolved.fn.name}()`);
+                  }
                   if (resolved.fn.file.path !== curFile.path) {
                     budget.crossFileCallInvocations++;
                   }
@@ -1922,7 +2154,7 @@ export function runLayer3SourceToSink(
                     if (
                       param.type === 'Identifier' &&
                       typeof param.name === 'string' &&
-                      (argTxt === 'req' || argTxt === 'request' || curEnv.requestAliases.has(argTxt))
+                      isRequestName(argTxt, curEnv)
                     ) {
                       calleeEnv.requestAliases.add(param.name);
                     }
@@ -1976,14 +2208,14 @@ export function runLayer3SourceToSink(
                   args.forEach((a, i) => {
                     const fnArg = unwrapTsExpr(a);
                     const param = fnParams[i];
-                    if (resolved.targetMod !== currentMod || param?.type !== 'Identifier' || !fnArg || !/^(?:Arrow)?FunctionExpression$/.test(fnArg.type)) return;
+                    if (param?.type !== 'Identifier' || !fnArg || !/^(?:Arrow)?FunctionExpression$/.test(fnArg.type)) return;
                     calleeEnv.localFns.set(String(param.name), fnArg);
-                    for (const [k, tv] of curEnv.vars) if (!calleeEnv.vars.has(k) && !calleeEnv.params!.has(k)) calleeEnv.vars.set(k, cloneTaint(tv));
+                    callbackScopes.set(fnArg, { mod: currentMod, env: curEnv, owner: enclosingOwnerName });
                   });
 
                   const nextStack = new Set(callStack);
                   nextStack.add(resolved.fn.id);
-                  const ret = analyzeBody(
+                  const { ret } = analyzeOnce(expr, `${resolved.fn.id}|${depth}|${isFrontendCtx}|${isBackendCtx}`, calleeEnv, () => analyzeBody(
                     resolved.targetMod,
                     resolved.fn.body,
                     calleeEnv,
@@ -1992,7 +2224,7 @@ export function runLayer3SourceToSink(
                     isFrontendCtx || classifyFileLayer(resolved.fn.file) !== 'backend',
                     isBackendCtx || classifyFileLayer(resolved.fn.file) !== 'frontend',
                     resolved.fn.ownerObject,
-                  );
+                  ));
                   if (ret.value) {
                     return {
                       value: appendStep(ret.value, {
@@ -2013,7 +2245,7 @@ export function runLayer3SourceToSink(
                     return { value: null, provenHtmlSanitized: true };
                   }
                 }
-              } else if ((curEnv.vars.size > 0 || mName === 'forEach' || mName === 'map') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
+              } else if ((anyArgTainted || curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0 || mName === 'forEach' || mName === 'map' || mName === 'on') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
                 // Propagate enclosing tainted closure into inline callbacks (setTimeout, nextTick, forEach/map, custom wrappers)
                 const isCollectionCallback =
                   isMember && mName !== null && ['forEach', 'map', 'flatMap', 'filter'].includes(mName);
@@ -2032,15 +2264,23 @@ export function runLayer3SourceToSink(
                   }
                   const cbId = `${curFile.path}::cb@${nodeLine(fnArg)}`;
                   if (callStack.has(cbId)) continue;
-                  budget.callInvocations++;
                   const cbEnv = cloneEnv(curEnv);
                   if (isCollectionCallback && receiverEval.value) {
                     const firstP = ((fnArg.params as AstNode[] | undefined) || [])[0];
                     bindPattern(firstP, { value: cloneTaint(receiverEval.value) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
                   }
+                  const cbParams = (fnArg.params as AstNode[] | undefined) || [];
+                  // `req.on('data', (chunk) => ...)`: the raw request body, piece by piece.
+                  if (isBackendCtx && mName === 'on' && getStringValue(args[0]) === 'data' && cbParams[0] && isRequestName(nodeText(curCode, (callee as AstNode).object as AstNode), curEnv)) {
+                    bindPattern(cbParams[0], { value: seal(makeSourceTaint('req.body', curFile, nodeLine(fnArg), nodeText(curCode, expr)), ['nosql']) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
+                  }
+                  // `dns.lookup(host, (err, address) => ...)`: whoever picks the name picks the address.
+                  if (/(?:^|\.)(?:lookup|resolve[46]?)$/.test(calleeText) && /['"](?:node:)?dns(?:\/promises)?['"]/.test(curCode) && argEvals[0]?.value && cbParams[1]) {
+                    bindPattern(cbParams[1], { value: cloneTaint(argEvals[0].value) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
+                  }
                   const nextStack = new Set(callStack);
                   nextStack.add(cbId);
-                  const ret = analyzeBody(
+                  const { ret, env: ranIn } = analyzeOnce(fnArg, `${depth}|${isFrontendCtx}|${isBackendCtx}|${enclosingOwnerName}`, cbEnv, () => analyzeBody(
                     currentMod,
                     fnArg.body as AstNode,
                     cbEnv,
@@ -2049,15 +2289,8 @@ export function runLayer3SourceToSink(
                     isFrontendCtx,
                     isBackendCtx,
                     enclosingOwnerName,
-                  );
-                  if (isCollectionCallback) {
-                    walkAst(fnArg.body as AstNode, (n) => {
-                      if (n.type !== 'CallExpression' || !/^(?:push|unshift)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
-                      const list = unwrapTsExpr((n.callee as AstNode).object as AstNode)!;
-                      const held = list.type === 'Identifier' ? cbEnv.vars.get(String(list.name)) : undefined;
-                      if (held) curEnv.vars.set(String(list.name), held);
-                    });
-                  }
+                  ));
+                  exportAssignments(fnArg, ranIn, curEnv);
                   if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && ret.value) {
                     cbResult = ret;
                   }
@@ -2100,6 +2333,8 @@ export function runLayer3SourceToSink(
         }
         const receiverName = receiver ? nodeText(sCode, receiver) : '';
         // Fastify sends a string as text/plain unless the handler says HTML.
+        /** A method of the project itself: what it does with the value is followed inside it. */
+        const ownMethod = isMember ? resolveStaticCallee(graph, sinkMod, callee, enclosingOwnerName) : null;
         const isResponseReceiver = /^(?:res|response)$/i.test(receiverName) || (/^reply$/i.test(receiverName) && /text\/html/i.test(sCode.split('\n').slice(Math.max(0, line - 7), line + 1).join(' ')));
 
         // ── SINK 1: SQL Injection ──────────────────────────────────────────────
@@ -2111,6 +2346,7 @@ export function runLayer3SourceToSink(
           !/^this\.(?!\w*(?:db|sql|database|prisma|orm|query|pool|conn))\w*(?:service|controller)\./i.test(nodeText(sCode, node.callee as AstNode)) &&
           (['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe', 'whereRaw', 'orWhereRaw', 'havingRaw', 'orderByRaw', 'joinRaw'].includes(mName) ||
             (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
+            (!ownMethod && /^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName)) ||
             (/^(?:all|get|run|each|exec|prepare)$/.test(mName) && /(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode))) &&
           args.length >= 1
         ) {
@@ -2122,8 +2358,13 @@ export function runLayer3SourceToSink(
             args.length >= 2;
           if (!isParameterizedSafe) {
             const evalRes = evaluateExpr(sqlArg, curEnv);
-            const tainted = isUnsanitizedFor(evalRes.value, 'sql') ? evalRes.value : null;
-            if (tainted && (/\b(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE)\b/i.test(sqlText) || sqlArg.type !== 'ObjectExpression')) {
+            // `query({ sql: ... })` (mysql) and `query({ text: ... })` (pg)
+            const sqlTaint = evalRes.value ?? evalRes.props?.get('sql') ?? evalRes.props?.get('text') ?? null;
+            const namesDatabase = !/^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName) || (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
+              (/(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode));
+            // For `db.get(q)` and `t.any(q)` it is the text that shows a query is being run.
+            const tainted = isUnsanitizedFor(sqlTaint, 'sql') && (namesDatabase || sqlTaint.inSql) ? sqlTaint : null;
+            if (tainted && (tainted.inSql || /\b(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE)\b/i.test(sqlText) || sqlArg.type !== 'ObjectExpression')) {
               // A wrapper that forwards its own parameter is not the bug: the caller that built the text is.
               const forwarded = sqlArg.type === 'Identifier' && curEnv.params?.has(String(sqlArg.name))
                 ? [...tainted.steps].reverse().find((s) => s.label.startsWith('Passed to '))
@@ -2216,11 +2457,18 @@ export function runLayer3SourceToSink(
           if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-SQL-INJECTION', 'sql-injection', 'CWE-89', 'Critical', `SQL Injection: Untrusted Input Built Into .${mName}()`, 'Bind values with parameters and allowlist column names.', tv, sFile, line, col, fullSnippet);
         }
 
+        // Mail clients render the `html` part.
+        if (beCtx && mName === 'sendMail' && args[0]?.type === 'ObjectExpression') {
+          const html = (args[0].properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && (p.key as AstNode).name === 'html');
+          const tv = html ? evaluateExpr(html.value as AstNode, curEnv).value : null;
+          if (isUnsanitizedFor(tv, 'html')) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'Medium', 'Request Text Sent as the HTML Part of a Mail', 'Encode the value for HTML, or send it only in the text part.', tv, sFile, line, col, fullSnippet);
+        }
+
         // `res.render(view, req.body)` lets the caller set template locals and engine options.
         if (beCtx && mName === 'render' && isResponseReceiver && args.length >= 2 && /^(?:Identifier|MemberExpression)$/.test(args[1].type)) {
           const tv = evaluateExpr(args[1], curEnv).value;
           const picked = tv?.steps.some((s) => /^Destructured property/.test(s.label));
-          if (tv && !picked && /^req\.(?:body|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
+          if (tv && !picked && /^req\.(?:body(?:\.\w+)?|query)$/.test(tv.sourceLabel)) emitFinding('TAINT-TEMPLATE-LOCALS', 'template-object-injection', 'CWE-73', 'High', 'Request Object Passed to a Template as Its Locals', 'Pass only named fields to the template.', tv, sFile, line, col, fullSnippet);
         }
 
         // Sensitive values that reach a logger through a variable or a helper.
@@ -2260,6 +2508,12 @@ export function runLayer3SourceToSink(
           }
         }
 
+        // The caller picks which response header is set.
+        if (beCtx && args.length >= 2 && mName && /^(?:setHeader|header|set|append|appendHeader)$/.test(mName) && (isResponseReceiver || /^(?:reply|ctx)$/.test(receiverName))) {
+          const tv = evaluateExpr(args[0], curEnv).value;
+          if (isUnsanitizedFor(tv, 'code')) emitFinding('TAINT-HEADER-INJECTION', 'header-injection', 'CWE-113', 'Medium', 'Response Header Name Taken From Request Input', 'Set only header names from a fixed list.', tv, sFile, line, col, fullSnippet);
+        }
+
         // Deep merge of a request object into an existing one.
         if (beCtx && args.length >= 2 && (/^(?:_|lodash)\.(?:merge|mergeWith|defaultsDeep)$/.test(nodeText(sCode, callee)) || (/^(?:merge|mergeWith|defaultsDeep|deepmerge)$/.test(calleeName) &&
           new RegExp(`(?:\\{[^}]*\\b${calleeName}\\b[^}]*\\}|\\b${calleeName})\\s*(?:from\\s*|=\\s*require\\(\\s*)['"](?:lodash[\\w/.-]*|deepmerge)['"]`).test(sCode)))) {
@@ -2268,7 +2522,7 @@ export function runLayer3SourceToSink(
         }
 
         // A protected handler that fetches or changes a record by id alone.
-        if (beCtx && curEnv.unowned && mName && /^(?:findOne|findUnique|findFirst|findById|findByPk|findOneBy|update|updateOne|delete|deleteOne|destroy|findByIdAndUpdate|findByIdAndDelete)$/.test(mName) && args.length >= 1 &&
+        if (beCtx && curEnv.unowned && mName && !ownMethod && /^(?:findOne|findUnique|findFirst|findById|findByPk|findOneBy|update|updateOne|delete|deleteOne|destroy|findByIdAndUpdate|findByIdAndDelete)$/.test(mName) && args.length >= 1 &&
           /(?:^|\.)(?:[A-Z]\w*|\w*(?:[Rr]epo|[Rr]epository|[Mm]odel)|(?:prisma|db)\.\w+)$/.test(objName)) {
           let filter = args[0];
           const where = filter.type === 'ObjectExpression' ? (filter.properties as AstNode[]).find((p) => (p.key as AstNode | undefined)?.name === 'where') : undefined;
@@ -2283,7 +2537,7 @@ export function runLayer3SourceToSink(
         }
 
         // ── SINK 2: NoSQL Injection (MongoDB / Mongoose) ──────────────────────
-        if (beCtx && node.type === 'CallExpression' && mName && NOSQL_SINKS.has(mName) && args.length >= 1) {
+        if (beCtx && node.type === 'CallExpression' && mName && !ownMethod && (NOSQL_SINKS.has(mName) || /^findById(?:And(?:Update|Delete))?$/.test(mName) || (mName === 'remove' && args[0]?.type === 'ObjectExpression')) && args.length >= 1) {
           const filterArg = args[0];
           const isCallback =
             filterArg.type === 'ArrowFunctionExpression' || filterArg.type === 'FunctionExpression';
@@ -2309,7 +2563,7 @@ export function runLayer3SourceToSink(
               !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(sCode) &&
               !/\$where\b/.test(nodeText(sCode, filterArg)));
 
-          if (!isCallback && !isSqlOrmWhereQuery && !isConstantLiteralNode(filterArg) && (mName !== 'find' || hasMongoContext)) {
+          if (!isCallback && !isSqlOrmWhereQuery && !isConstantLiteralNode(filterArg) && (!/^(?:find|remove|findById\w*)$/.test(mName) || hasMongoContext)) {
             const evalRes = evaluateExpr(filterArg, curEnv);
             // Also guard against SQL ORM `{ where: ... }` built in a variable or helper
             const isEvaluatedSqlWhereObj =
@@ -2317,6 +2571,8 @@ export function runLayer3SourceToSink(
               evalRes.props.size === 1 &&
               !/\b(?:mongoose|mongodb|MongoClient)\b/i.test(sCode);
             // `$where` runs its text, so being a string is no protection there.
+            const seen = wholeOf(evalRes);
+            if (seen && !isUnsanitizedFor(seen, 'nosql') && !/\$where\b/.test(nodeText(sCode, filterArg))) provenSafeSinks.add(`${sFile.path}:${line}`);
             const hit = isEvaluatedSqlWhereObj ? null : getPropertyTaintOrWhole(evalRes, /\$where\b/.test(nodeText(sCode, filterArg)) ? 'code' : 'nosql');
             // A route parameter is always a string; only `$where` can still be injected through it.
             if (hit && !(/\breq\.params\b/.test(hit.taint.sourceLabel) && !/\$where\b/.test(nodeText(sCode, filterArg)))) {
@@ -2727,7 +2983,7 @@ export function runLayer3SourceToSink(
         // ── SINK 7: SSRF ──────────────────────────────────────────────────────
         if (beCtx && node.type === 'CallExpression' && args.length >= 1) {
           const clientAlias = isMember && /^\w+$/.test(objName) && new RegExp(
-            `\\b${objName}\\s*=\\s*(?:require\\(\\s*['"](?:axios|got|needle|superagent|request|request-promise|https?)['"]|[^;\\n?]+\\?\\s*https?\\s*:\\s*https?\\b)|import\\s+${objName}\\s+from\\s+['"](?:axios|got|needle|superagent|request|node-fetch)['"]`).test(sCode);
+            `\\b${objName}\\s*=\\s*(?:require\\(\\s*['"](?:axios|got|needle|superagent|request|request-promise|https?)['"]|[^;\\n?]+\\?\\s*https?\\s*:\\s*https?\\b)|import\\s+${objName}\\s+from\\s+['"](?:axios|got|needle|superagent|request|node-fetch)['"]|\\b${objName}\\s*=\\s*(?:require\\(\\s*['"]axios['"]\\s*\\)|axios)\\.create\\(|\\{[^}]*\\b${objName}\\b[^}]*\\}\\s*(?:=\\s*require\\(|from)\\s*['"]node-libcurl['"]`).test(sCode);
           const isHttpClient =
             calleeName === 'fetch' ||
             calleeName === 'axios' ||
@@ -2741,13 +2997,14 @@ export function runLayer3SourceToSink(
           if (isHttpClient) {
             let target = args[0];
             if (target.type === 'ObjectExpression') {
-              const url = (target.properties as AstNode[]).find((p) => /^(?:url|baseURL|uri)$/.test(String((p.key as AstNode | undefined)?.name ?? '')));
+              const url = (target.properties as AstNode[]).find((p) => /^(?:url|baseURL|uri|host|hostname)$/.test(String((p.key as AstNode | undefined)?.name ?? '')));
               if (url) target = url.value as AstNode;
             }
             // `https://fixed.host/...` cannot be steered to another server by what follows.
             const fixedHost = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(literalHead(target, sCode));
             const evalRes = evaluateExpr(target, curEnv);
-            const tainted = !fixedHost && isUnsanitizedFor(evalRes.value, 'ssrf') ? evalRes.value : null;
+            const address = evalRes.value ?? ['url', 'uri', 'baseURL', 'host', 'hostname'].map((k) => evalRes.props?.get(k)).find(Boolean) ?? null;
+            const tainted = !fixedHost && !ownMethod && isUnsanitizedFor(address, 'ssrf') ? address : null;
             if (tainted) {
               const api = mName ? `${objName}.${mName}` : calleeName;
               emitOnce({
@@ -2856,13 +3113,22 @@ export function runLayer3SourceToSink(
           const looksLikeHtmlResponse =
             /<[a-zA-Z][a-zA-Z0-9]*[\s>\/]/.test(bodyArgText) ||
             /text\/html/i.test(sCode) ||
+            sendsImportedHtmlHeaders(sinkMod) ||
             // Express serves a string as HTML unless a content type was set.
             (mName === 'send' && (bodyArg.type === 'TemplateLiteral' || bodyArg.type === 'BinaryExpression') && /['"`]/.test(bodyArgText) &&
               !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode));
           const evalRes = evaluateExpr(bodyArg, curEnv);
           // A query or path value sent as the whole body is served as HTML.
-          const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
-            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode);
+          // shortcut: a response type is looked for in the 15 lines above, track the response object if handlers get longer.
+          const echoed = mName === 'send' && /^(?:Optional)?(?:MemberExpression)$|^Identifier$/.test(bodyArg.type) && /^req\.(?:query|params|body)\.[\w$]+$/.test(evalRes.value?.sourceLabel ?? '')
+            && !/\.(?:type|contentType)\(|text\/plain|['"]Content-Type['"]/i.test(sCode.split('\n').slice(Math.max(0, line - 15), line).join('\n'));
+          // `${callback}(${json})`: whatever the caller names runs in the page that loads the script.
+          const script = bodyArg.type === 'Identifier' ? new RegExp(`\\b${String(bodyArg.name)}\\s*=\\s*([^;]+)`).exec(sCode)?.[1] ?? '' : bodyArgText;
+          const name = /(?:^|\$\{)\s*([A-Za-z_$][\w$.]*)/.exec(script.trim())?.[1];
+          const checkedName = name && new RegExp(`\\.test\\(\\s*(?:String\\()?${name.replace(/[$.]/g, '\\$&')}\\b`).test(sCode);
+          if (!checkedName && /^`\s*(?:\/\*\*\/\s*)?\$\{[^}]+\}\s*\(|^[\w.]+\s*\+\s*['"]\(/.test(script.trim()) && isUnsanitizedFor(evalRes.value, 'html') && !looksLikeHtmlResponse) {
+            emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'High', 'JSONP Callback Name Taken From the Request', 'Accept only word characters in the callback name, use res.jsonp(), or answer with JSON and CORS.', evalRes.value, sFile, line, col, fullSnippet);
+          }
           if (looksLikeHtmlResponse || echoed || evalRes.value?.inHtml) {
             const tainted = isUnsanitizedFor(evalRes.value, 'html') ? evalRes.value : null;
             if (tainted) {
@@ -2876,7 +3142,8 @@ export function runLayer3SourceToSink(
                 cweId: 'CWE-79',
                 owaspCategory: 'A03:2021 Injection',
                 severity: 'High',
-                confidence: 'High',
+                // Reflecting a body needs a cross-site form post, and a JSON body may not be a string.
+                confidence: tainted.certainty === 'potential' || (echoed && /^req\.body/.test(tainted.sourceLabel) && !looksLikeHtmlResponse) ? 'Medium' : 'High',
                 verificationStatus: 'Strong Evidence',
                 verificationRationale: `Bounded inter-procedural taint trace confirmed untrusted input \`${tainted.sourceLabel}\` (${tainted.sourceFile}:${tainted.sourceLine}) interpolated directly into HTML response \`${objName}.${mName}()\` without HTML escaping.`,
                 engine: 'Layer 3 — Bounded Inter-Procedural Taint Engine',
@@ -3178,9 +3445,14 @@ export function runLayer3SourceToSink(
           const varName = left.name;
           if (node.operator === '+=') {
             if (rightEval.value) {
+              const appended = combineTaint([curEnv.vars.get(varName), rightEval.value])!;
+              // The start of the text, and with it the host or the SQL verb, was fixed where the variable began.
+              const start = new RegExp(`\\b${varName}\\s*=\\s*(['"\`][\\s\\S]{0,400})`).exec(curCode)?.[1] ?? '';
+              if (SQL_TEXT.test(start)) appended.inSql = true;
+              seal(appended, !curEnv.vars.has(varName) && /^.[a-z]+:\/\/[^/?#'"`$]+[/?#]/i.test(start) ? ['nosql', 'redirect', 'ssrf'] : ['nosql']);
               curEnv.vars.set(
                 varName,
-                appendStep(rightEval.value, {
+                appendStep(appended, {
                   role: 'propagator',
                   label: `Appended to variable "${varName}"`,
                   file: curFile.path,
@@ -3232,7 +3504,7 @@ export function runLayer3SourceToSink(
               pMap = new Map();
               curEnv.props.set(owner, pMap);
             }
-            const held = rightEval.value ?? rightEval.props?.values().next().value;
+            const held = wholeOf(rightEval);
             if (held) {
               pMap.set(
                 propName,
@@ -3369,6 +3641,25 @@ export function runLayer3SourceToSink(
                 if (from) curEnv.relativePathOf.set(String(id.name), from);
               }
 
+              // `const { action } = ...; const run = handlers[action]` is called later as `run(x)`.
+              if (id?.type === 'Identifier' && init.type === 'MemberExpression' && init.computed && getMemberName(init) === null && (init.object as AstNode).type === 'Identifier' &&
+                tableFunctions(currentMod, String((init.object as AstNode).name)).length > 0) {
+                curEnv.localFns.set(String(id.name), init);
+              }
+
+              // What a later `if (!result)` will mean for the checked input
+              const call = unwrapTsExpr((init.type === 'AwaitExpression' ? init.argument : init) as AstNode);
+              if (call?.type === 'CallExpression' && id) {
+                const method = getMemberName(call.callee as AstNode);
+                const source = unwrapTsExpr((call.callee as AstNode).object as AstNode | undefined);
+                const [regex, subject] = method === 'exec' ? [source, (call.arguments as AstNode[])[0]] : method === 'match' ? [unwrapTsExpr((call.arguments as AstNode[])[0]), source] : [];
+                const pattern = regex?.type === 'RegExpLiteral' ? String(regex.pattern) : regex?.type === 'Identifier' ? curEnv.localRegexes.get(String(regex.name)) ?? getModRegexes(currentMod).get(String(regex.name)) : undefined;
+                const matchedName = pattern && isClosedPattern(pattern) ? checkedName(curCode, subject as AstNode) : null;
+                const names = matchedName ? [matchedName] : validatedNames(curCode, call);
+                const holders = id.type === 'Identifier' ? [id] : id.type === 'ObjectPattern' ? ((id.properties as AstNode[]) ?? []).map((p) => p.value as AstNode | undefined) : [];
+                if (names.length > 0) for (const h of holders) if (h?.type === 'Identifier') (curEnv.outcomes ??= new Map()).set(String(h.name), { names, closed: Boolean(matchedName) });
+              }
+
               // Track local child_process aliases/promisify wrappers and regex literals
               recordLocalChildProcessAlias(id, init, curCode, getModCpBindings(currentMod), curEnv.localCpAliases);
               if (id?.type === 'Identifier' && typeof id.name === 'string') {
@@ -3430,6 +3721,7 @@ export function runLayer3SourceToSink(
             }
 
             const condText = test ? nodeText(curCode, test).slice(0, 70) : 'cond';
+            evaluateExpr(test, curEnv);
             const guards = extractGuardFromCondition(curCode, test, curEnv, getModRegexes(currentMod), getModLists(currentMod));
             const preKeys = new Set(curEnv.vars.keys());
 
@@ -3457,6 +3749,15 @@ export function runLayer3SourceToSink(
                 }
               }
             }
+            const consExits = stmtAlwaysExits(consequent);
+            const passes = test?.type === 'CallExpression' && /valid/i.test(nodeText(curCode, test.callee as AstNode)) && !/errors|invalid/i.test(nodeText(curCode, test.callee as AstNode));
+            const checkedByTest = !consExits || !test || passes ? [] : validatedNames(curCode, test);
+            if (consExits && test) walkAst(test, (n) => {
+              const outcome = n.type === 'Identifier' ? curEnv.outcomes?.get(String(n.name)) : undefined;
+              if (outcome && !outcome.closed) checkedByTest.push(...outcome.names);
+            });
+            if (checkedByTest.some((n) => isRequestName(n, curEnv))) checkedByTest.push(...(coercedFields(curCode).length > 0 ? coercedFields(curCode) : ['req.body', 'req.query']));
+            if (checkedByTest.length > 0) applyValidation(altEnv, checkedByTest);
             if (alternate) {
               processStatements(
                 alternate.type === 'BlockStatement'
@@ -3471,7 +3772,6 @@ export function runLayer3SourceToSink(
               }
             }
 
-            const consExits = stmtAlwaysExits(consequent);
             const altExits = alternate ? stmtAlwaysExits(alternate) : false;
 
             // Control-flow join across non-exiting branches (preserves branch reassignments AND early-return guards!)
@@ -3511,11 +3811,17 @@ export function runLayer3SourceToSink(
             stmt.type === 'ForStatement' ||
             stmt.type === 'ForOfStatement' ||
             stmt.type === 'ForInStatement' ||
-            stmt.type === 'WhileStatement'
+            stmt.type === 'WhileStatement' ||
+            stmt.type === 'DoWhileStatement'
           ) {
+            const init = stmt.init as AstNode | undefined;
+            if (init) processStatements([init.type === 'VariableDeclaration' ? init : { type: 'ExpressionStatement', expression: init }], curEnv);
+            if (stmt.test) evaluateExpr(stmt.test as AstNode, curEnv);
             const loopBody = stmt.body as AstNode | undefined;
             if ((stmt.type === 'ForOfStatement' || stmt.type === 'ForInStatement') && stmt.right) {
-              const each = evaluateExpr(stmt.right as AstNode, curEnv).value;
+              // `for await (const chunk of req)` reads the raw request body.
+              const isBody = isBackendCtx && stmt.await && isRequestName(nodeText(curCode, stmt.right as AstNode), curEnv);
+              const each = isBody ? seal(makeSourceTaint('req.body', curFile, nodeLine(stmt), nodeText(curCode, stmt.right as AstNode)), ['nosql']) : wholeOf(evaluateExpr(stmt.right as AstNode, curEnv));
               const left = stmt.left as AstNode;
               const target = left.type === 'VariableDeclaration' ? ((left.declarations as AstNode[])[0]?.id as AstNode) : left;
               if (each) bindPattern(target, { value: each }, curEnv, nodeLine(stmt), nodeText(curCode, stmt).slice(0, 120));
@@ -3526,6 +3832,10 @@ export function runLayer3SourceToSink(
                 curEnv,
               );
             }
+          } else if (stmt.type === 'ThrowStatement') {
+            evaluateExpr(stmt.argument as AstNode, curEnv);
+          } else if (stmt.type === 'LabeledStatement') {
+            processStatements([stmt.body as AstNode], curEnv);
           } else if (stmt.type === 'ReturnStatement') {
             const arg = stmt.argument as AstNode | undefined;
             if (arg) {
@@ -3689,11 +3999,12 @@ export function runLayer3SourceToSink(
         }
 
         const entry = entries.get(node);
+        if (entry?.request) scopeEnv.requestAliases.add(entry.request);
         if (entry) {
           for (const seed of entry.seeds) {
             scopeEnv.vars.set(seed.name, makeSourceTaint(seed.label, file, seed.line, `${seed.label} → ${seed.name}`));
           }
-          scopeEnv.unowned = entry.unowned;
+          if (entry.seeds.length > 0) scopeEnv.unowned = entry.unowned;
           scopeEnv.redirects = entry.redirects;
         }
         scopeEnv.params = new Set(((node.params as AstNode[] | undefined) || []).filter((p) => p.type === 'Identifier').map((p) => String(p.name)));
@@ -3736,15 +4047,20 @@ export function runLayer3SourceToSink(
   let protectedResourceRelationships = 0;
   let unresolvedAuthHelpers = 0;
   let provenAuthorizedRoutes: string[] = [];
+  let guardedRoutes: string[] = [];
   if (mode !== 'frontend' && !budget.cancelled && !isBudgetExhausted(budget)) {
-    const authRes = runCrossFileAuthorizationAnalysis(graph);
-    authDetectionsProduced = authRes.detections.length;
+    const access = analyzeRouteAccess(graph);
+    const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
+    guardedRoutes = [...access.guarded];
     routesAnalyzed = authRes.metrics.routesAnalyzed;
     protectedResourceRelationships = authRes.metrics.protectedResourceRelationships;
     unresolvedAuthHelpers = authRes.metrics.unresolvedAuthHelpers;
     budget.findingsSuppressedBySanitizer += authRes.metrics.routesProvenAuthorized;
-    provenAuthorizedRoutes = authRes.provenAuthorizedRoutes;
-    for (const det of authRes.detections) {
+    provenAuthorizedRoutes = [...authRes.provenAuthorizedRoutes, ...access.settled];
+    // The object-level trace says more about a route than the comparison with its siblings.
+    const fromModel = access.detections.filter(({ covers }) => ![...authRes.detections, ...detections].some((d) => /IDOR|AUTHZ/.test(d.ruleId) && covers(d.file, d.line)));
+    authDetectionsProduced = authRes.detections.length + fromModel.length;
+    for (const det of [...authRes.detections, ...fromModel.map((d) => d.finding)]) {
       emitOnce(det);
     }
   }
@@ -3799,5 +4115,6 @@ export function runLayer3SourceToSink(
     provenSanitizedDomSinks: Array.from(provenSanitizedDomSinks),
     provenSafeSinks: Array.from(provenSafeSinks),
     provenAuthorizedRoutes,
+    guardedRoutes,
   };
 }

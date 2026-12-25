@@ -168,6 +168,7 @@ app.use(helmet());
 app.use(session({ secret: process.env.SESSION_SECRET! }));
 
 app.post('/api/transfer', (req, res) => {
+  transfer(req.session.userId, req.body.to);
   res.json({ transferred: true });
 });
 

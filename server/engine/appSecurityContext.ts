@@ -37,9 +37,76 @@ interface RouteRegistration {
   hasRouteCsrfMiddleware: boolean;
   hasOriginCheckInHandler: boolean;
   handlerMutatesState: boolean;
-  /** Looser write verbs on a route whose guard reads a token header: nothing for another site to ride on. */
-  tokenGuardedWrite: boolean;
+  /** 'guard': a guard refuses callers without a cookie identity. 'handler': only the handler looks at it. */
+  identity: 'guard' | 'handler' | null;
   mutationHint: string;
+}
+
+/** Who the caller is, taken from something the browser sends by itself. A cart or a language is not an identity, and setting the value is not reading it. */
+const COOKIE_IDENTITY =
+  /\breq(?:uest)?\.(?:(?:signedC|c)ookies\b(?!\??\.(?:lang|locale|theme|consent|pref|csrf|cart))|isAuthenticated\b|user\b(?!\s*=(?!=)))|\bsession\??(?:\.(?:get\(\s*['"])?|\[\s*['"])(?:is_?|current_?|access_?)?(?:user|uid|id\b|log(?:ged|_?in)|auth|account|customer|member|e?mail|token|admin|passport|role)\w*(?!\w)(?!['"\])]*\s*=(?!=))/i;
+/** Guards from a package or another language feature whose body is not in the project. */
+const AUTH_GUARD_NAME = /auth|log(?:ged)?_?in|restrict|protect|permission|passport|jwt|ensure|(?:require|is|check)_?(?:user|admin|session|role)/i;
+const NOT_A_GUARD = /valid|limit|upload|pars|csrf/i;
+const REFUSES = /\b40[13]\b|redirect|\bthrow\b|next\(\s*\w/;
+/** Another site gains little by signing a visitor in or out. */
+const SIGN_IN_PATH = /(?:^|[/_-])(?:log_?-?(?:in|out)[\w-]*|sign_?-?(?:in|up|out)|register|registration|auth(?:enticate)?)\/?$/i;
+const SQL_WRITE = /\b(?:DELETE\s+FROM|INSERT\s+(?:IGNORE\s+)?INTO|UPDATE\s+\S+\s+SET)\b/i;
+const WRITE_CALL = /^(?:(?:delete|update|insert|replace)(?:One|Many)|findOneAnd(?:Update|Delete|Remove|Replace)|findById?And(?:Update|Delete|Remove)|bulkCreate|destroy|(?:unlink|writeFile|rm)(?:Sync)?)$/;
+const GENERIC_WRITE = /^(?:remove|insert|create|save|update|delete|upsert)$/;
+const DATA_RECEIVER = /^(?!(?:Object|Array|Buffer|Promise|Symbol|URL|Map|Set|Reflect)\b)(?:(?:\w+\.)*(?:db|prisma|knex|collection|models?)\b|[A-Z])/;
+/** A hit counter, or a link that carries its own secret, does nothing in the visitor's name. */
+const COUNTER = /\$inc\b|increment|\b(?:views?|visits?|clicks?|hits)\b/i;
+const SECRET_LINK = /token|code|verify|confirm|activat|unsubscribe|hash|signature|callback|webhook/i;
+const SECRET_PARAM = /:\w*(?:token|code|hash|signature)/i;
+/** `if (!checkCsrf(req, reply)) return;` inside the handler. */
+const CSRF_CHECK = /\b(?!(?:generate|create|get|new|make|set|issue)_?(?:csrf|xsrf))\w*(?:csrf|xsrf)\w*\(\s*req/i;
+
+/** The write in a GET handler that a link from another site can steer, or null. */
+function steerableWrite(src: string, handler: AstNode, identity: boolean): string | null {
+  const chosen = new Set<string>();
+  const lookedUp = new Set<string>();
+  const sql = new Set<string>();
+  const mentions = (node: AstNode, names: Set<string>, direct: boolean): boolean => {
+    let hit = false;
+    walkAst(node, (n, parent) => {
+      const label = parent && !parent.computed && (parent.property === n || (parent.key === n && !parent.shorthand));
+      if (n.type === 'Identifier' && !label && names.has(String(n.name))) hit = true;
+      if (direct && n.type === 'MemberExpression' && /^req(?:uest)?\.(?:query|params)$/.test(nodeText(src, n))) hit = true;
+    });
+    return hit;
+  };
+  const isFn = (n: AstNode) => /Function/.test(n.type);
+  let found: string | null = null;
+  walkAst(handler, (n) => {
+    const target = (n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
+    const value = (n.type === 'VariableDeclarator' ? n.init : n.right) as AstNode | undefined;
+    if (target && value && !isFn(value) && (target.type === 'Identifier' || target.type === 'ObjectPattern')) {
+      const names: string[] = [];
+      walkAst(target, (t) => { if (t.type === 'Identifier') names.push(String(t.name)); });
+      if (SQL_WRITE.test(nodeText(src, value))) names.forEach((name) => sql.add(name));
+      // A record found with the caller's value is not the caller's value.
+      if (mentions(value, chosen, true)) names.forEach((name) => (/^(?:await\s|.*\.(?:find|get|query|select|retrieve|fetch|load)\w*\()/s.test(nodeText(src, value)) ? lookedUp : chosen).add(name));
+    }
+    if (found || n.type !== 'CallExpression') return;
+    const callee = n.callee as AstNode;
+    if (callee.type !== 'MemberExpression') return;
+    // `db.prepare('update ...').run(email, id)`: the values may sit one call further along the chain.
+    const args: AstNode[] = [];
+    for (let c: AstNode | undefined = n; c?.type === 'CallExpression'; c = (c.callee as AstNode).object as AstNode | undefined) args.push(...((c.arguments as AstNode[]) || []).filter((a) => !isFn(a)));
+    const name = getMemberName(callee) || '';
+    const receiver = nodeText(src, callee.object as AstNode);
+    const isSql = args.some((a) => (/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test(a.type) && SQL_WRITE.test(nodeText(src, a))) || (a.type === 'Identifier' && sql.has(String(a.name))));
+    const record = identity && lookedUp.has(receiver) && /^(?:remove|deleteOne|destroy|save|delete)$/.test(name);
+    if (!record && !isSql && !(WRITE_CALL.test(name) && !/session|socket|cache/i.test(receiver)) && !(GENERIC_WRITE.test(name) && DATA_RECEIVER.test(receiver))) return;
+    const text = args.map((a) => nodeText(src, a)).join(' ');
+    if (!identity && COUNTER.test(text)) return;
+    // With nobody signed in, only a link that picks the record is worth reporting.
+    const steered = (isSql || identity ? args : args.slice(0, 1)).some((a) => mentions(a, chosen, true) || (a.type === 'Identifier' && sql.has(String(a.name)) && mentions(a, chosen, false)));
+    const ownRecord = identity && /delete|destroy|remove/i.test(isSql ? text : name) && COOKIE_IDENTITY.test(text);
+    if (record || steered || ownRecord) found = `${name}(`;
+  });
+  return found;
 }
 
 function isJsTsFile(filePath: string): boolean {
@@ -48,6 +115,13 @@ function isJsTsFile(filePath: string): boolean {
     if (lower.endsWith(ext)) return true;
   }
   return false;
+}
+
+function namedFunction(n: AstNode): { id: AstNode | null; body: AstNode | undefined } {
+  if (n.type === 'ObjectProperty') return { id: n.key as AstNode, body: n.value as AstNode };
+  if (n.type === 'ObjectMethod') return { id: n.key as AstNode, body: n };
+  const id = (n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
+  return { id, body: (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined };
 }
 
 function isClientOnlyFile(filePath: string): boolean {
@@ -118,6 +192,8 @@ export function runAppSecurityContextAnalysis(
   let csrfImportedButUnwired = false;
   let hasSameSiteNoneCookie = false;
   let hasSameSiteSession = false;
+  // Hand-set login cookies: null until one is seen, then whether all of them name SameSite.
+  let authCookiesSameSite: boolean | null = null;
 
   let hasHelmetGlobal = false;
   const configuredHeadersGlobal = new Set<string>();
@@ -191,9 +267,8 @@ export function runAppSecurityContextAnalysis(
     const ast = parseSourceAst(file.content, file.path);
     if (!ast) continue;
     walkAst(ast, (n) => {
-      const id = (n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
+      const { id, body } = namedFunction(n);
       if (!id) return;
-      const body = (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined;
       const text = nodeText(file.content, body);
       if (/Function/.test(body?.type ?? '') && TOKEN_HEADER.test(text) && !/req\.(?:cookies|session)/.test(text)) {
         bearerGuards.add(String(id.type === 'Identifier' ? id.name : getMemberName(id)));
@@ -202,17 +277,47 @@ export function runAppSecurityContextAnalysis(
   }
 
   // `router.post('/x', update)` is judged by what `update` does, wherever it is declared.
-  const namedHandlers = new Map<string, string>();
+  type NamedHandler = { text: string; node: AstNode; src: string };
+  const namedHandlers = new Map<string, NamedHandler>();
+  const byModule = new Map<string, NamedHandler>();
+  // `auth.verify` and `helpers.verify` are different functions: prefer the file named after the object.
+  const handlerNamed = (path: string): NamedHandler | undefined => {
+    const [name, owner] = path.split('.').reverse();
+    return (owner && byModule.get(`${owner.toLowerCase()}.${name}`)) || namedHandlers.get(name);
+  };
   for (const file of files) {
     if (!isJsTsFile(file.path) || isClientOnlyFile(file.path) || !/=>|function/.test(file.content)) continue;
     const ast = parseSourceAst(file.content, file.path);
     if (!ast) continue;
     walkAst(ast, (n) => {
-      const id = (n.type === 'FunctionDeclaration' || n.type === 'VariableDeclarator' ? n.id : n.type === 'AssignmentExpression' ? n.left : null) as AstNode | null;
-      const body = (n.type === 'VariableDeclarator' ? n.init : n.type === 'AssignmentExpression' ? n.right : n) as AstNode | undefined;
-      if (id && /Function/.test(body?.type ?? '')) namedHandlers.set(String(id.type === 'Identifier' ? id.name : getMemberName(id)), nodeText(file.content, body));
+      const { id, body } = namedFunction(n);
+      if (!id || !body || !/Function|ObjectMethod/.test(body.type)) return;
+      const name = String(id.type === 'Identifier' ? id.name : getMemberName(id));
+      // `module.exports = { requireLogin: (req, res, next) => ... }` gives way to a real declaration of the same name.
+      const handler = { text: nodeText(file.content, body), node: body, src: file.content };
+      if (!/^Object/.test(n.type) || !namedHandlers.has(name)) namedHandlers.set(name, handler);
+      const module = `${file.path.split(/[\\/]/).pop()!.split('.')[0].toLowerCase()}.${name}`;
+      if (!/^Object/.test(n.type) || !byModule.has(module)) byModule.set(module, handler);
     });
   }
+
+  /** Reads the cookie identity itself or through a helper that is handed the request. */
+  const readsIdentity = (text: string, depth = 2): boolean =>
+    COOKIE_IDENTITY.test(text) ||
+    (depth > 0 && [...text.matchAll(/\b([A-Za-z_$][\w$]*)\(\s*(?:req|request)\b/g)].some(([, name]) => {
+      const helper = namedHandlers.get(name);
+      return !!helper && helper.text !== text && readsIdentity(helper.text, depth - 1);
+    }));
+  const guardIdentity = (guard: string, onRoute: boolean): boolean => {
+    if (/=>|\bfunction\b/.test(guard)) return REFUSES.test(guard) && readsIdentity(guard);
+    return (guard.replace(/(['"`]).*?\1/g, '').match(/[A-Za-z_$][\w$.]*/g) ?? []).some((path) => {
+      // A rate limiter refuses callers too, but not for who they are.
+      if (/limit/i.test(path)) return false;
+      const body = handlerNamed(path)?.text;
+      if (body) return (onRoute || REFUSES.test(body)) && readsIdentity(body);
+      return onRoute && AUTH_GUARD_NAME.test(path) && !NOT_A_GUARD.test(path);
+    });
+  };
 
   // 2. Inspect backend JS/TS files via AST for Express apps, CSRF context, and Security Header configs
   for (const file of files) {
@@ -270,6 +375,9 @@ export function runAppSecurityContextAnalysis(
         }
         if (args[2] && /sameSite\s*:\s*['"]none['"]/i.test(nodeText(src, args[2]))) {
           hasSameSiteNoneCookie = true;
+        }
+        if (/(session|sid|token|auth|jwt)/i.test(cookieName)) {
+          authCookiesSameSite = authCookiesSameSite !== false && /sameSite\s*:\s*(?:['"](?:strict|lax)['"]|true)/i.test(nodeText(src, args[2]));
         }
       }
 
@@ -533,10 +641,12 @@ export function runAppSecurityContextAnalysis(
           const handlerNode = args[args.length - 1];
           const middlewareText = middlewareArgs.map((m) => nodeText(src, m)).join(' ');
           const handlerName = handlerNode.type === 'Identifier' ? String(handlerNode.name) : handlerNode.type === 'MemberExpression' ? getMemberName(handlerNode) : null;
-          const handlerText = (handlerName && namedHandlers.get(handlerName)) || nodeText(src, handlerNode);
+          const named = handlerName ? handlerNamed(handlerNode.type === 'MemberExpression' ? nodeText(src, handlerNode) : handlerName) : undefined;
+          const handlerText = named?.text || nodeText(src, handlerNode);
 
           const hasRouteCsrfMiddleware =
             routerHasCsrfInFile.has(routerVar) ||
+            CSRF_CHECK.test(handlerText.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')) ||
             /\b(?:csurf|csrfProtection|csrfMiddleware|doubleCsrfProtection|verifyCsrf|csrfCheck|validateCsrf)\b/i.test(
               middlewareText,
             );
@@ -546,32 +656,23 @@ export function runAppSecurityContextAnalysis(
               handlerText,
             ) && /(403|Forbidden|allowed|startsWith|===|!==)/i.test(handlerText);
 
-          // Check whether a GET handler mutates persistent state
-          let handlerMutatesState = false;
-          let looseWrite = false;
-          let mutationHint = '';
-          if (methodName === 'get' && !/log_?out|sign_?out/i.test(routePath)) {
-            const strict = handlerText.match(
-              /\b(?:DELETE\s+FROM|UPDATE\s+\w+\s+SET|INSERT\s+INTO|\.deleteOne\s*\(|\.deleteMany\s*\(|\.updateOne\s*\(|\.findOneAndUpdate\s*\(|\.findOneAndDelete\s*\(|\.findByIdAndDelete\s*\(|\.destroy\s*\(|unlinkSync\s*\(|writeFileSync\s*\()/i,
-            );
-            // Looser write verbs only count when the link chooses what is written.
-            const mutMatch = strict
-              ?? (/req\.(?:query|params)\b/.test(handlerText) ? handlerText.match(/(?:\b(?!(?:Object|Array|Buffer|Promise|Symbol|URL)\.)(?:db(?:\.\w+)?|[A-Z]\w*|db\.collection\([^)]*\))\.(?:remove|insert|insertOne|insertMany|create|save)\s*\()/)
-                ?? (/\bdb\.|findOne|findByPk/.test(handlerText) ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/) : null) : null);
-            if (mutMatch) {
-              handlerMutatesState = true;
-              mutationHint = mutMatch[0];
-              looseWrite = !strict;
-            }
-          }
-
           const guards = [...(routerGuards.get(routerVar) ?? []), ...middlewareArgs.map((m) => nodeText(src, m))];
           const bearerOnly =
             guards.some((g) => /passport\.authenticate\(\s*['"](?:jwt|bearer)|express-?jwt/i.test(g) || bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)) ||
             (TOKEN_HEADER.test(handlerText) && !/req\.(?:cookies|session)/.test(handlerText)) ||
             // No guard, no session setup in this file and no cookie identity read: there is no cookie to forge with.
-            (guards.length === 0 && !/\breq\.(?:session|cookies|user)\b|\bisAuthenticated\b/.test(handlerText) &&
+            (guards.length === 0 && !readsIdentity(handlerText) && !/\breq\.(?:session|cookies|user)\b|\bisAuthenticated\b/.test(handlerText) &&
               !/express-session|cookie-session|cookie-parser|cookieParser|passport/.test(src));
+
+          const identity = middlewareArgs.some((m) => guardIdentity(nodeText(src, m), true)) || (routerGuards.get(routerVar) ?? []).some((g) => guardIdentity(g, false))
+            ? 'guard' : readsIdentity(handlerText) ? 'handler' : null;
+          let mutationHint: string | null = null;
+          if (methodName === 'get' && !SIGN_IN_PATH.test(routePath) && !(bearerOnly && guards.length > 0) && !SECRET_PARAM.test(routePath) && (identity || !SECRET_LINK.test(routePath))) {
+            mutationHint = steerableWrite(named?.src ?? src, named?.node ?? handlerNode, !!identity)
+              // `user.addItem(item)`: association helpers of an ORM.
+              ?? (/req\.(?:query|params)\b/.test(handlerText) && /\bdb\.|findOne|findByPk/.test(handlerText)
+                ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/)?.[0] ?? null : null);
+          }
 
           routes.push({
             bearerOnly,
@@ -582,9 +683,9 @@ export function runAppSecurityContextAnalysis(
             routerVar,
             hasRouteCsrfMiddleware,
             hasOriginCheckInHandler,
-            handlerMutatesState,
-            tokenGuardedWrite: looseWrite && guards.some((g) => bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)),
-            mutationHint,
+            handlerMutatesState: mutationHint !== null,
+            identity,
+            mutationHint: mutationHint ?? '',
           });
         }
       }
@@ -648,7 +749,7 @@ export function runAppSecurityContextAnalysis(
 
   // 4a. State-changing GET routes (dangerous even when standard CSRF middleware exists, since CSRF middleware skips GET)
   for (const route of routes) {
-    if (route.method === 'get' && route.handlerMutatesState && !route.tokenGuardedWrite) {
+    if (route.method === 'get' && route.handlerMutatesState) {
       detections.push({
         ruleId: 'BE-CSRF-STATE-CHANGING-GET',
         vulnFamily: 'csrf-state-changing-get',
@@ -659,10 +760,11 @@ export function runAppSecurityContextAnalysis(
         cweId: 'CWE-352',
         owaspCategory: 'A01:2021 Broken Access Control',
         severity: 'High',
-        confidence: 'High',
-        verificationStatus: 'Strong Evidence',
-        verificationRationale:
-          'AST detected a persistent mutation operation directly inside a `GET` route handler. Standard CSRF middleware and `SameSite=Lax` cookies do not protect GET requests.',
+        confidence: route.identity ? 'High' : 'Medium',
+        verificationStatus: route.identity ? 'Strong Evidence' : 'Needs Review',
+        verificationRationale: route.identity
+          ? 'The `GET` handler identifies the caller from a cookie and writes what the link asks for. Standard CSRF middleware and `SameSite=Lax` cookies do not protect GET requests.'
+          : 'The `GET` handler writes a record chosen by the link. No sign-in was seen on the route; confirm who may call it.',
         engine: 'Layer 2 — Application Security Context Analyzer',
         file: route.file.path,
         line: route.line,
@@ -733,9 +835,11 @@ export function runAppSecurityContextAnalysis(
     }
 
     // Check for cookie-authenticated mutation routes with NO global or local CSRF protection
-    if (!hasGlobalCsrfMiddleware && !hasGlobalOriginRefererCheck && !(hasSameSiteSession && !hasSameSiteNoneCookie)) {
+    const sameSiteOnly = hasSameSiteSession || (authCookiesSameSite === true && !hasCookieSessionMiddleware);
+    if (!hasGlobalCsrfMiddleware && !hasGlobalOriginRefererCheck && !(sameSiteOnly && !hasSameSiteNoneCookie)) {
+      // Without an identity that the browser attaches there is nothing to forge.
       const unprotectedMutations = mutationRoutes.filter(
-        (r) => !r.hasRouteCsrfMiddleware && !r.hasOriginCheckInHandler && !r.bearerOnly,
+        (r) => !r.hasRouteCsrfMiddleware && !r.hasOriginCheckInHandler && !r.bearerOnly && r.identity && !SIGN_IN_PATH.test(r.path),
       );
 
       if (unprotectedMutations.length > 0) {
@@ -748,7 +852,7 @@ export function runAppSecurityContextAnalysis(
         }
 
         for (const [, fileRoutes] of byFile.entries()) {
-          const first = fileRoutes[0];
+          const first = fileRoutes.find((r) => r.identity === 'guard') ?? fileRoutes[0];
           const routeSummary = fileRoutes
             .slice(0, 4)
             .map((r) => `${r.method.toUpperCase()} ${r.path}`)
@@ -769,8 +873,9 @@ export function runAppSecurityContextAnalysis(
             cweId: 'CWE-352',
             owaspCategory: 'A01:2021 Broken Access Control',
             severity: hasSameSiteNoneCookie ? 'High' : isExplicitSessionAuth ? 'High' : 'Medium',
-            confidence: isExplicitSessionAuth ? 'High' : 'Medium',
-            verificationStatus: isExplicitSessionAuth ? 'Strong Evidence' : 'Needs Review',
+            // The absence of a token is not proof: browsers default to SameSite=Lax and a gateway may check the origin.
+            confidence: 'Medium',
+            verificationStatus: 'Needs Review',
             verificationRationale: isExplicitSessionAuth
               ? `AST confirmed cookie/session authentication middleware and ${fileRoutes.length} state-changing route(s) without CSRF validation middleware.${unwiredNote}`
               : 'Cookie usage and state-changing routes detected without visible CSRF middleware; confirm whether CSRF tokens or Origin checks are enforced in an external gateway or shared router.',

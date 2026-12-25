@@ -565,6 +565,26 @@ function indexClassMembers(
   }
 }
 
+/** Members of an object literal that name or spell out a function: `{ a: fnA, fnB, 'c': (x) => x, d() {} }`. */
+function indexObjectMembers(file: IngestedFile, owner: string, obj: AstNode, exported: boolean, mod: ParsedModule): void {
+  for (const p of (obj.properties as AstNode[] | undefined) || []) {
+    const key = p.computed ? null : (p.key as AstNode | undefined)?.name ?? getStringValue(p.key as AstNode);
+    if (typeof key !== 'string' || mod.methodsByOwner.get(owner)?.has(key)) continue;
+    const fn = p.type === 'ObjectMethod' ? p : (p.value as AstNode | undefined);
+    if (fn?.type === 'Identifier') {
+      const named = mod.functionsByName.get(String(fn.name));
+      if (!named) continue;
+      if (!mod.methodsByOwner.has(owner)) mod.methodsByOwner.set(owner, new Map());
+      mod.methodsByOwner.get(owner)!.set(key, named);
+    } else if (fn?.body && /^(?:ArrowFunctionExpression|FunctionExpression|ObjectMethod)$/.test(fn.type)) {
+      registerFunction(mod, {
+        id: `${file.path}::${owner}.${key}`, name: key, file, node: fn, params: (fn.params as AstNode[] | undefined) || [],
+        body: fn.body as AstNode, line: nodeLine(p), exported, isDefaultExport: false, ownerObject: owner,
+      });
+    }
+  }
+}
+
 function extractFunctionFromDeclarator(
   file: IngestedFile,
   decl: AstNode,
@@ -830,7 +850,7 @@ function resolveExportedFunctionFromModule(
   return null;
 }
 
-function resolveExportedOwnerFromModule(
+export function resolveExportedOwnerFromModule(
   graph: ProjectTaintGraph,
   mod: ParsedModule,
   exportName: string,
@@ -1302,6 +1322,13 @@ export function buildProjectTaintGraph(
           if (leftText === 'module.exports' && right) {
             if (right.type === 'ObjectExpression') {
               for (const p of (right.properties as AstNode[] | undefined) || []) {
+                const method = p.type === 'ObjectMethod' && !p.computed ? (p.key as AstNode | undefined)?.name : undefined;
+                if (typeof method === 'string' && p.body) {
+                  registerFunction(mod, {
+                    id: `${file.path}::${method}`, name: method, file, node: p, params: (p.params as AstNode[] | undefined) || [],
+                    body: p.body as AstNode, line: nodeLine(p), exported: true, isDefaultExport: false,
+                  });
+                }
                 if (p.type === 'ObjectProperty') {
                   const key = (p.key as AstNode | undefined)?.name;
                   const val = p.value as AstNode | undefined;
@@ -1481,6 +1508,26 @@ export function buildProjectTaintGraph(
         }
       }
     });
+
+    // Every function is known by now, so tables that only name them can be filled in.
+    for (const stmt of bodyStmts) {
+      const decl = /^Export(?:Named|Default)Declaration$/.test(stmt.type) ? (stmt.declaration as AstNode | undefined) : stmt;
+      const exported = decl !== stmt;
+      if (decl?.type === 'VariableDeclaration') {
+        for (const d of (decl.declarations as AstNode[]) ?? []) {
+          const name = (d.id as AstNode | undefined)?.name;
+          if (typeof name !== 'string' || (d.init as AstNode | undefined)?.type !== 'ObjectExpression') continue;
+          indexObjectMembers(file, name, d.init as AstNode, exported, mod);
+          if (exported && mod.methodsByOwner.has(name)) mod.exportedOwners.set(name, name);
+        }
+      } else if (stmt.type === 'ExportDefaultDeclaration' && decl?.type === 'ObjectExpression') {
+        indexObjectMembers(file, 'default', decl, true, mod);
+        if (mod.methodsByOwner.has('default')) mod.defaultExportOwner = 'default';
+      }
+    }
+    // `module.exports = handlers` seen before the table was filled in
+    const exportedName = /\bmodule\.exports\s*=\s*([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1] ?? /\bexport\s+default\s+([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1];
+    if (exportedName && !mod.defaultExportOwner && mod.methodsByOwner.has(exportedName)) mod.defaultExportOwner = exportedName;
 
     collectExpressRoutesFromAst(mod);
     metrics.functionsIndexed += mod.functionsByName.size;
