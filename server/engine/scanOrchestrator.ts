@@ -1139,7 +1139,7 @@ export class ScanSessionManager {
     this.maxStoredScans =
       options?.maxStoredScans ?? (Number(process.env.SENTINEL_MAX_STORED_SCANS) || 200);
     this.scanTimeoutMs =
-      options?.scanTimeoutMs ?? (Number(process.env.SENTINEL_SCAN_TIMEOUT_MS) || 120_000);
+      options?.scanTimeoutMs ?? (Number(process.env.SENTINEL_SCAN_TIMEOUT_MS) || 240_000);
     this.maxActiveScansPerWorkspace =
       options?.maxActiveScansPerWorkspace ??
       (Number(process.env.SENTINEL_MAX_ACTIVE_SCANS_PER_WORKSPACE) || 2);

@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const TIMEOUT_MS=120000, MAX_ATTEMPTS=3;
+export const TIMEOUT_MS=240000, MAX_ATTEMPTS=3;
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const canonical=p=>process.platform==='win32'?p.toLowerCase():p;
 const rootIdentity=root=>createHash('sha256').update(canonical(root)).digest('hex');

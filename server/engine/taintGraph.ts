@@ -27,7 +27,7 @@ export const DEFAULT_CROSS_FILE_BUDGET: CrossFileAnalysisBudget = {
   maxCallDepth: 6,
   maxCallEdges: 100_000,
   maxTaintSteps: 5_000_000,
-  maxAnalysisMs: 25_000,
+  maxAnalysisMs: 60_000,
 };
 
 export interface IndexedFunction {
