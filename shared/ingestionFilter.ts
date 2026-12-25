@@ -233,6 +233,8 @@ export function computeIngestionPriority(normalizedPath: string): number {
     basename === 'package-lock.json' ||
     basename === 'pnpm-lock.yaml' ||
     basename === 'yarn.lock' ||
+    basename === 'bun.lock' ||
+    basename === 'pnpm-workspace.yaml' ||
     basename === 'pyproject.toml' ||
     basename === 'poetry.lock' ||
     basename === 'pipfile' ||

@@ -1,3 +1,4 @@
+import { computeIngestionPriority } from '../../shared/ingestionFilter';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runScanPipeline } from '../../server/engine/scanOrchestrator';
@@ -294,4 +295,8 @@ test('the anonymous key of a hosted backend is public', async () => {
   const token = (role: string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ iss: 'backend', role })).toString('base64url'), 'c3ludGhldGljLXNpZ25hdHVyZQ'].join('.');
   assert.deepEqual(await hits('SEC-SIGNED-TOKEN', { 'src/client.js': `connect('${token('anon')}');\n` }), []);
   assert.deepEqual(await hits('SEC-SIGNED-TOKEN', { 'src/client.js': `connect('${token('service_role')}');\n` }), ['src/client.js:1 High']);
+});
+
+test('a large project keeps the files that say its packages are locked', () => {
+  for (const name of ['bun.lock', 'pnpm-workspace.yaml', 'pnpm-lock.yaml']) assert.ok(computeIngestionPriority(name) < computeIngestionPriority('src/server.ts'), name);
 });
