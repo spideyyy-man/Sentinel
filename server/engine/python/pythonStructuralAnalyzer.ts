@@ -125,7 +125,7 @@ function contains(node: PyAstNode | null | undefined, test: (n: PyAstNode) => bo
 }
 
 /** `from random import choice` -> `choice` resolves to `random.choice`. */
-function resolve(mod: PyModuleInfo, dotted: string): string {
+export function resolve(mod: PyModuleInfo, dotted: string): string {
   const [head, ...rest] = dotted.split('.');
   const imp = mod.imports.get(head);
   if (!imp || (!imp.importedName && imp.rawModule.startsWith(`${head}.`))) return dotted;
@@ -291,19 +291,28 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
     let credentials = false;
     let compared = false;
     const isOrigin = (node: PyAstNode | undefined): boolean => !!node && (origins.has(getDottedName(node) || '') ||
-      contains(node, (x) => /^origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.headers/.test(getDottedName(x) || '')));
+      /(?:^|\.)request\.origin$/.test(getDottedName(node) || '') ||
+      contains(node, (x) => /^(?:HTTP_)?origin$/i.test(extractConstString(x) || '')) && contains(node, (x) => /request\.(?:headers|META|environ)/.test(getDottedName(x) || '')));
+    const header = (name: string, value: PyAstNode, line: number) => {
+      if (/^access-control-allow-origin$/i.test(name) && isOrigin(value)) echo = line;
+      if (/^access-control-allow-credentials$/i.test(name) && (extractConstBool(value) === true || /^true$/i.test(extractConstString(value) || ''))) credentials = true;
+    };
+    // `if origin is not None` only asks whether the header was sent.
+    const presence = (x: PyAstNode) => x._type === 'Compare' && (x as unknown as { comparators: PyAstNode[] }).comparators.every((c) => c._type === 'Constant' && !extractConstString(c));
+    const asks = (x: PyAstNode) => x._type === 'Call' && !/\.get$/.test(getDottedName((x as PyCall).func) || '');
     walkPyAst(fn.node, (n) => {
       if (n._type === 'If') {
         const test = (n as unknown as { test: PyAstNode }).test;
-        if (contains(test, (x) => x._type === 'Compare' || x._type === 'Call') && contains(test, (x) => origins.has(getDottedName(x) || ''))) compared = true;
+        if (contains(test, (x) => (x._type === 'Compare' && !presence(x)) || asks(x)) && contains(test, isOrigin)) compared = true;
       }
+      // `resp.headers.add(name, value)` and `{'Access-Control-Allow-Origin': origin}`
+      if (n._type === 'Call' && /(?:headers\.(?:add|set|setdefault)|\.set_header|\.send_header)$/.test(getDottedName((n as PyCall).func) || '') && (n as PyCall).args.length >= 2) header(extractConstString((n as PyCall).args[0]) || '', (n as PyCall).args[1], n.lineno || fn.line);
+      if (n._type === 'Dict') (n as PyDict).keys.forEach((k, i) => header((k && extractConstString(k)) || '', (n as PyDict).values[i], (n as PyDict).values[i].lineno || fn.line));
       if (n._type !== 'Assign') return;
       const a = n as unknown as PyAssign;
       for (const t of a.targets) {
         if (t._type === 'Name') { if (isOrigin(a.value)) origins.add(getDottedName(t)!); continue; }
-        const header = t._type === 'Subscript' ? extractConstString((t as unknown as { slice: PyAstNode }).slice) || '' : '';
-        if (/^access-control-allow-origin$/i.test(header) && isOrigin(a.value)) echo = n.lineno || fn.line;
-        if (/^access-control-allow-credentials$/i.test(header) && /^true$/i.test(extractConstString(a.value) || '')) credentials = true;
+        if (t._type === 'Subscript') header(extractConstString((t as unknown as { slice: PyAstNode }).slice) || '', a.value, n.lineno || fn.line);
       }
     });
     if (echo && credentials && !compared) emit(CORS, echo);
@@ -346,6 +355,11 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         }
         const targets = assign.targets || (assign.target ? [assign.target] : []);
         if (!assign.value) return;
+        // `app.debug = True` on the app object is the same switch as `app.run(debug=True)`.
+        if (extractConstBool(assign.value) === true && targets.some((t) => {
+          const [app, ...field] = (getDottedName(t._type === 'Subscript' ? (t as unknown as { value: PyAstNode }).value : t) || '').split('.');
+          return mod.routerInstances.get(app)?.kind === 'Flask' && (field.join('.') === 'debug' || (field.join('.') === 'config' && targetName(t) === 'DEBUG'));
+        })) emit(CONSOLE, line);
         for (const t of targets) {
           const name = targetName(t);
           if (t._type === 'Name') locals.set(name, assign.value);
@@ -416,7 +430,18 @@ function literalWords(mod: PyModuleInfo, name: PyAstNode): boolean {
   return lists > 0 && !other;
 }
 
+/** `random.choice(WORDS)` picks a ready-made word from a written list; characters picked from an alphabet build a value. */
+function picksFromWords(mod: PyModuleInfo, list: PyAstNode | undefined): boolean {
+  if (list?._type === 'Name') return literalWords(mod, list);
+  const words = list?._type === 'List' || list?._type === 'Tuple' ? (list as unknown as { elts: PyAstNode[] }).elts : [];
+  return words.length > 0 && words.every((e) => (extractConstString(e) || '').length > 1);
+}
+
 function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
+  // Faker invents people for seed data.
+  const root = node._type === 'Call' ? (getDottedName((node as PyCall).func) || '').split('.')[0] : '';
+  if (root && contains(mod.parsed.ast, (n) => n._type === 'Assign' && (n as unknown as PyAssign).targets.some((t) => getDottedName(t) === root) &&
+    /(?:^|\.)Faker$/.test(getDottedName(((n as unknown as PyAssign).value as PyCall).func) || ''))) return false;
   // `generate(length=randint(20, 64))`: only the size is random.
   const sizes = new Set<PyAstNode>();
   walkPyAst(node, (n) => {
@@ -427,9 +452,7 @@ function usesWeakRandom(mod: PyModuleInfo, node: PyAstNode): boolean {
     if (n._type !== 'Call') return false;
     if (sizes.has(n)) return false;
     const d = resolve(mod, getDottedName((n as PyCall).func) || '');
-    // `random.choice(WORDS)` picks sample data from a written list; characters picked from an alphabet build a value.
-    const pool = d === 'random.choice' ? (n as PyCall).args[0] : undefined;
-    if (pool?._type === 'Name' && literalWords(mod, pool)) return false;
+    if (d === 'random.choice' && picksFromWords(mod, (n as PyCall).args[0])) return false;
     return /^random\.(?:random|randint|randrange|choice|choices|sample|getrandbits|uniform)$/.test(d) || d === 'uuid.uuid1';
   });
 }
@@ -511,7 +534,9 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   const httpOnly = getKeywordArg(call, 'httponly') ??
     (flags?._type === 'Dict' ? (flags as PyDict).values[(flags as PyDict).keys.findIndex((k) => !!k && extractConstString(k) === 'httponly')] : undefined);
   const clears = ['expires', 'max_age'].some((k) => (getKeywordArg(call, k) as unknown as { value?: unknown } | undefined)?.value === 0);
-  if (attr === 'set_cookie' && !clears && /sess|token|auth|sid|jwt/i.test(extractConstString(call.args[0]) || '') && extractConstBool(httpOnly) !== true) {
+  const cookieArg = call.args[0] ?? getKeywordArg(call, 'key') ?? getKeywordArg(call, 'name');
+  const cookieName = extractConstString(cookieArg) ?? extractConstString(moduleConstant(mod, cookieArg)?.node) ?? '';
+  if (attr === 'set_cookie' && !clears && /sess|token|auth|sid|jwt/i.test(cookieName) && extractConstBool(httpOnly) !== true) {
     emit(COOKIE, line);
   }
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {

@@ -21,7 +21,7 @@ test('library builds are not reported, the same code in app source is', async ()
 });
 
 test('CSRF is not reported for routes mounted by tests', async () => {
-  const app = "const express = require('express');\nconst session = require('express-session');\nconst app = express();\napp.use(session({ secret: process.env.S }));\napp.post('/x', (req, res) => res.send('ok'));\n";
+  const app = "const express = require('express');\nconst session = require('express-session');\nconst app = express();\napp.use(session({ secret: process.env.S }));\napp.post('/x', (req, res) => save(req.session.userId, req.body));\n";
   assert.ok((await ids({ 'server.js': app })).includes('BE-CSRF-MISSING'));
   assert.ok(!(await ids({ 'test/app.js': app })).includes('BE-CSRF-MISSING'));
 });

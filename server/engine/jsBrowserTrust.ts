@@ -1,5 +1,5 @@
 /** JS/TS rules about what a server believes from a browser: tokens, stored passwords, cookies sent cross-site. */
-import { getMemberName, getStringValue, nodeText, walkAst, type AstNode } from './astParser';
+import { getMemberName, getStringValue, nodeLine, nodeText, walkAst, type AstNode } from './astParser';
 import { args, isFunction, keyName, report, type Parsed } from './jsSecurityRules';
 import type { RawDetection } from './layer1ConfigSecrets';
 
@@ -10,6 +10,25 @@ export function browserTrust(p: Parsed, out: RawDetection[]) {
   passwordCompare(p, out);
   cookieWriteHandler(p, out);
   websocketOrigin(p, out);
+}
+
+/** Server-side sessions that no code ever removes, in a project whose logout only clears the cookie. */
+export function logoutKeepsSession(parsed: Parsed[], out: RawDetection[]) {
+  const all = parsed.map((p) => p.code).join('\n');
+  const stores = (code: string) => /\binsert\s+into\s+["'`]?\w*sessions?\b|\bsessions\.set\(|\bsessions\[[^\]]+\]\s*=(?!=)/i.test(code);
+  const removes = (code: string) => /\bdelete\s+from\s+["'`]?\w*sessions?\b|\bupdate\s+["'`]?\w*sessions?\b|\bsessions?\.(?:delete|clear|remove|destroy)|\bdelete\s+\w*sessions\[|\btruncate\b|(?:delete|destroy|remove|revoke|invalidate|end)\w*Session/i.test(code);
+  for (const p of parsed) {
+    // A file that creates the sessions itself is a whole app; otherwise the store may be anywhere in the project.
+    const code = stores(p.code) ? p.code : all;
+    if (!stores(code) || removes(code)) continue;
+    walkAst(p.ast, (n) => {
+      if (n.type !== 'CallExpression' || !/^(?:get|post|delete|all)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
+      const [path, ...rest] = args(n);
+      const handler = rest[rest.length - 1];
+      if (!path || !/\/(?:log|sign)-?_?(?:out|off)$/i.test(getStringValue(path) ?? '') || !handler || !isFunction(handler)) return;
+      if (/\.clearCookie\(/.test(nodeText(p.code, handler))) report(p, 'BE-LOGOUT-SESSION-KEPT', n, out);
+    });
+  }
 }
 
 function jwtTrust(p: Parsed, out: RawDetection[]) {
@@ -87,8 +106,13 @@ function cookieWriteHandler(p: Parsed, out: RawDetection[]) {
 }
 
 function websocketOrigin(p: Parsed, out: RawDetection[]) {
+  // Socket.IO applies `cors` to polling only, but a project that sets it has thought about origins.
+  const socketIo = /['"]socket\.io['"]/.test(p.code) && !/allowRequest|\borigins?\b/i.test(p.code.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''));
   walkAst(p.ast, (n) => {
-    if (n.type !== 'CallExpression' || getMemberName(n.callee as AstNode) !== 'on') return;
+    if (n.type !== 'CallExpression') return;
+    const use = getMemberName(n.callee as AstNode) === 'use' ? args(n)[0] : undefined;
+    if (socketIo && use && isFunction(use) && /(?:handshake|request)\.headers\.cookie\b/.test(nodeText(p.code, use))) report(p, 'BE-WEBSOCKET-ORIGIN', n, out, nodeLine(use));
+    if (getMemberName(n.callee as AstNode) !== 'on') return;
     const [event, handler] = args(n);
     if (!event || getStringValue(event) !== 'upgrade' || !handler || !isFunction(handler)) return;
     const body = nodeText(p.code, handler);

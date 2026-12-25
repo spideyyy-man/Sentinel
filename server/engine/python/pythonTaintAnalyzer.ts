@@ -1330,6 +1330,36 @@ class PythonTaintSession {
     });
   }
 
+  /** The text of a local that is assigned once, from a literal. */
+  private localConst(node: PyAstNode, fn: PyFunctionSymbol): string {
+    if (node._type !== 'Name') return '';
+    const values: (string | null | undefined)[] = [];
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign' && (n as PyAssign).targets.some((t) => t._type === 'Name' && (t as PyName).id === (node as PyName).id)) values.push(extractConstString((n as PyAssign).value));
+    });
+    return values.length === 1 ? values[0] || '' : '';
+  }
+
+  /** Computes a MAC and compares it: the decoded parts belong to the function that checks the signature. */
+  private checksMac(fn: PyFunctionSymbol): boolean {
+    const macs = new Set<string>();
+    let checked = false;
+    const holdsMac = (node: PyAstNode): boolean => {
+      let found = false;
+      walkPyAst(node, (n) => {
+        if (/^hmac\.(?:new|digest)$/.test(getDottedName((n as PyCall).func) || '') || (n._type === 'Name' && macs.has((n as PyName).id))) found = true;
+        return !found;
+      });
+      return found;
+    };
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign' && holdsMac((n as PyAssign).value)) for (const t of (n as PyAssign).targets) for (const name of extractTargetIdentifiers(t)) macs.add(name);
+      if (n._type === 'Compare' && holdsMac(n)) checked = true;
+      if (n._type === 'Call' && /compare_digest$/.test(getDottedName((n as PyCall).func) || '') && holdsMac(n)) checked = true;
+    });
+    return checked;
+  }
+
   private trackUrlParseAlias(
     targets: PyAstNode[],
     value: PyAstNode,
@@ -2252,11 +2282,11 @@ class PythonTaintSession {
     }
     // `([class]*[class])*`: a repeated group with no separator backtracks exponentially.
     if (/^re\.(?:compile|search|match|fullmatch|findall|finditer)$/.test(resolvedDotted) && argTaints[1] &&
-        /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wds]|[A-Za-z0-9])[*+](?:(?:\[(?:\\.|[^\]\\])*\]|\\[wds])[?*]|\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || '')) {
+        /\((?:\?:)?(?:\[(?:\\.|[^\]\\])*\]|\\[wds]|[A-Za-z0-9])[*+](?:(?:\[(?:\\.|[^\]\\])*\]|\\[wds])[?*]|\[(?:\\.|[^\]\\])*\]|\\[wd])?\)[*+]/.test(extractConstString(call.args[0]) || this.localConst(call.args[0], fn))) {
       sink('PY-REDOS', 'redos', 'Regular Expression Denial of Service', 'CWE-1333', 'Medium', argTaints[1], 'Remove the nested repetition, or bound the input length.');
     }
     if (resolvedDotted === 'json.loads' && argTaints[0] && /cookies/i.test(argTaints[0].sourceLabel) &&
-        argTaints[0].steps.some((s) => /b(?:ase)?64|b64decode/.test(s.label)) && !argTaints[0].sanitizers.has('authenticated')) {
+        argTaints[0].steps.some((s) => /b(?:ase)?64|b64decode/.test(s.label)) && !argTaints[0].sanitizers.has('authenticated') && !this.checksMac(fn)) {
       sink('PY-UNSIGNED-COOKIE', 'unsigned-cookie', 'Unsigned Client-Side Session', 'CWE-565', 'High', argTaints[0], 'Sign the cookie (itsdangerous, Flask session) and verify it before use.');
     }
     if (/^re\.(?:compile|search|match|fullmatch|findall|finditer|sub|split)$/.test(resolvedDotted) && argTaints[0]) {

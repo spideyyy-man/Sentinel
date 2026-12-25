@@ -6,7 +6,7 @@
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
-import { browserTrust } from './jsBrowserTrust';
+import { browserTrust, logoutKeepsSession } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding, type ExtendedRuleId } from './extendedRules';
@@ -881,8 +881,15 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
 function cookieSettings(p: Parsed, out: RawDetection[]) {
   const sessionName = /\b(\w+)\s*(?:=\s*require\(\s*|from\s+)['"](?:express-session|cookie-session|client-sessions)['"]/.exec(p.code)?.[1];
   const literals = new Map<string, AstNode>();
+  const counted = new Map<string, AstNode>();
+  const clientChosen = new Set<string>();
   walkAst(p.ast, (n) => {
-    if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ObjectExpression') literals.set(paramName(n.id as AstNode), n.init as AstNode);
+    if (n.type !== 'VariableDeclarator' || !n.init) return;
+    const [name, init] = [paramName(n.id as AstNode), n.init as AstNode];
+    if (init.type === 'ObjectExpression') literals.set(name, init);
+    // `String(next++)`, `counter++`, `(next += 1).toString()`: the next visitor's id is this one plus one.
+    if (/^(?:String\(|\(|`\$\{)?\s*(?:\+\+\s*[\w$.]+|[\w$.]+\s*(?:\+\+|\+=\s*1))\s*(?:\)|\}`)?(?:\.toString\(\w*\))?$/.test(nodeText(p.code, init))) counted.set(name, n);
+    if (/\breq(?:uest)?\.(?:query|body|params|headers|cookies)\b/.test(nodeText(p.code, init))) clientChosen.add(name);
   });
   const property = (o: AstNode, name: string) => (o.properties as AstNode[]).find((x) => x.type === 'ObjectProperty' && keyName(x) === name)?.value as AstNode | undefined;
   const spreads = (o: AstNode) => (o.properties as AstNode[]).some((x) => x.type === 'SpreadElement');
@@ -911,9 +918,11 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
     if (/\.(?:cookie|setCookie)$/.test(callee) && /^(?:res|response|reply|this\.getResponse\(\w*\))\./.test(callee) && first && second) {
       const name = getStringValue(first) ?? nodeText(p.code, first);
       const options = args(n)[2];
+      const sequential = second.type === 'Identifier' ? counted.get(String(second.name)) : undefined;
+      if (sequential && /sess|token|auth|^sid$/i.test(name)) report(p, 'BE-PREDICTABLE-SESSION-ID', sequential, out);
       const literal = options?.type === 'Identifier' ? literals.get(String(options.name)) : options;
       if (!/csrf|xsrf/i.test(name) && literal?.type === 'ObjectExpression' &&
-        (flagOff(literal) || (/sess|token|auth|jwt|^sid$/i.test(name) && !property(literal, 'httpOnly') && !spreads(literal) && !/^(?:''|""|null)$/.test(nodeText(p.code, second))))) {
+        (flagOff(literal) || (/sess|token|auth|jwt|^sid$/i.test(name) && clientChosen.has(nodeText(p.code, property(literal, 'httpOnly')))) || (/sess|token|auth|jwt|^sid$/i.test(name) && !property(literal, 'httpOnly') && !spreads(literal) && !/^(?:''|""|null)$/.test(nodeText(p.code, second))))) {
         report(p, 'BE-INSECURE-COOKIE', n, out);
       }
     }
@@ -1144,13 +1153,16 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   unguardedControllers(parsed, out);
   const project = {
     hashing: hashingFunctions(parsed),
-    regenerates: parsed.some((p) => /\.regenerate\s*\(|\bpassport\b/.test(p.code)),
+    // cookie-session keeps the whole session in the signed cookie: there is no id on the server for anyone to plant.
+    regenerates: parsed.some((p) => /\.regenerate\s*\(|\bpassport\b/.test(p.code)) ||
+      (parsed.some((p) => /['"]cookie-session['"]/.test(p.code)) && !parsed.some((p) => /['"](?:express-session|client-sessions|koa-session|@fastify\/session)['"]/.test(p.code))),
     hooks: parsed.some((p) => /\.pre\(\s*['"]save|BeforeInsert|beforeCreate|beforeSave|passport-local-mongoose|\$use\(|\$extends\(/.test(p.code)),
     hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
   };
   const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
   const requestUserIsRecord = !hidesPassword && parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
   const records = accountRecordLeaks(hidesPassword ? [] : parsed);
+  logoutKeepsSession(parsed, out);
   for (const p of parsed) {
     accountRules(p, out, project);
     cookieSettings(p, out);

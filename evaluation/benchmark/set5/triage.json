@@ -846,6 +846,21 @@
      "routes/reviews.js",
      68,
      68
+    ],
+    [
+     "routes/admin.js",
+     242,
+     242
+    ],
+    [
+     "routes/customer.js",
+     226,
+     226
+    ],
+    [
+     "routes/order.js",
+     286,
+     286
     ]
    ],
    "cwes": [
@@ -3584,6 +3599,10 @@
   "kutt|server/routes/auth.routes.js|13|csrf": {
    "verdict": "debatable",
    "why": "CSRF on login or registration"
+  },
+  "kutt|server/routes/auth.routes.js|45|csrf": {
+   "verdict": "debatable",
+   "why": "cookie authentication relies on SameSite=Lax"
   },
   "kutt|server/routes/auth.routes.js|48|redos,dos": {
    "verdict": "debatable",

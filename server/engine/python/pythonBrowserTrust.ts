@@ -1,23 +1,32 @@
 /** What a Python server believes from a browser: cookies sent cross-site, sessions, tokens and cookie flags. */
-import { extractConstBool, extractConstString, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
+import { extractConstBool, extractConstString, extractTargetIdentifiers, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
 import type { PyFunctionSymbol, PyModuleInfo } from './pythonModuleGraph';
-import { rule, type Emit } from './pythonStructuralAnalyzer';
+import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
 
 const csrfRule = (title: string) => rule('PY-CSRF', 'csrf-protection-missing', title, 'Cross-Site Request Forgery (CSRF)', 'CWE-352', 'High',
   'Require a CSRF token (CSRFProtect, CsrfViewMiddleware, xsrf_cookies) and set SameSite on the session cookie.', 'Needs Review');
 const jwtRule = (title: string, cwe: string, fix: string) => rule('PY-JWT-POLICY', cwe === 'CWE-613' ? 'token-without-expiry' : 'jwt-unverified', title, 'Broken Authentication', cwe, 'Medium', fix, 'Needs Review');
 const cookieRule = (title: string) => rule('PY-INSECURE-CONFIG', 'py-cookie-flags', title, 'Insecure Cookie Configuration', 'CWE-1004', 'Low', 'Set HttpOnly, Secure and SameSite on session cookies.');
-const fixationRule = () => rule('PY-SESSION-FIXATION', 'session-fixation', 'Session kept across login', 'Broken Authentication', 'CWE-384', 'Medium',
+const tokenRule = () => rule('PY-INSECURE-RANDOM', 'weak-random', 'Token computed from values an attacker can work out', 'Weak Randomness', 'CWE-340', 'High', 'Use secrets.token_urlsafe() and store the token next to the account.', 'Needs Review');
+const oldTlsRule = () => rule('PY-TLS-DISABLED', 'tls-old-version', 'Obsolete TLS or SSL version allowed', 'Insecure Transport', 'CWE-326', 'Medium', 'Leave the protocol defaults of ssl.create_default_context() alone.');
+const fixationRule = (title = 'Session kept across login') => rule('PY-SESSION-FIXATION', 'session-fixation', title, 'Broken Authentication', 'CWE-384', 'Medium',
   'Call request.session.cycle_key() or django.contrib.auth.login() before storing the identity.', 'Needs Review');
 
 /** Identity that a browser attaches by itself. */
-const COOKIE_IDENTITY = /\bsession\s*\[|\bsession\.get\(|\bin\s+(?:g\.)?session\b|\bcurrent_user\b|\brequest\.cookies\b|\bget_secure_cookie\(/;
+const COOKIE_IDENTITY = /\bsession\s*\[|\bsession\.get\(|\bin\s+(?:g\.)?session\b|\bnot\s+session\b(?!\.)|\bcurrent_user\b|\brequest\.cookies\b|\bget_secure_cookie\(/;
 const COOKIE_LOGIN_DECORATOR = /(?:^|\.)(?:login_required|fresh_login_required)$/;
 /** Identity the client has to add itself, which another site cannot do. */
 const TOKEN_IDENTITY = /headers(?:\.get\(\s*|\[\s*)['"](?:authorization|x-[\w-]*(?:token|key|auth)[\w-]*)|HTTP_AUTHORIZATION|jwt_required|token_required|HTTPBearer|OAuth2/i;
 const SIGNED_REQUEST = /\bhmac\.|compare_digest|verify_signature|construct_event|validate_signature|X-Hub-Signature/i;
 const WRITE = /\.(?:commit|delete|save)\(|execute\w*\(\s*f?["'](?:\s*)(?:INSERT|UPDATE|DELETE)\b|(?:^|[\s.=(])(?:\w+_)?(?:update|delete|remove|disable|reset)_\w+\(/im;
+/** WRITE without the calls that also end a read. */
+const CLEAR_WRITE = /\.delete\(|execute\w*\(\s*f?["'](?:\s*)(?:INSERT|UPDATE|DELETE)\b|(?:^|[\s.=(])(?:\w+_)?(?:update|delete|remove|disable|reset)_\w+\(/im;
 const SECRET_LINK = /token|code|key|signature|hash/i;
+const SECRET_ARG = /request\.args(?:\.get\(|\[)\s*['"]\w*(?:token|code|key|signature|hash)/i;
+const SESSION_NAME = /sess|sid|token|auth|jwt/i;
+/** Calls that read the request, build a page or set the caller's own cookie: nothing is changed for a forged request to abuse. */
+const INERT_CALL = /^(?:render\w*|redirect|url_for|make_response|jsonify|flash|abort|get|getlist|get_json|items|keys|str|int|float|bool|len|dict|list|format|join|strip|split|lower|upper|replace|encode|decode|escape|loads|dumps|b64encode|b64decode|urlsafe_b64encode|urlsafe_b64decode|set_cookie|print|isinstance|enumerate|range|sorted)$/;
+const APP = /^\w+\s*=\s*(?:\w+\.)?(?:Flask|Quart|FastAPI|Chalice|Bottle|Sanic)\(/m;
 
 /** The function's code without comments: a commented-out session check is not a session check. */
 const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
@@ -35,7 +44,21 @@ function routeMethods(fn: PyFunctionSymbol): { methods: string[]; path: string; 
   return null;
 }
 
-function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean): void {
+function onlyRenders(fn: PyFunctionSymbol): boolean {
+  let inert = true;
+  for (const statement of fn.node.body) {
+    walkPyAst(statement, (n) => {
+      if (n._type === 'Call' && !INERT_CALL.test((getDottedName((n as PyCall).func) || (n as unknown as { func: { attr?: string } }).func.attr || '?').split('.').pop()!)) inert = false;
+      // `profile[id] = ...` keeps something; `page['title'] = ...` on a local does not, but the two look alike.
+      if (n._type === 'Assign' && (n as unknown as { targets: PyAstNode[] }).targets.some((t) => t._type !== 'Name' && t._type !== 'Tuple')) inert = false;
+      if ((n._type as string) === 'AugAssign' || (n._type as string) === 'Delete') inert = false;
+      return inert;
+    });
+  }
+  return inert;
+}
+
+function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>): void {
   for (const fn of mod.allFunctions) {
     const route = routeMethods(fn);
     if (!route) continue;
@@ -48,10 +71,13 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
       // Routes that carry a secret in the link are not forgeable by another site.
       const bearer = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) && /\bcurrent_?user\b|get_current/i.test(body);
       // The handler's own name (`def reset_page(`) is not a call that writes.
-      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) && !/request\.args/.test(body)) emit(csrfRule('State changed by a GET request'), route.line);
+      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
+        // A value in the query string only makes it a forgery when a signed-in visitor's data is what changes.
+        (!/request\.args/.test(body) || (COOKIE_IDENTITY.test(body) && CLEAR_WRITE.test(body) && !SECRET_ARG.test(body)))) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
     }
-    if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content)) continue;
+    // Flask-HTTPAuth reads the Authorization header, wherever the project creates its `auth` object.
+    if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content) || fn.decorators.some((d) => headerAuth.has(d.dottedName.split('.')[0]))) continue;
     if (protectedProject || /validate_on_submit|csrf/i.test(body) || /log_?in|log_?out|sign_?(?:in|up)|register/i.test(route.path)) continue;
     // FastAPI's `current_user` dependency is normally a bearer token; only an explicit cookie counts there.
     const identity = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) ? /\brequest\.(?:cookies|session)\b|\bCookie\(/ : COOKIE_IDENTITY;
@@ -60,7 +86,7 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
     const cookie = identity.test(read) || fn.decorators.some((d) => COOKIE_LOGIN_DECORATOR.test(d.dottedName));
     // A JSON body needs a CORS preflight that a plain cross-site form cannot pass.
     const jsonOnly = /request\.(?:get_)?json\b/.test(body) && !/force\s*=\s*True|request\.(?:form|files|args|values|data|POST)/.test(body);
-    if (cookie && !jsonOnly) emit(csrfRule('Cookie-authenticated write without a CSRF token'), fn.line);
+    if (cookie && !jsonOnly && !onlyRenders(fn)) emit(csrfRule('Cookie-authenticated write without a CSRF token'), fn.line);
   }
 }
 
@@ -95,7 +121,7 @@ function tornadoCsrf(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit):
 /** A dict literal signed as a token, with no `exp` added anywhere in the function. */
 function tokens(mod: PyModuleInfo, emit: Emit): void {
   const content = mod.parsed.content;
-  const jwtImport = /^\s*(?:import jwt\b|from jose import .*\bjwt\b|import jose)/m.test(content);
+  const jwtImport = /^\s*(?:import jwt\b|from jose import .*\bjwt\b|import jose)/m.test(content) || mod.imports.get('jwt')?.rawModule === 'jwt';
   walkPyAst(mod.parsed.ast!, (n) => {
     if (n._type === 'Call') {
       const call = n as PyCall;
@@ -135,7 +161,7 @@ function cookies(mod: PyModuleInfo, emit: Emit): void {
       for (const t of a.targets) {
         const name = t._type === 'Subscript' ? extractConstString((t as unknown as { slice: PyAstNode }).slice) || '' : (getDottedName(t) || '').split('.').pop()!;
         // Top-level Django settings are already reported by the settings rule.
-        if (/^SESSION_COOKIE_(?:HTTPONLY|SECURE)$/.test(name) && extractConstBool(a.value) === false && !(t._type === 'Name' && topLevel.has(n.lineno || 0))) emit(cookieRule(`${name} is disabled`), n.lineno || 1);
+        if (/^(?:(?:SESSION|REMEMBER)_COOKIE_(?:HTTPONLY|SECURE)|JWT_COOKIE_SECURE)$/.test(name) && extractConstBool(a.value) === false && !(t._type === 'Name' && topLevel.has(n.lineno || 0))) emit(cookieRule(`${name} is disabled`), n.lineno || 1);
       }
     }
     if (n._type !== 'Call') return;
@@ -164,17 +190,164 @@ function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): vo
   }
 }
 
+/** `cookie["SESSIONID"] = params["session"]`: a link decides which session the visitor ends up in. */
+function chosenSessionId(mod: PyModuleInfo, emit: Emit): void {
+  const fromRequest = /\brequest\.(?:args|form|values|GET|POST|query_params|params)\b|(?:^|[\s(\[{,.])(?:params|query|qs)(?:\.get\(|\[)/;
+  const source = mod.parsed.content.split('\n');
+  const text = (n: PyAstNode) => source.slice((n.lineno || 1) - 1, n.end_lineno || n.lineno || 1).join('\n').replace(/^[^=]*=(?!=)/, ' ');
+  for (const fn of mod.allFunctions) {
+    const picked = new Set<string>();
+    const isPicked = (value: PyAstNode | undefined, statement: PyAstNode) => !!value && value._type !== 'Constant' &&
+      (value._type === 'Name' ? picked.has(getDottedName(value)!) : fromRequest.test(text(statement)));
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Assign') {
+        const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
+        for (const t of a.targets) {
+          if (t._type === 'Name') { if (isPicked(a.value, n)) picked.add(getDottedName(t)!); else picked.delete(getDottedName(t)!); }
+          else if (t._type === 'Subscript' && /cookies?$/i.test(getDottedName((t as unknown as { value: PyAstNode }).value) || '') &&
+            /^\w*sess(?:ion)?_?id$|^sid$/i.test(extractConstString((t as unknown as { slice: PyAstNode }).slice) || '') && isPicked(a.value, n)) emit(fixationRule('Session id taken from the request'), n.lineno || 1);
+        }
+      }
+      if (n._type === 'Call' && /\.set_cookie$/.test(getDottedName((n as PyCall).func) || '') && /^\w*sess(?:ion)?_?id$|^sid$/i.test(extractConstString((n as PyCall).args[0]) || '')) {
+        const value = (n as PyCall).args[1] ?? getKeywordArg(n as PyCall, 'value');
+        if (value && (value._type === 'Name' ? picked.has(getDottedName(value)!) : /^request\.(?:args|form|values|GET|POST|query_params)\b/.test(getDottedName(value) || getDottedName((value as unknown as { value?: PyAstNode }).value) || ''))) emit(fixationRule('Session id taken from the request'), n.lineno || 1);
+      }
+    });
+  }
+}
+
+const TOKEN_NAME = /(?:^|_)(?:token|session_?id|api_?key|reset_?(?:code|key|link))$/i;
+/** The clock and what a stranger knows about an account. */
+const KNOWN_VALUE = /(?:^|_)(?:time|date|now|timestamp|stamp|expir\w*|e?mail|user_?name|user_?id|uid|user|id|pk)$/i;
+const CLOCK_CALL = /^(?:time\.(?:time|time_ns|ctime|strftime)|(?:datetime\.)?datetime\.(?:now|utcnow|today))$/;
+
+/** A token that is only a digest of the time, an e-mail address or a user id. */
+function predictableTokens(mod: PyModuleInfo, emit: Emit): void {
+  for (const fn of mod.allFunctions) {
+    const env = new Map<string, PyAstNode>();
+    const updates = new Map<string, PyAstNode[]>();
+    const isDigest = (n: PyAstNode | undefined) => n?._type === 'Call' && /^(?:hashlib\.(?:md5|sha\w+|blake\w+)|(?:[\w.]+\.)?(?:MD5|SHA\d*)\.new)$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''));
+    const digestInputs = (node: PyAstNode): PyAstNode[] => {
+      const inputs: PyAstNode[] = [];
+      walkPyAst(node, (n) => {
+        if (isDigest(n)) inputs.push(...(n as PyCall).args);
+        const held = n._type === 'Name' ? getDottedName(n)! : '';
+        if (held && isDigest(env.get(held))) inputs.push(...(env.get(held) as PyCall).args, ...(updates.get(held) ?? []));
+      });
+      return inputs;
+    };
+    const mixesInSecret = (node: PyAstNode): boolean => {
+      let found = false;
+      walkPyAst(node, (n) => { if (n._type === 'Call' && /^(?:secrets|uuid|os\.urandom|random|hmac|jwt)\b/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) found = true; });
+      return found;
+    };
+    /** null: something in here may be secret or random. Otherwise whether it holds a guessable value at all. */
+    const guessable = (node: PyAstNode, depth = 0): boolean | null => {
+      if (node._type === 'Constant') return false;
+      const all = (nodes: PyAstNode[]) => nodes.map((n) => guessable(n, depth + 1)).reduce<boolean | null>((a, b) => (a === null || b === null ? null : a || b), false);
+      if (depth > 8) return null;
+      if (node._type === 'Name' || node._type === 'Attribute') {
+        const dotted = getDottedName(node) || '';
+        const bound = env.get(dotted);
+        if (bound) return guessable(bound, depth + 1);
+        const last = dotted.split('.').pop()!;
+        return KNOWN_VALUE.test(last) && !/sess|secret|salt|token|key|pass|nonce|rand/i.test(last) ? true : null;
+      }
+      if (node._type === 'BinOp') { const { left, right } = node as unknown as { left: PyAstNode; right: PyAstNode }; return all([left, right]); }
+      if (node._type === 'JoinedStr') return all((node as unknown as { values: PyAstNode[] }).values);
+      if (node._type === 'FormattedValue') return guessable((node as unknown as { value: PyAstNode }).value, depth + 1);
+      if (node._type !== 'Call') return null;
+      const call = node as PyCall;
+      const name = resolve(mod, getDottedName(call.func) || '');
+      if (CLOCK_CALL.test(name)) return true;
+      if (/^(?:str|int|repr|bytes|round)$/.test(name)) return all(call.args);
+      // `value.encode()`, `"{}-{}".format(a, b)`, `now.isoformat()`
+      if (/(?:^|\.)(?:encode|format|strftime|isoformat|timestamp|lower|strip)$/.test(name) && call.func._type === 'Attribute') {
+        const receiver = (call.func as unknown as { value: PyAstNode }).value;
+        return all([receiver, ...call.args.filter((a) => a._type !== 'Constant')]);
+      }
+      return null;
+    };
+    const check = (value: PyAstNode, line: number) => {
+      const inputs = digestInputs(value);
+      const verdicts = inputs.map((i) => guessable(i));
+      if (verdicts.length && !mixesInSecret(value) && !verdicts.includes(null) && verdicts.includes(true)) emit(tokenRule(), line);
+    };
+    walkPyAst(fn.node, (n) => {
+      if (n._type === 'Call' && /^\w+\.update$/.test(getDottedName((n as PyCall).func) || '')) {
+        const name = getDottedName((n as PyCall).func)!.split('.')[0];
+        updates.set(name, [...(updates.get(name) ?? []), ...(n as PyCall).args]);
+      }
+      if (n._type === 'Assign') {
+        const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
+        const names = a.targets.flatMap((t) => (t._type === 'Attribute' ? [getDottedName(t) || ''] : extractTargetIdentifiers(t)));
+        if (names.some((name) => TOKEN_NAME.test(name.split('.').pop()!))) check(a.value, n.lineno || fn.line);
+        for (const name of names) env.set(name, a.value);
+      }
+      const returned = n._type === 'Return' ? (n as unknown as { value?: PyAstNode }).value : undefined;
+      if (returned && TOKEN_NAME.test(fn.name)) check(returned, n.lineno || fn.line);
+    });
+  }
+}
+
+/** Switching an obsolete protocol version back on is wrong whatever the server does. */
+function oldTls(mod: PyModuleInfo, emit: Emit): void {
+  walkPyAst(mod.parsed.ast!, (n) => {
+    const line = n.lineno || 1;
+    if (n._type === 'AugAssign') {
+      const a = n as unknown as { target: PyAstNode; op: string; value: PyAstNode & { op?: string; operand?: PyAstNode } };
+      if (a.op === 'BitAnd' && /\.options$/.test(getDottedName(a.target) || '') && a.value.op === 'Invert' &&
+        /^ssl\.OP_NO_(?:SSLv[23]|TLSv1(?:_1)?)$/.test(resolve(mod, getDottedName(a.value.operand) || ''))) emit(oldTlsRule(), line);
+    }
+    if (n._type === 'Assign') {
+      const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
+      if (a.targets.some((t) => /\.minimum_version$/.test(getDottedName(t) || '')) && /^ssl\.TLSVersion\.(?:SSLv3|TLSv1|TLSv1_1)$/.test(resolve(mod, getDottedName(a.value) || ''))) emit(oldTlsRule(), line);
+    }
+    if (n._type === 'Call' && resolve(mod, getDottedName((n as PyCall).func) || '') === 'ssl.SSLContext' &&
+      /^ssl\.PROTOCOL_(?:SSLv[23]|TLSv1(?:_1)?)$/.test(resolve(mod, getDottedName((n as PyCall).args[0]) || ''))) emit(oldTlsRule(), line);
+  });
+}
+
+/** Servers built on http.server have no framework to check anything: the handler that reads the session cookie is the whole check. */
+function rawServerCsrf(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
+  if (!mods.some((m) => /\b(?:BaseHTTPRequestHandler|SimpleHTTPRequestHandler)\b/.test(m.parsed.content))) return;
+  for (const mod of mods) {
+    for (const fn of mod.allFunctions) {
+      const body = lines(mod, fn);
+      const cookie = /\bcookies?(?:\.get\(|\[)\s*['"]([\w-]+)['"]/i.exec(body);
+      if (!cookie || !SESSION_NAME.test(cookie[1]) || /csrf|xsrf|\borigin\b|referer|same_?site/i.test(body) || TOKEN_IDENTITY.test(body)) continue;
+      // Signing in or out is not acting in the visitor's name.
+      if (/log_?(?:in|out)|sign_?(?:in|up)|register/i.test(`${fn.className ?? ''} ${fn.name}`)) continue;
+      let write = 0;
+      walkPyAst(fn.node, (n) => {
+        if (write || n._type !== 'Call' || !/\.execute\w*$/.test(getDottedName((n as PyCall).func) || '')) return;
+        const sql = extractConstString((n as PyCall).args[0]) || '';
+        if (/^\s*(?:INSERT|UPDATE|DELETE)\b/i.test(sql) && !/\bSET\s+session\w*\s*=/i.test(sql)) write = n.lineno || fn.line;
+      });
+      if (write) emitIn(mod)(csrfRule('Cookie-authenticated write without a CSRF token'), write);
+    }
+  }
+}
+
 export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   const protectedProject = mods.some((m) => /\b(?:CSRFProtect|CsrfProtect|CSRFMiddleware|SeaSurf|CsrfProtector)\b|SESSION_COOKIE_SAMESITE['"\]]*\s*=\s*['"](?:Lax|Strict)|before_request[\s\S]{0,400}csrf/i.test(m.parsed.content));
   // Without any sign-in there is no identity for a forged request to borrow.
-  const signsIn = mods.some((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|login_user|authenticate)\(/.test(m.parsed.content) || COOKIE_IDENTITY.test(m.parsed.content));
+  const signingIn = mods.filter((m) => /\blogin_required\b|\brequest\.(?:user|session)\b|\b(?:login|login_user|authenticate)\(/.test(m.parsed.content) || COOKIE_IDENTITY.test(m.parsed.content));
+  const signsIn = signingIn.length > 0;
+  const headerAuth = new Set(mods.flatMap((m) => [...m.parsed.content.matchAll(/^(\w+)\s*=\s*(?:\w+\.)?HTTP(?:Basic|Digest|Token)Auth\(/gm)].map((x) => x[1])));
   for (const mod of mods) {
     const emit = emitIn(mod);
-    flaskCsrf(mod, emit, protectedProject, signsIn);
+    // A repository may hold several small apps; a sign-in in one says nothing about another.
+    const folder = mod.file.slice(0, mod.file.lastIndexOf('/') + 1);
+    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth);
     djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);
+    chosenSessionId(mod, emit);
+    predictableTokens(mod, emit);
+    oldTls(mod, emit);
   }
+  rawServerCsrf(mods, emitIn);
   tornadoCsrf(mods, emitIn);
   fixation(mods, emitIn);
 }
