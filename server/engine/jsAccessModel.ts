@@ -106,9 +106,10 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
       const pairs = at.type === 'VariableDeclaration' ? (at.declarations as AstNode[]).map((d) => [d.id, d.init])
         : at.type === 'ExpressionStatement' && (at.expression as AstNode).type === 'AssignmentExpression' ? [[(at.expression as AstNode).left, (at.expression as AstNode).right]] : [];
       for (const [left, value] of pairs as [AstNode, AstNode | undefined][]) {
-        const inner = value?.type === 'CallExpression' ? args(value).find((a) => isFunction(a)) : undefined;
+        // `Guards.edit = (req, res, next) => ...` belongs to no owner the graph indexes.
+        const inner = value?.type === 'CallExpression' ? args(value).find((a) => isFunction(a)) : left.type === 'MemberExpression' && isFunction(value) ? value : undefined;
         const name = left.type === 'Identifier' ? String(left.name) : getMemberName(left);
-        if (inner && name) byName.set(name, [...(byName.get(name) ?? []), { mod, node: inner }]);
+        if (inner && name && !byName.get(name)?.some((f) => f.node === inner)) byName.set(name, [...(byName.get(name) ?? []), { mod, node: inner }]);
         keep(mod, name, value);
       }
     }
