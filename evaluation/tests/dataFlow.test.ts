@@ -242,3 +242,12 @@ test('Python: SQL built only from constants and settings', async () => {
   assert.ok(await python(app('given'), 'CWE-89'));
   for (const own of ['name', "label('x')", "config['db_name']"]) assert.ok(!(await python(app(own), 'CWE-89')), own);
 });
+
+test('nested callbacks are followed without repeating the work at every level', () => {
+  const nest = (level: number): string => level === 0
+    ? "db.query('SELECT * FROM t WHERE id = ' + req.body.id);"
+    : `store.open('x').each((r${level}) => {\n${nest(level - 1)}\n}).close().then(done);`;
+  const result = runLayer3SourceToSink(files(route(nest(5), "const db = require('mysql').createConnection({});")), 'fullstack', { maxTaintSteps: 3000 });
+  assert.equal(result.detections.filter((d) => d.cweId === 'CWE-89').length, 1);
+  assert.deepEqual(result.limitations, []);
+});
