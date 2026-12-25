@@ -3522,7 +3522,7 @@
    "verdict": "debatable",
    "why": "CSRF on login or registration"
   },
-  "kutt|server/routes/auth.routes.js|46|csrf": {
+  "kutt|server/routes/auth.routes.js|45|csrf": {
    "verdict": "debatable",
    "why": "cookie authentication relies on SameSite=Lax"
   },
