@@ -14,4 +14,6 @@ fs.writeFileSync(out, JSON.stringify(scan.findings.map((f) => ({
   file: f.primaryFile, line: f.primaryLine, cwe: f.cweId ?? '', rule: f.ruleId ?? '', title: f.title, severity: f.severity,
   status: f.verificationStatus, confidence: f.confidence, traced: (f.taintPath?.length ?? 0) > 1, methods: f.detectionMethods,
 })), null, 1));
+// Findings lost to an exhausted analysis budget look like misses, so the log names it.
+for (const note of JSON.stringify(scan).match(/[^"]*budget reached[^"]*/g) ?? []) console.error(note);
 process.exit(0);
