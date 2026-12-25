@@ -5,7 +5,7 @@ Scans a local folder and reports findings that are **new** compared with a basel
 ```
 npm run sentinel -- review <folder> [--base <git-ref> | --baseline <file>] [--save <file>]
     [--fail-on critical|high|medium|low|none] [--suppressions <file>] [--strict]
-    [--markdown <file>] [--sarif <file>] [--online]
+    [--markdown <file>] [--sarif <file>] [--online] [--ai [--ai-max-usd <n>]]
 ```
 
 `sentinel review ...` works the same when the package bin is linked. Paths are relative to where you run the command.
@@ -127,3 +127,27 @@ On benchmark set 6 (35 projects, measured before any rule was tuned on them):
 | CodeQL security-extended | 60% | 103 | 21% |
 
 Strict mode is not 100% accurate, and it misses more real issues than normal mode.
+
+## AI review (optional, off by default)
+
+`--ai` also asks Claude (Anthropic's API) about access control, login and business logic, which rules find poorly.
+
+```
+ANTHROPIC_API_KEY=... sentinel review . --base origin/main --ai --ai-max-usd 1
+```
+
+- **It sends source code to Anthropic**: the JS/TS and Python files that handle requests (with `--base`, only the changed
+  ones) plus up to about 60,000 characters of the code that checks who may do what. Tests, examples, configuration and
+  `.env` files are not sent. Known secret formats are masked first, but a secret in an unusual format could get through.
+  The model used requires 30-day data retention at Anthropic.
+- **It costs money**, billed to your key. `--ai-max-usd` (default 2) stops the review before a request that could pass the
+  limit; the report states the estimated cost and any files not reviewed. An automatic retry after a network failure can
+  be billed and is not counted.
+- **Its findings are suggestions.** They have their own section in the markdown report, never change the exit code, never
+  hide or alter a scanner finding, and are not in SARIF or saved baselines. A suggestion that does not quote a real line of
+  the reviewed code is discarded. Two runs can give different answers.
+- Code under review can contain text that tries to steer the model. It has no tools, so the worst case is a wrong or missing
+  suggestion.
+- The GitHub Action and the web interface do not use it.
+
+Its accuracy has not been measured yet.

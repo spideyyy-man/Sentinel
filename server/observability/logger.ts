@@ -26,6 +26,7 @@ export function redactLogString(value: string): string {
     process.env.SENTINEL_SESSION_SECRET,
     process.env.SENTINEL_LOCAL_SECRET,
     process.env.GEMINI_API_KEY,
+    process.env.ANTHROPIC_API_KEY,
     process.env.GITHUB_TOKEN,
     process.env.PGPASSWORD,
     process.env.DATABASE_URL,

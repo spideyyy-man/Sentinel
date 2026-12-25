@@ -15,6 +15,7 @@ import { maskReportSecrets } from '../shared/reportBuilder';
 import { buildSarifReport } from '../shared/sarifReport';
 import { SEVERITY_ORDER } from '../shared/taxonomy';
 import type { Finding, IngestedFile, IngestionResult, ScanResult, Severity } from '../shared/types';
+import { aiReview } from './aiReview';
 
 export const REVIEW_USAGE = `Usage: sentinel review <folder> [options]
   --base <git-ref>       Compare against a git commit/branch/tag (read with git, never checked out)
@@ -26,6 +27,9 @@ export const REVIEW_USAGE = `Usage: sentinel review <folder> [options]
   --sarif <file>         Write a SARIF 2.1.0 report of new findings
   --strict               Report and gate on high-confidence findings only (fewer false alarms, more misses)
   --online               Query OSV.dev for dependency advisories (default: offline)
+  --ai                   Also ask Claude about access control, login and business logic. Sends source code to
+                         Anthropic and costs money; needs ANTHROPIC_API_KEY. Suggestions only, never gated
+  --ai-max-usd <n>       Stop the AI review before it can cost more than this (default: 2)
 Exit codes: 0 pass, 1 new findings at or above --fail-on, 2 scan incomplete, 3 usage or setup error`;
 
 const SUPPRESSION_FILE = '.sentinel.json';
@@ -243,7 +247,7 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
     options: {
       base: { type: 'string' }, baseline: { type: 'string' }, save: { type: 'string' }, 'fail-on': { type: 'string' },
       suppressions: { type: 'string' }, markdown: { type: 'string' }, sarif: { type: 'string' },
-      online: { type: 'boolean' }, strict: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      online: { type: 'boolean' }, ai: { type: 'boolean' }, 'ai-max-usd': { type: 'string' }, strict: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
   if (values.help) return { code: 0, markdown: REVIEW_USAGE + '\n' };
@@ -252,6 +256,11 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
   const failOn = (values['fail-on'] ?? 'high').toLowerCase();
   if (!['critical', 'high', 'medium', 'low', 'none'].includes(failOn)) throw new Error(`Invalid --fail-on "${failOn}".`);
   const threshold = SEVERITY_ORDER.findIndex((s) => s.toLowerCase() === failOn);
+
+  const aiMaxUsd = Number(values['ai-max-usd'] ?? 2);
+  if (!(aiMaxUsd > 0 && Number.isFinite(aiMaxUsd))) throw new Error('--ai-max-usd needs an amount above 0.');
+  // Checked before the scan; an SDK sign-in profile is deliberately not enough to start spending.
+  if (values.ai && !process.env.ANTHROPIC_API_KEY?.trim()) throw new Error('--ai needs an Anthropic API key in ANTHROPIC_API_KEY.');
 
   const root = path.resolve(cwd, positionals[0]);
   if (!fs.statSync(root).isDirectory()) throw new Error(`${root} is not a folder.`);
@@ -273,15 +282,17 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
 
   let baseline: Entry[] = [];
   let trusted: string | null = headSuppressions;
+  let before: IngestionResult | undefined;
   if (values.base !== undefined) {
     const sources = gitSources(root, values.base);
     const config = sources.find((s) => s.path === SUPPRESSION_FILE);
     trusted = config ? config.read().toString('utf8') : null;
-    const before = ingest(sources, projectName);
-    if (before.ingestion.files.length > 0) {
-      const result = await scan(before.ingestion);
-      baseline = toItems(result, before.ingestion.files).map(({ finding: _finding, ...entry }) => entry);
-      if (before.gaps.length + incompleteReasons(result, online).length > 0) {
+    const base = ingest(sources, projectName);
+    before = base.ingestion;
+    if (before.files.length > 0) {
+      const result = await scan(before);
+      baseline = toItems(result, before.files).map(({ finding: _finding, ...entry }) => entry);
+      if (base.gaps.length + incompleteReasons(result, online).length > 0) {
         notes.push('The baseline scan was incomplete: some "new" findings may be old, and "fixed" counts are unreliable.');
       }
     }
@@ -328,6 +339,11 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
   const code = incomplete.length > 0 ? 2 : blocking.length > 0 ? 1 : 0;
   const verdict = code === 2 ? 'INCOMPLETE (not a pass)' : code === 1 ? 'FAIL' : 'PASS';
 
+  const old = before && new Map(before.files.map((f) => [f.path, f.content]));
+  const changed = old && new Set(head.ingestion.files.filter((f) => old.get(f.path) !== f.content).map((f) => f.path));
+  const ai = values.ai ? await aiReview(head.ingestion.files, changed, aiMaxUsd) : { findings: [], notes: [] };
+  notes.push(...ai.notes);
+
   const markdown = [
     `# Sentinel review: ${verdict}`,
     '',
@@ -335,6 +351,8 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
     ...section('Scan incomplete', incomplete.map((r) => `- ${md(r)}`)),
     ...section('Notes', notes.map((n) => `- ${n}`)),
     ...section('New findings', open.map(row)),
+    ...section('AI suggestions, not verified', ai.findings.map((f) =>
+      `- **${md(f.severity)}** ${md(f.title)} (${md(f.file)}:${Number(f.line)}), ${md(f.category)}. ${md(f.why)} Fix: ${md(f.fix)}`)),
     ...section('Suppressed findings', suppressed.map((i) =>
       `${row(i)}${added.includes(i) ? ' [new]' : ''}: ${md(i.suppression?.reason ?? '')}${i.suppression?.expires ? ` (expires ${md(i.suppression.expires)})` : ''}`)),
     ...section('Expired suppressions', suppressions.filter(expired).map((s) =>
