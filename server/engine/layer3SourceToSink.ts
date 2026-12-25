@@ -263,17 +263,6 @@ function cloneEnv(env: TaintEnv): TaintEnv {
   };
 }
 
-/** Everything in a scope that can change what its analysis finds. */
-function envKey(env: TaintEnv): string {
-  const taint = (t: TaintValue) => [t.sourceLabel, t.sourceFile, t.sourceLine, [...t.sanitizedFor].sort(), t.pathState, t.certainty, t.branchConditions, t.inHtml, t.inSql];
-  return JSON.stringify([
-    [...env.vars].map(([k, t]) => [k, taint(t)]),
-    [...env.props].map(([k, fields]) => [k, [...fields].map(([f, t]) => [f, taint(t)])]),
-    [...env.provenHtmlSanitizedVars], [...env.relativePathOf], [...env.localFns].map(([k, fn]) => [k, fn.start]), [...env.requestAliases],
-    [...env.localCpAliases], [...env.localRegexes], env.unowned, env.redirects, [...(env.params ?? [])], [...(env.checked ?? [])], [...(env.outcomes ?? [])],
-  ]);
-}
-
 function createEmptyEnv(): TaintEnv {
   return {
     vars: new Map(),
@@ -1195,8 +1184,6 @@ export function runLayer3SourceToSink(
     // shortcut: 20 entries per table, raise it if large command tables turn up.
     return [...(methods?.keys() ?? [])].slice(0, 20);
   };
-  /** Results per inline callback and scope: a call is evaluated more than once, and nested callbacks would double the work at each level. */
-  const callbackRuns = new WeakMap<AstNode, Map<string, { ret: EvalResult; env: TaintEnv }>>();
   /** Where a function passed as an argument was written. */
   const callbackScopes = new WeakMap<AstNode, { mod: ParsedModule; env: TaintEnv; owner?: string }>();
   /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
@@ -1286,7 +1273,7 @@ export function runLayer3SourceToSink(
         });
         for (const name of written) {
           const held = own.has(name) ? undefined : from.vars.get(name);
-          if (held) to.vars.set(name, cloneTaint(held));
+          if (held) to.vars.set(name, held);
         }
       };
       const evaluateExprRaw = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
@@ -2247,6 +2234,7 @@ export function runLayer3SourceToSink(
                   }
                   const cbId = `${curFile.path}::cb@${nodeLine(fnArg)}`;
                   if (callStack.has(cbId)) continue;
+                  budget.callInvocations++;
                   const cbEnv = cloneEnv(curEnv);
                   if (isCollectionCallback && receiverEval.value) {
                     const firstP = ((fnArg.params as AstNode[] | undefined) || [])[0];
@@ -2261,17 +2249,6 @@ export function runLayer3SourceToSink(
                   if (/(?:^|\.)(?:lookup|resolve[46]?)$/.test(calleeText) && /['"](?:node:)?dns(?:\/promises)?['"]/.test(curCode) && argEvals[0]?.value && cbParams[1]) {
                     bindPattern(cbParams[1], { value: cloneTaint(argEvals[0].value) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
                   }
-                  const runs = callbackRuns.get(fnArg) ?? new Map<string, { ret: EvalResult; env: TaintEnv }>();
-                  callbackRuns.set(fnArg, runs);
-                  // A promise capture is written to from inside, so that run cannot be replayed.
-                  const key = cbEnv.promiseResolveCapture ? null : `${depth}|${isFrontendCtx}|${isBackendCtx}|${enclosingOwnerName}|${envKey(cbEnv)}`;
-                  const known = key === null ? undefined : runs.get(key);
-                  if (known) {
-                    exportAssignments(fnArg, known.env, curEnv);
-                    if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && known.ret.value) cbResult = { ...known.ret, value: cloneTaint(known.ret.value) };
-                    continue;
-                  }
-                  budget.callInvocations++;
                   const nextStack = new Set(callStack);
                   nextStack.add(cbId);
                   const ret = analyzeBody(
@@ -2284,7 +2261,6 @@ export function runLayer3SourceToSink(
                     isBackendCtx,
                     enclosingOwnerName,
                   );
-                  if (key !== null && !isBudgetExhausted(budget)) runs.set(key, { ret, env: cbEnv });
                   exportAssignments(fnArg, cbEnv, curEnv);
                   if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && ret.value) {
                     cbResult = ret;

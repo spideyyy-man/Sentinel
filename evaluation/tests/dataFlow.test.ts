@@ -243,11 +243,12 @@ test('Python: SQL built only from constants and settings', async () => {
   for (const own of ['name', "label('x')", "config['db_name']"]) assert.ok(!(await python(app(own), 'CWE-89')), own);
 });
 
-test('nested callbacks are followed without repeating the work at every level', () => {
-  const nest = (level: number): string => level === 0
-    ? "db.query('SELECT * FROM t WHERE id = ' + req.body.id);"
-    : `store.open('x').each((r${level}) => {\n${nest(level - 1)}\n}).close().then(done);`;
-  const result = runLayer3SourceToSink(files(route(nest(5), "const db = require('mysql').createConnection({});")), 'fullstack', { maxTaintSteps: 3000 });
+test('a chain of project calls is analysed once per call, not once per link that asks for it', () => {
+  // `.a().b().c()` asks for its first link again at every step, and each function holds another such chain.
+  const step = (n: number) => `function s${n}(v) { ${n === 0 ? "db.query('SELECT * FROM t WHERE id = ' + v)" : `s${n - 1}(v).a().b().c().d()`}; return v; }`;
+  const head = `const db = require('mysql').createConnection({});\n${[0, 1, 2, 3, 4].map(step).join('\n')}`;
+  const sources = route('s4(req.body.id).a().b().c().d();', head);
+  const result = runLayer3SourceToSink(files(sources), 'fullstack', { maxCallEdges: 60 });
   assert.equal(result.detections.filter((d) => d.cweId === 'CWE-89').length, 1);
   assert.deepEqual(result.limitations, []);
 });
