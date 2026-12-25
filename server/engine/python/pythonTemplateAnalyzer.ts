@@ -1285,6 +1285,12 @@ class PythonRenderContextExtractor {
   }
 
   private extractUrlGuard(test: PyAstNode): { varName: string; tag: TemplateSanitizer; positiveSafe: boolean } | null {
+    // `if not url or not re.match(...)`: past it every operand is false; inside `A and B` every one is true.
+    if (test._type === 'BoolOp') {
+      const { op, values } = test as unknown as { op: string | { _type?: string }; values: PyAstNode[] };
+      const all = (typeof op === 'string' ? op : op?._type) === 'And';
+      return values.map((v) => this.extractUrlGuard(v)).find((g) => g?.positiveSafe === all) ?? null;
+    }
     let negated = false;
     let inner = test;
     if (inner._type === 'UnaryOp') {
@@ -1301,6 +1307,10 @@ class PythonRenderContextExtractor {
       const short = dotted.split('.').pop() || '';
       if (short === 'url_has_allowed_host_and_scheme' || short === 'is_safe_url') {
         const argVar = getDottedName(c.args[0]);
+        if (argVar) return { varName: argVar, tag: 'url_allowlist', positiveSafe: !negated };
+      }
+      if (dotted === 're.match' && /^\^\/\[(?!\^)[\w-]+\]/.test(extractConstString(c.args[0]) || '')) {
+        const argVar = getDottedName(c.args[1]);
         if (argVar) return { varName: argVar, tag: 'url_allowlist', positiveSafe: !negated };
       }
       if (short === 'startswith' && c.func._type === 'Attribute') {

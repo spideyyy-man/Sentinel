@@ -678,6 +678,19 @@
    "cwes": [
     532
    ]
+  },
+  {
+   "id": "vulnshop-a-upload",
+   "project": "vulnshop",
+   "class": "access",
+   "note": "admin upload route without a role check",
+   "locations": [
+    [
+     "server/src/index.ts",
+     88,
+     88
+    ]
+   ]
   }
  ],
  "aliases": {
@@ -1437,6 +1450,15 @@
     ]
    ],
    "cwes": []
+  },
+  "flask-todolist-003": {
+   "locations": [
+    [
+     "app/api/views.py",
+     20,
+     29
+    ]
+   ]
   }
  },
  "verdicts": {
@@ -5867,6 +5889,10 @@
   "vuln-nodejs-app|views/webmessage-api-token.ejs|36|csrf,cors,postmessage": {
    "verdict": "debatable",
    "why": "message from any origin only fills a read-out field"
+  },
+  "penetration-testing-challenge|application/routes/post.router.js|103|massassign,access": {
+   "verdict": "fp",
+   "why": "posts are shown to every signed-in user; this page only displays one before deletion"
   }
  }
 }

@@ -83,6 +83,23 @@ interface AuthInspection {
   accessHits: ResourceAccessHit[];
 }
 
+const ownText = (graph: PythonProjectGraph, fn: PyFunctionSymbol) => (graph.modules.get(fn.file)?.parsed.lines ?? []).slice(fn.line - 1, fn.endLine).join('\n');
+
+/** The handler, or a helper it calls, turns somebody away; without that `session.get("user")` only personalises the page. */
+function refuses(graph: PythonProjectGraph, fn: PyFunctionSymbol): boolean {
+  const own = ownText(graph, fn);
+  if (/\babort\s*\(|\bredirect\s*\(|\b40[13]\b|\braise\b|unauthori[sz]ed|forbidden|return[^\n]*(?:error|denied|log ?in)/i.test(own)) return true;
+  let found = false;
+  walkPyAst(fn.node, (n) => {
+    if (found || n._type !== 'Call') return;
+    const helper = resolvePythonCallable(graph, fn.file, getDottedName((n as PyCall).func) || '', fn.className).fn;
+    if (helper) walkPyAst(helper.node, (m) => {
+      if (m._type === 'Raise' || (m._type === 'Call' && /(?:^|\.)abort$/.test(getDottedName((m as PyCall).func) || ''))) found = true;
+    });
+  });
+  return found;
+}
+
 export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnalysisResult {
   const start = Date.now();
   const detections: RawDetection[] = [];
@@ -104,6 +121,9 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     const isPublicPath = PUBLIC_RESOURCE_RE.test(pathLower) && !isPrivatePath;
 
     const inspection = inspectRouteAuthorization(graph, route, resourceParam);
+    if (inspection.hasAuth && !route.authMarkers.length && !route.dependencyCallables.length && !inspection.hasPrivilegedAdminRole && !refuses(graph, route.handlerFunction)) {
+      inspection.hasAuth = false;
+    }
 
     if (inspection.hasUnresolvedHelper) {
       unresolvedAuthHelpers++;
@@ -111,6 +131,10 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
 
     // Public catalog/article route with no authentication and not a private resource -> skip (anti-FP)
     if (isPublicPath && !inspection.hasAuth) {
+      continue;
+    }
+    // Reading a post or a product by id is what the page is for, signed in or not, unless it changes it or shows something private.
+    if (isPublicPath && !inspection.accessHits.some((h) => h.isWriteOrDelete) && !route.methods.some((m) => /^(?:PUT|PATCH|DELETE)$/.test(m)) && !/\.delete\(|\.save\(|\bDELETE\s+FROM|\bUPDATE\s|secret|private|passw/i.test(ownText(graph, route.handlerFunction))) {
       continue;
     }
 

@@ -608,6 +608,9 @@
     "aiohttp-demos|demos/blog/aiohttpdemo_blog/forms.py|18|exposure": {"verdict": "debatable", "why": "account enumeration through different login errors; same judgement as the neutral entries"},
     "DVFaaS-Damn-Vulnerable-Functions-as-a-Service|injection/mqtt_rds_sql_event_injection/sqli/app.py|21|csrf": {"verdict": "fp", "why": "the app has no authentication to forge; the route inserts a constant test row"},
     "Damn-Vulnerable-Flask-Application|app.py|33|csrf": {"verdict": "fp", "why": "the POST branch only renders the same page; no state change to forge"},
-    "aiohttp-demos|demos/graphql-demo/graph/routes.py|14|debug": {"verdict": "debatable", "why": "GraphiQL console exposed on purpose in a demo; hardening advice"}
+    "aiohttp-demos|demos/graphql-demo/graph/routes.py|14|debug": {"verdict": "debatable", "why": "GraphiQL console exposed on purpose in a demo; hardening advice"},
+    "demo|src/routes/api/tasks/index.ts|89|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"},
+    "demo|src/routes/api/tasks/index.ts|176|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"},
+    "demo|src/routes/api/tasks/index.ts|273|massassign,access": {"verdict": "fp", "why": "tasks are shared by all signed-in users; restricted actions carry their own role check"}
   }
 }

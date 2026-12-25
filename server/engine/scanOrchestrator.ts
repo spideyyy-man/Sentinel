@@ -500,6 +500,8 @@ export async function runScanPipeline(
   const provenSafeSinkSet = new Set(taintResult.provenSafeSinks);
   const openAppFiles = findOpenAppFiles(ingestion.files);
   const provenAuthorizedRouteSet = new Set(taintResult.provenAuthorizedRoutes);
+  const guardedRouteSet = new Set(taintResult.guardedRoutes);
+  const layer3AccessLocations = new Set(taintResult.detections.filter((d) => /^BE-(?:BOLA-IDOR|MISSING-AUTHZ)$/.test(d.ruleId)).map((d) => `${d.file}:${d.line}`));
   const layer3IdorLocations = new Set<string>();
   const layer3IdorByFile = new Map<string, number[]>();
   for (const d of taintResult.detections) {
@@ -526,6 +528,9 @@ export async function runScanPipeline(
       return false;
     }
     if (/^(?:BE-BOLA-IDOR|BE-MISSING-AUTHZ)$/.test(det.ruleId) && openAppFiles.has(det.file)) {
+      return false;
+    }
+    if (det.ruleId === 'BE-MISSING-AUTHZ' && (guardedRouteSet.has(`${det.file}:${det.line}`) || layer3AccessLocations.has(`${det.file}:${det.line}`))) {
       return false;
     }
     if (det.ruleId === 'BE-BOLA-IDOR') {
