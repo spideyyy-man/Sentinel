@@ -163,6 +163,8 @@ export interface Layer3Result {
   provenAuthorizedRoutes: string[];
   /** `file:line` keys for routes behind a guard, wherever the router is mounted */
   guardedRoutes?: string[];
+  /** Handlers reachable only with a role */
+  privilegedHandlers?: { file: string; from: number; to: number }[];
 }
 
 const FS_SINKS = new Set([
@@ -4093,10 +4095,12 @@ export function runLayer3SourceToSink(
   let unresolvedAuthHelpers = 0;
   let provenAuthorizedRoutes: string[] = [];
   let guardedRoutes: string[] = [];
+  let privilegedHandlers: { file: string; from: number; to: number }[] = [];
   if (mode !== 'frontend' && !budget.cancelled && !isBudgetExhausted(budget)) {
     const access = analyzeRouteAccess(graph);
     const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
     guardedRoutes = [...access.guarded];
+    privilegedHandlers = access.privileged;
     routesAnalyzed = authRes.metrics.routesAnalyzed;
     protectedResourceRelationships = authRes.metrics.protectedResourceRelationships;
     unresolvedAuthHelpers = authRes.metrics.unresolvedAuthHelpers;
@@ -4161,5 +4165,6 @@ export function runLayer3SourceToSink(
     provenSafeSinks: Array.from(provenSafeSinks),
     provenAuthorizedRoutes,
     guardedRoutes,
+    privilegedHandlers,
   };
 }
