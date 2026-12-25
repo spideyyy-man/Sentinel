@@ -195,7 +195,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const src = r.handler.mod.file.content;
     const own = uncommented(src.slice(startOf(r.handler.node), r.handler.node.end ?? 0));
     // NestJS hands the caller over as a decorated parameter: `@CurrentUser() user`.
-    const injected = !!r.nest && /@\w*(?:User|Auth|Account|Session|Tenant|Principal)\w*\(/.test(src.slice((r.handler.node.key as AstNode).end ?? 0, (r.handler.node.body as AstNode).start ?? 0));
+    const injected = !!r.nest && /@(?!(?:Param|Query|Body|Headers?|HostParam|Re[qs]|Request|Response|Next|Ip|UploadedFiles?)\b)\w+\(/.test(src.slice((r.handler.node.key as AstNode).end ?? 0, (r.handler.node.body as AstNode).start ?? 0));
     routes.push({ ...r, text, own, blind, asks: blind || injected || ASKS.test(text.replace(/\bsession\??\.(?:cart|basket|message\w*|flash|captcha|locale|lang\w*)\b/gi, '')), scoped: injected && /\.(?:find\w*|delete\w*|remove\w*|update\w*)\(\s*\{[^}]*\b(?:owner|user|author|creator|account|tenant|org)\w*/i.test(text) });
   };
   const routeFiles = new Set(mods.filter((m) => /\.(?:get|post|put|patch|delete|all|use|register|route|addHook)\s*\(/.test(m.file.content)).map((m) => m.file.path));
@@ -361,7 +361,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
 
   const seen = new Set<string>();
   const report = (rule: 'BE-MISSING-AUTHZ' | 'BE-BOLA-IDOR', r: Route, title: string) => {
-    const line = nodeLine(r.nest ? (r.handler.node.key as AstNode) : (r.handler.mod === r.mod && isFunction(args(r.node).at(-1)) ? r.node : r.handler.node));
+    const line = nodeLine(r.handler.node.type === 'ClassMethod' ? (r.handler.node.key as AstNode) : (r.handler.mod === r.mod && isFunction(args(r.node).at(-1)) ? r.node : r.handler.node));
     const file = r.handler.mod.file;
     if (seen.has(`${file.path}:${line}`)) return;
     seen.add(`${file.path}:${line}`);

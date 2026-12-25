@@ -210,3 +210,9 @@ test('Python 3.14 except clauses do not hide a file', async () => {
   const route = '@app.route("/boats/scrap", methods=["POST"])\ndef scrap():\n    try:\n        db.execute("DELETE FROM boats WHERE id = ?", (request.form["id"],))\n    except ValueError, KeyError, TypeError:\n        return "bad"\n    return "ok"\n';
   assert.ok((await py({ 'app.py': FLASK(route) })).some((d) => /ACCESS|IDOR/.test(d)));
 });
+
+test('Python: a redirect target matched against a same-site pattern', async () => {
+  const found = async (pattern: string) => (await new PythonLanguageAdapter().analyze({ mode: 'fullstack', files: [file('app.py', `import re\nfrom flask import Flask, request, redirect\napp = Flask(__name__)\n\ndef local(target, fallback):\n    if not target or not re.match(r"${pattern}", target):\n        return fallback\n    return target\n\n@app.route("/go")\ndef go():\n    return redirect(local(request.args.get("to"), "/"))\n`)] })).detections.filter((d) => /REDIRECT/.test(d.ruleId)).length;
+  assert.equal(await found('^/[a-z]+'), 0);
+  assert.equal(await found('^/'), 1);
+});

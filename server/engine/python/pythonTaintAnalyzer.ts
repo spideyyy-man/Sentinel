@@ -461,6 +461,8 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
       if (varName && isStrictRegex) {
         effects.push({ varName, tag: 'strict_allowlist', positiveBranchSafe: true });
       }
+      // `^/[a-z]`: one slash and a letter, so neither `//host` nor `javascript:`.
+      if (varName && /^\^\/\[(?!\^)[\w-]+\]/.test(patStr || '')) effects.push({ varName, tag: 'url_allowlist', positiveBranchSafe: true });
     }
     // `url_has_allowed_host_and_scheme(next_url, ...)` / `is_safe_url(next_url)`
     if (

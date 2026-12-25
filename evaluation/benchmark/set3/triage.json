@@ -2086,6 +2086,10 @@
   "waitress|src/waitress/proxy_headers.py|214|exposure,logging": {
    "verdict": "debatable",
    "why": "request header value written to the log"
+  },
+  "HackMEAN|api/hackmean_controller.js|12|massassign,access": {
+   "verdict": "debatable",
+   "why": "any signed-in user can list user names, nothing else of the account is returned"
   }
  }
 }
