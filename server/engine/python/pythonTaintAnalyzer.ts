@@ -291,6 +291,8 @@ const placeholders = (text: string): string[] => [...text.matchAll(/\{(\w+)[^{}]
 /** `d["host"]` and `d.get("host")` under the name the environment keeps them by; else the dotted name. */
 function guardedName(node: PyAstNode | undefined): string | null {
   const call = node?._type === 'Call' ? (node as PyCall) : undefined;
+  // `order.upper() not in ("ASC", "DESC")` tests `order`.
+  if (call?.func._type === 'Attribute' && !call.args.length && /^(?:upper|lower|casefold|strip)$/.test((call.func as { attr?: string }).attr || '')) return guardedName((call.func as unknown as { value: PyAstNode }).value);
   const read = call?.func._type === 'Attribute' && (call.func as { attr?: string }).attr === 'get'
     ? { value: (call.func as unknown as { value: PyAstNode }).value, slice: call.args[0] }
     : node?._type === 'Subscript' ? (node as PySubscript) : null;
@@ -635,6 +637,10 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
         if (eff.positiveBranchSafe) effects.push(eff);
       }
     }
+    // `if lang and lang not in LANGS: raise`: what goes on is empty or listed.
+    const [first, second, ...more] = (test as PyBoolOp).values || [];
+    const name = more.length ? null : guardedName(first);
+    if (name && second) effects.push(...inspect(second).filter((e) => !e.positiveBranchSafe && e.varName === name));
   } else if (test._type === 'BoolOp' && (test as PyBoolOp).op === 'Or') {
     // `c.isalnum() or c in "-_"`: either way the value is one of the listed ones.
     const sides = ((test as PyBoolOp).values || []).map((v) => inspect(v).filter((e) => e.positiveBranchSafe && e.tag === 'strict_allowlist').map((e) => e.varName));

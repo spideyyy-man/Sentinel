@@ -180,6 +180,8 @@ def ping():
   ['conversion that did not raise', CMD, view(`h = ${HOST}\ntry:\n    len(h)\nexcept ValueError:\n    return "bad"\nos.system("ping " + h)`, 'import ipaddress\n'), 'len(h)', 'ipaddress.ip_address(h)'],
   ['one key checked against a list', CMD, view(`d = request.get_json()\nif d["kind"] not in ("a", "b"):\n    return "bad"\nos.system("run " + d["name"])`), 'd["name"]', 'd["kind"]'],
   ['optional list of choices', CMD, view('os.system("run " + text("kind", valid_values=None))', 'def text(name, valid_values=None):\n    v = request.args.get(name)\n    if valid_values is not None and v not in valid_values:\n        raise ValueError(name)\n    return v\n'), 'valid_values=None))', 'valid_values=["a", "b"]))'],
+  ['list checked in another case', CMD, view('o = request.args.get("o")\nif o.upper() not in LISTED:\n    return "bad"\nos.system("sort " + o)', 'LISTED = open("a").read()\n'), 'LISTED:', '("ASC", "DESC"):'],
+  ['list checked when given', CMD, view('o = request.args.get("o")\nif o and o not in ("a", "b"):\n    print("odd")\nos.system("sort " + o)'), 'print("odd")', 'return "bad"'],
   ['pattern over a longer text', CMD, view('v = request.form["v"]\nif not re.fullmatch(r"v.*", "v" + v):\n    return "bad"\nos.system("fetch " + v)', 'import re\n'), 'r"v.*"', 'r"v[0-9.]+"'],
   ['part a pattern found', CMD, view('m = re.match(r"^(.+)$", request.form["v"])\nos.system("fetch " + m.group())', 'import re\n'), 'r"^(.+)$"', 'r"^([a-z0-9_]+)"'],
   ['type test', CMD, view('d = request.get_json()\nport = d.get("port")\nif type(port) is not str:\n    return "bad"\nos.system("listen " + port)'), 'is not str', 'is not int'],
