@@ -14,11 +14,14 @@ import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
+import { EjsOrigins } from './ejsValueOrigins';
 import { extendedFinding, findExtendedAstHits, onlyPeeksAtToken } from './extendedRules';
 import { isNotShipped } from './filePurpose';
 import { MarkupSafety } from './jsMarkupSafety';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { queryResultIsSent } from './jsUserRecords';
+import { isFixedReply } from './fixedReplies';
+import { boundToCaller } from './ownerBinding';
 
 const JS_TS_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -256,11 +259,12 @@ export function runLayer2AstAnalysis(
 
   const blockHashes = new Map<string, { file: string; line: number }>();
   const markup = new MarkupSafety(files);
+  const origins = new EjsOrigins(files, markup);
 
   for (const file of files) {
     const ext = getExt(file.path);
     if (ext === '.ejs') {
-      detections.push(...findEjsUnescapedOutput(file));
+      detections.push(...findEjsUnescapedOutput(file, origins));
       frontendFilesAnalyzed++;
       filesParsedSuccessfully++;
       continue;
@@ -462,7 +466,7 @@ export function runLayer2AstAnalysis(
           if (left?.type === 'MemberExpression') {
             const prop = getMemberName(left);
             if ((prop === 'innerHTML' || prop === 'outerHTML') && right && !domSetters.has(node) && !isConstantLiteralExpr(right) && !isSanitizedHtmlExpr(right)
-              && !/(?:style|css)(?:s|El|Element|Tag|Node|Sheet)?$/i.test(nodeText(file.content, left.object as AstNode)) && !markup.isSafe(file.path, file.content, right)) {
+              && !/(?:style|css)(?:s|El|Element|Tag|Node|Sheet)?$/i.test(nodeText(file.content, left.object as AstNode)) && !markup.isSafe(file.path, file.content, right) && !isFixedReply(files, file.content, right.start!, nodeText(file.content, right))) {
               const isDirectDom = hasDirectDomSourceRef(file.content, right);
               const line = nodeLine(node);
               addDetection({
@@ -1283,7 +1287,7 @@ export function runLayer2AstAnalysis(
               const alreadyChecked =
                 /isAdmin|\.role\b|authorize|canAccess|checkOwner|isOwner|hasPermission|ensureOwner|requireOwner/i.test(fullText);
 
-              if (touchesDb && !publicRead && !alreadyChecked && (!hasAuthMw || !hasOwnerCheck)) {
+              if (touchesDb && !publicRead && !alreadyChecked && !boundToCaller(fullText, file.content) && (!hasAuthMw || !hasOwnerCheck)) {
                 addDetection({
                   node,
                   ruleId: 'BE-BOLA-IDOR',

@@ -20,7 +20,9 @@ function projectLogger(file: IngestedFile, files: IngestedFile[]): { path: strin
   return module ? { path: module.path, json: JSON_LINES.test(module.content) && !TEXT_LINES.test(module.content) } : null;
 }
 
-export function foldRepeats(detections: RawDetection[], files: IngestedFile[]): RawDetection[] {
+/** `unloaded`: files that count for how widespread a habit is, while nothing in them is reported. */
+export function foldRepeats(detections: RawDetection[], files: IngestedFile[], unloaded: ReadonlySet<string> = new Set()): RawDetection[] {
+  const judged = (d: RawDetection) => !unloaded.has(d.file) || /^SEC-/.test(d.ruleId);
   const kept: RawDetection[] = [];
   const habits = new Map<string, RawDetection[]>();
   const loggers = new Map<string, ReturnType<typeof projectLogger>>();
@@ -40,12 +42,12 @@ export function foldRepeats(detections: RawDetection[], files: IngestedFile[]): 
       if (logger) habit = `log-injection::${logger.path}`;
     }
     if (habit) habits.set(habit, [...(habits.get(habit) ?? []), d]);
-    else kept.push(d);
+    else if (judged(d)) kept.push(d);
   }
   for (const [habit, all] of habits) {
     const wholeProject = habit.startsWith('log-injection::') || new Set(all.map((d) => d.file)).size >= PROJECT_WIDE;
     const groups = new Map<string, RawDetection[]>();
-    for (const d of all) groups.set(wholeProject ? '' : d.file, [...(groups.get(wholeProject ? '' : d.file) ?? []), d]);
+    for (const d of all.filter(judged)) groups.set(wholeProject ? '' : d.file, [...(groups.get(wholeProject ? '' : d.file) ?? []), d]);
     for (const group of groups.values()) {
       const [first, ...rest] = group.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
       const places = new Set(rest.map((d) => `${d.file}:${d.line}`).filter((p) => p !== `${first.file}:${first.line}`)).size;

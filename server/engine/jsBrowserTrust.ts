@@ -36,6 +36,25 @@ export function sessionCookieIsSameSite(files: { content: string }[]): boolean {
   }));
 }
 
+/**
+ * `app.use(cors({ origin: (o, cb) => listed(o) ? cb(null, true) : cb(new Error('…')) }))`: the error ends the request
+ * before any handler. `cb(null, false)` only leaves the header out, and the handler still runs.
+ */
+export function corsRefusesForeign(files: { content: string }[]): boolean {
+  return files.some(({ content }) => {
+    const code = content.replace(/(?<!:)\/\/.*$/gm, '');
+    return [...code.matchAll(/\b(?:app|server|api)\.use\(\s*cors\(\s*(?:(\w+)|\{)/g)].some((m) => {
+      // Routes registered earlier have answered by then.
+      if (/\b(?:app|server|api)\.(?:post|put|patch|delete)\(/.test(code.slice(0, m.index))) return false;
+      const at = m[1] ? code.search(new RegExp(`\\b${m[1]}\\b(?:\\s*:\\s*[\\w.]+)?\\s*=\\s*\\{`)) : m.index;
+      const origin = at < 0 ? null : /\borigin\s*(?::\s*(?:async\s+)?(?:function\s*\w*\s*)?)?\(([^)]*)\)[^{]{0,20}\{([\s\S]{0,900})/.exec(code.slice(at, at + 1200));
+      const answer = origin?.[1].split(',')[1]?.trim().match(/^\w+/)?.[0];
+      return !!answer && /\b(?:indexOf|includes|has|some|test|find)\(|===?/.test(origin![2]) &&
+        new RegExp(`\\b${answer}\\(\\s*new\\s+\\w*Error\\(`).test(origin![2]);
+    });
+  });
+}
+
 /** Server-side sessions that no code ever removes, in a project whose logout only clears the cookie. */
 export function logoutKeepsSession(parsed: Parsed[], out: RawDetection[]) {
   const all = parsed.map((p) => p.code).join('\n');

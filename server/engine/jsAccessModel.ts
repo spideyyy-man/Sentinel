@@ -11,7 +11,7 @@ import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
 import { guardsOfRecords } from './jsFrameworkEntries';
 import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
-import { CALLER, callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
+import { CALLER, callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient, picksShownColumns } from './jsOpenRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { findOpenAppFiles } from './openApps';
 import { recordOwners, type RecordOwners } from './recordOwners';
@@ -29,6 +29,10 @@ const PRIVILEGED = /admin|staff|super|owner|moderator|manager|permission|allowed
 const OWNER_GUARD = /self\b|owner|member|tenant|sameuser|creator|author(?!i|e)/i;
 const OWNER_COMPARE = /(?:owner|user|author|creat(?:or|ed_?by)|tenant|org(?:ani[sz]ation)?|account|customer)\w*(?:\??\.\w+\(?\)?)*\s*[!=]==?\s*[\w.?]*(?:user|caller|me|session|auth|owner|account|viewer|actor|uid)\w*\b|\.equals\(\s*(?:req|request|ctx)/i;
 const PUBLIC = /log-?(?:in|out|off)|sign-?(?:in|up|out|on|off)|regist(?:er|ration)|\bo?auth(?:enticate|orize)?\b|saml|\bsso|callback|hook|forg[eo]t|password|verif|confirm|activat|contact(?:-?us)?\/?\s|subscri|newsletter|public|health|\/status\/?\s|\bping|csrf|captcha|token|refresh|setup|install|search|guest|feedback/i;
+/** `{ auth: 'none' }` beside the path: left open on purpose, not forgotten. */
+const LEFT_OPEN = /\bauth\s*:\s*(?:['"]none['"]|false)|\bpublic\s*:\s*true/;
+/** The guard looks its caller up among the administrators, so passing it means being one. */
+const LOADS_ADMIN = /\b(?:Admin\w*)\.(?:find(?:ById|One|Unique|ByPk|First)?)\s*\(/;
 /** Creating an account is how one gets to sign in. */
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)$/i;
 const WIPES = /(?:^|[/_-])(?:reset|clear|wipe|purge|truncate|drop|flush|re-?seed|delete-?all|re-?init\w*)(?:[-_/]?(?:db|database|data|all))?\/?$/i;
@@ -243,7 +247,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     const literal = classifyRoleCheckText(text);
     const inBody = ROLE_TEST.test(body) && !classifyRoleCheckText(body).hasNonPrivilegedRoleOnly && PRIVILEGED.test(body.match(/role[^\n;]{0,80}/i)?.[0] ?? body);
     const role = !literal.hasNonPrivilegedRoleOnly && (literal.hasPrivilegedRole || inBody ||
-      (adminsOnly && /\bsession\b/.test(body)) || /\.(?:can|may|allow)[A-Z]\w*/.test(body) || (/\b403\b/.test(body) && /\b(?:has|check|verify|can)\w*(?:Privilege|Permission)\w*\(/.test(body)) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
+      (adminsOnly && /\bsession\b/.test(body)) || (LOADS_ADMIN.test(body) && !/\b(?!Admin)[A-Z]\w*\.find(?:ById|One|Unique|ByPk|First)?\s*\(/.test(body)) || /\.(?:can|may|allow)[A-Z]\w*/.test(body) || (/\b403\b/.test(body) && /\b(?:has|check|verify|can)\w*(?:Privilege|Permission)\w*\(/.test(body)) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
       /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?(?:access|scope)/i.test(text));
     const owner = OWNER_GUARD.test(text) || (/\b(?:req|request|ctx)\)?\??\.params\b/.test(body) && ASKS.test(body) && OWNER_COMPARE.test(body));
     // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
@@ -538,6 +542,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
       }
+      const meta = args(r.node)[1];
+      if (!ADMIN_PATH.test(r.path) && ((r.method === 'get' && !changes && picksShownColumns(r.text)) ||
+        (/^(?:get|post)$/.test(r.method) && !/\/:/.test(r.path) && meta?.type === 'ObjectExpression' && LEFT_OPEN.test(textOf(r.mod, meta))))) continue;
       // A change under /admin has a clearer name further down.
       const exposed = r.mounted && !(ADMIN_PATH.test(r.path) && r.method !== 'get') && !(r.nest && !r.kind) ? strangers.exposed(facts) : null;
       if (exposed) {

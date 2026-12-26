@@ -2597,7 +2597,7 @@ export function runLayer3SourceToSink(
           node.type === 'CallExpression' &&
           mName &&
           // `this.chatService.query(...)` is the project's own service, not a database handle.
-          !/^this\.(?!\w*(?:db|sql|database|prisma|orm|query|pool|conn))\w*(?:service|controller)\./i.test(nodeText(sCode, node.callee as AstNode)) &&
+          !/^this\.(?!\w*(?:db|sql|database|prisma|orm|query|pool|conn))\w*(?:service|controller|use_?case|interactor)\./i.test(nodeText(sCode, node.callee as AstNode)) &&
           (['query', 'execute', '$queryRawUnsafe', '$executeRawUnsafe', 'whereRaw', 'orWhereRaw', 'havingRaw', 'orderByRaw', 'joinRaw'].includes(mName) ||
             (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
             (!ownMethod && /^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName)) ||

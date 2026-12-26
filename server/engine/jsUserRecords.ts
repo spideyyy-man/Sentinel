@@ -157,7 +157,9 @@ export function queryResultIsSent(file: SourceFile, literal: AstNode): boolean {
     if (n.type === 'VariableDeclarator' && n.init && within(n.init as AstNode, literal) && /^(?:StringLiteral|TemplateLiteral|BinaryExpression|ObjectExpression)$/.test((n.init as AstNode).type)) statement.add(nameOf(n.id as AstNode));
   });
   const holds = (a: AstNode) => within(a, literal) && !isFn(a) || statement.has(nameOf(a));
-  const runs = (n: AstNode) => n.type === 'CallExpression' && !/^(?:res|response|reply|console|logger)\b/.test(nodeText(file.code, n.callee as AstNode)) && list(n.arguments).some(holds);
+  // `publicUser(db.get('SELECT * …'))` picks the fields; the row itself stays inside.
+  const picks = (n: AstNode) => /^\w*(?:public|safe|sanitiz|strip|view|dto|omit|without|pick)\w*$/i.test(nameOf(n.callee as AstNode)) && !list(n.arguments).some((a) => a === literal);
+  const runs = (n: AstNode) => n.type === 'CallExpression' && !picks(n) && !/^(?:res|response|reply|console|logger)\b/.test(nodeText(file.code, n.callee as AstNode)) && list(n.arguments).some(holds);
   return new RecordFlow(file, scope, runs).sinks(true).length > 0;
 }
 

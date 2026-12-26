@@ -207,6 +207,21 @@ function hasTemplateDelimiters(content: string): boolean {
   return content.includes('{{') || content.includes('{%');
 }
 
+/** A template global whose every answer is `url_for('endpoint', …)`: an address of the application, whatever is passed in. */
+function buildsOwnUrl(graph: PythonProjectGraph, name: string): boolean {
+  const found = [...graph.modules.values()].flatMap((m) => m.allFunctions.filter((f) => f.name === name && f.decorators.some((d) => /\.(?:app_)?template_global$/.test(d.dottedName))));
+  if (found.length !== 1) return false;
+  let answers = 0;
+  let own = true;
+  walkPyAst(found[0].node, (n) => {
+    if (n._type !== 'Return') return;
+    const value = (n as PyReturn).value as PyCall | null;
+    answers++;
+    if (value?._type !== 'Call' || !/^(?:flask\.|quart\.)?url_for$/.test(getDottedName(value.func) || '') || extractConstString(value.args[0]) === null) own = false;
+  });
+  return own && answers > 0;
+}
+
 /** Fields the project fills with sanitiser output, e.g. `target.body_html = bleach.clean(...)`. */
 function sanitisedFields(graph: PythonProjectGraph): Set<string> {
   const fields = new Set<string>();
@@ -2187,7 +2202,8 @@ export function runPythonTemplateAnalysis(
           if (
             taint.sanitizers.has('url_allowlist') ||
             expr.hasSafeUrlPrefix ||
-            expr.filters.includes('urlencode')
+            expr.filters.includes('urlencode') ||
+            (expr.macroCall && !hasSafeFilter && buildsOwnUrl(graph, expr.macroCall.name))
           ) {
             findingsSuppressedBySanitizer++;
             continue;

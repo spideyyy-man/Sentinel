@@ -7,6 +7,7 @@ import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 import { backtracksExponentially } from './layer3SourceToSink';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
+import { EjsOrigins } from './ejsValueOrigins';
 import { browserTrust, logoutKeepsSession, sessionCookieIsSameSite } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
@@ -348,6 +349,15 @@ function namesSensitiveValue(p: Parsed, n: AstNode, held: ReturnType<typeof secr
   return false;
 }
 
+/** `'headers = ' + req.headers` prints `headers = [object Object]`. A body may be a text, so it stays. */
+function joinsObjects(p: Parsed, n: AstNode): boolean {
+  if (n.type === 'BinaryExpression' && n.operator === '+') return joinsObjects(p, n.left as AstNode) && joinsObjects(p, n.right as AstNode);
+  if (n.type === 'StringLiteral') return true;
+  if (n.type !== 'Identifier') return /^(?:req|request)\.(?:headers|cookies|session)$/.test(nodeText(p.code, n));
+  const name = String(n.name).replace(/\$/g, '\\$');
+  return new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*=\\s*\\{`).test(p.code) && (p.code.replace(/(['"`])(?:\\.|(?!\1)[^\\\n])*\1/g, '').match(new RegExp(`(?<![\\w.$])${name}\\s*=(?!=)|[(,]\\s*${name}\\s*[,)]\\s*(?:=>|\\{)`, 'g')) ?? []).length === 1;
+}
+
 /** `'Default login: admin / S3cret-9'`: an account of the program printed whenever it starts. */
 function printsPassword(a: AstNode): boolean {
   const text = getStringValue(a) ?? '';
@@ -369,7 +379,7 @@ function logging(p: Parsed, out: RawDetection[], helpers: Passes, settings: bool
     if (n.type !== 'CallExpression') return;
     const direct = LOG_CALL.test(nodeText(p.code, n.callee as AstNode));
     // `logDebug('headers', req.headers)`: the project's own function around the logger.
-    const list = direct ? args(n) : passedOn(p, n, helpers);
+    const list = (direct ? args(n) : passedOn(p, n, helpers)).filter((a) => a.type !== 'BinaryExpression' || !joinsObjects(p, a));
     if (list.some((a) => namesSensitiveValue(p, a, held) || isRecord(a) || printsPassword(a) || (settings && isWholeSettings(p, a)))) {
       if (!COMMAND_LINE.test(p.path) || (direct && !/^console\./.test(nodeText(p.code, n.callee as AstNode)))) report(p, 'BE-SENSITIVE-LOG', n, out);
     }
@@ -518,10 +528,25 @@ const ENV_TEST = /NODE_ENV|\bdevelopment\b|\bproduction\b|\bis_?(?:Dev|Prod)(?:e
 const ERROR_DETAIL = /^(?:message|sqlMessage|sql|stack)$/;
 
 /** Names that hold a failure: catch bindings, `.catch()` callbacks and error-first callback parameters. */
+/** `try { doc = parse(query) }`: the parser tells the caller what is wrong with the caller's own text. */
+function onlyParses(p: Parsed, block: AstNode): boolean {
+  let calls = 0;
+  let other = false;
+  walkAst(block, (n) => {
+    if (n.type === 'NewExpression' || n.type === 'AwaitExpression') other = true;
+    if (n.type !== 'CallExpression') return;
+    calls++;
+    if (!/^(?:JSON\.parse|parse|gql|parseQuery|\w*[sS]chema\.parse)$/.test(nodeText(p.code, n.callee as AstNode))) other = true;
+  });
+  return calls === 1 && !other && ((block.body as AstNode[]) ?? []).length === 1;
+}
+
 function caughtErrors(p: Parsed) {
   const caught: { name: string; scope: AstNode; fromSql?: boolean }[] = [];
+  const harmless = new Set<AstNode>();
   walkAst(p.ast, (n, parent) => {
-    if (n.type === 'CatchClause' && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n, fromSql: parent?.type === 'TryStatement' && /(?<!\b(?:req|request|\w*[eE]xecutor|\w*[rR]unner))\.(?:query|execute|prepare|raw|\$queryRaw(?:Unsafe)?)\s*(?:<[^>\n]*>)?[(`]/.test(nodeText(p.code, parent.block as AstNode)) });
+    if (n.type === 'TryStatement' && onlyParses(p, n.block as AstNode)) harmless.add(n.handler as AstNode);
+    if (n.type === 'CatchClause' && !harmless.has(n) && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n, fromSql: parent?.type === 'TryStatement' && /(?<!\b(?:req|request|\w*[eE]xecutor|\w*[rR]unner))\.(?:query|execute|prepare|raw|\$queryRaw(?:Unsafe)?)\s*(?:<[^>\n]*>)?[(`]/.test(nodeText(p.code, parent.block as AstNode)) });
     if (isFunction(n)) {
       ((n.params as AstNode[]) ?? []).forEach((param, i) => {
         const name = paramName(param);
@@ -1163,7 +1188,7 @@ function escapedFields(files: IngestedFile[]): Set<string> {
   return names;
 }
 
-function templateDetections(file: IngestedFile, path: string, nunjucks: boolean, escaped: Set<string>, markup: MarkupSafety): RawDetection[] {
+function templateDetections(file: IngestedFile, path: string, nunjucks: boolean, escaped: Set<string>, markup: MarkupSafety, origins: EjsOrigins): RawDetection[] {
   const out: RawDetection[] = [];
   const lineAt = (index: number) => file.content.slice(0, index).split('\n').length;
   if (path.endsWith('.svelte') || path.endsWith('.vue')) {
@@ -1215,7 +1240,7 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
       if (/\{\{|\{%\s*block\b/.test(m[1])) flag(m.index);
     }
   }
-  if (!path.endsWith('.ejs') && file.content.includes('<%-')) out.push(...findEjsUnescapedOutput(file));
+  if (!path.endsWith('.ejs') && file.content.includes('<%-')) out.push(...findEjsUnescapedOutput(file, origins));
   if (nunjucks) {
     for (const m of file.content.matchAll(/\{\{[^{}]*\|\s*safe\b[^{}]*\}\}/g)) {
       if (!SANITIZED.test(m[0]) && !/\b(?:tojson|dump)\b|^\{\{\s*['"]/.test(m[0])) report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
@@ -1333,6 +1358,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   // `|safe` in a project without Python is Nunjucks or Swig; Python templates have their own rules.
   const nunjucks = !files.some((f) => f.path.endsWith('.py'));
   const escaped = escapedFields(files);
+  const origins = new EjsOrigins(files, markup);
   // With strict contextual escaping switched off, `ng-bind-html` prints whatever it is given.
   const bindsRaw = files.some((f) => /\$sceProvider\.enabled\(\s*false\s*\)/.test(f.content));
   const pages: IngestedFile[] = [];
@@ -1340,7 +1366,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     const path = file.path.replace(/\\/g, '/');
     if (isNotShipped(path) && !standsIn(path, files)) continue;
     if (checks.frontend && /\.(?:svelte|vue|html?|ejs|pug|jade|hbs|handlebars|marko)$/i.test(path)) {
-      out.push(...templateDetections(file, path, nunjucks, escaped, markup));
+      out.push(...templateDetections(file, path, nunjucks, escaped, markup, origins));
       inlineWindowMessages(file, path, out);
       if (/<%-\s*JSON\.stringify/.test(file.content)) pages.push(file);
       if (bindsRaw) {

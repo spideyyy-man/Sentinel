@@ -166,6 +166,22 @@ function wholeRow(text: string, read: string[]): boolean {
   return !chosen.length || chosen.some((c) => /\*|\b(?:e-?mail|phone|address|ssn|balance|passw\w*|birth\w*|salary|iban)\b/i.test(c.replace(/-(?:e-?mail|passw\w*)\b|passw\w*\s*:\s*false/gi, '')));
 }
 
+/** Columns a site shows with every post: how somebody is called and how much is there. */
+const SHOWN = /^(?:id|uuid|user_?name|handle|display_?name|nick_?name|emoji|avatar\w*|bio|slug|content|(?:created|updated|followed|joined|posted)_?at|(?:author|post|follower|following)_?id|\w+_?count|count|(?:total|num)_(?!amount|price|spen|paid|balance|earn|revenue|sales|cost)\w+)$/i;
+const SOCIAL = /^(?:users?|accounts?|profiles?|members?|followers?|following|follows?|posts?|comments?|likes?|tags?)$/i;
+
+/** Every query names its columns and picks only what the pages of a social site print: no `*`, no address, no role. */
+export function picksShownColumns(text: string): boolean {
+  if (/\.(?:find(?:One|Many|All|By\w+|Unique|First)|aggregate|from|select)\s*\(/.test(text)) return false;
+  const queries = [...text.matchAll(/\bSELECT\s+([^;`]*?)\s+FROM\s+([^;`]*)/g)];
+  if (!queries.length || queries.length !== (text.match(/\bSELECT\b/g) ?? []).length) return false;
+  const columns = queries.flatMap((q) => q[1].split(',').map((c) => /^COUNT\([^)]*\)/i.test(c.trim()) ? 'count' : c.trim().replace(/^(?:\w+\.)?(\w+)(?:\s+as\s+\w+)?$/i, '$1')));
+  const tables = queries.flatMap((q) => [...`FROM ${q[2]}`.matchAll(/\b(?:FROM|JOIN)\s+(\w+)/g)].map((m) => m[1]));
+  return columns.every((c) => SHOWN.test(c)) && tables.every((t) => SOCIAL.test(t)) &&
+    // A list of login names alone is what somebody guessing passwords looks for.
+    columns.some((c) => /^(?:handle|display_?name|emoji|avatar\w*|bio|\w+_?count|count|total_\w+)$/i.test(c));
+}
+
 export const CALLER = /^(?:\w+\.)*(?:auth|get(?:Server)?Session|(?:get)?current_?User|(?:require|verify|validate|authenticate|decode)(?:User|Auth\w*|Session|Login|Token|Jwt|Request)\w*|(?:get_?)?(?:user|session|claims|payload)_?From\w*|get(?:Auth\w*|Session)User|jwt\w*\.(?:verify|decode))$/i;
 
 /** The caller is looked up, at most asked whether it is there, and never used again. */

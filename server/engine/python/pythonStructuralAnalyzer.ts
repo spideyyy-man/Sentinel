@@ -36,6 +36,7 @@ import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type P
 import { checkBrowserTrust } from './pythonBrowserTrust';
 import { checkCallerClaims } from './pythonCallerClaims';
 import { checkHtmlOutput } from './pythonHtmlOutput';
+import { namesComeFromSchema } from './pythonSchemaNames';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
 const SECRET_NAME = /(?:secret|secret_?key|passwd|password|pwd|api_?key|private_?key|(?:auth|access|api|bearer)_?token)$/i;
 const PLACEHOLDER = /^(?:\(\w+\)$|[a-z_]+=[a-z_]+$|x+|\*+|\.+|change[_-]?(?:me|this)$|your[_-]|<|\{|\$|%|example|placeholder|dummy|none$|null$|string$|str$|required$|optional$|hidden$|redacted)/i;
@@ -656,7 +657,7 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   if (/^(?:execute|executemany|executescript)$/.test(attr) && call.args[0]) {
     const query = call.args[0];
     const text = query._type === 'Call' && /(?:^|\.)text$/.test(getDottedName((query as PyCall).func) || '') ? (query as PyCall).args[0] : query;
-    if (text && (formatsSqlData(text, numeric, mod) || (text._type === 'Name' && builtSql.has(getDottedName(text) || '')))) emit(SQL, line);
+    if (text && (formatsSqlData(text, numeric, mod) || (text._type === 'Name' && builtSql.has(getDottedName(text) || ''))) && !namesComeFromSchema(mod, text, line)) emit(SQL, line);
   }
 }
 
@@ -676,6 +677,52 @@ function sentByRawServer(mod: PyModuleInfo): Set<PyFunctionSymbol> {
     }
   }
   return sent;
+}
+
+/**
+ * The block only decodes what the caller sent, so its errors tell the caller about the caller's own input:
+ * `jwt.decode(token)`, `json.loads(raw)`, a pydantic model filled from the body.
+ */
+function onlyReadsInput(graph: PythonProjectGraph, mod: PyModuleInfo, body: PyAstNode[]): boolean {
+  let reads = false;
+  const harmless = (call: PyCall, depth: number): boolean => {
+    const raw = getDottedName(call.func) || '';
+    const d = resolve(mod, raw) || raw;
+    if (/^(?:jwt\.decode|json\.loads|uuid\.UUID)$/.test(d) || (call.keywords.length === 1 && !call.keywords[0].arg && isModel(graph, raw))) return (reads = true);
+    if (/^(?:int|float|str|len|dict|list|jsonify|flask\.jsonify)$/.test(d) || /^\w+\.(?:get|items|strip|split)$/.test(raw)) return true;
+    const fn = depth < 2 ? resolvePythonCallable(graph, mod.file, raw).fn : undefined;
+    return !!fn && fn.file === mod.file && allCalls(fn.node, (c) => harmless(c, depth + 1));
+  };
+  const ok = body.every((s) => allCalls(s, (c) => harmless(c, 0)));
+  return ok && reads;
+}
+
+function allCalls(node: PyAstNode, test: (call: PyCall) => boolean): boolean {
+  let all = true;
+  walkPyAst(node, (n) => { if (n._type === 'Call' && !test(n as PyCall)) all = false; });
+  return all;
+}
+
+const isModel = (graph: PythonProjectGraph, name: string) => [...graph.modules.values()].some((m) => m.classes.has(name) && new RegExp(`^class\\s+${name}\\([^)]*\\bBaseModel\\b`, 'm').test(m.parsed.content));
+
+/** An exception of the project that is only ever raised with a text written in the code. */
+function fixedMessage(graph: PythonProjectGraph, name: string): boolean {
+  if (!/^\w+$/.test(name) || BROAD_EXCEPTIONS.test(name)) return false;
+  let raised = 0;
+  let varies = false;
+  let own = false;
+  for (const m of graph.modules.values()) {
+    if (!m.parsed.content.includes(name)) continue;
+    own ||= m.classes.has(name);
+    walkPyAst(m.parsed.ast!, (n) => {
+      // Subclasses are caught as well.
+      if (n._type === 'ClassDef' && (n as unknown as { bases: PyAstNode[] }).bases.some((b) => getDottedName(b) === name)) varies = true;
+      if (n._type !== 'Call' || getDottedName((n as PyCall).func)?.split('.').pop() !== name) return;
+      raised++;
+      if ((n as PyCall).keywords.length || !(n as PyCall).args.every((a) => extractConstString(a) !== null)) varies = true;
+    });
+  }
+  return own && raised > 0 && !varies;
 }
 
 /** Exception text or the environment reaching a response, in functions that answer requests. */
@@ -703,7 +750,9 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
     const handlers: { name: string; from: number; to: number; internal: boolean }[] = [];
     /** Left behind after a `raise e`. */
     const unreachable = new Set<number>();
+    const parses = new Set<PyAstNode>();
     walkPyAst(fn.node, (n) => {
+      if (n._type === 'Try' && onlyReadsInput(graph, mod, (n as unknown as { body: PyAstNode[] }).body)) for (const h of (n as unknown as { handlers: PyAstNode[] }).handlers) parses.add(h);
       if (n._type !== 'ExceptHandler') return;
       const handler = n as unknown as { type?: (PyAstNode & { elts?: PyAstNode[] }) | null; name?: string | null; body: PyAstNode[] };
       const end = handler.body.findIndex((s) => s._type === 'Raise' || s._type === 'Return');
@@ -711,7 +760,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
       // A narrow exception's text is often a deliberate message, except when the response calls it a server fault.
       const serverFault = contains(n, (x) => x._type === 'Return' && contains(x, (c) => (c as unknown as { value?: unknown }).value === 500));
       const types = handler.type?._type === 'Tuple' ? handler.type.elts ?? [] : [handler.type];
-      if (handler.name) handlers.push({ name: handler.name, from: n.lineno ?? 0, to: n.end_lineno ?? Infinity, internal: serverFault || types.some((t) => BROAD_EXCEPTIONS.test(getDottedName(t) || '')) });
+      if (handler.name) handlers.push({ name: handler.name, from: n.lineno ?? 0, to: n.end_lineno ?? Infinity, internal: !parses.has(n) && !types.every((t) => fixedMessage(graph, getDottedName(t) || '')) && (serverFault || types.some((t) => BROAD_EXCEPTIONS.test(getDottedName(t) || ''))) });
     });
 
     const tainted = new Set<string>();
@@ -842,7 +891,9 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
         const dict = node as PyDict;
         dict.values.forEach((value, i) => {
           const key = dict.keys[i] ? extractConstString(dict.keys[i]!) : null;
-          if (key && (PASSWORD_FIELD.test(key) || SECRET_FIELD_OUT.test(key)) && value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, value.lineno || fn.line);
+          // `"password": {"type": "string", "required": True}` describes a form field.
+          const describes = value._type === 'Dict' && (value as PyDict).keys.some((k) => extractConstString(k ?? undefined) === 'type') && (value as PyDict).values.every((v) => v._type === 'Constant');
+          if (key && (PASSWORD_FIELD.test(key) || SECRET_FIELD_OUT.test(key)) && value._type !== 'Constant' && !describes) emitIn(mod)(SECRET_RESPONSE, value.lineno || fn.line);
           visit(value);
         });
         return;

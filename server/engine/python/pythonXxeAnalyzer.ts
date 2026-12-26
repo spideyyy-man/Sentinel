@@ -1095,7 +1095,7 @@ class PythonXxeAnalyzer {
     ) {
       const snippet = getPySnippet(mod.parsed.lines, line);
       const label = /^(?:requests|httpx|urllib)/.test(resolvedDotted)
-        ? `External HTTP response \`${resolvedDotted}()\``
+        ? argTaints[0] || kwTaints.has('url') ? `Document fetched from a client-supplied address by \`${resolvedDotted}()\`` : `External HTTP response \`${resolvedDotted}()\``
         : `HTTP request payload \`${cleanRaw}()\``;
       return {
         certainty: 'definite',
@@ -1271,7 +1271,8 @@ class PythonXxeAnalyzer {
     ) {
       this.xmlParsersAnalyzed++;
       const payloadTaint = argTaints[0] || kwTaints.get('source') || kwTaints.get('text') || null;
-      if (payloadTaint) {
+      // Expat fetches nothing, and a service the project chose itself has no reason to send an exploding document.
+      if (payloadTaint && !/^External HTTP response/.test(payloadTaint.sourceLabel)) {
         const lib: XmlLibraryKind = isElementTreeParse(resolvedDotted, shortName)
           ? 'xml.etree.ElementTree'
           : isMinidomParse(resolvedDotted, shortName)

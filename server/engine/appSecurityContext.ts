@@ -9,7 +9,7 @@ import {
   walkAst,
 } from './astParser';
 import { buildCodeEvidence } from './evidenceHelper';
-import { sessionCookieIsSameSite } from './jsBrowserTrust';
+import { corsRefusesForeign, sessionCookieIsSameSite } from './jsBrowserTrust';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { getRulePerspectives } from './threatMappingRegistry';
 
@@ -191,7 +191,7 @@ export function runAppSecurityContextAnalysis(
   let readsCookies = false;
   let hasGlobalCsrfMiddleware = false;
   let globalCsrfMinLineByFile = new Map<string, number>();
-  let hasGlobalOriginRefererCheck = false;
+  let hasGlobalOriginRefererCheck = corsRefusesForeign(files.filter((f) => isJsTsFile(f.path)));
   let csrfTokenGeneratedAt: { file: IngestedFile; line: number } | null = null;
   let csrfImportedButUnwired = false;
   let hasSameSiteNoneCookie = false;

@@ -12,6 +12,7 @@ import { getRulePerspectives } from './threatMappingRegistry';
 import { extendedFinding, findExtendedTextHits } from './extendedRules';
 import { rowSecurity } from './sqlRowSecurity';
 import { findHardcodedCredentials } from './hardcodedCredentials';
+import { harmlessSecretLines, isExpiredToken } from './harmlessSecrets';
 import { isNotShipped, looksGenerated } from './filePurpose';
 
 export interface RawDetection {
@@ -222,7 +223,7 @@ export function runLayer1ConfigAndSecrets(
   for (const file of files) {
     const lowerPath = file.path.toLowerCase();
     const basename = lowerPath.split('/').pop() || lowerPath;
-    const isExampleEnv = /\.(?:example|sample|template)$|^\.env\.(?:dist|schema)$|^(?:template|example|sample)\.env$/.test(basename);
+    const isExampleEnv = /[.-](?:example|exemple|sample|template)$|^\.env\.(?:dist|schema)$|^(?:template|example|sample)\.env$/.test(basename);
     const isFrontend = isClientSideFile(file.path);
     const isTestContext = isNotShipped(file.path);
 
@@ -236,6 +237,7 @@ export function runLayer1ConfigAndSecrets(
 
     filesAnalyzed++;
     const lines = file.content.split(/\r?\n/);
+    const harmless = harmlessSecretLines(file, lines, files);
 
     for (const hit of findExtendedTextHits(file.path, lines)) {
       detections.push({
@@ -303,12 +305,12 @@ export function runLayer1ConfigAndSecrets(
           if (isDocFile && (pattern.id === 'SEC-DB-CONN' || pattern.id === 'SEC-JWT-LITERAL' || pattern.id === 'SEC-SIGNED-TOKEN')) {
             continue;
           }
-          const found = pattern.regex.exec(rawLine);
+          const found = harmless.has(lineNum) ? null : pattern.regex.exec(rawLine);
           let confidence: Confidence | null = pattern.confidence;
           if (found && pattern.id === 'SEC-DB-CONN') confidence = connectionConfidence(rawLine, isTestContext);
           if (found && pattern.id === 'SEC-PRIVATE-KEY') // A key pasted into the source of a test signs nothing outside it; a key file next to the tests may be in use.
             confidence = !holdsKeyMaterial(file.path, lines, idx) || (isTestContext && /\.(?:[cm]?[jt]sx?|py)$/i.test(file.path)) ? null : isTestContext ? 'Medium' : 'High';
-          if (found && pattern.id === 'SEC-SIGNED-TOKEN') confidence = isPublicToken(found[0]) || /^\s*\*/.test(rawLine) ? null : isTestContext ? 'Medium' : 'High';
+          if (found && pattern.id === 'SEC-SIGNED-TOKEN') confidence = [...rawLine.matchAll(new RegExp(pattern.regex, 'g'))].every(([token]) => isPublicToken(token) || isExpiredToken(token)) || /^\s*\*/.test(rawLine) ? null : isTestContext ? 'Medium' : 'High';
           // Tests plant tokens to see them masked or refused; `sk_live_abcdef...` was typed, not issued.
           if (found && isTestContext && /^SEC-(?:GITHUB|STRIPE)/.test(pattern.id)) {
             const value = (found[0].match(/[\w-]{16,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? '';
@@ -316,6 +318,8 @@ export function runLayer1ConfigAndSecrets(
           }
           // `SESSION_SECRET="${random(16)}"` writes a fresh value.
           if (found && pattern.id === 'SEC-JWT-LITERAL' && /\$\{/.test(found[1])) confidence = null;
+          // `JWT_SECRET = 'JWT_SECRET'` is the name under which the value is looked up.
+          if (found && pattern.id === 'SEC-JWT-LITERAL' && found[0].startsWith(found[1])) confidence = null;
           if (found && pattern.id === 'SEC-JWT-LITERAL' && isTestContext && !looksGenerated(found[1])) confidence = null;
           if (found && confidence) {
             const clientMultiplier = isFrontend ? ' in Client-Side Bundle' : '';
@@ -450,7 +454,7 @@ export function runLayer1ConfigAndSecrets(
 
     if (!lowerPath.endsWith('.md')) {
       const reported = new Set(detections.filter((d) => d.file === file.path && (d.vulnFamily.startsWith('secret-') || d.ruleId === 'CFG-COMMITTED-ENV')).map((d) => d.line));
-      detections.push(...findHardcodedCredentials(file, reported));
+      detections.push(...findHardcodedCredentials(file, new Set([...reported, ...harmless])));
     }
 
     // 3. .npmrc token check
