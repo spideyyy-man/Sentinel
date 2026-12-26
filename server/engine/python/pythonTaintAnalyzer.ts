@@ -123,6 +123,8 @@ export interface PyTaintState {
   sanitizers: Set<PySanitizerTag>;
   /** Of a dict or an object, what each key or attribute holds; null means nothing from outside. */
   fields?: ReadonlyMap<string, PyTaintState | null>;
+  /** Of a loop variable over `d.items()`, what each known key of `d` holds. */
+  entries?: ReadonlyMap<string, PyTaintState | null>;
   /** An object that is harmless itself: only the attributes in `fields` hold input. */
   bare?: boolean;
   /** Set when the value is an instance of a project class built from or typed around request data. */
@@ -429,6 +431,11 @@ function cleanedBy(pattern: string, replacement: string | null): PySanitizerTag[
   if (!kept || /[/<>"'&;|$`:]/.test(kept)) return [];
   return /\\s| /.test(kept) ? ['path_basename', 'html_escape'] : ['strict_allowlist'];
 }
+/** `^([a-z0-9_]+)`: whatever this matches is made of letters, digits, dots and dashes. */
+function matchesPlainText(pattern: string): boolean {
+  const parts = pattern.replace(/\(\?P<\w+>|\(\?:|[()^$|]|\{\d*,?\d*\}|[*+?]/g, '');
+  return parts !== '' && /^(?:\\[wdbAZ.-]|\[(?!\^)(?:\\[wd.-]|[\w.-])+\]|[\w-])+$/.test(parts);
+}
 const NUMERIC_ONLY_FORMAT = /^(?:[^%]|%%|%[-+ #0-9.]*[dif])*$/;
 const GRAPHQL_MODULES = /^(?:graphene|strawberry|ariadne)/;
 
@@ -524,6 +531,11 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
         }
       }
     }
+    // `type(port) is not int`
+    if (/^(?:Is|IsNot|Eq|NotEq)$/.test(op0 || '') && cmp.left._type === 'Call' && getDottedName((cmp.left as PyCall).func) === 'type' && /^(?:int|float|bool)$/.test(getDottedName(cmp.comparators?.[0]) || '')) {
+      const varName = guardedName((cmp.left as PyCall).args[0]);
+      if (varName) effects.push({ varName, tag: 'int_cast', positiveBranchSafe: op0 === 'Is' || op0 === 'Eq' });
+    }
     // Check `os.path.commonpath([BASE, target]) == BASE`
     if (cmp.left._type === 'Call' && (op0 === 'Eq' || op0 === 'NotEq')) {
       const call = cmp.left as PyCall;
@@ -576,6 +588,9 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
         }
       }
     }
+    // A JSON value that is a number carries no text.
+    const tested = dotted === 'isinstance' ? guardedName(call.args[0]) : null;
+    if (tested && /^(?:int|float|bool)$/.test(getDottedName(call.args[1]) || '')) effects.push({ varName: tested, tag: 'int_cast', positiveBranchSafe: true });
     if (dotted === 'os.path.isabs' && getDottedName(call.args[0])) {
       effects.push({ varName: getDottedName(call.args[0])!, tag: 'not_absolute', positiveBranchSafe: false });
     }
@@ -584,7 +599,9 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
       const given = call.args.length >= 2 ? call.args[1] : call.args[0];
       // `re.fullmatch(p, name or "")` tests the name.
       const either = given?._type === 'BoolOp' && (given as PyBoolOp).op === 'Or' ? (given as PyBoolOp).values : null;
-      const targetArg = either?.length === 2 && extractConstString(either[1]) === '' ? either[0] : given;
+      const whole = either?.length === 2 && extractConstString(either[1]) === '' ? either[0] : given;
+      // `TAG.fullmatch("v" + version)` tests the version with it.
+      const targetArg = whole?._type === 'BinOp' && extractConstString((whole as PyBinOp).left) !== null ? (whole as PyBinOp).right : whole;
       const patStr = call.args.length >= 2 ? extractConstString(call.args[0]) : null;
       const varName = getDottedName(targetArg);
       // A pattern that admits any character validates nothing.
@@ -1642,9 +1659,8 @@ class PythonTaintSession {
         case 'AsyncFor': {
           const fNode = stmt as PyFor;
           const iterTaint = this.evalExpr(fNode.iter, mod, fn, env, ctx);
-          if (iterTaint) {
-            this.assignTarget(fNode.target, { ...iterTaint, positions: undefined }, mod, env, fNode.lineno || fn.line);
-          }
+          this.assignTarget(fNode.target, iterTaint && { ...iterTaint, positions: undefined }, mod, env, fNode.lineno || fn.line);
+          this.rememberEntries(fNode, env);
           this.analyzeStatements(fNode.body || [], mod, fn, env, ctx, retCollector);
           if (fNode.orelse?.length) {
             this.analyzeStatements(fNode.orelse, mod, fn, env, ctx, retCollector);
@@ -2307,6 +2323,9 @@ class PythonTaintSession {
     // A conversion that did not raise has checked the text it was given.
     const proven: PySanitizerTag[] = /^(?:int|float)$/.test(rawDotted) || resolvedDotted === 'uuid.UUID' ? ['int_cast'] : /^ipaddress\.ip_\w+$/.test(resolvedDotted) ? ['shell_quote', 'path_basename', 'html_escape'] : [];
     if (checked && env.has(checked)) for (const tag of proven) env.set(checked, withSanitizer(env.get(checked)!, tag));
+    // `target.relative_to(base)` raises for a path outside.
+    const inside = shortName === 'relative_to' && call.func._type === 'Attribute' ? getDottedName((call.func as unknown as { value: PyAstNode }).value) : null;
+    if (inside && env.has(inside)) env.set(inside, withSanitizer(env.get(inside)!, 'path_confined'));
     // Numeric/UUID casts
     if (rawDotted === 'int' || rawDotted === 'float' || rawDotted === 'bool' || resolvedDotted === 'uuid.UUID' || shortName === 'UUID') {
       return argTaints[0] ? withSanitizer(argTaints[0], 'int_cast') : null;
@@ -2318,6 +2337,7 @@ class PythonTaintSession {
       copy.isStructuredDict = false;
       return copy;
     }
+    if (/^re\.(?:match|search|fullmatch|findall)$/.test(resolvedDotted) && argTaints[1] && matchesPlainText(this.resolveConstString(call.args[0], mod, ctx.constStrings) ?? '')) return withSanitizer(argTaints[1], 'strict_allowlist');
     if (resolvedDotted === 're.sub' && argTaints[2]) {
       return cleanedBy(this.resolveConstString(call.args[0], mod, ctx.constStrings) ?? '', extractConstString(call.args[1])).reduce(withSanitizer, argTaints[2]);
     }
@@ -2628,7 +2648,21 @@ class PythonTaintSession {
       const cls = this.graph.modules.get(callee.file)?.classes.get(callee.className ?? '');
       this.storeObject(self, env, this.objectState('self', calleeEnv, receiver?.objectClass ?? cls));
     }
-    return returned;
+    // `text("order", valid_values=["asc", "desc"])`, where the function refuses what is not in that list.
+    const listed = returned && passed.find((p) => p.key && p.node && this.isConstantCollection(p.node, mod, env, 0, fn) && this.refusesOthers(callee, p.key));
+    return listed ? withSanitizer(returned!, 'strict_allowlist') : returned;
+  }
+
+  /** `if value not in choices: raise`, with `choices` a parameter. */
+  private refusesOthers(callee: PyFunctionSymbol, param: string): boolean {
+    let refuses = false;
+    walkPyAst(callee.node, (n) => {
+      if (n._type !== 'If' || (n as PyIf).body[0]?._type !== 'Raise') return;
+      walkPyAst((n as PyIf).test, (t) => {
+        if (t._type === 'Compare' && (t as PyCompare).ops[0] === 'NotIn' && getDottedName((t as PyCompare).comparators[0]) === param) refuses = true;
+      });
+    });
+    return refuses;
   }
 
   /** Python's own rules for which argument lands in which parameter, `*` and `**` on both sides included. */
@@ -2786,6 +2820,15 @@ class PythonTaintSession {
     return undefined;
   }
 
+  /** `for key, value in d.items()`: the value stands for one of the keys that are known. */
+  private rememberEntries(loop: PyFor, env: Env): void {
+    const func = loop.iter._type === 'Call' ? (loop.iter as PyCall).func : undefined;
+    const owner = func?._type === 'Attribute' && (func as { attr?: string }).attr === 'items' ? getDottedName((func as unknown as { value: PyAstNode }).value) : null;
+    const value = getDottedName((loop.target as PyListOrTuple).elts?.[1]);
+    const entries = owner ? env.get(owner)?.fields : undefined;
+    if (value && entries && env.has(value)) env.set(value, { ...env.get(value)!, entries });
+  }
+
   /** `getattr(o, "name", default)` and `setattr(self, key, value)`. */
   private attributeByName(call: PyCall, passed: Passed[], mod: PyModuleInfo, fn: PyFunctionSymbol, env: Env, ctx: FlowContext): State {
     const [owner, name] = call.args;
@@ -2794,7 +2837,9 @@ class PythonTaintSession {
     const value = passed[2]?.value ?? null;
     if (getDottedName(call.func) === 'getattr') return mergeTaint(attr ? this.evalRaw(node, mod, fn, env, ctx) : valueOf(passed[0].value), value);
     const target = getDottedName(owner);
+    const entries = env.get(getDottedName(call.args[2]) || '')?.entries;
     if (attr) this.assignTarget(node, value, mod, env, call.lineno || fn.line);
+    else if (value && entries) for (const [key, held] of entries) this.assignTarget({ ...node, attr: key } as unknown as PyAstNode, held, mod, env, call.lineno || fn.line);
     // Any attribute may have been set.
     else if (target && value) env.set(target, { ...cloneTaint(flat(value)!), objectClass: this.classOfLocal(target, mod, fn) });
     return null;
@@ -2819,6 +2864,8 @@ class PythonTaintSession {
       const named = passed.filter((p) => p.key && p.key !== '**');
       const cleanFields = new Set(named.filter((p) => !p.value).map((p) => p.key!));
       const fields = new Map(named.filter((p) => p.value).map((p) => [p.key!, p.value]));
+      // Each value is a column of its own: an id the database gives is none of them.
+      if (fields.size && named.length === passed.length && named.every((p) => cls.classAttributes.has(p.key!))) return { ...keyed(new Map(named.map((p) => [p.key!, p.value])))!, bare: true, objectClass: cls };
       if (!built) return fields.size ? { ...keyed(fields)!, bare: true, objectClass: cls } : null;
       return { ...cloneTaint(built), positions: undefined, objectClass: cls, fields: fields.size ? fields : undefined, cleanFields: passed.some((p) => !p.key) || !cleanFields.size ? undefined : cleanFields };
     }
@@ -3064,8 +3111,11 @@ class PythonTaintSession {
 
         // Inspect if `subprocess.*` passes an explicit list with fixed non-shell binary and shell=False/omitted
         if (isSubprocess && !shellTrue && cmdNode) {
-          if (cmdNode._type === 'List' || cmdNode._type === 'Tuple') {
-            const elts = (cmdNode as PyListOrTuple).elts || [];
+          // `cmd = ["ffprobe", path]` and then `run(cmd)` is the same call.
+          let argv = cmdNode;
+          if (cmdNode._type === 'Name') this.assignedValue(fn, (cmdNode as PyName).id, (n) => n?._type === 'List' && extractConstString((n as PyListOrTuple).elts[0]) !== null && !!(argv = n));
+          if (argv._type === 'List' || argv._type === 'Tuple') {
+            const elts = (argv as PyListOrTuple).elts || [];
             const binLit = extractConstString(elts[0]);
             const isShellWrapper =
               binLit !== null &&
@@ -3272,6 +3322,8 @@ class PythonTaintSession {
         // A module of the project with such a name is followed into, not guessed at.
         !resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).fn &&
         !this.checksAddresses(rawDotted.split('.')[0], mod, fn) &&
+        // `client.put(Entity(...))` stores an object, a URL is text.
+        !this.assignedValue(fn, getDottedName(call.args[0]) || '', (n) => n?._type === 'Call' && /(?:^|\.)(?!\w*(?:URL|Url|Path))[A-Z]\w*$/.test(getDottedName((n as PyCall).func) || '')) &&
         Array.from(mod.imports.values()).some((i) => /^(?:requests|httpx|aiohttp|urllib)/.test(i.rawModule)));
 
     if (isHttpClientSink) {

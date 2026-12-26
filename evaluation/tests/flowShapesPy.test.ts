@@ -179,6 +179,14 @@ def ping():
   ['call kept for later', URL, view('url = request.form["url"]\nretry(lambda: requests.get(url))', 'def retry(f):\n    return f()\n'), 'request.form["url"]', 'current_app.config["URL"]'],
   ['conversion that did not raise', CMD, view(`h = ${HOST}\ntry:\n    len(h)\nexcept ValueError:\n    return "bad"\nos.system("ping " + h)`, 'import ipaddress\n'), 'len(h)', 'ipaddress.ip_address(h)'],
   ['one key checked against a list', CMD, view(`d = request.get_json()\nif d["kind"] not in ("a", "b"):\n    return "bad"\nos.system("run " + d["name"])`), 'd["name"]', 'd["kind"]'],
+  ['optional list of choices', CMD, view('os.system("run " + text("kind", valid_values=None))', 'def text(name, valid_values=None):\n    v = request.args.get(name)\n    if valid_values is not None and v not in valid_values:\n        raise ValueError(name)\n    return v\n'), 'valid_values=None))', 'valid_values=["a", "b"]))'],
+  ['pattern over a longer text', CMD, view('v = request.form["v"]\nif not re.fullmatch(r"v.*", "v" + v):\n    return "bad"\nos.system("fetch " + v)', 'import re\n'), 'r"v.*"', 'r"v[0-9.]+"'],
+  ['part a pattern found', CMD, view('m = re.match(r"^(.+)$", request.form["v"])\nos.system("fetch " + m.group())', 'import re\n'), 'r"^(.+)$"', 'r"^([a-z0-9_]+)"'],
+  ['type test', CMD, view('d = request.get_json()\nport = d.get("port")\nif type(port) is not str:\n    return "bad"\nos.system("listen " + port)'), 'is not str', 'is not int'],
+  ['relative to a folder', FILE, view('p = (ROOT / request.args["f"]).resolve()\ntry:\n    p.exists()\nexcept ValueError:\n    return "bad"\ndata = open(p).read()', 'from pathlib import Path\nROOT = Path("/data").resolve()\n'), 'p.exists()', 'p.relative_to(ROOT)'],
+  ['attributes from a dict of known keys', FILE, view('row = db.session.get(Row, 1)\nupdates = {}\nupdates["note"] = request.form["note"]\nfor key, value in updates.items():\n    setattr(row, key, value)\ndata = open(row.note).read()'), 'open(row.note)', 'open(row.path)'],
+  ['loop variable used again', CMD, view('for v in request.form.getlist("v"):\n    print(v)\nfor v in request.form.getlist("w"):\n    os.system("run " + v)'), 'request.form.getlist("w")', '["a", "b"]'],
+  ['row built from keywords', CMD, view('row = Row(name=request.form["name"])\ndb.session.add(row)\nos.system("run " + str(row.name))', 'class Row(db.Model):\n    id = db.Column(db.Integer, primary_key=True)\n    name = db.Column(db.String(9))\n'), 'row.name', 'row.id'],
   // ── Django
   ['GET dict', CMD, `${django}def ping(request):
     q = request.GET.dict()
