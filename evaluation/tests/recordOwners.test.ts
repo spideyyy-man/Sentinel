@@ -20,6 +20,13 @@ test('records with an owner, through another record, and without one', () => {
   assert.equal(shared('app/models.py', py, 'row = load(bill_id)'), false);
 });
 
+test('where strangers sign up, a shared record may be read but not changed without a check', () => {
+  const files = [file('db/schema.sql', 'CREATE TABLE prices (id INT, amount INT);'), file('src/auth.js', "router.post('/register', register);")];
+  assert.equal(recordOwners(files).shared("db.query('SELECT * FROM prices WHERE id = $1')"), true);
+  assert.equal(recordOwners(files).shared("db.query('DELETE FROM prices WHERE id = $1')"), false);
+  assert.equal(recordOwners(files.slice(0, 1)).shared("db.query('DELETE FROM prices WHERE id = $1')"), true);
+});
+
 test('the same from SQL, Prisma, Drizzle and Mongoose', () => {
   const sql = 'CREATE TABLE users (id INT, email TEXT);\nCREATE TABLE prices (id INT, amount INT);\nCREATE TABLE orders (id INT, user_id INT REFERENCES users(id));';
   assert.equal(shared('db/schema.sql', sql, "db.query('SELECT * FROM prices WHERE id = $1')"), true);

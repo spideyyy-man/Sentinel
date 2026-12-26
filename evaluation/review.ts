@@ -343,8 +343,8 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
   const old = before && new Map(before.files.map((f) => [f.path, f.content]));
   const changed = old && new Set(head.ingestion.files.filter((f) => old.get(f.path) !== f.content).map((f) => f.path));
   const ai: AiOutcome = values.ai ? await aiReview(head.ingestion.files, changed, aiMaxUsd, open.map((i) => ({
-    key: i.key, file: i.file, line: i.line, rule: i.finding.ruleId, title: i.title,
-    places: [...(i.finding.taintPath ?? []), ...(i.finding.additionalEvidence ?? [])].map((p) => p.file),
+    key: i.key, file: i.file, line: i.line, rule: i.finding.ruleId ?? i.finding.vulnerabilityCategory, title: i.title,
+    places: [...(i.finding.taintPath ?? []), ...i.finding.evidence].map((p) => p.file),
   }))) : { findings: [], dismissed: new Map(), notes: [] };
   notes.push(...ai.notes);
 

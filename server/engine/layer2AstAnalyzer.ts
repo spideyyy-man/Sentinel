@@ -1284,7 +1284,7 @@ export function runLayer2AstAnalysis(
                 addDetection({
                   node,
                   ruleId: 'BE-BOLA-IDOR',
-                  reaches: fullText,
+                  ...((hasAuthMw || httpMethod === 'get') && { reaches: fullText }),
                   vulnFamily: 'bola-idor',
                   title: `Potential Missing Ownership Check (BOLA / IDOR) on Route "${routePath}"`,
                   description: `Route \`${httpMethod.toUpperCase()} ${routePath}\` queries database records by ID without an observable authentication middleware or user-ownership predicate.`,
