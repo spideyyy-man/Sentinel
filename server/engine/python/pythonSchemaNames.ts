@@ -98,7 +98,8 @@ class SchemaNames {
       calls++;
       safe = this.from(given, n.lineno ?? 0);
     });
-    return safe && calls > 0;
+    // A private helper that is named nowhere else never runs.
+    return safe && (calls > 0 || this.mod.parsed.content.split(fn.name).length === 2);
   }
 
   private call(call: PyCall & Parts, line: number, all: (parts?: PyAstNode[]) => boolean): boolean {

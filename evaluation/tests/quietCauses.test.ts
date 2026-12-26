@@ -103,9 +103,11 @@ pairs('access', [
 ]);
 
 const upgrade = (names: string) => `import sqlite3\n\ndef _names(conn):\n    return ${names}\n\ndef _count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM '{table}'").fetchone()[0]\n\ndef sizes(conn):\n    return {t: _count(conn, t) for t in _names(conn)}\n\nSCHEMA = "SELECT name FROM sqlite_master"\n`;
+const unused = (caller: string) => `import sqlite3\n\nSCHEMA = "SELECT name FROM sqlite_master"\n\ndef _count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM '{table}'").fetchone()[0]\n${caller}`;
 const nest = (field: string, type: string) => ({ 'src/auth.controller.ts': `import { Body, Controller, Post } from '@nestjs/common';\n@Controller('auth')\nexport class AuthController {\n  constructor(private readonly ${field}: ${type}) {}\n  @Post('login')\n  async login(@Body() body: LoginBody) {\n    return this.${field}.execute(body);\n  }\n}\n` });
 pairs('queries', [
   ['table names out of the schema', /SQL/, { 'up.py': upgrade('[r[0] for r in conn.execute("SELECT name FROM sqlite_master").fetchall()]') }, { 'up.py': upgrade('[r[0] for r in conn.execute("SELECT title FROM wishes").fetchall()]') }],
+  ['a private helper nobody calls', /SQL/, { 'up.py': unused('') }, { 'up.py': unused('\ndef sizes(conn, table):\n    return _count(conn, table)\n') }],
   ['a use case is no database handle', /SQL/, nest('loginUseCase', 'UseCase'), nest('pool', 'Pool')],
 ]);
 
