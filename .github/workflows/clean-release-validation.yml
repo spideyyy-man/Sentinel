@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' (all tools on that set) or 'corpus' or 'corpus-hidden' (Sentinel on the false-alarm corpus); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' or 'set7' (all tools on that set; set7 is scored apart, its answer key is locked) or 'corpus' or 'corpus-hidden' (Sentinel on the false-alarm corpus); empty runs everything"
         required: false
         default: ''
 
@@ -224,13 +224,13 @@ jobs:
 
   held-out-benchmark:
     name: Held-out benchmark (${{ matrix.id }})
-    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5' || inputs.only == 'set6')
+    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5' || inputs.only == 'set6' || inputs.only == 'set7')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || inputs.only == 'set6' && '["set6"]' || '["set1", "set2", "set3", "set4", "set5", "set6"]') }}
+        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || inputs.only == 'set6' && '["set6"]' || inputs.only == 'set7' && '["set7"]' || '["set1", "set2", "set3", "set4", "set5", "set6"]') }}
     env:
       BENCH_SET: ${{ matrix.id == 'set1' && '.' || matrix.id }}
     steps:
@@ -297,6 +297,11 @@ jobs:
             fi
           done < "$sentinel/evaluation/benchmark/$BENCH_SET/targets.txt"
           # Raw output lists the runner's temp folder; reports are compared on paths inside each project.
+          if [ ! -f "evaluation/benchmark/$BENCH_SET/ground-truth.json" ]; then
+            echo "The answer key of this set is locked; the reports are scored apart."
+            [ ! -f "$out/failures.txt" ] || { cat "$out/failures.txt"; exit 1; }
+            exit 0
+          fi
           node evaluation/benchmark/score.mjs "$out" --unlabelled > "$out/unlabelled.txt" || true
           BENCH_STRICT=1 node evaluation/benchmark/score.mjs "$out" > "$out/scoreboard-strict.md"
           node evaluation/benchmark/score.mjs "$out" | tee "$out/scoreboard.md"
