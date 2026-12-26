@@ -78,7 +78,7 @@ const ACCOUNT_INSERT = /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`"\[]?\w*(?:user|acco
 const ACCOUNT_TABLE = /\binsert\s+(?:or\s+\w+\s+)?into\s+[`"'[]?\w*(?:user|account|admin|login|credential|member|employee|customer|staff)/i;
 const PASSWORD_COLUMN = /^\W*(?:hashed_?)?(?:pass|passwd|password|pwd)(?:_?hash)?\W*$/i;
 /** `('admin', 'admin123', 0)` or `['Admin', 'a@b.c', 'admin123']`: one row, items split later. */
-const ROW = /[[(]\s*((?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+)(?:\s*,\s*(?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+))+)\s*,?\s*[\])]/g;
+const ROW = /[[(]\s*((?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+(?:\(\))?)(?:\s*,\s*(?:'[^'\n]*'|"[^"\n]*"|-?[\w.]+(?:\(\))?))+)\s*,?\s*[\])]/g;
 /** `md5("jupiter")`, `hash('letmein')`: a digest function fed a literal; its own algorithm name is not one. */
 const DIGESTED = /\b(?:\w*[hH]ash(?:_?[pP]ass\w*)?|md5|sha(?:1|256|512)|pbkdf2(?:Sync)?|scrypt(?:Sync)?)\(\s*b?(["'])(?!(?:md5|sha-?\d+|ripemd\d*|blake\w*)["'])([^"'\\\s$<{]{3,})\1/g;
 /** `username === 'guest' && password === 'guest'`: whatever the words, this pair opens the door. */
@@ -263,6 +263,9 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
       const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
       if ((identity ? flat(identity[1]) !== flat(identity[3]) : NAMED_PAIR.test(line)) && !/^(?:\*+|x+|your.*|example|placeholder|redacted)$/i.test(pair[2])) add(n, pair[2]);
     }
+    // `CREATE USER 'app' IDENTIFIED BY 'word'`, `CREATE ROLE app LOGIN PASSWORD 'word'`
+    const role = /\.sql$/i.test(path) ? /\b(?:CREATE|ALTER)\s+(?:USER|ROLE)\b.*\b(?:IDENTIFIED\s+(?:WITH\s+\w+\s+)?BY|PASSWORD)\s+'([^'\n]{3,})'/i.exec(line)?.[1] : undefined;
+    if (role && !PLACEHOLDER.test(role) && !DIGEST.test(role)) add(n, role);
     if (SEED_TUPLES.test(line)) for (const m of line.matchAll(/\(\s*(["'])[^"']+\1\s*,\s*(["'])([^"']*\d[^"']*)\2\s*\)/g)) add(n, m[3]);
 
     if (docker) {
