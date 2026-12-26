@@ -15,6 +15,7 @@ import { onlyPeeksAtToken } from '../extendedRules';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
   type PyCompare,
+  codeLines,
   extractConstBool,
   extractConstString,
   extractTargetIdentifiers,
@@ -93,7 +94,7 @@ const NEGATIVE = rule('PY-NEGATIVE-AMOUNT', 'negative-amount', 'Balance changed 
 
 /** What the server has to decide itself but leaves to the request; the JavaScript twin is `jsClientSays`. */
 function clientSays(mod: PyModuleInfo, fn: PyFunctionSymbol, emit: Emit): void {
-  const text = mod.parsed.lines.slice(fn.line - 1, fn.endLine).map((l) => l.replace(/(^|\s)#.*$/, '$1')).join('\n');
+  const text = codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).map((l) => l.replace(/(^|\s)#.*$/, '$1')).join('\n');
   const lineAt = (index: number) => fn.line + text.slice(0, index).split('\n').length - 1;
   const flag = /request\.(?:args|GET|cookies|COOKIES|headers|query_params)(?:\.get\(|\[)\s*['"](?:x-)?(?:is[-_]?)?admin(?:[-_](?:override|access|mode|flag))?['"][^)\]]*[)\]](?:\.lower\(\))?\s*(?:==\s*(?:['"](?:true|1|yes)['"]|True)|:\s*$)/im.exec(text);
   if (flag) emit(CLIENT_ADMIN, lineAt(flag.index));

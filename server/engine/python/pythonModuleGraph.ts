@@ -1618,3 +1618,18 @@ function discoverDjangoUrlPatterns(modules: Map<string, PyModuleInfo>, routes: P
     }
   }
 }
+
+/** `@mcp.tool()`, `@server.resource("x://{id}")`, `@server.call_tool()`: the caller or its model picks the arguments. */
+export function isMcpEntry(mod: PyModuleInfo, fn: PyFunctionSymbol): boolean {
+  const imports = [...mod.imports.values()].some((i) => /^(?:mcp|fastmcp)(?:\.|$)/.test(i.rawModule));
+  return fn.decorators.some((d) => {
+    const at = d.dottedName.replace(/\(\)$/, '');
+    return /\.(?:tool|resource|prompt|call_tool|read_resource|get_prompt)$/.test(at) && (imports || /mcp\w*\.\w+$/i.test(at));
+  });
+}
+
+/** An MCP server is reached over the network, and not only by the program that started it. */
+export function servesMcpOverNetwork(graph: PythonProjectGraph): boolean {
+  return [...graph.modules.values()].some((m) => /FastMCP|\bmcp\b/.test(m.parsed.content) &&
+    /transport\s*=\s*['"](?:sse|http|streamable[-_]http)['"]|\b(?:sse_app|streamable_http_app|http_app|run_sse_async|run_streamable_http_async)\(|\bSseServerTransport\(|\bStreamableHTTPSessionManager\(/.test(m.parsed.content));
+}

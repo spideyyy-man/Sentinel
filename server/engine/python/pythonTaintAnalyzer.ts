@@ -63,7 +63,9 @@ import {
   type PyWith,
 } from './pythonAstParser';
 import {
+  isMcpEntry,
   resolvePythonCallable,
+  servesMcpOverNetwork,
   type PyClassSymbol,
   type PyFunctionSymbol,
   type PyModuleInfo,
@@ -843,11 +845,15 @@ class PythonTaintSession {
     const urlGroups = /^(?:get|post|put|patch|delete|head)$/.test(fn.name) && isRequestHandlerClass(mod, fn.className) && imports(/^tornado/);
     // connexion calls plain functions named in its OpenAPI file, one argument per API parameter.
     const operation = imports(/^connexion/) && !fn.className && fn.params.length > 0 && this.functionDirectlyReadsWebOrCliInput(fn, mod);
-    const at = operation ? -1 : urlGroups ? fn.params.indexOf('self') : fn.params.indexOf('info');
-    if (operation) { /* every parameter counts */ } else if (urlGroups ? fn.params.length < 2 : at < 0 || !imports(GRAPHQL_MODULES)) return null;
+    // An MCP tool runs for whoever drives the client, and text the model has read can choose the arguments.
+    const tool = isMcpEntry(mod, fn);
+    const at = operation || tool ? -1 : urlGroups ? fn.params.indexOf('self') : fn.params.indexOf('info');
+    if (operation || tool) { /* every parameter counts */ } else if (urlGroups ? fn.params.length < 2 : at < 0 || !imports(GRAPHQL_MODULES)) return null;
     const env = new Map<string, PyTaintState>();
+    const definite = tool ? servesMcpOverNetwork(this.graph) : !operation;
     for (const param of fn.params.slice(at + 1)) {
-      const taint = makeSourceTaint(`${operation ? 'API parameter' : urlGroups ? 'URL path argument' : 'GraphQL argument'} \`${param}\``, mod.file, fn.line, mod.parsed.lines, { certainty: operation ? 'potential' : 'definite' });
+      if (tool && (/^(?:self|cls|ctx|context)$/.test(param) || /(?:^|\.)Context\b/.test(fn.paramAnnotations[param] || ''))) continue;
+      const taint = makeSourceTaint(`${tool ? 'MCP tool argument' : operation ? 'API parameter' : urlGroups ? 'URL path argument' : 'GraphQL argument'} \`${param}\``, mod.file, fn.line, mod.parsed.lines, { certainty: definite ? 'definite' : 'potential', isStructuredDict: tool && param === 'arguments' });
       if (/^(?:int|float|bool|uuid\.UUID|UUID)$/.test(fn.paramAnnotations[param] || '')) taint.sanitizers.add('int_cast');
       env.set(param, taint);
     }
@@ -2818,7 +2824,8 @@ class PythonTaintSession {
       resolvedDotted === 'shutil.move' ||
       resolvedDotted === 'os.remove' ||
       resolvedDotted === 'os.unlink' ||
-      resolvedDotted === 'shutil.rmtree';
+      resolvedDotted === 'shutil.rmtree' ||
+      /^os\.(?:listdir|scandir|walk)$/.test(resolvedDotted);
     // `path.open()` on a path object built from input.
     const mode = extractConstString(call.args[0]);
     const isPathOpen = shortName === 'open' && rawDotted !== 'open' && !!receiverTaint && (call.args.length === 0 || /^[rwax]b?\+?$/.test(mode || ''));
@@ -2868,6 +2875,8 @@ class PythonTaintSession {
             remediationAfter: `safe_name = secure_filename(uploaded.filename)\nassert Path(safe_name).suffix.lower() in {".png", ".jpg", ".pdf"}\ndest = (UPLOAD_DIR / safe_name).resolve()\nassert dest.is_relative_to(UPLOAD_DIR.resolve())`,
           });
         } else {
+          // Reading files is what a file tool is for; which directories it may read is for its owner to say.
+          const definite = pathTaint.certainty === 'definite' && !pathTaint.sourceLabel.startsWith('MCP tool');
           this.emitFinding({
             ruleId: 'PY-PATH-TRAVERSAL',
             vulnFamily: 'path-traversal',
@@ -2878,8 +2887,8 @@ class PythonTaintSession {
             cweId: 'CWE-22',
             owaspCategory: 'A01:2021 - Broken Access Control',
             severity: 'High',
-            confidence: pathTaint.certainty === 'definite' ? 'High' : 'Medium',
-            verificationStatus: pathTaint.certainty === 'definite' ? 'Confirmed' : 'Strong Evidence',
+            confidence: definite ? 'High' : 'Medium',
+            verificationStatus: definite ? 'Confirmed' : 'Strong Evidence',
             verificationRationale: `Python AST taint analysis traced ${pathTaint.sourceLabel} to filesystem operation ${rawDotted}() at ${mod.file}:${line} without verified path confinement.`,
             file: mod.file,
             line,

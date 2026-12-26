@@ -4,7 +4,7 @@
  * with the other routes of the same project.
  */
 import type { PyAstNode, PyCall } from './pythonAstParser';
-import { extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
+import { codeLines, extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
 import { appCovers, appMiddleware, resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
@@ -42,7 +42,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
   const mods = [...graph.modules.values()].filter((m) => m.parsed.ok && m.parsed.ast && !TEST_PATH.test(m.file.replace(/\\/g, '/')));
   const modOf = (f: PyFunctionSymbol) => graph.modules.get(f.file);
   const strip = (t: string) => t.replace(/("""|''')[\s\S]*?\1/g, '""').replace(/(^|\s)#[^\n]*/g, '$1');
-  const source = (f: PyFunctionSymbol) => strip((modOf(f)?.parsed.lines ?? []).slice(f.line - 1, f.endLine).join('\n'))
+  const source = (f: PyFunctionSymbol) => strip((modOf(f) ? codeLines(modOf(f)!.parsed) : []).slice(f.line - 1, f.endLine).join('\n'))
     .split('\n').filter((l) => !/^\s*(?:print|log(?:ger|ging)?\.\w+)\s*\(.*\)\s*$/.test(l)).join('\n');
   const cache = new Map<string, string>();
   const reach = (fn: PyFunctionSymbol, depth = 2, seen = new Set<string>()): string => {
@@ -125,7 +125,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
     const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
     const first = (fn.node.body?.[0] as PyAstNode | undefined)?.lineno ?? fn.line;
-    const body = strip(mod.parsed.lines.slice(first - 1, fn.endLine).join('\n'));
+    const body = strip(codeLines(mod.parsed).slice(first - 1, fn.endLine).join('\n'));
     routes.push({ mod, fn, path, methods, guards, own, body, text, callers, injected, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
   };
   const known = new Set<string>();
@@ -224,7 +224,7 @@ export function hasOneAccount(graph: PythonProjectGraph): boolean {
 const comparesOwner = (text: string) => new RegExp(`${OWNER_WORD.source}\\w*['"\\])]*\\s*[!=]=\\s*[\\w.]*(?:user|session|identity|g\\.)`, 'i').test(text) || new RegExp(`(?:user|session)[\\w.[\\]'"()]*\\s*[!=]=\\s*[\\w.]*${OWNER_WORD.source}`, 'i').test(text);
 
 function lineOf(r: Route, pattern: RegExp): number {
-  const at = r.mod.parsed.lines.slice(r.fn.line - 1, r.fn.endLine).findIndex((l) => pattern.test(l));
+  const at = codeLines(r.mod.parsed).slice(r.fn.line - 1, r.fn.endLine).findIndex((l) => pattern.test(l));
   return r.fn.line + Math.max(at, 0);
 }
 

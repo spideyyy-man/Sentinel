@@ -367,6 +367,8 @@ export interface ParsedPythonFile {
   path: string;
   content: string;
   lines: string[];
+  /** The lines with every view's request named `request`, for rules that match text; absent when nothing was renamed. */
+  code?: string[];
   ok: boolean;
   ast?: PyModule;
   depthTruncated?: boolean;
@@ -633,6 +635,50 @@ function runBridgeBatch(
   });
 }
 
+const DJANGO_READ = /^(?:POST|GET|FILES|COOKIES|META)$/;
+const WEB_MODULE = /^(?:django|rest_framework|fastapi|starlette|aiohttp|sanic|quart|litestar)(?:\.|$)/;
+
+/**
+ * `def total(response): response.POST["n"]`: a view may call its request anything. What a parameter is read for (or its
+ * type) tells, so it is renamed in the tree, once, for every rule. Positions and the file's own text stay as written.
+ */
+function nameRequests(ast: PyModule, lines: string[]): string[] | undefined {
+  const types = new Set<string>();
+  walkPyAst(ast, (n) => {
+    if (n._type !== 'ImportFrom' || !WEB_MODULE.test((n as PyImportFrom).module ?? '')) return;
+    for (const a of (n as PyImportFrom).names) {
+      if (/^(?:Http|HTTP)?Request$/.test(a.name)) types.add(a.asname || a.name);
+      if (a.name === 'web') types.add(`${a.asname || a.name}.Request`);
+    }
+  });
+  let code: string[] | undefined;
+  walkPyAst(ast, (fn) => {
+    if (fn._type !== 'FunctionDef' && fn._type !== 'AsyncFunctionDef') return;
+    const { args } = fn as PyFunctionDef;
+    const params = [...(args.posonlyargs ?? []), ...args.args].filter((a) => !/^(?:self|cls)$/.test(a.arg));
+    const typed = [...params, ...(args.kwonlyargs ?? [])].find((a) => types.has(getDottedName(a.annotation) ?? ''))?.arg;
+    let name = typed;
+    let taken = false;
+    walkPyAst(fn, (n) => {
+      if (n._type === 'Attribute' && !name && DJANGO_READ.test((n as PyAttribute).attr) && params[0] && getDottedName((n as PyAttribute).value) === params[0].arg) name = params[0].arg;
+      if ((n._type === 'Name' && (n as PyName).id === 'request') || (n._type === 'arg' && (n as PyArg).arg === 'request')) taken = true;
+    });
+    if (!name || taken) return;
+    walkPyAst(fn, (n) => {
+      if (n._type === 'Name' && (n as PyName).id === name) (n as PyName).id = 'request';
+      if (n._type === 'arg' && (n as PyArg).arg === name) (n as PyArg).arg = 'request';
+    });
+    code ??= [...lines];
+    const word = new RegExp(`(?<![\\w.'"/-])${name}(?![\\w'"/-])`, 'g');
+    for (let i = (fn.lineno ?? 1) - 1; i < Math.min(fn.end_lineno ?? 0, code.length); i++) code[i] = code[i].replace(word, 'request');
+    return;
+  });
+  return code;
+}
+
+/** For rules that read code as text. */
+export const codeLines = (parsed: ParsedPythonFile): string[] => parsed.code ?? parsed.lines;
+
 export async function parsePythonFiles(
   files: IngestedFile[],
   signal?: AbortSignal,
@@ -697,10 +743,12 @@ export async function parsePythonFiles(
       for (const item of response.results) {
         const orig = fileMap.get(item.path);
         const content = orig?.content ?? '';
+        const lines = content.split(/\r?\n/);
         parsedFiles.push({
           path: item.path,
           content,
-          lines: content.split(/\r?\n/),
+          lines,
+          code: item.ok && item.ast ? nameRequests(item.ast, lines) : undefined,
           ok: item.ok,
           ast: item.ast,
           depthTruncated: item.depthTruncated,

@@ -1,5 +1,5 @@
 /** What a Python server believes from a browser: cookies sent cross-site, sessions, tokens and cookie flags. */
-import { extractConstBool, extractConstString, extractTargetIdentifiers, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
+import { codeLines, extractConstBool, extractConstString, extractTargetIdentifiers, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
 import type { PyFunctionSymbol, PyModuleInfo } from './pythonModuleGraph';
 import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
 
@@ -29,7 +29,7 @@ const INERT_CALL = /^(?:render\w*|redirect|url_for|make_response|jsonify|flash|a
 const APP = /^\w+\s*=\s*(?:\w+\.)?(?:Flask|Quart|FastAPI|Chalice|Bottle|Sanic)\(/m;
 
 /** The function's code without comments: a commented-out session check is not a session check. */
-const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
+const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
 
 const decoratorText = (mod: PyModuleInfo, fn: PyFunctionSymbol) => fn.decorators.map((d) => mod.parsed.content.split('\n').slice(d.line - 1, fn.line - 1).join('\n')).join('\n');
 
@@ -192,7 +192,7 @@ function cookies(mod: PyModuleInfo, emit: Emit): void {
 function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   if (mods.some((m) => /cycle_key\(|session\.flush\(|from django\.contrib\.auth[\w.]* import [^\n]*\blogin\b|\bauth\.login\(|\bauth_login\(/.test(m.parsed.content))) return;
   for (const mod of mods) {
-    mod.parsed.content.split('\n').forEach((line, i) => {
+    codeLines(mod.parsed).forEach((line, i) => {
       if (/^\s*request\.session\[\s*['"](?:user\w*|account\w*|logged_?in|is_authenticated|authenticated)['"]\s*\]\s*=\s*(?!None|False)/.test(line)) emitIn(mod)(fixationRule(), i + 1);
     });
   }
