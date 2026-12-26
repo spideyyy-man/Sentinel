@@ -217,3 +217,13 @@ test('what a guard a few lines up already settled', async () => {
   assert.equal(await open(back("request.headers['Referer']", '')), 1);
   assert.equal(await open(back("request.headers['Referer']")), 0);
 });
+
+test('a log call that is switched off, and a pattern that finds secrets', async () => {
+  const log = (flag: string): Files => ({ 'app.js': `${express}const DEBUG = ${flag};\napp.post('/in', (req, res) => {\n  DEBUG && console.log(req.body);\n  res.end();\n});\n` });
+  const logs = (files: Files) => js(files).filter((d) => d.ruleId === 'BE-SENSITIVE-LOG').length;
+  assert.equal(logs(log('true')), 1);
+  assert.equal(logs(log('false')), 0);
+  const secrets = async (value: string) => (await py({ 'app.py': `AWS_SECRET = ${value}\n` })).filter((d) => d.ruleId === 'PY-HARDCODED-SECRET').length;
+  assert.equal(await secrets('"h4rbourLights77x"'), 1);
+  assert.equal(await secrets('r"(?<![A-Za-z0-9])[A-Za-z0-9]{40}"'), 0);
+});

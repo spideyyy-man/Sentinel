@@ -342,7 +342,10 @@ function logging(p: Parsed, out: RawDetection[]) {
   const held = secretHolders(p);
   const records = fullUserRecords(p);
   const isRecord = (a: AstNode) => a.type === 'Identifier' && records.some((r) => r.name === a.name && r.scope.start! <= a.start! && r.scope.end! >= a.end!);
+  // `const DEBUG = false; DEBUG && console.log(req.body)` never runs.
+  const off = (t: AstNode) => t.type === 'Identifier' && new RegExp(`^const\\s+${String(t.name).replace(/\$/g, '\\$')}\\s*=\\s*false\\s*;?\\s*$`, 'm').test(p.code);
   walkAst(p.ast, (n) => {
+    if ((n.type === 'LogicalExpression' && n.operator === '&&' && off(n.left as AstNode)) || (n.type === 'IfStatement' && !n.alternate && off(n.test as AstNode))) return false;
     if (n.type !== 'CallExpression' || !LOG_CALL.test(nodeText(p.code, n.callee as AstNode))) return;
     const list = args(n);
     if (list.some((a) => namesSensitiveValue(p, a, held) || isRecord(a))) {

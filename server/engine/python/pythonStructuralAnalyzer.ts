@@ -146,6 +146,8 @@ function literalSecret(value: PyAstNode | null | undefined, name: string): boole
   const raw = (value as unknown as { value: unknown }).value;
   const text = typeof raw === 'string' ? raw : (raw as { __bytes__?: boolean; value?: string } | null)?.__bytes__ ? (raw as { value: string }).value : null;
   if (!text || text.length < 3 || /\s|^\/|^https?:/i.test(text) || PLACEHOLDER.test(text) || namesACredential(name, text)) return false;
+  // `AWS_SECRET = r"(?<![A-Za-z])..."` is the pattern that finds secrets.
+  if (/\(\?(?:[:=!]|<[=!])/.test(text)) return false;
   // `'Password': 'Updated.'` is a message.
   if (/^[A-Z][a-z]+[.!]$/.test(text)) return false;
   const flat = (s: string) => s.toLowerCase().replace(/[_-]/g, '');
