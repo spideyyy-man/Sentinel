@@ -69,3 +69,39 @@ test('Remix: signed in is asked, whose record is not', () => {
   assert.notDeepEqual(route("await requireUser(request); const e = db.prepare('SELECT * FROM expenses WHERE id = ?').get(params.id); return json({ e });"), []);
   assert.deepEqual(route("const user = await requireUser(request); const e = db.prepare('SELECT * FROM expenses WHERE id = ? AND user_id = ?').get(params.id, user.id); return json({ e });"), []);
 });
+
+test('Nuxt: a helper that is handed the event asks for the sign-in', () => {
+  const app = (line: string) => flows({
+    'package.json': '{"dependencies":{"nuxt":"3"}}',
+    'prisma/schema.prisma': 'model User {\n  id String @id\n  email String\n  password String\n}\nmodel Note {\n  id String @id\n  userId String\n  body String\n}\n',
+    'server/api/notes/index.get.ts': "import { requireAuth } from '#guard';\nexport default defineEventHandler(async (event) => { const user = await requireAuth(event); return prisma.note.findMany({ where: { userId: user.id } }); });",
+    'server/api/notes/index.post.ts': `import { requireAuth } from '#guard';\nexport default defineEventHandler(async (event) => { ${line} const body = await readBody(event); return prisma.note.create({ data: { userId: user.id, body: body.body } }); });`,
+    'server/api/admin/stats.get.ts': "import { requireAdmin } from '#guard';\nexport default defineEventHandler(async (event) => { await requireAdmin(event); return prisma.note.count(); });",
+  }, /AUTHZ|IDOR/);
+  assert.deepEqual(app('const user = await requireAuth(event, ["notes:write"]);'), []);
+});
+
+test('the text of a database error in a Next.js answer', () => {
+  const route = (query: string, answer: string) => runJsSecurityRules(files({ 'src/app/api/p/route.ts': `import { NextResponse } from 'next/server';\nimport { pool } from '../db';\nexport async function GET(){ try { ${query} } catch (err) { ${answer} } }` }), { backend: true, frontend: false }).filter((d) => d.ruleId === 'BE-ERROR-EXPOSURE').length;
+  const sql = "const { rows } = await pool.query('SELECT 1'); return NextResponse.json({ rows });";
+  assert.ok(route(sql, 'return NextResponse.json({ error: err.message }, { status: 500 });') > 0);
+  assert.ok(route(sql, 'const message = err instanceof Error ? err.message : String(err); return NextResponse.json({ error: message }, { status: 500 });') > 0);
+  assert.equal(route(sql, "console.error(err); return NextResponse.json({ error: 'failed' }, { status: 500 });"), 0);
+  assert.equal(route('return NextResponse.json(plan());', 'return NextResponse.json({ error: err.message }, { status: 400 });'), 0);
+});
+
+test('a bearer token is checked, whose order it is is not', () => {
+  const route = (where: string, values: string) => flows({
+    'db/init.sql': 'CREATE TABLE users (id serial PRIMARY KEY, username text, password text);\nCREATE TABLE orders (id serial PRIMARY KEY, owner_id integer REFERENCES users(id), item text, total numeric);',
+    'src/app/api/login/route.ts': "import { pool } from '../../../lib/db';\nexport async function POST(req: Request) { const { username, password } = await req.json(); const { rows } = await pool.query('SELECT id FROM users WHERE username = $1 AND password = $2', [username, password]); return Response.json({ ok: rows.length > 0 }); }",
+    'src/app/api/orders/[id]/route.ts': `import { pool } from '../../../../lib/db';\nexport async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {\n  const token = req.headers.get('authorization')?.slice(7);\n  ${where}\n  const { id } = await ctx.params;\n  const { rows } = await pool.query(${values});\n  return Response.json({ order: rows[0] });\n}`,
+  }, /AUTHZ|IDOR/).length;
+  assert.equal(route('if (!token || !verifyBearer(token)) return Response.json({}, { status: 401 });', "'SELECT id, owner_id, item, total FROM orders WHERE id = $1', [Number(id)]"), 1);
+  assert.equal(route('const me = verifyBearer(token); if (!me) return Response.json({}, { status: 401 });', "'SELECT id, item FROM orders WHERE id = $1 AND owner_id = $2', [Number(id), me.id]"), 0);
+});
+
+test('a page with several holes names the lines the text goes into', () => {
+  const d = runLayer3SourceToSink(files({ 'server/app.js': `${HEAD}\napp.get('/s',(req,res)=>{ const term=req.query.term; res.send(\`\n<h1>Find</h1>\n<p>words</p>\n<p>more</p>\n<input value="\${term}">\`); });` }), 'fullstack').detections.filter((x) => x.ruleId === 'TAINT-REFLECTED-XSS');
+  assert.equal(d.length, 1);
+  assert.deepEqual(d[0].additionalEvidence?.map((e) => e.line), [6]);
+});

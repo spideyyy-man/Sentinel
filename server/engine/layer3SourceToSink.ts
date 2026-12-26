@@ -1409,6 +1409,15 @@ export function runLayer3SourceToSink(
       let returnResult: EvalResult = { value: null };
       let sawUnsanitizedReturn = false;
 
+      /** The lines of a page template on which untrusted text is put in: `res.send(` itself may be far above them. */
+      const htmlHoles = (body: AstNode, env: TaintEnv): number[] => {
+        if (body.type !== 'TemplateLiteral') return [];
+        const lines = ((body.expressions as AstNode[]) ?? []).flatMap((x) => {
+          if (x.type === 'ConditionalExpression') return [...htmlHoles(x.consequent as AstNode, env), ...htmlHoles(x.alternate as AstNode, env)];
+          return isUnsanitizedFor(evaluateExpr(x, env).value, 'html') ? [nodeLine(x)] : [];
+        });
+        return [...new Set(lines)].slice(0, 5);
+      };
       const evaluateExpr = (expr: AstNode | null | undefined, curEnv: TaintEnv): EvalResult => {
         const result = evaluateExprRaw(expr, curEnv);
         // The name of an uploaded file is the client's text, whatever the file object itself is.
@@ -2225,6 +2234,12 @@ export function runLayer3SourceToSink(
             || (/^get(?:All)?$/.test(mName) && args.length === 1 && getStringValue(args[0]) !== null && curEnv.vars.get(nodeText(curCode, callee.object as AstNode))?.sourceLabel === 'req.body'))) {
             const inner = evaluateExpr(callee.object as AstNode, curEnv);
             if (inner.value) return { value: inner.value };
+          }
+
+          // `for (const [name, value] of formData.entries())`
+          if (isMember && args.length === 0 && /^(?:entries|keys|values)$/.test(mName ?? '')) {
+            const inner = evaluateExpr((callee as AstNode).object as AstNode, curEnv);
+            if (inner.value) return { value: cloneTaint(inner.value) };
           }
 
           if (/^Object\.(?:entries|keys|values)$/.test(calleeText) && args.length >= 1) {
@@ -3407,6 +3422,7 @@ export function runLayer3SourceToSink(
                 line,
                 column: col,
                 evidence: buildCodeEvidence(sFile, line, 'Layer 3 — Bounded Inter-Procedural Taint Engine', { column: col }),
+                additionalEvidence: htmlHoles(bodyArg, curEnv).filter((l) => l !== line).map((l) => buildCodeEvidence(sFile, l, 'Layer 3 — Bounded Inter-Procedural Taint Engine')),
                 taintPath: makeFinalSteps(tainted, `HTTP HTML response sink (${objName}.${mName})`, sFile, line, fullSnippet),
                 perspectives: getRulePerspectives('TAINT-REFLECTED-XSS'),
                 userFriendlyExplanation:

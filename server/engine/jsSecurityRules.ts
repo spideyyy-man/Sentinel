@@ -369,9 +369,13 @@ function logging(p: Parsed, out: RawDetection[], helpers: Passes, settings: bool
 }
 
 /** `res.send(...)`, `res.status(500).json(...)`, `response.end(...)`. */
+/** Next.js, Remix and Hono answer with a value of their own instead of a `res` that is handed in. */
+const STATIC_ANSWER = /^(?:(?:Next)?Response\.json|c\.json|json)$/;
+
 function responseBody(p: Parsed, n: AstNode): AstNode | undefined {
   if (n.type !== 'CallExpression') return;
   const callee = n.callee as AstNode;
+  if (STATIC_ANSWER.test(nodeText(p.code, callee))) return callee.type !== 'Identifier' || /from ['"]@remix-run\/|from ['"](?:react-router|@sveltejs\/kit)['"]/.test(p.code) ? args(n)[0] : undefined;
   if (!/^(?:send|json|write|end|jsonp)$/.test(getMemberName(callee) ?? '')) return;
   return /^(?:res|response|reply)\b/.test(nodeText(p.code, callee.object as AstNode)) ? args(n)[0] : undefined;
 }
@@ -498,9 +502,9 @@ const ERROR_DETAIL = /^(?:message|sqlMessage|sql|stack)$/;
 
 /** Names that hold a failure: catch bindings, `.catch()` callbacks and error-first callback parameters. */
 function caughtErrors(p: Parsed) {
-  const caught: { name: string; scope: AstNode }[] = [];
-  walkAst(p.ast, (n) => {
-    if (n.type === 'CatchClause' && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n });
+  const caught: { name: string; scope: AstNode; fromSql?: boolean }[] = [];
+  walkAst(p.ast, (n, parent) => {
+    if (n.type === 'CatchClause' && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n, fromSql: parent?.type === 'TryStatement' && /\.(?:query|execute|prepare|raw|\$queryRaw(?:Unsafe)?)\s*(?:<[^>\n]*>)?[(`]/.test(nodeText(p.code, parent.block as AstNode)) });
     if (isFunction(n)) {
       ((n.params as AstNode[]) ?? []).forEach((param, i) => {
         const name = paramName(param);
@@ -527,7 +531,8 @@ function errorDetail(p: Parsed, v: AstNode, errors: ReturnType<typeof caughtErro
     if (root?.type !== 'Identifier') return false;
     const name = String(root.name);
     const held = errors.filter((x) => x.name === name && x.scope.start! <= v.start! && x.scope.end! >= v.end!).pop();
-    return !!held && !new RegExp(`\\b${name}\\s+instanceof\\b|\\b${name}\\??\\.(?:name|code|type|message)\\s*[!=]==?`).test(nodeText(p.code, held.scope));
+    // `err instanceof Error` is true for the database's own errors as well.
+    return !!held && !new RegExp(`\\b${name}\\s+instanceof\\b${held.fromSql ? '(?!\\s+Error\\b)' : ''}|\\b${name}\\??\\.(?:name|code|type|message)\\s*[!=]==?`).test(nodeText(p.code, held.scope));
   };
   if (v.type === 'CallExpression') {
     const callee = v.callee as AstNode;
@@ -606,6 +611,9 @@ function leaksInside(p: Parsed, body: AstNode, deep: boolean, facts: Facts, out:
     if ((SECRET_ENV.test(text) && !(view && /(?:API_KEY|TOKEN)$/.test(text))) || (deep && text === 'process.env')) return report(p, 'BE-ENV-EXPOSURE', v, out);
     // `result.error = err; res.send(result)`: the raw object sits inside the response.
     if (key && v.type === 'Identifier' && !facts.own(v) && facts.errors.some((e) => e.name === v.name && e.scope.start! <= v.start! && e.scope.end! >= v.end!)) return report(p, 'BE-ERROR-EXPOSURE', v, out);
+    // `const message = err.message; return json({ error: message })`
+    const caught = key && v.type === 'Identifier' ? facts.errors.filter((e) => e.fromSql && e.scope.start! <= v.start! && e.scope.end! >= v.end!).pop() : undefined;
+    if (caught) walkAst(caught.scope, (n) => { if (n.type === 'VariableDeclarator' && paramName(n.id as AstNode) === v.name && n.init) visit(n.init as AstNode, ''); });
     if (errorDetail(p, v, facts.errors)) return report(p, 'BE-ERROR-EXPOSURE', v, out, undefined, errorRepeats(p, v));
     if (deep && /^\w*password(?:Hash)?$/i.test(key) && /password(?:Hash)?$/i.test(v.type === 'Identifier' ? String(v.name) : getMemberName(v) ?? '')) report(p, 'BE-USER-RECORD-EXPOSURE', v, out);
   };
@@ -625,9 +633,9 @@ function providedEnvironment(p: Parsed, out: RawDetection[]) {
 
 /** A credential in the URL ends up in server logs, proxy logs and browser history. */
 function passwordInQuery(p: Parsed, out: RawDetection[]) {
-  const secret = /^(?:password|passwd|pwd|secret|client_?secret|api_?key)$/i;
+  const secret = /^(?:(?:new|old|current|user)?_?(?:password|passwd|pwd)|secret|client_?secret|api_?key)$/i;
   walkAst(p.ast, (n) => {
-    if (/MemberExpression$/.test(n.type) && /^(?:req|request)\.query\.(?:password|passwd|pwd|secret|client_?[Ss]ecret)$/.test(nodeText(p.code, n))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
+    if (/MemberExpression$/.test(n.type) && /^(?:req|request)\.query\.(?:(?:new|old|current|user)?_?(?:[Pp]assword|passwd|[Pp]wd)|secret|client_?[Ss]ecret)$/.test(nodeText(p.code, n))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
     // `const { username, password } = req.query`
     if (n.type === 'VariableDeclarator' && (n.id as AstNode).type === 'ObjectPattern' && /^(?:req|request)\.query$/.test(nodeText(p.code, n.init as AstNode))
       && ((n.id as AstNode).properties as AstNode[]).some((x) => x.type === 'ObjectProperty' && secret.test(nodeText(p.code, x.key as AstNode)))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
@@ -743,12 +751,14 @@ function exposures(p: Parsed, out: RawDetection[], project: ExposureFacts) {
     if (project.requestUserIsRecord && nodeText(p.code, sent) === 'req.user') report(p, 'BE-USER-RECORD-EXPOSURE', n, out);
     const body = facts.resolve(sent, n);
     const text = nodeText(p.code, sent);
-    leaksInside(p, sent, false, facts, out);
+    const answered = STATIC_ANSWER.test(callee);
+    // An error's text is only sure to be an internal one here when it comes from a statement sent to the database.
+    leaksInside(p, sent, false, answered ? { ...facts, errors: facts.errors.filter((e) => e.fromSql) } : facts, out);
     // Fastify routes `reply.send(error)` to its error handler, which is the intended way to fail.
     const framework = sent.type === 'Identifier' && /^reply\b/.test(callee);
     // Layer 2 already reports `{ error: err }` and `err.stack` passed to res.json().
     const alreadyReported = getMemberName(n.callee as AstNode) === 'json' && /\b(?:err|error)\.stack\b|\{\s*(?:error|err)\s*:\s*(?:err|error)\s*\}/.test(text);
-    if (!alreadyReported && !framework && rawError(sent)) report(p, 'BE-ERROR-EXPOSURE', n, out, undefined, errorRepeats(p, sent));
+    if (!alreadyReported && !framework && !answered && rawError(sent)) report(p, 'BE-ERROR-EXPOSURE', n, out, undefined, errorRepeats(p, sent));
     const values = propertyValues(body);
     if (values.some((v) => nodeText(p.code, v) === 'process.env')) report(p, 'BE-ENV-EXPOSURE', n, out);
     const properties = body.type === 'ObjectExpression' ? ((body.properties as AstNode[]) ?? []) : [];

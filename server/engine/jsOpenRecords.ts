@@ -82,6 +82,9 @@ export function openRecords(owners: RecordOwners, code: string) {
   /** The handler asks nobody anything and nothing about it says that it is meant for everyone. */
   const open = (r: OpenRoute) => people && !r.blind && !LOOKS.test(r.text) && !OPEN_TO_ALL.test(`${r.path} ${r.name} `);
 
+  // Handlers of this app ask `if (!req.session.user)` themselves, so one that does not has forgotten it.
+  const asksItself = (code.match(/\bif\s*\(\s*!\s*(?:req|request)\.session\??\.\w+/g) ?? []).length >= 3;
+
   return {
     /** What a stranger can do through this handler, if anything. */
     exposed(r: OpenRoute): string | null {
@@ -90,6 +93,7 @@ export function openRecords(owners: RecordOwners, code: string) {
       const about = `${r.path} ${r.name} `;
       const posted = r.method !== 'get' && OPEN_TO_POST.test(about);
       const fromClient = takesFromClient(r);
+      if (asksItself && fromClient && !posted && /(?<![.\w])(?:child_process\.|cp\.)?(?:exec|spawn)(?:Sync|File|FileSync)?\(|\bfs(?:\.promises)?\.(?:readFile|writeFile|unlink|createReadStream|readdir)\w*\(/.test(r.own)) return 'Commands or Files Reached Without Asking Who Is Calling';
       if (!posted && fromClient && KEY.test(r.params + r.own)) {
         if ((TAKES.test(r.text) || (used.some((n) => MONEY_STORE.test(bare(n))) && /\b(?:from_?account|sender|source|payer)\w*/i.test(r.own) && /\.(?:push|create|insert\w*|save)\(|INSERT\s+INTO/i.test(r.text))) && /amount/i.test(r.own)) return 'Money Moved Without Asking Who Is Calling';
         const changed = changedStores(r.text, owners);
@@ -136,11 +140,16 @@ function answersWithRecord(own: string): boolean {
   // `({ id }) => load(id)`
   if (/=>\s*(?!\{)[\s\S]*\w\(/.test(body.slice(0, 400)) && !/\breturn\b/.test(body)) return true;
   const names = new Set<string>();
+  // `db.query(sql, (err, rows) => res.json(rows))`
+  for (const m of body.matchAll(/\(\s*e(?:rr(?:or)?)?\s*,\s*(\w+)[^()]*\)\s*(?:=>|\{)/g)) names.add(m[1]);
   for (let round = 0; round < 3; round++) {
     for (const m of body.matchAll(/\b(?:const|let|var)\s+(?:(\w+)|[[{]\s*([^\]}=]+?)\s*[\]}])\s*(?::[^=\n]+)?=\s*([^;]*?)(?=;|\n\s*\n|\n\s*(?:const|let|if|return|res)\b|$)/g)) {
-      if (/\.(?:length|count)\b|\b(?:count\w*|exists|searchParams|parse(?:Int|Float)|Number|headers|URL)\s*\(|\bCOUNT\(/i.test(m[3])) continue;
+      if (/\.(?:length|count)\b|\b(?:count\w*|exists|searchParams|headers|URL)\s*\(|\bCOUNT\(|^(?:parse(?:Int|Float)|Number)\(/i.test(m[3])) continue;
       if (/\bawait\b|\.(?:find|filter|get|all|query|map)\w*\(|\bget\w*\(|\w+\([^)]*\)|\[\w+\]/.test(m[3]) && !/\bnew\s+URL\b|\.json\(\)/.test(m[3])) for (const n of (m[1] ?? m[2]).split(',')) names.add(n.split(':').pop()!.trim());
     }
+    // `for (const row of rows) csv += `${row.email}\n``
+    for (const m of body.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+(\w+)/g)) if (names.has(m[2])) names.add(m[1]);
+    for (const m of body.matchAll(/\b(\w+)\s*\+=\s*([^;]*)/g)) if ([...names].some((n) => n && new RegExp(`\\b${n}\\.\\w`).test(m[2]))) names.add(m[1]);
   }
   for (const m of body.matchAll(/(?:\breturn\b|\.(?:json|send|render|end)\s*\()([^;]*)/g)) {
     // `return res.json(await User.findById(id))`
@@ -171,6 +180,8 @@ export function callerUnused(own: string): boolean {
   // `await requireUser(request);`: the answer is thrown away, and nothing else asks what the caller may do.
   if (!names.length) {
     const asked = [...own.matchAll(/(?:^|[;{}\n])\s*(?:await\s+)?([\w.]+)\s*\([^\n;]*\)\s*;/g)].map((m) => m[1]).filter((n) => CALLER.test(n));
+    // `if (!token || !verifyBearer(token)) return 401`
+    if (/authorization|bearer|cookie|session/i.test(own)) for (const m of own.matchAll(/!\s*(?:\(\s*)?(?:await\s+)?((?:verify|validate|check|decode|authenticate|is(?:Auth|Logged|Signed))\w*)\(\s*(?:\w*(?:token|jwt|session|cookie)\w*|req|request)\s*\)/gi)) if (!/signature|captcha|csrf|webhook|invit|reset|rate/i.test(m[1])) asked.push(m[1]);
     return asked.length > 0 && !/\b(?:\w+\.)*\w*(?:admin|role|owner|permission|authorize|ability|access|current_?user|get_?user|session)\w*\s*\(/i.test(own.replace(new RegExp(`\\b(?:${asked.map((n) => n.replace(/\./g, '\\.')).join('|')})\\s*\\(`, 'g'), ''));
   }
   const any = `(?:${names.join('|')})`;

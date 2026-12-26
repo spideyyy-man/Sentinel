@@ -2329,7 +2329,7 @@ export function runSecurityConfigAnalysis(
           }
         }
 
-        if (calleeText === 'session' || calleeText === 'expressSession') {
+        if (/^(?:session|expressSession|require\(\s*['"]express-session['"]\s*\))$/.test(calleeText)) {
           const opt = args[0];
           if (opt && opt.type === 'ObjectExpression') {
             const props = (opt.properties as AstNode[] | undefined) || [];

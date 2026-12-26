@@ -169,7 +169,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     if (identity.test(m[2]) || (m[1] !== 'res.locals' && /user|decode|verif|session|jwt|claims|payload/i.test(m[3]) && !/^(?:body|query|params|files?|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[2]))) populated.add(m[2]);
   }
   const names = [...populated].join('|');
-  const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|headers\\??\\.?\\[\\s*['"]x-[\\w-]*(?:token|secret|signature)|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
+  const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\b(?:require|ensure|assert)_?\\w*(?:Auth|User|Session|Admin|Login|SignedIn)\\w*\\s*\\(\\s*(?:event|req|request|ctx|context|c)\\b|\\bjwt\\b|api[_-]?key|headers\\??\\.?\\[\\s*['"]x-[\\w-]*(?:token|secret|signature)|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
 
   const cache = new Map<AstNode, { text: string; blind: boolean }>();
   /** The function's own text plus that of the project functions it calls, two levels down. */
@@ -468,6 +468,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     const base = extendedFinding('BE-MISSING-AUTHZ', line);
     const span = r.handler.node;
     const covers = (at: string, l: number) => (at === file.path && l >= nodeLine(span) && l <= (span.loc?.end.line ?? line)) || (at === r.mod.file.path && l === nodeLine(r.node));
+    // The handler may start well above the statement that reads or changes the record.
+    const touched = file.content.slice(startOf(span), span.end ?? 0).search(/\.(?:query|execute|prepare|find\w*|update\w*|delete\w*|insert\w*|from|select)\s*(?:<[^>\n]*>)?\(/);
+    const recordLine = touched < 0 ? line : file.content.slice(0, startOf(span) + touched).split('\n').length;
     result.detections.push({ covers, finding: {
       ...base,
       ...(rule === 'BE-BOLA-IDOR' ? { ruleId: rule, reaches: r.text, cweId: 'CWE-639', sinkKey: `bola:access:line:${line}`, vulnFamily: 'bola-idor' } : {}),
@@ -476,6 +479,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       file: file.path,
       line,
       evidence: buildCodeEvidence(file, line, ENGINE, { note: `${r.method.toUpperCase()} ${r.path || r.name}` }),
+      ...(recordLine === line ? {} : { additionalEvidence: [buildCodeEvidence(file, recordLine, ENGINE, { note: 'The record is read or changed here' })] }),
     } });
   };
 
@@ -512,9 +516,15 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
 
+    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && strangers.anyRead(facts);
+    if (anyRead && (login || r.asks)) {
+      report('BE-BOLA-IDOR', r, anyRead);
+      continue;
+    }
+
     if (!login) {
       // An admin page that reads the visitor's cart from the session still lets everybody in.
-      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text))) || FIRST_RUN.test(r.text)) continue;
+      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text) || ROLE_TEST.test(r.text))) || FIRST_RUN.test(r.text)) continue;
       if (WIPES.test(r.path) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
@@ -546,11 +556,6 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
     if (roleAsked) continue;
-    const anyRead = forgotten && !CATALOGUE.test(r.path) && strangers.anyRead(facts);
-    if (anyRead) {
-      report('BE-BOLA-IDOR', r, anyRead);
-      continue;
-    }
     // Membership and roles decide what others may do; the project knows roles and this change asks for none.
     if (knowsRoles && changes && /^(?:invite|remove|delete|add|update|change|set)\w*(?:Member|Role|Invitation)/i.test(r.name.split('.').pop() ?? '')) {
       report('BE-MISSING-AUTHZ', r, 'Membership or Role Change Without a Role Check');
