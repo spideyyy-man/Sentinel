@@ -5,7 +5,7 @@ searches (60 to 20,000 stars, pushed after 2026-09-15, under 60 MB, not archived
 suggest a library or a teaching project removed, a server framework among the dependencies, then a seeded shuffle with at
 most one project per owner and language. No scan result was looked at while picking.
 
-- `practice.txt` (70): rules may be improved on these.
+- `practice.txt` (120, 70 at first): rules may be improved on these.
 - `hidden.txt` (50): scanned only after the rules are frozen, to show whether an improvement carries over.
 
 Run: `gh workflow run clean-release-validation.yml --ref <branch> -f only=corpus` (or `-f only=corpus-hidden`).
@@ -56,3 +56,12 @@ Blind verdicts on the hidden part, 330 findings, every project counted the same 
   A file check covered 48 of the 50 projects; one further project still lacked 10 of its 253 code files.
 
 The hidden part is used up. The next change needs newly picked projects.
+
+## Second hidden part (written 2026-12-26, before it was scanned)
+
+The used-up 50 projects moved to `practice.txt` (now 120), and rules were improved on them. `hidden.txt` holds 50 new ones
+(30 JS/TS, 20 Python): same pool and filters, a new seed, no owner that was in either part before. The filters let some
+libraries and teaching projects through; they stay in, since removing them by hand would be a choice.
+
+Compared are the rules `691b83b` and the frozen rules of this commit, judged as described above. Nothing is changed on this
+part either; the result is published whatever it is.
