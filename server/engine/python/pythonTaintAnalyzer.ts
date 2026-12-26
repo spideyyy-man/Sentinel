@@ -26,6 +26,7 @@ import type { RawDetection } from '../layer1ConfigSecrets';
 import { getRulePerspectives } from '../threatMappingRegistry';
 import {
   type PyLambda,
+  codeLines,
   extractConstBool,
   extractConstString,
   extractTargetIdentifiers,
@@ -296,6 +297,16 @@ function isSqlStringLiteral(s: string): boolean {
 
 function looksLikeHtmlTemplate(s: string): boolean {
   return /<\s*(?:!doctype|html|head|title|body|div|span|p|pre|br|hr|b|i|em|strong|center|h[1-6]|script|a|img|table|tr|th|td|ul|ol|li|form|input|button|label|iframe|svg|style)\b/i.test(s);
+}
+
+// `if not all(ch in "0123456789+-(). " for ch in text): return` above an `eval`: without a letter, a quote or a bracket nothing can be called.
+function onlyArithmetic(lines: string[], line: number, name: string | null): boolean {
+  if (!name) return false;
+  const above = lines.slice(Math.max(0, line - 25), line - 1).join('\n');
+  const guard = new RegExp(`\\bif\\s+not\\s+all\\(\\s*(\\w+)\\s+in\\s+(\\w+|(["'])[^\\n]*?\\3)\\s+for\\s+\\1\\s+in\\s+${name.replace(/\./g, '\\.')}\\s*\\)\\s*:\\s*(?:return|raise)\\b`).exec(above);
+  if (!guard || new RegExp(`^\\s*${name}\\s*=(?!=)`, 'm').test(above.slice(guard.index))) return false;
+  const literal = /^['"]/.test(guard[2]) ? guard[2] : new RegExp(`\\b${guard[2]}\\s*=\\s*(?:(?:frozen)?set\\(\\s*)?((["'])[^\\n]*?\\2)\\s*\\)?\\s*$`, 'm').exec(lines.join('\n'))?.[1];
+  return !!literal && !/[\p{L}_'"[\]\\]/u.test(literal.slice(1, -1));
 }
 
 /** Classes that serve HTTP themselves (`http.server`, Tornado): their `self.*` request attributes are input. */
@@ -2987,7 +2998,7 @@ class PythonTaintSession {
     if (rawDotted === 'eval' || rawDotted === 'exec' || rawDotted === 'compile') {
       const codeTaint = argTaints[0];
       if (codeTaint) {
-        if (codeTaint.sanitizers.has('int_cast') || codeTaint.sanitizers.has('strict_allowlist')) {
+        if (codeTaint.sanitizers.has('int_cast') || codeTaint.sanitizers.has('strict_allowlist') || onlyArithmetic(codeLines(mod.parsed), line, getDottedName(call.args[0]))) {
           this.findingsSuppressedBySanitizer++;
           return;
         }

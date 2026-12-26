@@ -59,6 +59,9 @@ test('arguments of an MCP tool come from outside', async () => {
     { 'srv.py': tool('return subprocess.run(["whois", "--", target], capture_output=True).stdout') },
     { 'srv.py': tool(shell, 'target: int') },
     { 'srv.py': tool(shell).replace('@server.tool()\n', '') });
+  // A calculator that lets nothing but arithmetic through.
+  const sum = tool('if not all(c in DIGITS for c in target):\n        return "no"\n    return eval(target)  # HERE').replace('server = ', 'DIGITS = set("0123456789+-*/(). abc")\nserver = ');
+  await pair('CWE-94', { 'srv.py': sum }, { 'srv.py': sum.replace(' abc', '') });
   // Started by one user's own client, or open to a network.
   assert.match((await hits({ 'srv.py': tool(shell) }, 'CWE-78'))[0], /Medium$/);
   assert.match((await hits({ 'srv.py': tool(shell, 'target: str', 'transport="sse"') }, 'CWE-78'))[0], /High$/);
