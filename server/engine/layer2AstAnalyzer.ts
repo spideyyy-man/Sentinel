@@ -993,7 +993,10 @@ export function runLayer2AstAnalysis(
           if (
             callee?.type === 'MemberExpression' &&
             getMemberName(callee) === 'decode' &&
-            /\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode)) &&
+            (/\b(?:jwt|jws)\b/i.test(nodeText(file.content, callee.object as AstNode)) ||
+              // NestJS: what the unread signature protects is the record that is looked up or deleted next.
+              (/\bjwtService$/.test(nodeText(file.content, callee.object as AstNode)) &&
+                /\.(?:delete|update|find)\w*\(\s*\{/.test(file.content.slice(Number(node.start), Number(node.start) + 1500).split(/\n {0,2}\t?\}/)[0]))) &&
             !onlyPeeksAtToken(file.content, Number(node.start))
           ) {
             addDetection({
