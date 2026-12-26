@@ -58,6 +58,9 @@ function boundNames(p: AstNode | undefined): string[] {
   return [];
 }
 
+/** `{...} satisfies Actions` */
+const unwrapObject = (n: AstNode | undefined): AstNode | undefined => (n?.type.startsWith('TS') ? unwrapObject(n.expression as AstNode) : n?.type === 'ObjectExpression' ? n : undefined);
+
 export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean, graphqlRoots: Set<string> = new Set(), recordGuards: Set<string> = new Set()): Map<AstNode, FrameworkEntry> {
   const entries = new Map<AstNode, FrameworkEntry>();
   const path = filePath.replace(/\\/g, '/');
@@ -73,6 +76,17 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   const serverActions = ((program?.directives as AstNode[] | undefined) ?? []).some((d) => (d.value as AstNode | undefined)?.value === 'use server');
   const isRoute = /(?:^|\/)app\/(?:.*\/)?route\.[jt]sx?$/.test(path);
   const isPage = /(?:^|\/)app\/(?:.*\/)?(?:page|layout)\.[jt]sx?$/.test(path);
+  // Remix / React Router routes and SvelteKit endpoints run on the server and get the request inside one object.
+  const isLoaderFile = /(?:^|\/)app\/(?:routes\/.*|root|entry\.server)\.[jt]sx?$|(?:^|\/)\+(?:server|page\.server|layout\.server)\.[jt]s$/.test(path);
+  const loader = (fn: AstNode) => {
+    const bag = params(fn)[0];
+    const parts = bag?.type === 'ObjectPattern' ? ((bag.properties as AstNode[]) ?? []) : [];
+    const part = (key: string) => parts.find((p) => (p.key as AstNode | undefined)?.name === key)?.value as AstNode | undefined;
+    add(fn, [part('params')], 'req.params', AUTH_CALL.test(nodeText(code, fn)));
+    const address = part('url');
+    if (address) entries.get(fn)!.seeds.push({ name: String(address.name), label: 'req.query', line: nodeLine(address) });
+    entries.get(fn)!.request = String(part('request')?.name ?? 'request');
+  };
   for (const stmt of (program?.body as AstNode[] | undefined) ?? []) {
     if (!/^Export(?:Named|Default)Declaration$/.test(stmt.type)) continue;
     const decl = stmt.declaration as AstNode | undefined;
@@ -80,8 +94,11 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
       ? ((decl.declarations as AstNode[]) ?? []).map((d) => ({ name: String((d.id as AstNode).name), fn: d.init as AstNode | undefined }))
       : [{ name: String((decl?.id as AstNode | undefined)?.name ?? ''), fn: decl }];
     for (const { name, fn } of declared) {
+      // `export const actions = { default: async ({ request }) => ... }`
+      if (isLoaderFile && name === 'actions' && fn) for (const p of (unwrapObject(fn)?.properties as AstNode[] | undefined) ?? []) { const run = (p.type === 'ObjectMethod' ? p : p.value) as AstNode | undefined; if (run && /Function|ObjectMethod/.test(run.type)) loader(run); }
       if (!fn || !/Function/.test(fn.type)) continue;
       if (serverActions) add(fn, params(fn), 'req.body', AUTH_CALL.test(nodeText(code, fn)));
+      else if (isLoaderFile && /^(?:loader|action|load|GET|POST|PUT|PATCH|DELETE)$/.test(name)) loader(fn);
       else if (isRoute && HTTP_EXPORT.test(name)) add(fn, [params(fn)[1]], 'req.params', AUTH_CALL.test(nodeText(code, fn)));
       else if (isPage && stmt.type === 'ExportDefaultDeclaration') add(fn, [params(fn)[0]], 'req.query', false);
     }

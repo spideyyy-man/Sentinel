@@ -37,6 +37,7 @@ import {
   type ParsedModule,
   type ProjectTaintGraph,
   resolveExportedOwnerFromModule,
+  resolveConstructor,
   resolveStaticCallee,
 } from './taintGraph';
 import { getRulePerspectives } from './threatMappingRegistry';
@@ -596,6 +597,10 @@ function detectDirectUntrustedSource(
     if (event) return `req.${event[1] === 'body' ? 'body' : event[1] === 'pathParameters' ? 'params' : 'query'}${event[2]}`;
     if (/^(?:req|request)\.nextUrl\.searchParams\.get\(|^new URL\((?:req|request)\.url\)\.searchParams\.get\(/.test(text)) return 'req.query';
     if (/^(?:req|request)\.(?:json|formData|text)\(\)$/.test(text)) return 'req.body';
+    // Nuxt / Nitro
+    const h3 = text.match(/^(readBody|readFormData|getQuery|getRouterParams?|getHeader|getRequestHeader|getCookie)\(\s*event\b/);
+    if (h3) return h3[1].startsWith('read') ? 'req.body' : h3[1] === 'getQuery' ? 'req.query' : h3[1].startsWith('getRouter') ? 'req.params' : 'req.headers';
+    if (/^(?:req|request)\.(?:get|header)\(\s*['"`]/.test(text)) return 'req.headers';
 
     const reqMatch = text.match(
       /^(?:req|request)\.(body|query|params|headers|cookies|originalUrl|url|baseUrl|path(?!\w)|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
@@ -632,6 +637,31 @@ function detectDirectUntrustedSource(
   }
 
   return null;
+}
+
+const FROM_REQUEST = /^(?:String\()?(?:req|request|ctx)\.(query|body|params|headers|cookies)(?:\??\.\w+|\??\.?\[[^\]]+\])*(?:\??\.(?:trim|toLowerCase|toUpperCase|split|toString)\([^)]*\)(?:\[\d\])?)*\)?(?:\s*(?:\|\||\?\?)\s*(?:['"`][^'"`]*['"`]|\w+))?$/;
+const REQUEST_SLOT = /^(?:req|request|res\.locals|ctx\.state)\.(?!(?:query|body|params|headers|cookies|url|path|method|session)\b)\w+$/;
+
+/** `req.filter = req.query.f` in one middleware is read by the next one: which names hold plain request input, and nothing else. */
+function requestSlots(mods: ParsedModule[]): Map<string, string> {
+  const slots = new Map<string, string | null>();
+  for (const { ast, file } of mods) {
+    if (!/\b(?:req|request|res\.locals|ctx\.state)\.\w+\s*=(?!=)|=\s*(?:req|request|ctx)\.\w+/.test(file.content)) continue;
+    // A variable of the module that a handler fills in; one that is declared twice or is also a parameter may be another.
+    const shared = new Set((((ast.program as AstNode | undefined)?.body as AstNode[] | undefined) ?? [])
+      .flatMap((s) => (s.type === 'VariableDeclaration' && s.kind !== 'const' ? (s.declarations as AstNode[]).map((d) => String((d.id as AstNode).name ?? '')) : []))
+      .filter((name) => name && [...file.content.matchAll(new RegExp(`\\b(?:let|var|const)\\s+${name.replace(/\$/g, '\\$')}\\b`, 'g'))].length === 1));
+    if (shared.size > 0) walkAst(ast, (n) => { for (const p of (n.params as AstNode[] | undefined) ?? []) for (const [name] of nodeText(file.content, p).matchAll(/[\w$]+/g)) shared.delete(name); });
+    walkAst(ast, (n) => {
+      if (n.type !== 'AssignmentExpression' || n.operator !== '=') return;
+      const written = nodeText(file.content, n.left as AstNode);
+      const left = shared.has(written) ? `${file.path}#${written}` : written;
+      if (left === written && !REQUEST_SLOT.test(left)) return;
+      const from = FROM_REQUEST.exec(nodeText(file.content, n.right as AstNode).trim())?.[1];
+      slots.set(left, from && slots.get(left) !== null ? `req.${from}` : null);
+    });
+  }
+  return new Map([...slots].filter((s): s is [string, string] => s[1] !== null));
 }
 
 const isRequestName = (text: string, env: TaintEnv) => /^(?:req|request|ctx\.req)$/.test(text) || env.requestAliases.has(text);
@@ -1309,6 +1339,7 @@ export function runLayer3SourceToSink(
     const { value, props } = done.ret;
     return { ret: { ...done.ret, value: value && cloneTaint(value), props: props && new Map([...props].map(([k, t]) => [k, cloneTaint(t)])) }, env: done.env };
   };
+  const slots = requestSlots(graph.allModules);
   /** Where a function passed as an argument was written. */
   const callbackScopes = new WeakMap<AstNode, { mod: ParsedModule; env: TaintEnv; owner?: string }>();
   /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
@@ -1456,6 +1487,8 @@ export function runLayer3SourceToSink(
 
         // 4. Identifier lookup (preserves whole-var taint, field-sensitive props, and HTML sanitizer proof!)
         if (expr.type === 'Identifier' && typeof expr.name === 'string') {
+          const slot = isBackendCtx && !curEnv.vars.has(expr.name) && !curEnv.props.has(expr.name) ? slots.get(`${curFile.path}#${expr.name}`) : undefined;
+          if (slot) return { value: makeSourceTaint(slot, curFile, nodeLine(expr), `${expr.name} = ${slot}`) };
           const v = curEnv.vars.get(expr.name) || null;
           const p = curEnv.props.get(expr.name);
           const provenHtml = curEnv.provenHtmlSanitizedVars.has(expr.name) || Boolean(v?.sanitizedFor.has('html'));
@@ -1470,6 +1503,9 @@ export function runLayer3SourceToSink(
         if (expr.type === 'MemberExpression' || expr.type === 'OptionalMemberExpression') {
           const obj = expr.object as AstNode | undefined;
           const propName = getMemberName(expr);
+
+          const slot = isBackendCtx && slots.size > 0 ? slots.get(nodeText(curCode, expr)) : undefined;
+          if (slot && !curEnv.props.get(nodeText(curCode, obj))?.has(propName ?? '')) return { value: makeSourceTaint(slot, curFile, nodeLine(expr), nodeText(curCode, expr)) };
 
           if (obj?.type === 'ThisExpression' && propName) {
             const held = curEnv.props.get('this')?.get(propName);
@@ -1748,7 +1784,7 @@ export function runLayer3SourceToSink(
           if (calleeName === 'Function' || calleeName === 'RegExp') {
             checkSinkCallOrNew(currentMod, expr, curEnv, isFrontendCtx, isBackendCtx);
           }
-          return { value: null };
+          return { value: null, props: fieldsOf(expr, curEnv) };
         }
 
         // 11. CallExpression / OptionalCallExpression — context-sensitive sanitizers, path builders, API sources, sinks, and bounded inter-procedural calls!
@@ -2114,7 +2150,7 @@ export function runLayer3SourceToSink(
           }
 
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone)$/.test(calleeText) && args.length >= 1) {
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone|Object\.fromEntries)$/.test(calleeText) && args.length >= 1) {
             const value = wholeOf(evaluateExpr(args[0], curEnv));
             if (!value) return { value: null };
             const next = cloneTaint(value);
@@ -2131,6 +2167,11 @@ export function runLayer3SourceToSink(
           if (calleeText === 'eval' && args.length >= 1) {
             const value = evaluateExpr(args[0], curEnv).value;
             return { value: value ? { ...cloneTaint(value), certainty: 'potential' } : null };
+          }
+          // `'... '.concat(input)` and `util.format('... %s', input)` build one text out of all parts.
+          if (calleeText === 'util.format' || (mName === 'concat' && isBackendCtx)) {
+            const value = combineTaint([...(mName === 'concat' ? [(callee as AstNode).object as AstNode] : []), ...args].map((a) => evaluateExpr(a, curEnv).value));
+            if (value) return { value: cloneTaint(value) };
           }
           if (calleeText === 'Object.assign') {
             return { value: combineTaint(args.map((a) => evaluateExpr(a, curEnv).value)) };
@@ -2159,7 +2200,9 @@ export function runLayer3SourceToSink(
             return { value: null };
           }
 
-          if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && /(?:^|\.)(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))) {
+          if (isMember && mName && ['get', 'getAll', 'shift', 'pop', 'at'].includes(mName) && (/(?:^|\.)(?:formData|form|searchParams|parts|segments|query|params)$/i.test(nodeText(curCode, callee.object as AstNode))
+            // `const data = await request.formData(); data.get('name')`
+            || (/^get(?:All)?$/.test(mName) && args.length === 1 && getStringValue(args[0]) !== null && curEnv.vars.get(nodeText(curCode, callee.object as AstNode))?.sourceLabel === 'req.body'))) {
             const inner = evaluateExpr(callee.object as AstNode, curEnv);
             if (inner.value) return { value: inner.value };
           }
@@ -2276,21 +2319,13 @@ export function runLayer3SourceToSink(
                   calleeEnv.unowned = curEnv.unowned;
                   calleeEnv.params = new Set(fnParams.filter((p) => p.type === 'Identifier').map((p) => String(p.name)));
                   const receiver = (callee as AstNode).object as AstNode | undefined;
-                  if (receiver?.type === 'ThisExpression' && curEnv.props.has('this')) calleeEnv.props.set('this', curEnv.props.get('this')!);
+                  // A method sees what its object holds, and may change it.
+                  const self = !resolved.fn.ownerObject ? '' : receiver?.type === 'ThisExpression' ? 'this' : receiver?.type === 'Identifier' ? String(receiver.name) : '';
+                  if (self && curEnv.props.has(self)) calleeEnv.props.set('this', new Map(curEnv.props.get(self)!));
                   // `new Job(input).run()`: run the constructor to learn which fields hold input.
                   if (receiver?.type === 'NewExpression') {
-                    const ctor = resolved.targetMod.constructorsByOwner.get(resolved.fn.ownerObject ?? '');
-                    if (ctor) {
-                      const ctorEnv = createEmptyEnv();
-                      ((receiver.arguments as AstNode[] | undefined) || []).forEach((a, i) => {
-                        const value = evaluateExpr(a, curEnv).value;
-                        const name = ctor.params[i]?.type === 'Identifier' ? String(ctor.params[i].name) : '';
-                        if (value && name) ctorEnv.vars.set(name, value);
-                      });
-                      analyzeBody(resolved.targetMod, ctor.body, ctorEnv, depth + 1, callStack, isFrontendCtx, isBackendCtx, resolved.fn.ownerObject);
-                      const fields = ctorEnv.props.get('this');
-                      if (fields) calleeEnv.props.set('this', fields);
-                    }
+                    const fields = fieldsOf(receiver, curEnv);
+                    if (fields) calleeEnv.props.set('this', fields);
                   }
 
                   for (let i = 0; i < fnParams.length; i++) {
@@ -2340,6 +2375,10 @@ export function runLayer3SourceToSink(
                           calleeEnv.vars.set(localName, bindStep(argEval.value, localName));
                         }
                       }
+                    } else if (param.type === 'RestElement') {
+                      const all = combineTaint(argEvals.slice(i).map(wholeOf));
+                      const name = String((param.argument as AstNode).name ?? '');
+                      if (all && name) calleeEnv.vars.set(name, bindStep(all, name));
                     } else if (param.type === 'AssignmentPattern') {
                       const leftParam = param.left as AstNode | undefined;
                       if (leftParam?.type === 'Identifier' && typeof leftParam.name === 'string') {
@@ -2361,7 +2400,7 @@ export function runLayer3SourceToSink(
 
                   const nextStack = new Set(callStack);
                   nextStack.add(resolved.fn.id);
-                  const { ret } = analyzeOnce(expr, `${resolved.fn.id}|${depth}|${isFrontendCtx}|${isBackendCtx}`, calleeEnv, () => analyzeBody(
+                  const { ret, env: ran } = analyzeOnce(expr, `${resolved.fn.id}|${depth}|${isFrontendCtx}|${isBackendCtx}`, calleeEnv, () => analyzeBody(
                     resolved.targetMod,
                     resolved.fn.body,
                     calleeEnv,
@@ -2371,6 +2410,7 @@ export function runLayer3SourceToSink(
                     isBackendCtx || classifyFileLayer(resolved.fn.file) !== 'frontend',
                     resolved.fn.ownerObject,
                   ));
+                  if (self && ran.props.get('this')?.size) curEnv.props.set(self, new Map(ran.props.get('this')!));
                   if (ret.value) {
                     return {
                       value: appendStep(ret.value, {
@@ -2391,10 +2431,10 @@ export function runLayer3SourceToSink(
                     return { value: null, provenHtmlSanitized: true };
                   }
                 }
-              } else if ((anyArgTainted || curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0 || mName === 'forEach' || mName === 'map' || mName === 'on') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
+              } else if ((anyArgTainted || curEnv.vars.size > 0 || curEnv.props.size > 0 || curEnv.requestAliases.size > 0 || mName === 'forEach' || mName === 'map' || mName === 'reduce' || mName === 'on') && depth < budget.maxDepth && !isBudgetExhausted(budget)) {
                 // Propagate enclosing tainted closure into inline callbacks (setTimeout, nextTick, forEach/map, custom wrappers)
                 const isCollectionCallback =
-                  isMember && mName !== null && ['forEach', 'map', 'flatMap', 'filter'].includes(mName);
+                  isMember && mName !== null && ['forEach', 'map', 'flatMap', 'filter', 'reduce'].includes(mName);
                 const receiverEval = isCollectionCallback
                   ? evaluateExpr(callee.object as AstNode, curEnv)
                   : { value: null };
@@ -2412,7 +2452,8 @@ export function runLayer3SourceToSink(
                   if (callStack.has(cbId)) continue;
                   const cbEnv = cloneEnv(curEnv);
                   if (isCollectionCallback && receiverEval.value) {
-                    const firstP = ((fnArg.params as AstNode[] | undefined) || [])[0];
+                    // `reduce((text, item) => ...)`
+                    const firstP = ((fnArg.params as AstNode[] | undefined) || [])[mName === 'reduce' ? 1 : 0];
                     bindPattern(firstP, { value: cloneTaint(receiverEval.value) }, cbEnv, nodeLine(fnArg), nodeText(curCode, fnArg).slice(0, 120));
                   }
                   const cbParams = (fnArg.params as AstNode[] | undefined) || [];
@@ -2437,7 +2478,7 @@ export function runLayer3SourceToSink(
                     enclosingOwnerName,
                   ));
                   exportAssignments(fnArg, ranIn, curEnv);
-                  if (isCollectionCallback && (mName === 'map' || mName === 'flatMap') && ret.value) {
+                  if (isCollectionCallback && (mName === 'map' || mName === 'flatMap' || (mName === 'reduce' && args[1]?.type !== 'NumericLiteral')) && ret.value) {
                     cbResult = ret;
                   }
                 }
@@ -2456,6 +2497,32 @@ export function runLayer3SourceToSink(
 
         // 12. JSXAttribute (`dangerouslySetInnerHTML`) handled during AST walk below
         return { value: null };
+      };
+
+      /** Runs the constructor behind `new X(input)` to learn which fields of the object hold input. */
+      const fieldsOf = (made: AstNode, curEnv: TaintEnv): Map<string, TaintValue> | undefined => {
+        const args = (made.arguments as AstNode[] | undefined) ?? [];
+        if (args.length === 0 || depth >= budget.maxDepth || isBudgetExhausted(budget)) return undefined;
+        const values = args.map((a) => evaluateExpr(a, curEnv));
+        if (!values.some((v) => wholeOf(v))) return undefined;
+        const ctor = resolveConstructor(graph, currentMod, made.callee as AstNode);
+        if (!ctor || callStack.has(`new ${ctor.mod.file.path}::${ctor.owner}`)) return undefined;
+        const env = createEmptyEnv();
+        const fields = new Map<string, TaintValue>();
+        ctor.params.forEach((param, i) => {
+          // `constructor(private name: string)` stores the argument by itself.
+          const target = (param.type === 'TSParameterProperty' ? param.parameter : param) as AstNode;
+          const name = target.type === 'AssignmentPattern' ? target.left as AstNode : target;
+          if (!values[i]) return;
+          bindPattern(name, values[i], env, nodeLine(made), nodeText(curCode, made).slice(0, 120));
+          const held = param.type === 'TSParameterProperty' ? wholeOf(values[i]) : null;
+          if (held) fields.set(String(name.name), cloneTaint(held));
+        });
+        if (fields.size) env.props.set('this', fields);
+        const { env: ran } = analyzeOnce(made, `new|${depth}|${isFrontendCtx}|${isBackendCtx}`, env, () => analyzeBody(
+          ctor.mod, ctor.body, env, depth + 1, new Set([...callStack, `new ${ctor.mod.file.path}::${ctor.owner}`]), isFrontendCtx, isBackendCtx, ctor.owner));
+        const held = ran.props.get('this');
+        return held?.size ? new Map([...held].map(([k, v]) => [k, cloneTaint(v)])) : undefined;
       };
 
       const checkSinkCallOrNew = (
@@ -3847,7 +3914,10 @@ export function runLayer3SourceToSink(
                 continue;
               }
 
-              const evalRes = evaluateExpr(init, curEnv);
+              // `const { body: { name } } = req`
+              const evalRes: EvalResult = isBackendCtx && id?.type === 'ObjectPattern' && isRequestName(nodeText(curCode, init), curEnv)
+                ? { value: null, props: new Map(['body', 'query', 'params', 'headers', 'cookies'].map((k) => [k, makeSourceTaint(`req.${k}`, curFile, nodeLine(decl), nodeText(curCode, decl))])) }
+                : evaluateExpr(init, curEnv);
               bindPattern(id, evalRes, curEnv, nodeLine(decl), nodeText(curCode, decl).slice(0, 140));
             }
           } else if (stmt.type === 'ExpressionStatement') {

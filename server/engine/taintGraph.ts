@@ -505,6 +505,8 @@ function indexClassMembers(
       if (mName === 'constructor') {
         const params = (member.params as AstNode[] | undefined) || [];
         mod.constructorsByOwner.set(className, { params, body: member.body as AstNode });
+        // A class that only holds values is a class too.
+        if (!mod.methodsByOwner.has(className)) mod.methodsByOwner.set(className, new Map());
         // NestJS-style injection: `constructor(private readonly orders: OrdersService)`
         for (const p of params) {
           const id = p.type === 'TSParameterProperty' ? (p.parameter as AstNode) : undefined;
@@ -903,6 +905,16 @@ function recordBudgetExhaustion(metrics: CrossFileGraphMetrics, reason: string):
   if (!metrics.budgetExhaustedReasons.includes(reason)) {
     metrics.budgetExhaustedReasons.push(reason);
   }
+}
+
+/** What `new X(...)` runs: the constructor of a class, or a function that fills in `this`. */
+export function resolveConstructor(graph: ProjectTaintGraph, callerMod: ParsedModule, callee: AstNode): { mod: ParsedModule; owner: string; params: AstNode[]; body: AstNode } | null {
+  const owner = resolveConstructorExpr(graph, callerMod, callee);
+  const mod = owner && graph.modulesByPath.get(owner.targetFilePath);
+  const ctor = mod && (mod.constructorsByOwner.get(owner.ownerName) ?? mod.functionsByName.get(owner.ownerName));
+  if (ctor) return { mod, owner: owner.ownerName, params: ctor.params, body: ctor.body };
+  const plain = resolveStaticCallee(graph, callerMod, callee);
+  return plain ? { mod: plain.targetMod, owner: plain.fn.name, params: plain.fn.params, body: plain.fn.body } : null;
 }
 
 function resolveConstructorExpr(
@@ -1319,6 +1331,18 @@ export function buildProjectTaintGraph(
         if (expr?.type === 'AssignmentExpression') {
           const leftText = nodeText(file.content, expr.left as AstNode).trim();
           const right = expr.right as AstNode | undefined;
+          // `Model.search = function () {}`, `Model.prototype.save = ...`, `Model.prototype = { save() {} }`
+          const attached = /^(\w+)(?:\.prototype)?(?:\.(\w+))?$/.exec(leftText);
+          if (attached && right && (mod.functionsByName.has(attached[1]) || mod.methodsByOwner.has(attached[1]))) {
+            const [, owner, name] = attached;
+            if (!name && right.type === 'ObjectExpression' && leftText.endsWith('.prototype')) indexObjectMembers(file, owner, right, false, mod);
+            else if (name && right.body && /^(?:Arrow)?FunctionExpression$/.test(right.type)) {
+              registerFunction(mod, {
+                id: `${file.path}::${owner}.${name}`, name, file, node: right, params: (right.params as AstNode[] | undefined) || [],
+                body: right.body as AstNode, line: nodeLine(expr), exported: false, isDefaultExport: false, ownerObject: owner,
+              });
+            }
+          }
           if (leftText === 'module.exports' && right) {
             if (right.type === 'ObjectExpression') {
               for (const p of (right.properties as AstNode[] | undefined) || []) {
