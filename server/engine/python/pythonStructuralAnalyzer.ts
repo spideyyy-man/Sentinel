@@ -556,12 +556,12 @@ function isBarePassword(node: PyAstNode): boolean {
   return /^(?:\w*_)?(?:password|passwd|pwd|passw)$/i.test(name);
 }
 
-/** `password.encode() + SALT`: a salt stops lookup tables, not guessing at the speed of one digest. */
+/** `password.encode() + SALT`: one constant for everybody is no salt. */
 function isSaltedPassword(node: PyAstNode): boolean {
   if (node._type === 'Call' && call0Attr(node) === 'encode') return isSaltedPassword(((node as PyCall).func as unknown as { value: PyAstNode }).value);
   if (node._type !== 'BinOp' || (node as PyBinOp).op !== 'Add') return false;
   const { left, right } = node as PyBinOp;
-  const salt = (n: PyAstNode) => contains(n, (x) => /(?:^|[._])salt$/i.test(getDottedName(x) || ''));
+  const salt = (n: PyAstNode) => contains(n, (x) => /(?:^|[._])[A-Z_]*SALT$/.test(getDottedName(x) || ''));
   return (isBarePassword(left) && salt(right)) || (isBarePassword(right) && salt(left));
 }
 const call0Attr = (node: PyAstNode) => ((node as PyCall).func as unknown as { attr?: string }).attr;
@@ -697,9 +697,13 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
 
     // `e` belongs to the handler it is bound in: a broad one further down says nothing about this one.
     const handlers: { name: string; from: number; to: number; internal: boolean }[] = [];
+    /** Left behind after a `raise e`. */
+    const unreachable = new Set<number>();
     walkPyAst(fn.node, (n) => {
       if (n._type !== 'ExceptHandler') return;
-      const handler = n as unknown as { type?: (PyAstNode & { elts?: PyAstNode[] }) | null; name?: string | null };
+      const handler = n as unknown as { type?: (PyAstNode & { elts?: PyAstNode[] }) | null; name?: string | null; body: PyAstNode[] };
+      const end = handler.body.findIndex((s) => s._type === 'Raise' || s._type === 'Return');
+      for (const s of end < 0 ? [] : handler.body.slice(end + 1)) unreachable.add(s.lineno ?? 0);
       // A narrow exception's text is often a deliberate message, except when the response calls it a server fault.
       const serverFault = contains(n, (x) => x._type === 'Return' && contains(x, (c) => (c as unknown as { value?: unknown }).value === 500));
       const types = handler.type?._type === 'Tuple' ? handler.type.elts ?? [] : [handler.type];
@@ -780,7 +784,7 @@ function checkExposure(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit)
       } else if (n._type === 'Call' && /^(?:flask\.)?abort$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) {
         // `abort(500, description=e)`: the error page prints the description.
         const said = [...(n as PyCall).args.slice(1), ...(n as PyCall).keywords.map((k) => k.value)];
-        if (said.some((a) => isError(a) || leaks(a))) emit(trace, line);
+        if (!unreachable.has(line) && said.some((a) => isError(a) || leaks(a))) emit(trace, line);
       } else if (n._type === 'Call' && getDottedName((n as PyCall).func) === 'self.wfile.write') {
         for (const arg of (n as PyCall).args) if (!wroteError) respond(arg, line); else if (bareEnviron(arg)) emit(ENVIRON, line);
       } else if (n._type === 'Call' && /^(?:flask\.flash|django\.contrib\.messages\.(?:add_message|debug|info|success|warning|error))$/.test(resolve(mod, getDottedName((n as PyCall).func) || ''))) {
@@ -846,6 +850,8 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
         if (raw === 'dict') for (const k of call.keywords) if (k.arg && PASSWORD_FIELD.test(k.arg) && k.value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, k.value.lineno || fn.line);
         if (target) returns(target, depth + 1);
         else if (/(?:^|\.)(?:jsonify|dumps|dict|list|Response|JSONResponse|make_response)$/.test(raw)) [...call.args, ...call.keywords.map((k) => k.value)].forEach(visit);
+        // `dumps(row).encode()`
+        else if (call0Attr(node) === 'encode') visit((call.func as unknown as { value: PyAstNode }).value);
         return;
       }
       if (node._type === 'BinOp') {

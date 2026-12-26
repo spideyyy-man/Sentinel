@@ -163,6 +163,9 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
   const guarded = routes.filter((r) => r.login && !PUBLIC.test(`${r.path} ${r.fn.name}`));
   const code = mods.map((m) => m.parsed.content).join('\n');
   const knowsRoles = /\bis_admin\b|\bis_staff\b|\bis_superuser\b|\brole\b\s*(?:=|['"]\s*[\]:)])|\.admin\b/i.test(code);
+  // A file that starts its own server and imports nothing of the project is an application of its own.
+  const local = new Set(mods.map((m) => m.file.replace(/^.*\//, '').replace(/\.py$/, '')));
+  const standsAlone = (m: PyModuleInfo) => [...m.routerInstances.values()].some((i) => i.kind === 'Flask' || i.kind === 'FastAPI') && ![...m.imports.values()].some((i) => i.rawModule.startsWith('.') || local.has(i.rawModule.split('.')[0]));
   // A guard used on admin pages only is the staff sign-in.
   const isStaff = (guard: string) => {
     const at = routes.filter((r) => r.guards.includes(guard));
@@ -181,7 +184,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     if (!r.role) massAssignment(graph, r, changes, (line) => report('mass', r, line));
 
     // One person's contact or bank details for whoever names an id, in an application that never asks who is calling.
-    if (!r.login && !routes.some((x) => x.login) && !isPublic && personalRecord(r)) { report('personal', r); continue; }
+    if (!r.login && !routes.some((x) => x.login && (x.mod === r.mod || !standsAlone(r.mod))) && !isPublic && personalRecord(r)) { report('personal', r); continue; }
 
     if (!r.login) {
       if (/reset|setup|init|seed|wipe|clear|purge|drop|del(?:ete)?_?(?:all|items)/i.test(about) && WIPES.test(r.text)) {

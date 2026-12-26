@@ -13,7 +13,7 @@ const UNOWNED_VIEW = () => rule('PY-IDOR-BOLA', 'idor-bola', 'Edit or delete vie
 const FIRST_ONLY = () => rule('PY-IDOR-BOLA', 'idor-bola', 'Owner checked for the first record of a list, all of them changed', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Check every record, or put the owner into the condition of the statement.', 'Needs Review');
 const OPEN_RESET = () => rule('PY-RESET-WITHOUT-PROOF', 'reset-without-proof', 'Password reset for anyone who knows a user name', 'Broken Authentication', 'CWE-640', 'Critical', 'Send a one-time token to the address on file and require it.', 'Needs Review');
 const JOIN_BY_NAME = () => rule('PY-BROKEN-ACCESS', 'broken-access', 'Naming an existing organisation makes the caller a member', 'Broken Access Control', 'CWE-862', 'High', 'Require an invitation or the approval of an administrator.', 'Needs Review');
-const CHOSEN_ROLE = () => rule('PY-MASS-ASSIGNMENT', 'mass-assignment', 'Role taken from the form of the person who joins', 'Mass Assignment', 'CWE-269', 'High', 'Use the role stored with the invitation, or a fixed one.', 'Needs Review');
+const CHOSEN_ROLE = () => rule('PY-BROKEN-ACCESS', 'broken-access', 'Role taken from the form of the person who joins', 'Broken Access Control', 'CWE-863', 'High', 'Use the role stored with the invitation, or a fixed one.', 'Needs Review');
 
 /** These say outright that somebody is signed in, or as what. */
 const STATUS_COOKIE = "(?:is_?)?(?:logged_?in|authenticated|admin|staff|superuser)|(?:user_?)?roles?|user_?type";
@@ -166,7 +166,8 @@ function returnsSecret(mod: PyModuleInfo, fn: PyFunctionSymbol, secrets: Set<str
         const short = call.func._type === 'Attribute' ? (call.func as unknown as { attr: string }).attr : name;
         if (/^(?:str|dict|list|jsonify|dumps|JSONResponse|Response|HttpResponse|JsonResponse|make_response|PlainTextResponse|format|join|encode|copy)$/.test(short)) {
           const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode }).value : null;
-          return any([receiver, ...call.args, ...call.keywords.map((k) => k.value)]);
+          // `text.encode()` passes the text on; `jwt.encode(claims, KEY)` signs with the key and keeps it.
+          return short === 'encode' ? holds(receiver) : any([receiver, ...call.args, ...call.keywords.map((k) => k.value)]);
         }
         const helper = call.func._type === 'Name' ? mod.functions.get(name) : undefined;
         return helper && helper !== fn && depth < 2 && returnsSecret(mod, helper, secrets, depth + 1) ? node.lineno || fn.line : 0;

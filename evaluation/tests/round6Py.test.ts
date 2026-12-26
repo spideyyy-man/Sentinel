@@ -138,7 +138,8 @@ def status():
   await pair('PY-INFO-EXPOSURE', { 'main.py': app },
     { 'main.py': app.replace('{PAYMENT_API_KEY}', '{PUBLIC_API_KEY}') },
     { 'main.py': app.replace('{PAYMENT_API_KEY}', '{bool(PAYMENT_API_KEY)}') },
-    { 'main.py': app.replace('{PAYMENT_API_KEY}', '{PAYMENT_API_KEY[:4]}') });
+    { 'main.py': app.replace('{PAYMENT_API_KEY}', '{PAYMENT_API_KEY[:4]}') },
+    { 'main.py': app.replace('return "\\n".join(lines)', 'return {"ticket": jwt.encode({"sub": 1}, PAYMENT_API_KEY)}').replace('{PAYMENT_API_KEY}', 'set') });
 });
 
 test('Django: a test nobody runs, and an edit view without an owner', async () => {
@@ -247,7 +248,11 @@ def patient(pid):  # HERE
 `;
   await pair('PY-IDOR-BOLA', { 'web.py': app },
     { 'web.py': app.replace('phone=row["phone"], address=row["address"]', 'ward=row["ward"]') },
-    { 'web.py': app.replace('/patients/<pid>', '/shops/<pid>') });
+    { 'web.py': app.replace('/patients/<pid>', '/shops/<pid>') },
+    // Another part of the same application knows who is calling.
+    { 'web.py': `import members\n${app}`, 'members.py': `${SIGNED}@app.get("/me")\n@login_required\ndef me():\n    return "ok"\n` });
+  // Several small applications in one repository.
+  await pair('PY-IDOR-BOLA', { 'web.py': app, 'other/shop.py': `${SIGNED}@app.get("/me")\n@login_required\ndef me():\n    return "ok"\n` });
 });
 
 test('reset, join and role: what the form says is not proof', async () => {
@@ -279,7 +284,7 @@ def accept():
     conn.execute("INSERT INTO members (user_id, role) VALUES (?, ?)", (session["user_id"], role))
     return "ok"
 `;
-  await pair('PY-MASS-ASSIGNMENT', { 'web.py': role }, { 'web.py': role.replace('{"reader", "admin"}', '{"reader", "writer"}') });
+  await pair('CWE-863', { 'web.py': role }, { 'web.py': role.replace('{"reader", "admin"}', '{"reader", "writer"}') });
 });
 
 test('the price the server knows and the one it is sent', async () => {
@@ -316,7 +321,7 @@ PEPPER_SALT = b"x"
 def store(password):
     return hashlib.sha512(password.encode() + PEPPER_SALT).hexdigest()  # HERE
 `;
-  await pair('CWE-916', { 'pw.py': salted }, { 'pw.py': salted.replace('password.encode()', 'document') });
+  await pair('CWE-916', { 'pw.py': salted }, { 'pw.py': salted.replace('password.encode()', 'document') }, { 'pw.py': salted.replace('(password)', '(password, salt)').replace('+ PEPPER_SALT', '+ salt') });
 });
 
 test('error text, passwords and people in the wrong place', async () => {
@@ -330,7 +335,8 @@ def convert():
     except Exception as problem:
         abort(500, description=problem)  # HERE
 `;
-  await pair('CWE-209', { 'web.py': abort }, { 'web.py': abort.replace('description=problem', 'description="Conversion failed"') });
+  await pair('CWE-209', { 'web.py': abort }, { 'web.py': abort.replace('description=problem', 'description="Conversion failed"') },
+    { 'web.py': abort.replace('        abort', '        raise problem\n        abort') });
   const helper = `from fastapi import HTTPException
 
 async def call(url):
@@ -372,7 +378,7 @@ class Desk(BaseHTTPRequestHandler):
 
     def card(self, who):
         found = sqlite3.connect("d").execute("SELECT * FROM users WHERE id=?", (who,)).fetchone()  # ROW
-        return json.dumps(found)
+        return json.dumps(found).encode()
 
     def do_GET(self):
         self.reply(200, self.card(self.path[1:]))
