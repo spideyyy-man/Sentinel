@@ -43,7 +43,7 @@ test('the same from SQL, Prisma, Drizzle and Mongoose', () => {
 });
 
 test('query fields cannot carry an operator when the query string is not parsed into objects', () => {
-  const app = (setting: string, read: string) => runLayer3SourceToSink([file('src/app.js', `const express = require('express');\nconst Boat = require('./boat');\nconst app = express();\n${setting}\napp.get('/x', async (req, res) => {\n  ${read}\n});`)], 'fullstack').detections.filter((d) => d.ruleId === 'TAINT-NOSQL-INJECTION').length;
+  const app = (setting: string, read: string) => runLayer3SourceToSink([file('docs/lab.md', "Use `app.set('query parser', 'simple')`."), file('src/app.js', `const express = require('express');\nconst Boat = require('./boat');\nconst app = express();\n${setting}\napp.get('/x', async (req, res) => {\n  ${read}\n});`)], 'fullstack').detections.filter((d) => d.ruleId === 'TAINT-NOSQL-INJECTION').length;
   for (const read of ['res.json(await Boat.findOne({ name: req.query.name }));', 'const { name } = req.query;\n  res.json(await Boat.findOne({ name }));']) {
     assert.equal(app('', read), 1);
     assert.equal(app("app.set('query parser', 'simple');", read), 0);

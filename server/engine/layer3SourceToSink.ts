@@ -8,6 +8,7 @@ import {
   nodeText,
   walkAst,
 } from './astParser';
+import { isNotShipped } from './filePurpose';
 import { buildCodeEvidence } from './evidenceHelper';
 import type { RawDetection } from './layer1ConfigSecrets';
 import {
@@ -1109,7 +1110,7 @@ export function runLayer3SourceToSink(
     return cached;
   };
   const graph: ProjectTaintGraph = buildProjectTaintGraph(files, effectiveBudget);
-  const flatQuery = files.some((f) => /\.set\(\s*['"]query parser['"]\s*,\s*(?:['"]simple['"]|false)\s*\)/.test(f.content));
+  const flatQuery = files.some((f) => /\.[cm]?[jt]s$/i.test(f.path) && !isNotShipped(f.path) && /\.set\(\s*['"]query parser['"]\s*,\s*(?:['"]simple['"]|false)\s*\)/.test(f.content));
   let filesAnalyzed = 0;
 
   const getModCpBindings = (m: ParsedModule): ModuleChildProcessBindings => {
