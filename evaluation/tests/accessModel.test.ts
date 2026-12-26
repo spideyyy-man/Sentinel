@@ -361,7 +361,7 @@ test('an application-wide hook covers what setup functions register; a guard tha
   assert.ok(app('').includes('BE-MISSING-AUTHZ boats.js'));
   assert.ok(!app("app.addHook('onRequest', async (req, reply) => { if (!req.headers.authorization) return reply.code(401).send({}); req.user = check(req.headers.authorization); });").includes('BE-MISSING-AUTHZ boats.js'));
   const routes = "router.get('/admin/list', async (req, res) => res.json(await Boat.find()));\nrouter.get('/admin/all', signedIn, chiefOnly, async (req, res) => res.json(await Boat.find()));";
-  const mount = (refuse: string) => `app.use(signedIn);\napp.use('/boats', async (req, res, next) => { const { member } = req; if (!(await ${refuse}(member))) return res.sendStatus(403); next(); }, require('./boats'));`;
+  const mount = (refuse: string) => `app.use(signedIn);\napp.use('/boats', async (req, res, next) => { const { user } = req; if (!(await ${refuse}(user))) return res.sendStatus(403); next(); }, require('./boats'));`;
   assert.ok(project(mount('isAwake'), routes).includes('BE-MISSING-AUTHZ boats.js'));
   assert.deepEqual(project(mount('hasFleetPrivileges'), routes), []);
 });

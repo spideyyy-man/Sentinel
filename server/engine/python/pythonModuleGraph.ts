@@ -1277,7 +1277,8 @@ function discoverDecoratorRoutes(
         const parts = dec.dottedName.split('.');
         if (parts.length >= 2) {
           const m = parts[parts.length - 1].toLowerCase();
-          if (HTTP_METHODS.has(m) && dec.callNode) {
+          // `@mock.patch('boats.Client.get')` replaces an object in a test; the path of a route starts with a slash.
+          if (HTTP_METHODS.has(m) && dec.callNode && /^(?:\/|$)/.test(extractConstString(dec.callNode.args[0]) ?? '')) {
             routeDecorator = dec;
             routerVarName = parts.slice(0, -1).join('.');
             decMethod = m;
