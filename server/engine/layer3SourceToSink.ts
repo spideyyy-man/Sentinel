@@ -970,12 +970,14 @@ function handQuotedSql(code: string, ast: AstNode): { line: number; from: number
     if (!/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod|ClassPrivateMethod)$/.test(fn.type)) return;
     const body = nodeText(code, fn.body as AstNode);
     if (!RUNS_SQL.test(body)) return;
+    const changed = new Set<string>();
+    walkAst(fn.body, (n) => { if (n.type === 'AssignmentExpression') changed.add(nodeText(code, n.left as AstNode)); });
     const params = new Set(((fn.params as AstNode[]) ?? []).flatMap((p) => {
       const id = (p.type === 'AssignmentPattern' ? p.left : p) as AstNode;
       // A number, a date or a closed list of words cannot hold a quote.
       const type = nodeText(code, id.typeAnnotation as AstNode);
       return id.type === 'Identifier' && (!type || /^:\s*(?:string|any|unknown)\b/.test(type)) ? [String(id.name)] : [];
-    }).filter((name) => !new RegExp(`(?:^|[^.\\w])${name}\\s*=(?!=)|\\b${name}\\s*\\.(?:replace|test|match)|(?:escape|includes|has|test|valid|assert|check|sanitize)\\w*\\([^)]*\\b${name}\\b|typeof\\s+${name}\\b`, 'i').test(body)));
+    }).filter((name) => !changed.has(name) && !new RegExp(`\\b${name}\\s*\\.(?:replace|test|match)|(?:escape|includes|has|test|valid|assert|check|sanitize)\\w*\\([^)]*\\b${name}\\b|typeof\\s+${name}\\b`, 'i').test(body)));
     if (params.size === 0) return;
     walkAst(fn.body, (n, parent) => {
       let parts: (string | AstNode)[] = [];
@@ -1844,11 +1846,11 @@ export function runLayer3SourceToSink(
             return { value: null };
           }
 
-          // Mongoose casts the id and throws on anything that is not one, so later lines only see a real id.
+          // Mongoose casts the id and throws on anything that is not one, so no text of the client gets past it (an operator object still does).
           if (usesMongoose && /^[A-Z]\w*\.findById(?:And(?:Update|Delete|Remove))?$/.test(calleeText) && args[0]?.type === 'Identifier') {
             const id = String(args[0].name);
             const held = curEnv.vars.get(id);
-            if (held) curEnv.vars.set(id, seal(cloneTaint(held), ['nosql', 'log']));
+            if (held) curEnv.vars.set(id, seal(cloneTaint(held), ['log']));
           }
 
           // Serialised text keeps every line break of a value escaped.

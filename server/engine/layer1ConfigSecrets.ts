@@ -177,7 +177,7 @@ function connectionConfidence(line: string, notShipped: boolean): Confidence | n
     if (notShipped && !generated) continue;
     const local = /^(?:localhost|127\.[\d.]+|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i.test(host);
     // `wemo:wemo@localhost` opens a database on the reader's own machine and nothing else.
-    if (local && (!generated || pass.toLowerCase() === user.toLowerCase())) continue;
+    if (local && (GUESSABLE.test(pass) || pass.toLowerCase() === user.toLowerCase())) continue;
     // A one-word host is a neighbour in the same compose network, a dotted one can be reached from elsewhere.
     if (generated || (!local && host.includes('.'))) return 'High';
     result = 'Medium';
