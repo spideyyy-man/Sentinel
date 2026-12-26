@@ -511,3 +511,99 @@ main()
 ` });
   await pair('CWE-78', run('cmd, shell=True'), run('cmd'));
 });
+
+test('a token that decides how it is checked', async () => {
+  const check = (body: string, name = 'me') => ({ 'app.py': `import json, jwt
+from flask import Flask, request, jsonify
+from keys import KEYS, SECRET, PUBLIC_PEM, TRUSTED_URLS
+app = Flask(__name__)
+
+@app.get('/${name}')
+def ${name}():
+    token = request.headers['Authorization'][7:]
+    header = jwt.get_unverified_header(token)
+    ${body.trim().split('\n').join('\n    ')}
+    return jsonify(claims)
+` });
+  const jwk = "key = jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(header['jwk']))  # HERE\nclaims = jwt.decode(token, key, algorithms=['RS256'])";
+  await pair('CWE-347', check(jwk), check("key = KEYS[header['kid']]  # HERE\nclaims = jwt.decode(token, key, algorithms=['RS256'])"),
+    check("if header['jku'] not in TRUSTED_URLS:\n    raise ValueError('key set')\nkey = jwt.PyJWKClient(header['jku']).get_signing_key_from_jwt(token)  # HERE\nclaims = jwt.decode(token, key, algorithms=['RS256'])"));
+  await pair('CWE-347', check("claims = jwt.decode(token, PUBLIC_PEM, algorithms=['HS256', 'RS256'])  # HERE"), check("claims = jwt.decode(token, PUBLIC_PEM, algorithms=['RS256'])  # HERE"), check("claims = jwt.decode(token, SECRET, algorithms=['HS256'])  # HERE"));
+  const old = "claims = jwt.decode(token, SECRET, algorithms=['HS256'], options={'verify_exp': False})  # HERE";
+  await pair('CWE-613', check(old), check(old, 'refresh'), check(old.replace('False', 'True')));
+});
+
+test('a hand-written token check that lets unsigned tokens in', async () => {
+  const verify = (answer: string) => ({ 'tokens.py': `import base64, hashlib, hmac, json, os
+def verify(token):
+    h, p, s = token.split('.')
+    header = json.loads(base64.urlsafe_b64decode(h))
+    alg = header.get('alg', 'HS256').lower()
+    if alg == 'none':  # HERE
+        payload = json.loads(base64.urlsafe_b64decode(p))
+        ${answer}
+    want = hmac.new(os.environb[b'KEY'], (h + '.' + p).encode(), hashlib.sha256).digest()
+    return json.loads(base64.urlsafe_b64decode(p)) if hmac.compare_digest(want, base64.urlsafe_b64decode(s)) else None
+` });
+  await pair('CWE-347', verify('return payload'), verify('return None'), verify("raise ValueError('unsigned')"));
+});
+
+test('a sign-in route that asks for nothing', async () => {
+  const login = (first: string, path = '/api/login/admin') => ({ 'app.py': `from flask import Flask, request, jsonify, abort
+from tokens import issue_token, check_password
+app = Flask(__name__)
+
+@app.post('${path}')
+def login():  # HERE
+    ${first}
+    return jsonify(token=issue_token(sub='admin', role='admin'))
+` });
+  await pair('CWE-306', login('role = "admin"'), login("if not check_password(request.json['password']): abort(401)"), login('role = "guest"', '/api/login/guest'));
+});
+
+test('a page for local callers, known by the name they asked for', async () => {
+  const debug = (read: string) => ({ 'app.py': `from flask import Flask, request, jsonify
+import os
+app = Flask(__name__)
+
+@app.get('/debug')
+def debug():
+    host = ${read}  # HERE
+    if host not in ('127.0.0.1', 'localhost'):
+        return jsonify(error='not local'), 403
+    return jsonify(pid=os.getpid())
+` });
+  await pair('CWE-290', debug("request.headers.get('Host', '').split(':')[0]"), debug('request.remote_addr'));
+});
+
+test('a record with its owner beside it, and nobody compares', async () => {
+  const view = (guard: string, query: string, values = '(int(request.args["id"]),)') => ({ 'app.py': `from flask import Flask, request, jsonify, g
+from auth import require_auth, require_admin
+from store import db
+app = Flask(__name__)
+
+@app.get('/files/view')
+@${guard}
+def view():
+    row = db().execute("${query}", ${values}).fetchone()  # HERE
+    return jsonify(name=row[1], content=row[2])
+` });
+  const byId = 'SELECT id, name, content, owner_id FROM files WHERE id=?';
+  await pair('CWE-639', view('require_auth', byId), view('require_admin', byId), view('require_auth', byId.replace('id=?', 'id=? AND owner_id=?'), '(int(request.args["id"]), g.uid)'));
+  const log = 'SELECT ts, name, ip FROM events ORDER BY ts DESC';
+  await pair('CWE-862', view('require_auth', log, '()'), view('require_admin', log, '()'), view('require_auth', log.replace(', ip', ''), '()'));
+});
+
+test('an administrator with a password from the source', async () => {
+  const seed = (password: string, role: string) => ({ 'server.py': `import os
+from store import cur, hash_password
+def init():
+    accounts = [
+        ("ops", "ops@corp.com", ${password}, "${role}"),  # HERE
+        ("elena", "elena@corp.com", "elena123", "user"),
+    ]
+    for name, email, pw, role in accounts:
+        cur.execute("INSERT INTO users(name,email,hash,role) VALUES(?,?,?,?)", (name, email, hash_password(pw), role))
+` });
+  await pair('CWE-798', seed('"OpsTeam#2024"', 'admin'), seed('os.environ["OPS_PASSWORD"]', 'admin'));
+});

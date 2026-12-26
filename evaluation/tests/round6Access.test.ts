@@ -204,3 +204,9 @@ test('one password for a tool with nobody to keep apart', () => {
   assert.deepEqual(tool(''), []);
   assert.deepEqual(tool("app.post('/people', checkAuth, async (req, res) => { await User.create({ name: req.body.name }); res.json({}); });"), ['BE-BOLA-IDOR server.js:4']);
 });
+
+test('everybody\'s expenses for whoever is signed in', () => {
+  const list = (columns: string, end = '') => scan({ 'lib/db.ts': `db.exec("CREATE TABLE users (id INTEGER, email TEXT, password TEXT)");\ndb.exec(\`CREATE TABLE expenses (\n id INTEGER,\n user_id INTEGER NOT NULL,\n ${columns}\n)\`);`, 'lib/auth.ts': `import bcrypt from 'bcryptjs';\nexport function login(user, password) { return bcrypt.compareSync(password, user.password); }\nexport async function requireUser(request) { const user = await readSession(request); if (!user) throw new Response('no', { status: 401 }); return user; }`, 'app/api/expenses/route.ts': `import { requireUser } from '@/lib/auth';\nimport db from '@/lib/db';\nexport async function GET(request: Request) {\n  await requireUser(request);\n  const rows = db.prepare("SELECT * FROM expenses${end}").all();\n  return Response.json(rows);\n}` }).length;
+  assert.equal(list('title TEXT,\n amount REAL'), 1);
+  assert.equal(list('title TEXT,\n body TEXT'), 0);
+});

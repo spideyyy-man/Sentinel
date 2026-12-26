@@ -16,6 +16,8 @@ const OWNED = /^(?:(?:private_?|user_?|direct_?|chat_?)?(?:notes?|drafts?|messag
 const SENSITIVE = /\b(?:ssn|password\w*|iban|balance|salary|phone\w*|date_?of_?birth|dob|diagnosis|card_?number|cvv|api_?key)\b/i;
 /** What the writer meant for everybody: a board, a blog. */
 const PUBLISHED = /^\W*(?:is_?)?(?:public\w*|published\w*|visib\w*|slug|title)\b/im;
+/** An expense has a title like an article has, and an amount like no article. */
+const AMOUNT = /^\W*(?:amount|balance|salary|total_?(?:amount|price))\b/im;
 const MONEY_STORE = /^(?:transactions?|transfers?|payments?|payouts?)$/i;
 /** `MOCK_USERS`, `db_users`, `runtimeTransactions` */
 const bare = (name: string) => name.replace(/^(?:mock|fake|demo|seed|runtime|all|db|tbl)_?(?=[A-Za-z])/i, '');
@@ -110,7 +112,7 @@ export function openRecords(owners: RecordOwners, code: string) {
     anyRead(r: OpenRoute): string | null {
       if (!people || r.method !== 'get' || !callerUnused(r.own) || !answersWithRecord(r.own) || BY_SECRET.test(r.own.replace(/\btoken\b/g, ''))) return null;
       // `JOIN users u` only adds the writer's name.
-      const read = [...stores(r.text.replace(/\bJOIN\s+\S+/gi, ''), owners)].filter((n) => personal(n) || (owners.belongs(n) && !SHARED.test(bare(n)) && !PUBLISHED.test(owners.columns(n) ?? '')));
+      const read = [...stores(r.text.replace(/\bJOIN\s+\S+/gi, ''), owners)].filter((n) => personal(n) || (owners.belongs(n) && !SHARED.test(bare(n)) && (!PUBLISHED.test(owners.columns(n) ?? '') || AMOUNT.test(owners.columns(n) ?? ''))));
       if (!read.length || !wholeRow(r.text, read)) return null;
       if (takesFromClient(r) && /\b(?:id|\w*(?:Id|ID|_id))\b/.test(r.params + r.own)) return 'Any Signed-In User Can Read Anybody\'s Record';
       return /\bwhere\b/i.test(r.own) ? null : 'Any Signed-In User Can List Everybody\'s Records';

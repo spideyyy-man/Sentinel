@@ -2,6 +2,7 @@
 import { codeLines, extractConstString, extractTargetIdentifiers, getDottedName, walkPyAst, type PyAssign, type PyAstNode, type PyCall, type PyDict } from './pythonAstParser';
 import { isMcpEntry, resolvePythonCallable, servesMcpOverNetwork, type PyClassSymbol, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
+import { checkSeeds, checkSignInRoute, checkTokenTrust } from './pythonTokenTrust';
 
 const COOKIE_PROOF = () => rule('PY-COOKIE-IDENTITY', 'cookie-identity', 'Sign-in or role decided by a cookie the visitor can edit', 'Broken Authentication', 'CWE-565', 'High', 'Keep who is signed in, and the role, in a signed or server-side session.', 'Needs Review');
 const PASSWORD_IGNORED = () => rule('PY-PASSWORD-IGNORED', 'password-ignored', 'Login succeeds without looking at the password', 'Broken Authentication', 'CWE-287', 'Critical', 'Verify the password against the stored hash before signing anybody in.', 'Needs Review');
@@ -307,6 +308,8 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
   for (const mod of mods) {
     const emit = emitIn(mod);
     const secrets = ownSecrets(mod);
+    const whole = codeLines(mod.parsed).join('\n');
+    checkSeeds(whole, (r, index) => { if (index >= 0) emit(r, whole.slice(0, index).split('\n').length); });
     for (const fn of mod.allFunctions) {
       const text = codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).join('\n').replace(/("""|''')[\s\S]*?\1/g, (s) => s.replace(/[^\n]/g, '')).replace(/(^|\s)#[^\n]*/g, '$1');
       const report = (r: ReturnType<typeof rule>, index: number) => { if (index >= 0) emit(r, fn.line + text.slice(0, index).split('\n').length - 1); };
@@ -319,6 +322,7 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
       if (!/(?:^|\/)examples?\//.test(mod.file.replace(/\\/g, '/')) && ignoresPassword(fn)) emit(PASSWORD_IGNORED(), fn.line);
       const present = nested ? -1 : headerPresence(text);
       if (present >= 0) emit(HEADER_PRESENT(), fn.line + present);
+      if (!nested) checkTokenTrust(fn.name, text, report);
       looseDomains(fn, emit);
       if (!route && !tool) continue;
       if (route || network) sharedLogin(fn, emit);
@@ -328,6 +332,7 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
       if (line) emit(SECRET_OUT(), line);
       if (!route) continue;
       const about = `${route.path} ${fn.name}`;
+      checkSignInRoute(route.path, fn.params, text, report, fn.decorators.map((d) => d.rawName).join(' '));
       report(FIRST_ONLY(), firstOnly(text));
       report(OPEN_RESET(), openReset(about, text));
       report(JOIN_BY_NAME(), joinsByName(about, text));
