@@ -1,5 +1,5 @@
 /** What a Python server believes from a browser: cookies sent cross-site, sessions, tokens and cookie flags. */
-import { extractConstBool, extractConstString, extractTargetIdentifiers, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
+import { codeLines, extractConstBool, extractConstString, extractTargetIdentifiers, getDottedName, getKeywordArg, walkPyAst, type PyAstNode, type PyCall } from './pythonAstParser';
 import type { PyFunctionSymbol, PyModuleInfo } from './pythonModuleGraph';
 import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
 
@@ -29,7 +29,7 @@ const INERT_CALL = /^(?:render\w*|redirect|url_for|make_response|jsonify|flash|a
 const APP = /^\w+\s*=\s*(?:\w+\.)?(?:Flask|Quart|FastAPI|Chalice|Bottle|Sanic)\(/m;
 
 /** The function's code without comments: a commented-out session check is not a session check. */
-const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => mod.parsed.content.split('\n').slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
+const lines = (mod: PyModuleInfo, fn: PyFunctionSymbol) => codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).join('\n').replace(/^\s*#.*$/gm, '');
 
 const decoratorText = (mod: PyModuleInfo, fn: PyFunctionSymbol) => fn.decorators.map((d) => mod.parsed.content.split('\n').slice(d.line - 1, fn.line - 1).join('\n')).join('\n');
 
@@ -163,6 +163,13 @@ function tokens(mod: PyModuleInfo, emit: Emit): void {
 
 function cookies(mod: PyModuleInfo, emit: Emit): void {
   const topLevel = new Set([...mod.topLevelAssigns.values()].map((a) => a.line));
+  // `jar = SimpleCookie(); jar["session_id"] = sid`: each flag is an entry of its own.
+  for (const fn of mod.allFunctions) {
+    const body = lines(mod, fn);
+    if (/httponly/i.test(body)) continue;
+    const set = [...body.matchAll(/\b(\w+)\s*=\s*(?:\w+\.)*SimpleCookie\(\s*\)/g)].map((m) => new RegExp(`\\b${m[1]}\\[\\s*['"]\\w*(?:sess|sid|token|auth|jwt)\\w*['"]\\s*\\]\\s*=(?!=)`, 'i').exec(body)).find(Boolean);
+    if (set) emit(cookieRule('Session cookie built without HttpOnly'), fn.line + body.slice(0, set.index).split('\n').length - 1);
+  }
   walkPyAst(mod.parsed.ast!, (n) => {
     if (n._type === 'Assign') {
       const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
@@ -192,7 +199,7 @@ function cookies(mod: PyModuleInfo, emit: Emit): void {
 function fixation(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   if (mods.some((m) => /cycle_key\(|session\.flush\(|from django\.contrib\.auth[\w.]* import [^\n]*\blogin\b|\bauth\.login\(|\bauth_login\(/.test(m.parsed.content))) return;
   for (const mod of mods) {
-    mod.parsed.content.split('\n').forEach((line, i) => {
+    codeLines(mod.parsed).forEach((line, i) => {
       if (/^\s*request\.session\[\s*['"](?:user\w*|account\w*|logged_?in|is_authenticated|authenticated)['"]\s*\]\s*=\s*(?!None|False)/.test(line)) emitIn(mod)(fixationRule(), i + 1);
     });
   }
@@ -207,12 +214,15 @@ function chosenSessionId(mod: PyModuleInfo, emit: Emit): void {
     const picked = new Set<string>();
     const isPicked = (value: PyAstNode | undefined, statement: PyAstNode) => !!value && value._type !== 'Constant' &&
       (value._type === 'Name' ? picked.has(getDottedName(value)!) : fromRequest.test(text(statement)));
+    // `if "sid" in query: sid = query["sid"]` / `else: sid = new_id()`: the other branch takes nothing back.
+    const otherwise = new Set<PyAstNode>();
+    walkPyAst(fn.node, (n) => { if (n._type === 'If') for (const s of (n as unknown as { orelse: PyAstNode[] }).orelse) walkPyAst(s, (x) => { otherwise.add(x); }); });
     walkPyAst(fn.node, (n) => {
       if (n._type === 'Assign') {
         const a = n as unknown as { targets: PyAstNode[]; value: PyAstNode };
         for (const t of a.targets) {
-          if (t._type === 'Name') { if (isPicked(a.value, n)) picked.add(getDottedName(t)!); else picked.delete(getDottedName(t)!); }
-          else if (t._type === 'Subscript' && /cookies?$/i.test(getDottedName((t as unknown as { value: PyAstNode }).value) || '') &&
+          if (t._type === 'Name') { if (isPicked(a.value, n)) picked.add(getDottedName(t)!); else if (!otherwise.has(n)) picked.delete(getDottedName(t)!); }
+          else if (t._type === 'Subscript' && /cookies?\d*$/i.test(getDottedName((t as unknown as { value: PyAstNode }).value) || '') &&
             /^\w*sess(?:ion)?_?id$|^sid$/i.test(extractConstString((t as unknown as { slice: PyAstNode }).slice) || '') && isPicked(a.value, n)) emit(fixationRule('Session id taken from the request'), n.lineno || 1);
         }
       }
