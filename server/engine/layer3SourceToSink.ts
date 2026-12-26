@@ -28,6 +28,7 @@ import {
 import { findFrameworkEntries, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
 import { analyzeRouteAccess } from './jsAccessModel';
+import { recordOwners } from './recordOwners';
 import {
   buildProjectTaintGraph,
   type CrossFileAnalysisBudget,
@@ -4186,7 +4187,7 @@ export function runLayer3SourceToSink(
   let privilegedHandlers: { file: string; from: number; to: number }[] = [];
   // Reads the routes, not the data flow, so it runs even when the flow analysis had to stop early.
   if (mode !== 'frontend' && !budget.cancelled && !budget.abortSignal?.aborted) {
-    const access = analyzeRouteAccess(graph);
+    const access = analyzeRouteAccess(graph, recordOwners(files));
     const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
     guardedRoutes = [...access.guarded];
     privilegedHandlers = access.privileged;

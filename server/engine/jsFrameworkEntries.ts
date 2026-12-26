@@ -174,9 +174,11 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
         }
         if (seeds.length === 0) continue;
         const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');
+        // `@Roles('admin')`: staff may open any record.
+        const staff = [...decorators(n), ...decorators(m)].some((d) => decoratorName(d) === 'Roles' && /admin|staff|moderator|manager|super/i.test(nodeText(code, d)));
         const signature = params(m).map((p) => nodeText(code, p)).join(' ');
         const identified = IDENTITY.test(nodeText(code, m.body as AstNode)) || /@(?:Req|User|CurrentUser|Request)\b/.test(signature);
-        entries.set(m, { seeds, unowned: protectedHere && !identified, redirects: decorators(m).some((d) => decoratorName(d) === 'Redirect') });
+        entries.set(m, { seeds, unowned: protectedHere && !identified && !staff, redirects: decorators(m).some((d) => decoratorName(d) === 'Redirect') });
       }
     }
     // graphql-js field config: `{ args: {...}, resolve(parent, args, context) {...} }`
