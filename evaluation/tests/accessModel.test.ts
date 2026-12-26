@@ -375,3 +375,11 @@ test('a work queue called with a function is no database, and a declared message
   assert.ok(service('any').includes('TAINT-NOSQL-INJECTION'));
   assert.ok(!service('{ name: string }').includes('TAINT-NOSQL-INJECTION'));
 });
+
+test('the caller is only the fallback for the user a request names', () => {
+  const cart = (who: string, more = '') => js({ 'src/cart.ts': `import type { Request, Response } from 'express';\nexport const cart = async (req: Request, res: Response) => {\n  const { userId } = req.query;\n  ${more}const target = ${who};\n  res.json(await Cart.findOne({ user: target }));\n};\n` }).filter((d) => /IDOR/.test(d)).length;
+  assert.equal(cart('(req.query.userId as string) || req.user!.userId'), 1);
+  assert.equal(cart('userId ? parseInt(userId) : req.user.userId'), 1);
+  assert.equal(cart('req.user!.userId'), 0);
+  assert.equal(cart('userId ? parseInt(userId) : req.user.userId', "if (req.user.role !== 'admin') return res.sendStatus(403);\n  "), 0);
+});

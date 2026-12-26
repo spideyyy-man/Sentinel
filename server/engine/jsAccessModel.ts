@@ -5,6 +5,7 @@
  * that asks for a sign-in only while the project knows roles.
  */
 import { getMemberName, getStringValue, nodeLine, nodeText, walkAst, type AstNode } from './astParser';
+import { unwrapTsExpr } from './commandInjectionAnalyzer';
 import { classifyRoleCheckText } from './crossFileAuthAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
@@ -640,15 +641,24 @@ function mergedIntoRecord(mods: ParsedModule[], out: AccessModelResult['detectio
 function tenantFromClient(mods: ParsedModule[], out: AccessModelResult['detections']) {
   const KEY = /^(?:tenant|org|organi[sz]ation|workspace|company|account|owner|user)_?id$/i;
   for (const mod of mods) {
-    if (!/\?\?|\|\|/.test(mod.file.content)) continue;
+    if (!/\?\?|\|\||\?[^:]+:/.test(mod.file.content)) continue;
+    const byRole: AstNode[] = [];
     walkAst(mod.ast, (n) => {
-      if (n.type !== 'LogicalExpression' || !/^(?:\?\?|\|\|)$/.test(String(n.operator))) return;
-      const left = n.left as AstNode;
-      const right = n.right as AstNode;
-      const key = getMemberName(left);
+      if (isFunction(n) && ROLE_TEST.test(textOf(mod, n))) byRole.push(n);
+      const choice = n.type === 'ConditionalExpression';
+      if (!choice && (n.type !== 'LogicalExpression' || !/^(?:\?\?|\|\|)$/.test(String(n.operator)))) return;
+      const left = unwrapTsExpr((choice ? n.test : n.left) as AstNode)!;
+      const right = (choice ? n.alternate : n.right) as AstNode;
+      const name = left.type === 'Identifier' ? String(left.name) : null;
+      const key = name ?? getMemberName(left);
       if (!key || !KEY.test(key)) return;
-      const from = textOf(mod, left.object as AstNode);
-      const own = textOf(mod, right);
+      // `userId ? parseInt(userId) : req.user.id`: the choice has to use the very value it asks for.
+      if (choice && !textOf(mod, n.consequent as AstNode).includes(textOf(mod, left))) return;
+      // An administrator may name somebody else.
+      if (byRole.some((fn) => nodeLine(fn) <= nodeLine(n) && (fn.loc?.end.line ?? 0) >= nodeLine(n))) return;
+      const handed = name !== null && new RegExp(`@(?:Query|Param|Body)\\(\\s*['"]${name}['"]|\\{[^{}]*\\b${name}\\b[^{}]*\\}\\s*=\\s*(?:req|request)\\.(?:query|body|params)\\b`).test(mod.file.content);
+      const from = name === null ? textOf(mod, left.object as AstNode) : handed ? 'query' : '';
+      const own = textOf(mod, right).replace(/!/g, '');
       if (!/(?:^|\.)(?:body|query|params|dto|input|data|payload|\w+Dto)$/.test(from)) return;
       if (!/^(?:(?:req|request|ctx(?:\.state)?|this\.req(?:uest)?)\??\.(?:user|session|auth)|(?:current|auth)?_?user|session(?:\??\.user)?|principal|caller)\??\.\w*id$/i.test(own)) return;
       const line = nodeLine(n);

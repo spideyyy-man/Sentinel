@@ -957,7 +957,7 @@ function extractGuardFromCondition(
 
 const SERIALISED = 'Passed through JSON.stringify()';
 
-const SQL_TEXT = /^\s*(?:select\b[\s\S]+\bfrom|insert\s+into|update\s+[\w.`"]+\s+set|delete\s+from)\b/i;
+const SQL_STATEMENT = /^\s*(?:select\b[\s\S]+\bfrom|insert\s+into|update\s+[\w.`"]+\s+set|delete\s+from)\b/i;
 const RUNS_SQL = /\.(?:query|execute|raw|run|all|get|exec|prepare|each|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(|\brun_?[qQ]uery\s*\(/;
 
 /**
@@ -990,7 +990,7 @@ function handQuotedSql(code: string, ast: AstNode): { line: number; from: number
         };
         flatten(n);
       }
-      if (typeof parts[0] !== 'string' || !SQL_TEXT.test(parts.map((x) => (typeof x === 'string' ? x : '?')).join(''))) return;
+      if (typeof parts[0] !== 'string' || !SQL_STATEMENT.test(parts.map((x) => (typeof x === 'string' ? x : '?')).join(''))) return;
       const hit = parts.findIndex((x, i) => typeof x !== 'string' && x.type === 'Identifier' && params.has(String(x.name))
         && /'%?$/.test(String(parts[i - 1])) && typeof parts[i + 1] === 'string' && /^%?'/.test(String(parts[i + 1])));
       if (hit > 0) found.push({ line: nodeLine(n), from: nodeLine(fn), to: nodeLine(fn) + nodeText(code, fn).split('\n').length, name: String((parts[hit] as AstNode).name), node: n });
