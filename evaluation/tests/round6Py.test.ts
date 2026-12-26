@@ -472,3 +472,42 @@ AUTH_PASSWORD_VALIDATORS = ${value}  # HERE
 `;
   await pair('CWE-521', { 'site/settings.py': settings('[]') }, { 'site/settings_dev.py': settings('[]') }, { 'site/settings.py': settings("[{'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'}]") });
 });
+
+test('a folder check in a yes/no function', async () => {
+  const remove = (helper: string, check: string) => ({ 'app/main.py': `import os
+from fastapi import FastAPI
+app = FastAPI()
+ROOTS = ['/srv/a', '/srv/b']
+
+def inside(path, root):
+    try:
+        return ${helper}
+    except ValueError:
+        return False
+
+@app.delete('/files')
+def remove(path: str):
+    video = os.path.realpath(path)
+    if not ${check}:
+        return {'ok': False}
+    os.remove(video)  # HERE
+    return {'ok': True}
+` });
+  const contained = 'os.path.commonpath([path, root]) == root';
+  await pair('CWE-22', remove('len(path) > len(root)', 'any(inside(video, r) for r in ROOTS)'), remove(contained, 'any(inside(video, r) for r in ROOTS)'), remove(contained, 'inside(video, ROOTS[0])'));
+  await pair('CWE-22', remove(contained, 'all([video, ROOTS])'), remove(contained, 'any(inside(video, r) and video != r for r in ROOTS)'));
+});
+
+test('a command typed at the prompt of a terminal program', async () => {
+  const run = (call: string) => ({ 'app/tool.py': `import subprocess
+def run(cmd):
+    subprocess.run(${call})  # HERE
+def main():
+    target = input('Archive: ')
+    cmd = ['tar', '-xf', target]
+    cmd.extend(['-C', target])
+    run(${call.includes('shell') ? "'tar -xf ' + target" : 'cmd'})
+main()
+` });
+  await pair('CWE-78', run('cmd, shell=True'), run('cmd'));
+});

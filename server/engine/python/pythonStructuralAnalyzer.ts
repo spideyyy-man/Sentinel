@@ -1498,7 +1498,7 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         // SHA-3 and BLAKE2 cannot be extended.
         if (/^hashlib\.(?:md5|sha1|sha224|sha256|sha512)$/.test(d) && call.args[0]?._type === 'BinOp') {
           const sum: PyAstNode[] = [];
-          const spread = (n: PyAstNode) => { const { left, right } = n as unknown as { left: PyAstNode; right: PyAstNode }; if (n._type === 'BinOp' && (n as unknown as { op: PyAstNode }).op?._type === 'Add') { spread(left); spread(right); } else sum.push(n); };
+          const spread = (n: PyAstNode) => { const { left, right } = n as unknown as { left: PyAstNode; right: PyAstNode }; if (n._type === 'BinOp' && (n as unknown as { op: string }).op === 'Add') { spread(left); spread(right); } else sum.push(n); };
           spread(call.args[0]);
           const secret = (n: PyAstNode) => /(?:^|[._])(?:key|secret(?:_key)?|(?:signing|hmac|api|private|server)_(?:key|secret))$/i.test((getDottedName(n) || '').replace(/\.encode\(\)$/, ''));
           // Key and salt together are a password being hashed.

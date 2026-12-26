@@ -2,7 +2,7 @@ import type { RawDetection } from './layer1ConfigSecrets';
 import { isNotShipped } from './filePurpose';
 
 /** Rules about what the code does with a value. Secrets, settings and access rules decide about their own paths. */
-const CODE_WEAKNESS = /^(?:BE|TAINT|PY)-(?:DYNAMIC-CODE-EXEC|CODE-EXEC|SQL-INJECTION|NOSQL-INJECTION|CMD-INJECTION|COMMAND-INJECTION|PATH-TRAVERSAL|SSRF|OPEN-REDIRECT|UNRESTRICTED-UPLOAD|FILE-UPLOAD|PROTOTYPE-POLLUTION|FORMAT-STRING|UNSAFE-DESER\w*|WEAK-\w+(?:-\w+)*|INSECURE-RANDOM|INSECURE-TEMP|TLS-DISABLED|JWT-[\w-]+|TIMING-COMPARE|REDOS|XXE)$/;
+const CODE_WEAKNESS = /^(?:BE|TAINT|PY)-(?:DYNAMIC-CODE-EXEC|CODE-EXEC|SQL-INJECTION|NOSQL-INJECTION|CMD-INJECTION|COMMAND-INJECTION|PATH-TRAVERSAL|SSRF|OPEN-REDIRECT|UNRESTRICTED-UPLOAD|FILE-UPLOAD|PROTOTYPE-POLLUTION|FORMAT-STRING|UNSAFE-DESER\w*|WEAK-\w+(?:-\w+)*|INSECURE-RANDOM|INSECURE-TEMP|TLS-DISABLED|JWT-[\w-]+|TIMING-COMPARE|REDOS|XXE|XSS)$/;
 
 /** Code nobody deploys: tests, examples, documentation, and the project's own developer scripts. */
 function isSupportPath(path: string): 'other' | 'script' | null {

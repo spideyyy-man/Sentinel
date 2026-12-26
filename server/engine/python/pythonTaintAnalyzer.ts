@@ -1254,6 +1254,39 @@ class PythonTaintSession {
     return !!assign && this.isConstantCollection(assign.value, home!, new Map(), depth + 1);
   }
 
+  /** `any(_inside(path, root) for root in roots)`: what a yes/no function of the project, or `any`, checks when it says yes. */
+  private helperEffects(test: PyAstNode, mod: PyModuleInfo, fn: PyFunctionSymbol, depth = 0): GuardEffect[] {
+    if (depth > 4) return [];
+    const inner = (n: PyAstNode) => this.helperEffects(n, mod, fn, depth + 1);
+    if (test._type === 'UnaryOp' && (test as PyUnaryOp).op === 'Not') return inner((test as PyUnaryOp).operand).map((e) => ({ ...e, positiveBranchSafe: !e.positiveBranchSafe }));
+    if (test._type === 'BoolOp') {
+      const and = (test as PyBoolOp).op === 'And';
+      return (test as PyBoolOp).values.flatMap(inner).filter((e) => e.positiveBranchSafe === and);
+    }
+    if (test._type !== 'Call') return [];
+    const call = test as PyCall;
+    if (getDottedName(call.func) === 'any') {
+      const each = call.args[0] as unknown as { _type: string; elt: PyAstNode; generators: { target: PyAstNode }[] } | undefined;
+      if (each?._type !== 'GeneratorExp' && each?._type !== 'ListComp') return [];
+      const own = new Set(each.generators.map((g) => getDottedName(g.target)));
+      return [...inspectGuardCondition(each.elt), ...inner(each.elt)].filter((e) => e.positiveBranchSafe && !own.has(e.varName));
+    }
+    const callee = this.calleeOf(call, mod, fn);
+    if (!callee) return [];
+    const answers: (PyAstNode | null | undefined)[] = [];
+    walkPyAst(callee.node, (n) => { if (n._type === 'Return') answers.push((n as PyReturn).value); });
+    const yes = answers.filter((a) => a && extractConstBool(a) !== false) as PyAstNode[];
+    // Every way to say yes has to be the check itself.
+    if (yes.length !== 1) return [];
+    const home = this.graph.modules.get(callee.file) ?? mod;
+    const method = !!callee.className && /^(?:self|cls)$/.test(callee.params[0] ?? '');
+    return [...inspectGuardCondition(yes[0]), ...this.helperEffects(yes[0], home, callee, depth + 1)].filter((e) => e.positiveBranchSafe).flatMap((e) => {
+      const at = callee.params.indexOf(e.varName) - (method ? 1 : 0);
+      const varName = at >= 0 ? getDottedName(call.args[at]) : null;
+      return varName ? [{ ...e, varName }] : [];
+    });
+  }
+
   /** `CHOICES.get(key)` / `CHOICES[key]` on a module dict of constants yields a constant. */
   private isConstantTable(node: PyAstNode, mod: PyModuleInfo, env: Map<string, PyTaintState>): boolean {
     let table: PyAstNode | undefined = node;
@@ -1585,6 +1618,7 @@ class PythonTaintSession {
           this.evalExpr(ifNode.test, mod, fn, env, ctx);
           const guardEffects = inspectGuardCondition(ifNode.test, (node) => this.isConstantCollection(node, mod, env, 0, fn));
           // Expand guard effects to original URL vars aliased via urlparse(url)
+          guardEffects.push(...this.helperEffects(ifNode.test, mod, fn));
           const expandedEffects: GuardEffect[] = [...guardEffects];
           for (const eff of guardEffects) {
             const origUrl = ctx.urlSourceVars.get(eff.varName);
@@ -3114,6 +3148,12 @@ class PythonTaintSession {
         }
         const shellKw = getKeywordArg(call, 'shell');
         const shellTrue = isOsShell || extractConstBool(shellKw) === true;
+
+        // Whoever answers the prompt of a terminal program can start programs already.
+        if (isSubprocess && !shellTrue && cmdTaint.certainty === 'potential' && cmdTaint.sourceLabel.includes('stdin `input()`')) {
+          this.findingsSuppressedBySanitizer++;
+          return;
+        }
 
         // Inspect if `subprocess.*` passes an explicit list with fixed non-shell binary and shell=False/omitted
         if (isSubprocess && !shellTrue && cmdNode) {
