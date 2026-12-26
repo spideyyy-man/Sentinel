@@ -9,6 +9,8 @@ const NOT_SHIPPED = [
   /(?:^|\/)(?:playwright|vitest|jest|cypress|karma|wdio)(?:\.[\w-]+)+$/,
   // `scripts/test-login.js` drives the app; `src/routes/test-mail.ts` is part of it.
   /^(?:(?:.*\/)?(?:scripts?|tools?|bin)\/)?(?:test|smoke|ci)-[^/]+\.(?:[cm]?[jt]s|py|sh)$/,
+  // Tools beside the app that check or preview it, and the numbered steps of a course.
+  /(?:^|\/)scripts?\/(?:[^/]+[-_.])?(?:check|preview|verify|validate|acceptance)(?:[-_.][^/]+)?\.(?:[cm]?[jt]s|py|sh)$|(?:^|\/)(?:validation|(?:step|lesson|chapter|exercise)[-_]?\d+[^/]*)\/|(?:^|\/)_test_[^/]+\.py$/,
   /(?:^|\/)e2e-[^/]+$|[-_.]e2e(?:\.\w+)?$/,
   /(?:^|\/)(?:dev|local|development)\/(?:[^/]+\/)*(?:docker-)?compose[^/]*\.ya?ml$|compose[\w-]*[.-](?:dev|local|development|test|ci)\.ya?ml$/,
   /(?:^|\/)dockerfile\.(?:test|dev|ci)$|(?:^|\/)\.(?:travis|gitlab-ci)\.yml$/,

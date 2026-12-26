@@ -205,3 +205,14 @@ test('what the server decides itself, not the request', async () => {
   assert.equal(await found(handler('/wallet', 'res.jsonp({ total: req.user.total });'), /JSONP/), 1);
   assert.equal(await found(handler('/wallet', 'res.json({ total: req.user.total });'), /JSONP/), 0);
 });
+
+test('what a guard a few lines up already settled', async () => {
+  const xml = (guard: string): Files => ({ 'app.py': `from flask import Flask, request\nfrom lxml import etree\napp = Flask(__name__)\n@app.route('/x', methods=['POST'])\ndef x():\n    text = request.get_data(as_text=True)\n${guard}    root = etree.fromstring(text, etree.XMLParser(resolve_entities=True))\n    return root.tag\n` });
+  const xxe = async (files: Files) => (await py(files)).filter((d) => d.cweId === 'CWE-611').length;
+  assert.ok(await xxe(xml('')) > 0);
+  assert.equal(await xxe(xml('    if "<!ENTITY" in text:\n        raise ValueError("no")\n')), 0);
+  const back = (target: string): Files => ({ 'app.py': `from flask import Flask, request, redirect\napp = Flask(__name__)\n@app.route('/x')\ndef x():\n    return redirect(${target})\n` });
+  const open = async (files: Files) => (await py(files)).filter((d) => d.cweId === 'CWE-601').length;
+  assert.equal(await open(back("request.args['next']")), 1);
+  assert.equal(await open(back("request.headers['Referer']")), 0);
+});

@@ -307,6 +307,13 @@ export function runLayer1ConfigAndSecrets(
           if (found && pattern.id === 'SEC-PRIVATE-KEY') // A key pasted into the source of a test signs nothing outside it; a key file next to the tests may be in use.
             confidence = !holdsKeyMaterial(file.path, lines, idx) || (isTestContext && /\.(?:[cm]?[jt]sx?|py)$/i.test(file.path)) ? null : isTestContext ? 'Medium' : 'High';
           if (found && pattern.id === 'SEC-SIGNED-TOKEN') confidence = isPublicToken(found[0]) || /^\s*\*/.test(rawLine) ? null : isTestContext ? 'Medium' : 'High';
+          // Tests plant tokens to see them masked or refused; `sk_live_abcdef...` was typed, not issued.
+          if (found && isTestContext && /^SEC-(?:GITHUB|STRIPE)/.test(pattern.id)) {
+            const value = (found[0].match(/[\w-]{16,}/g) ?? []).sort((a, b) => b.length - a.length)[0] ?? '';
+            if (!looksGenerated(value.replace(/^(?:[a-z]+_(?:test|live)_|gh[a-z]_|github_pat_)/, ''))) confidence = null;
+          }
+          // `SESSION_SECRET="${random(16)}"` writes a fresh value.
+          if (found && pattern.id === 'SEC-JWT-LITERAL' && /\$\{/.test(found[1])) confidence = null;
           if (found && pattern.id === 'SEC-JWT-LITERAL' && isTestContext && !looksGenerated(found[1])) confidence = null;
           if (found && confidence) {
             const clientMultiplier = isFrontend ? ' in Client-Side Bundle' : '';

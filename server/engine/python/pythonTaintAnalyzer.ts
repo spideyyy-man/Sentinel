@@ -3198,7 +3198,9 @@ class PythonTaintSession {
     // The request's own URL already names this host.
     const ownUrl = /^request\.(?:url|base_url|build_absolute_uri)$/.test(getDottedName(call.args[0]?._type === 'Call' ? (call.args[0] as PyCall).func : call.args[0]) || '') &&
       !(call.args[0]?._type === 'Call' && (call.args[0] as PyCall).args.length);
-    if (isRedirectSink && !ownUrl) {
+    // The browser fills in where the visitor came from; a link cannot choose it.
+    const wayBack = /^request\.(?:headers|META)(?:\.get)?[[(]['"](?:HTTP_)?REFERER['"]|^request\.referrer\b/i.test(getPySnippet(mod.parsed.lines, line).split(/redirect\w*\(/i)[1] ?? '');
+    if (isRedirectSink && !ownUrl && !wayBack) {
       const targetTaint = argTaints[0] || kwTaints.get('url') || kwTaints.get('location') || null;
       if (targetTaint) {
         if (isGuardedRedirect(targetTaint) || targetTaint.isFixedHostUrl) {

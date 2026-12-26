@@ -1856,8 +1856,9 @@ export function runLayer3SourceToSink(
           // Serialised text keeps every line break of a value escaped.
           if (calleeText === 'JSON.stringify' && args.length >= 1) {
             const inner = evaluateExpr(args[0], curEnv);
-            if (inner.value) {
-              return { value: appendStep(inner.value, { role: 'propagator', label: SERIALISED, file: curFile.path, line: nodeLine(expr), snippet: nodeText(curCode, expr).slice(0, 120) }) };
+            const held = inner.value ?? (args[0].type === 'ObjectExpression' ? [...(inner.props?.values() ?? [])][0] : undefined);
+            if (held) {
+              return { value: appendStep(held, { role: 'propagator', label: SERIALISED, file: curFile.path, line: nodeLine(expr), snippet: nodeText(curCode, expr).slice(0, 120) }) };
             }
           }
 
@@ -2011,6 +2012,12 @@ export function runLayer3SourceToSink(
               next.sanitizedFor.add('log');
               return { value: next };
             }
+          }
+
+          // `.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')` leaves only literal characters for a pattern.
+          if (/^(?:replace|replaceAll)$/.test(mName ?? '') && callee?.type === 'MemberExpression' && args[0]?.type === 'RegExpLiteral' && /^\[(?=.*\.)(?=.*\*)(?=.*\+)(?=.*\()/.test(String(args[0].pattern)) && getStringValue(args[1]) === '\\$&') {
+            const inner = evaluateExpr(callee.object as AstNode, curEnv);
+            if (inner.value) return { value: seal(cloneTaint(inner.value), ['code']) };
           }
 
           // `.replace(/[&<>"']/g, fn)` or `.replace(/</g, '&lt;')` encodes markup.

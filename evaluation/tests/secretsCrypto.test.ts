@@ -50,6 +50,8 @@ table('literal compared, defaulted or passed where a credential goes', SECRET, [
   ['src/c.ts', "if (field === 'password') mask();\nif (input.type !== 'password') x();\nif (typeof secret !== 'string') x();\nif (token === 'undefined') x();\nif (event.key === 'Escape') x();\nif (authType === 'api_key') x();\n", []],
   ['src/d.js', 'const config = { jwtSecret: process.env.JWT_SECRET || "not-a-real-one-77" };\n', [1]],
   ['src/g.js', 'const config = { jwtSecret: process.env.JWT_SECRET || "your-secret-here", apiKey: process.env.KEY || "your-api-key" };\n', [1]],
+  ['deploy/app-secret.yaml', 'apiVersion: v1\nkind: Secret\nstringData:\n  client-secret: secret-key\n', []],
+  ['deploy/app.yaml', 'client-secret: h4rbourLights\n', [1]],
   ['src/h.js', 'const config = { apiKey: process.env.KEY || "your-api-key" };\n', []],
   ['src/e.js', 'const config = { jwtSecret: process.env.JWT_SECRET || "" , apiKey: process.env.KEY ?? undefined };\n', []],
   ['src/f.js', 'const user = jwt.verify(req.headers.authorization.split(" ")[1], "Sample-signing-9")\n', [1]],

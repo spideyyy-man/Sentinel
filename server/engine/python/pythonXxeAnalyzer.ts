@@ -1367,6 +1367,8 @@ class PythonXxeAnalyzer {
     explicitlyUnsafeConfig: boolean;
   }): void {
     const { mod, line, sinkCall, parserCfg, taint, framework, explicitlyUnsafeConfig } = opts;
+    // `if "<!ENTITY" in text: raise ValueError(...)` a few lines up: what is left cannot declare an entity.
+    if (/['"]<!(?:ENTITY|DOCTYPE)[^\n]*\bin\b[^\n]*:\s*\n?\s*(?:raise|return|abort)\b/i.test(mod.parsed.lines.slice(Math.max(0, line - 12), line).join('\n'))) return;
     const dedupeKey = `${mod.file}:${line}:${parserCfg.library}:${parserCfg.risk}`;
     if (this.emittedKeys.has(dedupeKey)) return;
     this.emittedKeys.add(dedupeKey);

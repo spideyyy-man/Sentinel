@@ -411,3 +411,9 @@ test('operators stripped from every request', () => {
   assert.ok(flows(app(''), 'CWE-943') > 0);
   assert.equal(flows(app('app.use(mongoSanitize());'), 'CWE-943'), 0);
 });
+
+test('a search term made literal before it becomes a pattern', () => {
+  const search = (term: string) => route(`const found = await notes();\n  res.json(found.filter((n) => new RegExp(${term}, 'i').test(n.title)));`);
+  assert.ok(flows(search('req.body.q'), 'CWE-1333') > 0);
+  assert.equal(flows(search("req.body.q.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')"), 'CWE-1333'), 0);
+});

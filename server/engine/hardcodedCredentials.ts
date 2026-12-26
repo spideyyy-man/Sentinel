@@ -188,7 +188,9 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
   const hits = new Map<number, string[]>();
   // Outside the app itself only a value a machine made can be a live credential.
   const shipped = !isNotShipped(path);
-  const add = (line: number, value: string) => (shipped || looksGenerated(value)) && hits.set(line, [...(hits.get(line) ?? []), value]);
+  // The template of a cluster secret, filled in at deployment: `client-secret: secret-key`.
+  const manifest = /\.ya?ml$/i.test(path) && /^kind:\s*Secret\b/m.test(file.content);
+  const add = (line: number, value: string) => !(manifest && /^(?:secret|api|client|access|webhook)[-_](?:key|id|secret|token)$/i.test(value)) && (shipped || looksGenerated(value)) && hits.set(line, [...(hits.get(line) ?? []), value]);
   if (!SCANNED.test(path)) return [];
   if (/(?:^|\/)\.env\.(?:example|sample|template)$/i.test(path)) {
     // An example that carries a generated signing key instead of a placeholder ends up in every copy of the file.

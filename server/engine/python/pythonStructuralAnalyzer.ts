@@ -1086,7 +1086,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     const file = { path: mod.file, content, size: Buffer.byteLength(content, 'utf8') };
     const emit: Emit = (r, line, reaches) => {
       const key = `${mod.file}::${r.family}::${line}`;
-      if (seen.has(key) || (r === SECRET && isNotShipped(mod.file))) return;
+      if (seen.has(key) || ((r === SECRET || r.family === 'info-exposure') && isNotShipped(mod.file))) return;
       seen.add(key);
       const why = `${r.title} at ${mod.file}:${line}.`;
       detections.push({

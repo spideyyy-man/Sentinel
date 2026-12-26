@@ -343,7 +343,8 @@ export function runAppSecurityContextAnalysis(
     ) {
       hasBearerAuth = true;
     }
-    if (/\.(?:signedC|c)ookies\b|\bcookies\(\)|headers\.cookie\b|headers\[\s*['"]cookie|getCookie\(|cookie\.parse\(|\.session\b/.test(src)) readsCookies = true;
+    // A cookie that only renews the token signs nobody in on any other route.
+    if (/\.(?:signedC|c)ookies\b(?!\??\.\w*[rR]efresh)|\bcookies\(\)|headers\.cookie\b|headers\[\s*['"]cookie|getCookie\(|cookie\.parse\(|\.session\b/.test(src)) readsCookies = true;
     // `res.setHeader('Set-Cookie', `sid=${id}; HttpOnly; SameSite=Lax`)`
     for (const [, text] of src.matchAll(/['"]Set-Cookie['"]\s*,\s*\[?\s*(`[^`]*`|'[^'\n]*'|"[^"\n]*")/gi)) {
       if (/(?:session|sid|token|auth|jwt)\w*=/i.test(text)) authCookiesSameSite = authCookiesSameSite !== false && /SameSite=(?:Lax|Strict)/i.test(text);
