@@ -132,24 +132,34 @@ purpose. On 50 ordinary maintained apps most findings were false alarms or advic
 
 ## AI review (optional, off by default)
 
-`--ai` also asks Claude (Anthropic's API) about access control, login and business logic, which rules find poorly.
+`--ai` asks Claude (Anthropic's API) to check each new finding against the code, and to look at access control, login and
+business logic, which rules find poorly.
 
 ```
-ANTHROPIC_API_KEY=... sentinel review . --base origin/main --ai --ai-max-usd 1
+sentinel connect
+sentinel review . --base origin/main --ai --ai-max-usd 1
 ```
 
-- **It sends source code to Anthropic**: the JS/TS and Python files that handle requests (with `--base`, only the changed
-  ones) plus up to about 60,000 characters of the code that checks who may do what. Tests, examples, configuration and
+`sentinel connect` signs you in to the Claude Console in your browser, through Anthropic's own `ant` tool, which has to be
+installed. That tool keeps the sign-in; Sentinel never sees it. Setting `ANTHROPIC_API_KEY` works too and comes first.
+Anthropic does not let other programs use a Claude Pro or Max plan, so reviews are billed as Console usage.
+
+- **It sends source code to Anthropic**: the JS/TS and Python files that have a new finding or handle requests (for the
+  second part, with `--base`, only the changed ones) plus, per request, up to about 60,000 characters of related code:
+  files a finding names, modules the code imports and checks of who may do what. Tests, examples, configuration and
   `.env` files are not sent. Known secret formats are masked first, but a secret in an unusual format could get through.
   The model used requires 30-day data retention at Anthropic.
-- **It costs money**, billed to your key. `--ai-max-usd` (default 2) stops the review before a request that could pass the
+- **It costs money**, billed to your Console account. `--ai-max-usd` (default 2) stops the review before a request that could pass the
   limit; the report states the estimated cost and any files not reviewed. An automatic retry after a network failure can
   be billed and is not counted.
-- **Its findings are suggestions.** They have their own section in the markdown report, never change the exit code, never
+- **A finding judged a false alarm is moved to its own section**, with the reason and the line that proves it. It stays in
+  the report, in SARIF and in the exit code. An answer whose quoted proof is not in the code is ignored. Findings in
+  configuration files and very large files are not checked.
+- **Its own findings are suggestions.** They have their own section in the markdown report, never change the exit code, never
   hide or alter a scanner finding, and are not in SARIF or saved baselines. A suggestion that does not quote a real line of
   the reviewed code is discarded. Two runs can give different answers.
 - Code under review can contain text that tries to steer the model. It has no tools, so the worst case is a wrong or missing
-  suggestion.
+  suggestion, or a real finding in the false-alarm section.
 - The GitHub Action and the web interface do not use it.
 
 Its accuracy has not been measured yet.

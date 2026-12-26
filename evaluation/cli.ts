@@ -17,6 +17,7 @@ Usage:
   sentinel eval --compare <baseline-run-id> <candidate-run-id>
   sentinel eval --report latest
   sentinel review <folder> --help    Review a local folder for new findings
+  sentinel connect                   Sign in to the Claude Console in your browser, for review --ai
 
 Options:
   --profile <name>      Evaluation profile (default: quick)

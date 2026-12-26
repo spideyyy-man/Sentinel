@@ -20,17 +20,19 @@ const APP = [
 ].join('\n');
 const FLAW = { file: 'src/app.js', line: 2, quote: 'Invoice.findById(req.params.id)', title: 'Any user can read any invoice @octocat', why: 'No owner check.', fix: 'Filter by owner.', category: 'access-control', severity: 'High' };
 
-interface Reply { status?: number; stop?: string; findings?: unknown[]; text?: string }
-interface Sent { model: string; messages: { content: { text: string }[] }[] }
+interface Reply { verdicts?: unknown[]; status?: number; stop?: string; findings?: unknown[]; text?: string }
+interface Sent { model: string; system: string; messages: { content: { text: string }[] }[] }
 
 /** Runs a review against a local stand-in for the API and records what would have left the machine. */
-async function review(args: string[], reply: Reply, files: Record<string, string> = { 'src/app.js': APP }, key: string | undefined = 'test-key') {
-  const sent: Sent[] = [];
+async function review(args: string[], reply: Reply, files: Record<string, string> = { 'src/app.js': APP }, key: string | undefined = 'test-key', profile = false) {
+  const all: (Sent & { auth: string })[] = [];
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => {
-      sent.push(JSON.parse(body) as Sent);
+      const request = JSON.parse(body) as Sent;
+      const judging = request.system.startsWith('You check');
+      all.push({ ...request, auth: String(req.headers.authorization ?? req.headers['x-api-key']) });
       if (reply.status) {
         res.writeHead(reply.status, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'no' } }));
@@ -38,31 +40,41 @@ async function review(args: string[], reply: Reply, files: Record<string, string
       }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const event = (data: { type: string } & Record<string, unknown>) => res.write(`event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`);
-      event({ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 100_000, output_tokens: 0 } } });
+      event({ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: judging ? 0 : 100_000, output_tokens: 0 } } });
       event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
-      event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: reply.text ?? JSON.stringify({ findings: reply.findings ?? [] }) } });
+      event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: reply.text ?? JSON.stringify(judging ? { verdicts: reply.verdicts ?? [] } : { findings: reply.findings ?? [] }) } });
       event({ type: 'content_block_stop', index: 0 });
-      event({ type: 'message_delta', delta: { stop_reason: reply.stop ?? 'end_turn', stop_sequence: null }, usage: { output_tokens: 5_000 } });
+      event({ type: 'message_delta', delta: { stop_reason: reply.stop ?? 'end_turn', stop_sequence: null }, usage: { output_tokens: judging ? 0 : 5_000 } });
       event({ type: 'message_stop' });
       res.end();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-ai-'));
-  const saved = { key: process.env.ANTHROPIC_API_KEY, url: process.env.ANTHROPIC_BASE_URL };
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-profile-'));
+  const saved = { key: process.env.ANTHROPIC_API_KEY, url: process.env.ANTHROPIC_BASE_URL, config: process.env.ANTHROPIC_CONFIG_DIR };
   try {
     for (const [name, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
       fs.writeFileSync(path.join(dir, name), content);
     }
     process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    process.env.ANTHROPIC_CONFIG_DIR = config;
+    if (profile) {
+      for (const kind of ['configs', 'credentials']) fs.mkdirSync(path.join(config, kind));
+      fs.writeFileSync(path.join(config, 'configs', 'default.json'), JSON.stringify({ version: '1.0', authentication: { type: 'user_oauth', client_id: 'test' } }));
+      fs.writeFileSync(path.join(config, 'credentials', 'default.json'), JSON.stringify({ version: '1.0', type: 'oauth_token', access_token: 'signed-in', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600 }), { mode: 0o600 });
+    }
     if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key;
     const outcome = await runReview([dir, '--fail-on', 'none', ...args], dir);
-    return { ...outcome, sent, text: sent.map((s) => s.messages[0].content.map((c) => c.text).join('\n')).join('\n') };
+    const sent = all.filter((s) => !s.system.startsWith('You check'));
+    return { ...outcome, sent, judged: all.length - sent.length, auth: all[0]?.auth, text: all.map((s) => s.messages[0].content.map((c) => c.text).join('\n')).join('\n') };
   } finally {
     if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = saved.key;
     if (saved.url === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = saved.url;
+    if (saved.config === undefined) delete process.env.ANTHROPIC_CONFIG_DIR; else process.env.ANTHROPIC_CONFIG_DIR = saved.config;
     fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(config, { recursive: true, force: true });
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   }
@@ -77,7 +89,7 @@ test('nothing is sent unless --ai is given, even with a key set', async () => {
 test('--ai without a key or with a bad limit is a usage error before anything runs', async () => {
   const noKey = await review(['--ai'], {}, undefined, '');
   assert.equal(noKey.code, 3);
-  assert.match(noKey.markdown, /ANTHROPIC_API_KEY/);
+  assert.match(noKey.markdown, /sentinel connect/);
   const badLimit = await review(['--ai', '--ai-max-usd', '0'], {});
   assert.equal(badLimit.code, 3);
   assert.equal(noKey.sent.length + badLimit.sent.length, 0);
@@ -127,4 +139,26 @@ test('the spending limit stops requests before they are sent', async () => {
   const some = await review(['--ai', '--ai-max-usd', '1.7'], {}, big);
   assert.ok(some.sent.length > 0 && some.sent.length < 4, `${some.sent.length} requests`);
   assert.match(some.markdown, /AI review is incomplete/);
+});
+
+test('a browser sign-in works without a key', async () => {
+  const r = await review(['--ai'], { findings: [FLAW] }, undefined, '', true);
+  assert.equal(r.auth, 'Bearer signed-in');
+  assert.match(r.markdown, /AI suggestions, not verified \(1\)/);
+});
+
+test('a finding is set aside only when the proof the model quotes is in the code, and the result stays the same', async () => {
+  const verdict = { id: 1, verdict: 'false_alarm', reason: 'Never used @octocat', file: 'src/app.js', line: 3, quote: 'const app = express();' };
+  const plain = await review([], {});
+  assert.match(plain.markdown, /New findings/);
+  const aside = await review(['--ai'], { verdicts: [verdict] });
+  assert.equal(aside.judged, 1);
+  assert.match(aside.markdown, /Probably false alarms, according to the AI check \(1\)/);
+  assert.match(aside.markdown, /\(src\/app\.js:2\)/);
+  assert.doesNotMatch(aside.markdown, /@octocat/);
+  assert.equal(aside.code, plain.code);
+  assert.equal(aside.sarif, plain.sarif);
+  for (const v of [{ ...verdict, quote: 'not in the file' }, { ...verdict, id: 99 }, { ...verdict, verdict: 'unsure' }, { ...verdict, verdict: 'real' }]) {
+    assert.doesNotMatch((await review(['--ai'], { verdicts: [v] })).markdown, /Probably false alarms/);
+  }
 });

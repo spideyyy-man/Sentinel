@@ -15,7 +15,7 @@ import { maskReportSecrets } from '../shared/reportBuilder';
 import { buildSarifReport } from '../shared/sarifReport';
 import { SEVERITY_ORDER } from '../shared/taxonomy';
 import type { Finding, IngestedFile, IngestionResult, ScanResult, Severity } from '../shared/types';
-import { aiReview } from './aiReview';
+import { aiReview, canCallClaude, type AiOutcome } from './aiReview';
 
 export const REVIEW_USAGE = `Usage: sentinel review <folder> [options]
   --base <git-ref>       Compare against a git commit/branch/tag (read with git, never checked out)
@@ -27,8 +27,9 @@ export const REVIEW_USAGE = `Usage: sentinel review <folder> [options]
   --sarif <file>         Write a SARIF 2.1.0 report of new findings
   --strict               Report and gate on high-confidence findings only (fewer false alarms, more misses)
   --online               Query OSV.dev for dependency advisories (default: offline)
-  --ai                   Also ask Claude about access control, login and business logic. Sends source code to
-                         Anthropic and costs money; needs ANTHROPIC_API_KEY. Suggestions only, never gated
+  --ai                   Also ask Claude to check each finding and to look at access control, login and business
+                         logic. Sends source code to Anthropic and costs money; run "sentinel connect" once to
+                         sign in, or set ANTHROPIC_API_KEY. Never changes the exit code
   --ai-max-usd <n>       Stop the AI review before it can cost more than this (default: 2)
 Exit codes: 0 pass, 1 new findings at or above --fail-on, 2 scan incomplete, 3 usage or setup error`;
 
@@ -259,8 +260,8 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
 
   const aiMaxUsd = Number(values['ai-max-usd'] ?? 2);
   if (!(aiMaxUsd > 0 && Number.isFinite(aiMaxUsd))) throw new Error('--ai-max-usd needs an amount above 0.');
-  // Checked before the scan; an SDK sign-in profile is deliberately not enough to start spending.
-  if (values.ai && !process.env.ANTHROPIC_API_KEY?.trim()) throw new Error('--ai needs an Anthropic API key in ANTHROPIC_API_KEY.');
+  // Checked before the scan. Being signed in is not enough to start spending: only --ai is.
+  if (values.ai && !canCallClaude()) throw new Error('--ai needs a Claude Console account: run "sentinel connect" to sign in with your browser, or set ANTHROPIC_API_KEY.');
 
   const root = path.resolve(cwd, positionals[0]);
   if (!fs.statSync(root).isDirectory()) throw new Error(`${root} is not a folder.`);
@@ -341,7 +342,10 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
 
   const old = before && new Map(before.files.map((f) => [f.path, f.content]));
   const changed = old && new Set(head.ingestion.files.filter((f) => old.get(f.path) !== f.content).map((f) => f.path));
-  const ai = values.ai ? await aiReview(head.ingestion.files, changed, aiMaxUsd) : { findings: [], notes: [] };
+  const ai: AiOutcome = values.ai ? await aiReview(head.ingestion.files, changed, aiMaxUsd, open.map((i) => ({
+    key: i.key, file: i.file, line: i.line, rule: i.finding.ruleId, title: i.title,
+    places: [...(i.finding.taintPath ?? []), ...(i.finding.additionalEvidence ?? [])].map((p) => p.file),
+  }))) : { findings: [], dismissed: new Map(), notes: [] };
   notes.push(...ai.notes);
 
   const markdown = [
@@ -350,7 +354,11 @@ async function review(args: string[], cwd: string): Promise<ReviewOutcome> {
     `New: ${open.length} (${blocking.length} at or above gate "${failOn}") | Fixed: ${fixed.length} | Unchanged: ${unchanged.filter((i) => !i.suppression).length} | Suppressed: ${suppressed.length}`,
     ...section('Scan incomplete', incomplete.map((r) => `- ${md(r)}`)),
     ...section('Notes', notes.map((n) => `- ${n}`)),
-    ...section('New findings', open.map(row)),
+    ...section('New findings', open.filter((i) => !ai.dismissed.has(i.key)).map(row)),
+    ...section('Probably false alarms, according to the AI check', open.filter((i) => ai.dismissed.has(i.key)).map((i) => {
+      const d = ai.dismissed.get(i.key)!;
+      return `${row(i)}: ${md(d.reason)} (${md(d.file)}:${d.line})`;
+    })),
     ...section('AI suggestions, not verified', ai.findings.map((f) =>
       `- **${md(f.severity)}** ${md(f.title)} (${md(f.file)}:${Number(f.line)}), ${md(f.category)}. ${md(f.why)} Fix: ${md(f.fix)}`)),
     ...section('Suppressed findings', suppressed.map((i) =>
