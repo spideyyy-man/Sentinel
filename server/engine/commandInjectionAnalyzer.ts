@@ -281,6 +281,11 @@ export function extractChildProcessBindings(ast: AstNode, code: string): ModuleC
 
   // Pass 2: Walk variable declarations for CJS requires, aliases, and `promisify(exec)` wrappers
   walkAst(ast, (node) => {
+    // `private run = promisify(exec)` and `this.run = promisify(exec)`
+    const field = node.type === 'ClassProperty' ? node.key as AstNode
+      : node.type === 'AssignmentExpression' && (node.left as AstNode).type === 'MemberExpression' && ((node.left as AstNode).object as AstNode).type === 'ThisExpression' ? (node.left as AstNode).property as AstNode : undefined;
+    const held = field?.type === 'Identifier' ? resolveBindingFromExpr((node.value ?? node.right) as AstNode, code, bindings) : null;
+    if (held) bindings.directAliases.set(`this.${field!.name}`, held);
     if (node.type !== 'VariableDeclarator') return;
     const id = node.id as AstNode | undefined;
     const init = node.init as AstNode | undefined;
@@ -418,6 +423,8 @@ export function resolveChildProcessCall(
   // 1. Exact tracked binding (imported, renamed, aliased, or promisified)
   const exact = resolveBindingFromExpr(node, code, modBindings, localAliases);
   if (exact) return exact;
+  const field = modBindings.directAliases.get(nodeText(code, node));
+  if (field) return field;
 
   // 2. Bare identifier fallback (e.g., synthetic snippets or injected globals calling `execSync(...)`)
   if (node.type === 'Identifier' && typeof node.name === 'string') {
@@ -599,7 +606,7 @@ export function isStrictCmdSafeRegex(pattern: string): boolean {
 
   // Must match a clean safe-character allowlist expression (anchored char class, \w/\d, or fixed literal alternation)
   const safeToken =
-    /^(?:(?:\[[a-zA-Z0-9._/\\:-]+\]|\\[wd]|\\\.|[a-zA-Z0-9._/@:-])(?:[+*?]|\{\d+,?\d*\})?)+$/;
+    /^(?:(?:\[[a-zA-Z0-9._/\\:@-]+\]|\\[wd]|\\\.|[a-zA-Z0-9._/@:-])(?:[+*?]|\{\d+,?\d*\})?)+$/;
   const safeEnum = /^\(?[a-zA-Z0-9._/@:-]+(?:\|[a-zA-Z0-9._/@:-]+)+\)?$/;
   return safeToken.test(inner) || safeEnum.test(inner);
 }
