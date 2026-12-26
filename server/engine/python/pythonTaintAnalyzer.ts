@@ -598,13 +598,7 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
       if (varName && /^\^\/\[(?!\^)[\w-]+\]/.test(patStr || '')) effects.push({ varName, tag: 'url_allowlist', positiveBranchSafe: true });
     }
     // `url_has_allowed_host_and_scheme(next_url, ...)` / `is_safe_url(next_url)`
-    if (
-      short === 'url_has_allowed_host_and_scheme' ||
-      short === 'is_safe_url' ||
-      short === 'is_valid_redirect' ||
-      short === 'is_allowed_url' ||
-      short === 'validate_url'
-    ) {
+    if (/^_*(?:url_has_allowed_host_and_scheme|is_safe_(?:redirect_)?url|is_(?:safe|valid)_redirect|is_allowed_url|validate_url)$/.test(short)) {
       const varName = getDottedName(call.args[0]);
       if (varName) {
         effects.push({ varName, tag: 'url_allowlist', positiveBranchSafe: true });
@@ -1350,7 +1344,7 @@ class PythonTaintSession {
     const given = cls ? [...env.values()].reduce<State>((acc, t) => mergeTaint(acc, valueOf(t)), null) : null;
     const returned = this.analyzeFunctionBody(target, env, this.entryContext(target, route.framework));
     this.openDependencies.delete(target.id);
-    return cls ? this.builtObject(given, cls, target, env) : returned;
+    return cls ? this.builtObject(given, cls, target, env, env) : returned;
   }
 
   private resolveConstString(
@@ -1959,6 +1953,14 @@ class PythonTaintSession {
         return null;
       }
 
+      // `retry(lambda: fetch(url))`: whoever calls it, the body sees the variables of this function.
+      case 'Lambda': {
+        const inner = cloneEnv(env);
+        for (const p of (node as PyLambda).args.args || []) inner.delete(p.arg);
+        this.evalExpr((node as PyLambda).body, mod, fn, inner, ctx);
+        return null;
+      }
+
       case 'NamedExpr': {
         const ne = node as PyNamedExpr;
         const t = this.evalRaw(ne.value, mod, fn, env, ctx);
@@ -2185,7 +2187,7 @@ class PythonTaintSession {
         });
       }
       // aiohttp: `await request.post()` / `await request.multipart()`
-      if (/^request\.(?:post|multipart)$/.test(dotted)) {
+      if (/^request\.(?:post|multipart|form|stream)$/.test(dotted)) {
         return makeSourceTaint(`HTTP form body \`${dotted}()\``, mod.file, line, mod.parsed.lines);
       }
       if (/^request\.(?:get_data|body)$/.test(dotted)) {
@@ -2301,6 +2303,10 @@ class PythonTaintSession {
     }
 
     // ── Built-in & Library Sanitizer / Propagator Semantics ─────────────────
+    const checked = guardedName(call.args[0]);
+    // A conversion that did not raise has checked the text it was given.
+    const proven: PySanitizerTag[] = /^(?:int|float)$/.test(rawDotted) || resolvedDotted === 'uuid.UUID' ? ['int_cast'] : /^ipaddress\.ip_\w+$/.test(resolvedDotted) ? ['shell_quote', 'path_basename', 'html_escape'] : [];
+    if (checked && env.has(checked)) for (const tag of proven) env.set(checked, withSanitizer(env.get(checked)!, tag));
     // Numeric/UUID casts
     if (rawDotted === 'int' || rawDotted === 'float' || rawDotted === 'bool' || resolvedDotted === 'uuid.UUID' || shortName === 'UUID') {
       return argTaints[0] ? withSanitizer(argTaints[0], 'int_cast') : null;
@@ -2449,7 +2455,7 @@ class PythonTaintSession {
     }
     const held = queued ? [] : this.callablesOf(call.func, mod, fn, ctx, true);
     const projectFn = queued ?? held[0] ?? this.calleeOf(call, mod, fn) ?? this.findMethod(receiver?.objectClass, shortName);
-    const ctor = !projectFn && rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).cls : undefined;
+    const ctor = !projectFn && rawDotted ? resolvePythonCallable(this.graph, mod.file, rawDotted, fn.className).cls ?? (rawDotted === 'cls' ? this.classOfLocal('self', mod, fn) : undefined) : undefined;
     if (!projectFn && !ctor) {
       const ran = this.runHanded(call, passed, mod, fn, env, ctx);
       if (ran !== undefined) return ran;
@@ -2819,19 +2825,22 @@ class PythonTaintSession {
     if (!passed.some((p) => p.value) && !this.readsInput(init)) return built && { ...cloneTaint(built), objectClass: cls };
     const own: Env = new Map();
     this.invoke(init, passed, null, 'self', false, mod, fn, line, own, ctx);
-    return this.builtObject(built, cls, init, own);
+    const params: Env = new Map();
+    this.bindArguments(init, passed, params, mod, fn, line, ctx);
+    return this.builtObject(built, cls, init, own, params);
   }
 
   /** What was passed in may sit in any attribute, except in those the constructor visibly fills with something else. */
-  private builtObject(built: State, cls: PyClassSymbol, init: PyFunctionSymbol, env: Env): State {
+  private builtObject(built: State, cls: PyClassSymbol, init: PyFunctionSymbol, env: Env, params: Env): State {
     const self = this.objectState('self', env, cls);
     if (!built || (self && !self.bare)) return self && { ...self, objectClass: cls };
-    const cleanFields = new Set<string>();
+    const cleanFields = new Set<string>(cls.classAttributes.keys());
     walkPyAst(init.node, (n) => {
       if (n._type !== 'Assign') return;
       let fixed = true;
       walkPyAst((n as PyAssign).value, (v) => {
-        if (v._type === 'Name' || v._type === 'Call') fixed = false;
+        const free = v._type === 'Name' && (v as PyName).id !== 'self' && init.params.includes((v as PyName).id) && !params.has((v as PyName).id);
+        if (v._type === 'Call' || (v._type === 'Name' && !free)) fixed = false;
       });
       for (const target of (n as PyAssign).targets) {
         const name = /^self\.(\w+)$/.exec(getDottedName(target) || '')?.[1];

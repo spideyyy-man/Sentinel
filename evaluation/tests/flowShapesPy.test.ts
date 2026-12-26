@@ -173,6 +173,12 @@ def ping():
     Net(request.get_json()).ping()
     return "ok"
 `, 'request.get_json()', '{"host": "localhost"}'],
+  ['class method that builds the object', CMD, view(`Job.make(${HOST}).run()`, 'class Job:\n    def __init__(self, h):\n        self.h = h\n    @classmethod\n    def make(cls, h):\n        return cls(h)\n    def run(self):\n        os.system("ping " + self.h)\n'), HOST, SETTING],
+  ['attributes set in a loop', CMD, view('Job(request.get_json()).run()', 'class Job:\n    def __init__(self, data):\n        for k, v in data.items():\n            setattr(self, k, v)\n        self.home = "a"\n    def run(self):\n        os.system("ping " + self.h)\n'), 'request.get_json()', '{"h": "localhost"}'],
+  ['keywords as attributes', CMD, view('Job(**request.form).run()', 'class Job:\n    home = "a"\n    def __init__(self, **k):\n        self.__dict__.update(k)\n    def run(self):\n        os.system("ping " + self.h)\n'), '**request.form', 'h="localhost"'],
+  ['call kept for later', URL, view('url = request.form["url"]\nretry(lambda: requests.get(url))', 'def retry(f):\n    return f()\n'), 'request.form["url"]', 'current_app.config["URL"]'],
+  ['conversion that did not raise', CMD, view(`h = ${HOST}\ntry:\n    len(h)\nexcept ValueError:\n    return "bad"\nos.system("ping " + h)`, 'import ipaddress\n'), 'len(h)', 'ipaddress.ip_address(h)'],
+  ['one key checked against a list', CMD, view(`d = request.get_json()\nif d["kind"] not in ("a", "b"):\n    return "bad"\nos.system("run " + d["name"])`), 'd["name"]', 'd["kind"]'],
   // ── Django
   ['GET dict', CMD, `${django}def ping(request):
     q = request.GET.dict()
