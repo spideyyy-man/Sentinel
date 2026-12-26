@@ -510,7 +510,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
       }
-      const exposed = r.mounted && !(r.nest && !r.kind) ? strangers.exposed(facts) : null;
+      // A change under /admin has a clearer name further down.
+      const exposed = r.mounted && !(ADMIN_PATH.test(r.path) && r.method !== 'get') && !(r.nest && !r.kind) ? strangers.exposed(facts) : null;
       if (exposed) {
         report('BE-MISSING-AUTHZ', r, exposed);
         continue;
