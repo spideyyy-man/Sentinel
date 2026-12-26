@@ -28,7 +28,7 @@ const within = (outer: AstNode, inner: AstNode) => outer.start! <= inner.start! 
 /** Follows a stored record through one function. */
 class RecordFlow {
   private readonly names = new Set<string>();
-  constructor(private readonly file: SourceFile, private readonly scope: AstNode, private readonly source: (n: AstNode) => boolean, seeds: string[] = []) {
+  constructor(private readonly file: SourceFile, private readonly scope: AstNode, private readonly source: (n: AstNode) => boolean, seeds: string[] = [], private readonly copies: ReadonlySet<string> = new Set()) {
     seeds.forEach((s) => this.names.add(s));
     // A few passes settle `const rows = await q(); const user = rows[0];` whatever the order of declarations.
     for (let size = -1; size !== this.names.size && !DROPS_PASSWORD.test(nodeText(file.code, scope)); ) {
@@ -51,6 +51,7 @@ class RecordFlow {
       case 'CallExpression': case 'OptionalCallExpression': {
         const callee = n.callee as AstNode;
         if (/^JSON\.(?:stringify|parse)$/.test(nodeText(this.file.code, callee))) return this.whole(list(n.arguments)[0]);
+        if (this.copies.has(nameOf(callee))) return this.whole(list(n.arguments)[0]);
         return SAME_ROWS.test(getMemberName(callee) ?? '') && !list(n.arguments).some((a) => a.type === 'StringLiteral') && this.whole(callee.object as AstNode);
       }
       case 'ConditionalExpression': return this.whole(n.consequent as AstNode) || this.whole(n.alternate as AstNode);
@@ -136,6 +137,16 @@ function localFunction(file: SourceFile, name: string): AstNode | undefined {
   return found;
 }
 
+/** The last statement that returns something other than nothing. */
+function returned(fn: AstNode): AstNode | undefined {
+  let last: AstNode | undefined;
+  walkAst(fn.body as AstNode, (n) => {
+    if (isFn(n)) return false;
+    if (n.type === 'ReturnStatement' && n.argument && (n.argument as AstNode).type !== 'NullLiteral') last = n;
+  });
+  return last;
+}
+
 /** Whether the rows of the query that `literal` holds reach a response as rows. */
 export function queryResultIsSent(file: SourceFile, literal: AstNode): boolean {
   // The whole request handler: the callback that receives the rows sits inside it.
@@ -163,6 +174,36 @@ function accountTables(files: SourceFile[]): Set<string> {
   return tables;
 }
 
+const LOADS_ACCOUNT = /(?:prisma|db)\.user\.(?:create|update|upsert|findUnique|findFirst|findUniqueOrThrow|findFirstOrThrow)$/;
+
+/**
+ * A NestJS controller that returns what a service method gave it, `{ token, user }` with the row as it came from the
+ * database. Serialisation by class needs an instance, so a plain Prisma row goes out with every column.
+ */
+export function forwardedAccounts(files: SourceFile[], found: (file: SourceFile, n: AstNode) => void): void {
+  if (!files.some((f) => /@nestjs\/common/.test(f.code)) || files.some((f) => /\bomit\s*:\s*\{[^}]*passw|@Exclude\(/.test(f.code) && /ClassSerializerInterceptor/.test(f.code))) return;
+  /** `AuthService.signUp`: two services may each have a method of that name. */
+  const leaking = new Set<string>();
+  for (const file of files) if (!/@Controller\(/.test(file.code) && /\.user\./.test(file.code)) walkAst(file.ast, (owner) => {
+    if (owner.type !== 'ClassDeclaration') return;
+    for (const fn of list((owner.body as AstNode).body)) {
+      const loads = (n: AstNode) => n.type === 'CallExpression' && LOADS_ACCOUNT.test(nodeText(file.code, n.callee as AstNode)) && !/\b(?:select|omit)\s*:/.test(nodeText(file.code, n));
+      if (fn.type === 'ClassMethod' && new RecordFlow(file, fn, loads).returns()) leaking.add(`${nameOf(owner.id as AstNode)}.${keyOf(fn)}`);
+    }
+  });
+  for (const file of files) {
+    if (!/@Controller\(/.test(file.code)) continue;
+    for (const fn of functionsOf(file.ast)) {
+      if (fn.type !== 'ClassMethod' || !list(fn.decorators).some((d) => /^@(?:Get|Post|Put|Patch|Delete)\(/.test(nodeText(file.code, d)))) continue;
+      const calls = (n: AstNode) => {
+        const [, held, method] = n.type === 'CallExpression' ? /^this\.(\w+)\.(\w+)$/.exec(nodeText(file.code, n.callee as AstNode)) ?? [] : [];
+        return !!held && leaking.has(`${new RegExp(`\\b${held}\\s*:\\s*(\\w+)`).exec(file.code)?.[1]}.${method}`);
+      };
+      if (new RecordFlow(file, fn, calls).returns()) found(file, returned(fn) ?? fn);
+    }
+  }
+}
+
 export interface RecordLeaks {
   check(file: SourceFile, found: (n: AstNode) => void): void;
 }
@@ -188,6 +229,17 @@ export function accountRecordLeaks(files: SourceFile[]): RecordLeaks {
     if (getMemberName(n.callee as AstNode) === 'from' && tables.has(nameOf(list(n.arguments)[0]))) return /\.select\(\s*\)\s*\.from$/.test(nodeText(code, n.callee as AstNode));
     return /^(?:where|limit|offset|orderBy|groupBy|execute)$/.test(getMemberName(n.callee as AstNode) ?? '') && loads(code)((n.callee as AstNode).object as AstNode);
   };
+  const hasPassword = (init: AstNode | undefined) => init?.type === 'ArrayExpression' && list(init.elements).some((e) => e.type === 'ObjectExpression' && list(e.properties).some((x) => SECRET_FIELD.test(keyOf(x)) && /Literal$/.test((x.value as AstNode).type)));
+  /** Accounts kept in a list that other files import: `export const USERS = [{ email, password }]`. */
+  const shared = new Set<string>();
+  /** `const plain = (v) => JSON.parse(JSON.stringify(v))` hands back what it is given. */
+  const copies = new Set<string>();
+  for (const { ast, code } of files) walkAst(ast, (n) => {
+    if (n.type === 'ExportNamedDeclaration') for (const d of list((n.declaration as AstNode | undefined)?.declarations)) if (hasPassword(d.init as AstNode)) shared.add(nameOf(d.id as AstNode));
+    const fn = n.type === 'FunctionDeclaration' ? n : n.type === 'VariableDeclarator' && isFn(n.init as AstNode) ? n.init as AstNode : undefined;
+    if (fn && new RegExp(`^\\{?\\s*(?:return\\s+)?JSON\\.parse\\(JSON\\.stringify\\(${nameOf(list(fn.params)[0]) || '\\0'}\\)\\)(?:\\s+as\\s+\\w+)?;?\\s*\\}?$`).test(nodeText(code, fn.body as AstNode))) copies.add(nameOf(n.id as AstNode));
+  });
+  const imported = (code: string) => [...shared].filter((name) => new RegExp(`import\\s*(?:type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}|\\{[^}]*\\b${name}\\b[^}]*\\}\\s*=\\s*require\\(`).test(code));
   const helpers = new Set<string>();
   if (tables.size) {
     for (const file of files) {
@@ -207,7 +259,7 @@ export function accountRecordLeaks(files: SourceFile[]): RecordLeaks {
         seen.add(n);
       };
       /** `const users = [{ name: 'a', password: 'x' }]` */
-      const literals = new Set<string>();
+      const literals = new Set<string>(imported(code));
       walkAst(ast, (n) => {
         if (n.type === 'VariableDeclarator' && (n.init as AstNode | undefined)?.type === 'ArrayExpression' && list((n.init as AstNode).elements).some((e) => e.type === 'ObjectExpression' && list(e.properties).some((x) => SECRET_FIELD.test(keyOf(x))))) literals.add(nameOf(n.id as AstNode));
         // An ORM join selects every column of the joined account.
@@ -216,6 +268,16 @@ export function accountRecordLeaks(files: SourceFile[]): RecordLeaks {
           if (fn && /\breturn\b[^;]*\w/.test(nodeText(code, fn)) && !DROPS_PASSWORD.test(nodeText(code, fn))) emit(n);
         }
       });
+      // A server action's return value is sent to the browser that called it.
+      if (literals.size && /^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*['"]use server['"]/.test(code)) {
+        walkAst(ast, (n) => {
+          if (n.type !== 'ExportNamedDeclaration') return;
+          const d = n.declaration as AstNode | undefined;
+          for (const fn of [d, ...list(d?.declarations).map((x) => x.init as AstNode)]) {
+            if (fn && isFn(fn) && new RecordFlow(file, fn, (x) => x.type === 'Identifier' && literals.has(String(x.name)), [], copies).returns()) emit(returned(fn) ?? fn);
+          }
+        });
+      }
       if (!/\b(?:res|response|reply|Response)\b/.test(code)) return;
       const source = (n: AstNode): boolean => loads(code)(n)
         || (n.type === 'Identifier' && literals.has(String(n.name)))
@@ -231,7 +293,7 @@ export function accountRecordLeaks(files: SourceFile[]): RecordLeaks {
             if (owner && !/^(?:req|request|body|input|data|this)$/.test(owner)) compared.add(owner);
           }
         });
-        new RecordFlow(file, fn, source, [...compared]).sinks(true).forEach(emit);
+        new RecordFlow(file, fn, source, [...compared], copies).sinks(true).forEach(emit);
       }
     },
   };

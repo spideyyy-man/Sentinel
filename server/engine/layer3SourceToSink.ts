@@ -585,7 +585,7 @@ function detectDirectUntrustedSource(
 
   if (allowBackend) {
     // Koa: `ctx.request.body`, `ctx.query`
-    const koa = text.match(/^ctx\.(?:request\.)?(body|query|params|headers|path)\b((?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
+    const koa = text.match(/^ctx\.(?:request\.)?(body|query|params|headers|path|url|originalUrl)\b((?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*)/);
     if (koa) return `req.${koa[1]}${koa[2]}`;
     // Hono: `c.req.query('x')`, `await c.req.json()`
     const hono = text.match(/^(?:c|ctx|context)\.req\.(query|queries|param|header|json|parseBody|formData|text)\(/);
@@ -794,6 +794,11 @@ function extractGuardFromCondition(
     if (node.type === 'CallExpression') {
       const callee = node.callee as AstNode | undefined;
       const args = (node.arguments as AstNode[] | undefined) || [];
+      // `if (!name.match(/^\w+$/)) return` asks what `.test()` asks.
+      if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'match' && /^(?:RegExpLiteral|Identifier)$/.test(args[0]?.type ?? '')) {
+        inspectSingle({ ...node, callee: { ...callee, object: args[0], property: { ...(callee.property as AstNode), name: 'test' } }, arguments: [callee.object as AstNode] } as AstNode, negated);
+        return;
+      }
       // Membership in a literal list, whatever the list is called.
       if (callee?.type === 'MemberExpression' && /^(?:includes|has)$/.test(getMemberName(callee) ?? '') && args.length >= 1) {
         const list = unwrapTsExpr(callee.object as AstNode)!;
@@ -2031,6 +2036,16 @@ export function runLayer3SourceToSink(
               return { value: next, provenHtmlSanitized: true };
             }
           }
+          // `page.replace('{{name}}', input)`: the inserted text is part of the result.
+          if (/^(?:replace|replaceAll)$/.test(mName ?? '') && callee?.type === 'MemberExpression' && args.length === 2 && !/Function/.test(args[1].type)) {
+            const put = evaluateExpr(args[1], curEnv).value;
+            if (put) {
+              const into = nodeText(curCode, callee.object as AstNode);
+              const next = combineTaint([evaluateExpr(callee.object as AstNode, curEnv).value, cloneTaint(put)])!;
+              if (/html|page|template|markup/i.test(into) || new RegExp(`\\b${into.replace(/[^\w$]/g, '.')}\\s*=[^;\\n]*\\.html\\b`).test(curCode)) next.inHtml = true;
+              return { value: next };
+            }
+          }
           // Frontend untrusted API response (`res.json()`, `response.text()`) & URLSearchParams.get() & FormData.get()
           if (isFrontendCtx && callee?.type === 'MemberExpression') {
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
@@ -2423,6 +2438,11 @@ export function runLayer3SourceToSink(
             }
           }
 
+          // `withLayout(html)`, a function handed in from elsewhere, puts the page into a frame.
+          if (callee?.type === 'Identifier' && args.length === 1 && /render|layout|wrap|frame|sidebar|header|footer/i.test(calleeText) && !/escape|sanit|clean|purif/i.test(calleeText)) {
+            const inner = evaluateExpr(args[0], curEnv).value;
+            if (inner?.inHtml) return { value: cloneTaint(inner) };
+          }
           return { value: null };
         }
 
@@ -2583,9 +2603,8 @@ export function runLayer3SourceToSink(
         }
 
         // Mail clients render the `html` part.
-        if (beCtx && mName === 'sendMail' && args[0]?.type === 'ObjectExpression') {
-          const html = (args[0].properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && (p.key as AstNode).name === 'html');
-          const tv = html ? evaluateExpr(html.value as AstNode, curEnv).value : null;
+        if (beCtx && ((mName === 'sendMail' && args[0]?.type === 'ObjectExpression') || (/^(?:sendMail|sendEmail|send)$/.test(mName ?? '') && /^(?:ObjectExpression|Identifier)$/.test(args[0]?.type ?? '') && !isResponseReceiver && /\bhtml\s*[:,]/.test(sCode) && /\bto\s*[:,]/.test(sCode)))) {
+          const tv = args[0].type === 'ObjectExpression' ? wholeOf(evaluateExpr((args[0].properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && (p.key as AstNode).name === 'html')?.value as AstNode | undefined, curEnv)) : evaluateExpr(args[0], curEnv).props?.get('html') ?? null;
           if (isUnsanitizedFor(tv, 'html')) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'Medium', 'Request Text Sent as the HTML Part of a Mail', 'Encode the value for HTML, or send it only in the text part.', tv, sFile, line, col, fullSnippet);
         }
 
@@ -2608,10 +2627,12 @@ export function runLayer3SourceToSink(
           args.forEach(spread);
           // A parameter declared `: string` is one field, however the framework handed it over.
           const oneString = (t: AstNode) => t.type === 'Identifier' && new RegExp(`\\b${String(t.name)}\\??\\s*:\\s*string\\b`).test(sCode);
+          // `dto.email` of a parameter declared as a request DTO.
+          const dtoField = (t: AstNode) => /MemberExpression$/.test(t.type) && (t.object as AstNode).type === 'Identifier' && new RegExp(`\\b${String((t.object as AstNode).name)}\\s*:\\s*\\w*D(?:to|TO)\\b`).test(sCode);
           // The HTTP parser refuses line breaks in headers and the request line; only decoding brings them back.
           const oneLine = (tv: TaintValue) => tv.sourceLabel === QUEUED_JOB || tv.steps.some((s) => s.label === SERIALISED) || (/^req\.(?:headers|url|originalUrl)\b/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Passed through decodeURI/.test(s.label)));
           const forged = texts.map((t) => ({ t, tv: evaluateExpr(t, curEnv).value })).find(({ t, tv }) => isUnsanitizedFor(tv, 'log') && getMemberName(t) !== 'length'
-            && /^req\./.test(tv.sourceLabel) && !oneLine(tv) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
+            && /^req\./.test(tv.sourceLabel) && !oneLine(tv) && (oneString(t) || dtoField(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
           if (forged?.tv) emitFinding('TAINT-LOG-INJECTION', 'log-injection', 'CWE-117', 'Medium', 'Request Text Written to a Log Line', 'Strip line breaks, or log the value as a structured field.', forged.tv, sFile, line, col, fullSnippet);
 
           const logged: AstNode[] = [];
@@ -3119,6 +3140,9 @@ export function runLayer3SourceToSink(
             calleeName === 'got' ||
             calleeName === 'request' ||
             calleeName === 'ky' ||
+            (callee?.type === 'MemberExpression' &&
+              // A headless browser on the server opens whatever address it is told to, `file:` included.
+              mName === 'goto' && /^(?:\w*[pP]age|tab|frame)$/.test(objName) && /puppeteer|playwright|newPage\(/.test(sCode)) ||
             (callee?.type === 'MemberExpression' &&
               ['get', 'post', 'put', 'patch', 'delete', 'head', 'request'].includes(mName || '') &&
               (clientAlias || /^(?:axios(?:\.default)?|http|https|got|undici|needle|superagent|request|ky)$/.test(objName)));
