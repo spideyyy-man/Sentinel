@@ -151,3 +151,28 @@ test('a forged request needs a cookie the browser sends along ', async () => {
   assert.equal(await csrf(fast(", same_site='none'")), 1);
   assert.equal(await csrf(fast('')), 0);
 });
+
+test('cookies that nobody reads back sign nobody in', () => {
+  const app = (token: string) => ({ 'app.js': `const express = require('express');\nconst cookieParser = require('cookie-parser');\nconst app = express();\napp.use(cookieParser());\nconst signedIn = (req, res, next) => { req.user = verify(${token}); next(); };\napp.post('/boats', signedIn, (req, res) => { db.boats.update(req.user.id, req.body.name); res.end(); });\n` });
+  const missing = (files: Files) => js(files).filter((d) => d.ruleId === 'BE-CSRF-MISSING').length;
+  assert.equal(missing(app("req.cookies.token || req.headers.authorization.split(' ')[1]")), 1);
+  assert.equal(missing(app("req.headers.authorization.split(' ')[1]")), 0);
+});
+
+test('a password in the address of a page', async () => {
+  const found = async (files: Files) => [...js(files), ...(await py(files))].filter((d) => d.cweId === 'CWE-598').length;
+  const login = (from: string) => ({ 'app.js': `${express}app.all('/login', (req, res) => { const { name, password } = ${from}; res.send(check(name, password)); });` });
+  assert.equal(await found(login('req.query')), 1);
+  assert.equal(await found(login('req.body')), 0);
+  assert.equal(await found({ 'app.js': `${express}app.delete('/boats/:password', drop);` }), 1);
+  assert.equal(await found({ 'app.js': `${express}app.delete('/boats/:id', drop);` }), 0);
+  const view = (from: string) => ({ 'app.py': `from flask import Flask, request\napp = Flask(__name__)\n@app.route('/login', methods=['POST'])\ndef login():\n    return check(request.${from}.get('password'))\n` });
+  assert.equal(await found(view('args')), 1);
+  assert.equal(await found(view('form')), 0);
+});
+
+test('the marker tokens of a language model are not credentials', async () => {
+  const log = (name: string) => ({ 'app.py': `import logging\ndef load(model):\n    logging.info(f"using {model.${name}}")\n` });
+  assert.ok((await py(log('access_token'))).some((d) => d.ruleId === 'PY-SECRET-LOGGING'));
+  assert.ok(!(await py(log('eos_token'))).some((d) => d.ruleId === 'PY-SECRET-LOGGING'));
+});

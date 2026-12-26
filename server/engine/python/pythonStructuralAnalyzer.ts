@@ -86,6 +86,7 @@ const TRACE = rule('PY-INFO-EXPOSURE', 'info-exposure', 'Error details returned 
 const ERROR_TEXT: Rule = { ...TRACE, repeats: 'error-text' };
 const ENVIRON = rule('PY-INFO-EXPOSURE', 'info-exposure-env', 'Process environment returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Never serialize os.environ into a response.');
 
+const PASSWORD_URL = rule('PY-PASSWORD-IN-QUERY', 'password-in-query', 'Password read from the URL', 'Sensitive Information Exposure', 'CWE-598', 'Medium', 'Accept credentials only in the body of a POST request.');
 const LOGGED_SECRET = rule('PY-SECRET-LOGGING', 'secret-logging', 'Credential or secret written to logs', 'Sensitive Data in Logs', 'CWE-532', 'Medium', 'Log an identifier or a redacted value, never the credential itself.', 'Needs Review');
 const UNSAFE_EXTRACT = rule('PY-PATH-TRAVERSAL', 'path-traversal', 'Archive members written outside the destination', 'Path Traversal', 'CWE-22', 'High', 'Use tarfile extractall(filter="data"), or check that each resolved member path stays inside the destination.');
 const PICKLE_CONFIG = rule('PY-UNSAFE-DESER', 'unsafe-deserialization', 'Task queue accepts pickle messages', 'Unsafe Deserialization', 'CWE-502', 'High', 'Accept only JSON content.');
@@ -1131,7 +1132,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
 // ── Secrets in logs ─────────────────────────────────────────────────────────
 
 const LOGGED_NAME = /(?:^|_)(?:(?:reset|otp|verification|login|mfa|sms)_?code|otp|password|passwd|pwd|secret|secret_?key|api_?key|private_?key|token|authorization|session_?key|credentials?|cookies?)$/i;
-const NOT_A_SECRET = /^(?:has|is|num|len|next|page|csrf)_/i;
+const NOT_A_SECRET = /^(?:has|is|num|len|next|page|csrf)_|(?:^|_)(?:eos|bos|pad|unk|sep|cls|mask|special|stop|image)_token$/i;
 const LOG_METHOD = /^(?:debug|info|warning|warn|error|exception|critical|log)$/;
 /** Calls that hand their argument through unchanged; anything else (len, bool, mask, hash) is assumed to reduce it. */
 const PASSTHROUGH = /^(?:str|repr|dict|list|format|dumps|json|model_dump|model_dump_json|strip|lower|upper|encode|decode|join)$/;
@@ -1291,6 +1292,9 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         const d = resolve(mod, raw);
         const short = raw.split('.').pop() || '';
         const receiver = raw.slice(0, raw.length - short.length - 1);
+
+        // The address of a page ends up in server logs, proxy logs and the browser history.
+        if (/^(?:self\.)?request\.(?:args|GET|query_params)\.get$/.test(raw) && /^(?:password|passwd|pwd)$/i.test(extractConstString(call.args[0]) || '')) emit(PASSWORD_URL, line);
 
         // A command-line tool prints to the terminal of whoever runs it.
         if ((raw === 'print' && !/(?:^|\/)(?:[\w-]*scripts|cli|bin|tools)\//.test(mod.file)) || (LOG_METHOD.test(short) && /log/i.test(receiver))) {

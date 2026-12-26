@@ -661,6 +661,7 @@ interface GuardInfo {
     | 'path-weak'
     | 'no-dotdot'
     | 'nosql-scalar'
+    | 'object-id'
     | 'sql-numeric'
     | 'ssrf-allowlist'
     | 'redirect-relative'
@@ -906,7 +907,7 @@ function extractGuardFromCondition(
     // `ObjectId.isValid(id)` and validator.js checks refuse objects.
     if (node.type === 'CallExpression' && /(?:ObjectI[dD]\.isValid|isValidObjectId|\bvalidator\.is[A-Z]\w*|\bisMongoId)$/.test(nodeText(code, node.callee as AstNode))) {
       const name = checkedName(code, (node.arguments as AstNode[])[0]);
-      if (name) results.push({ kind: 'nosql-scalar', varName: name, negated });
+      if (name) results.push({ kind: /ObjectI[dD]/.test(nodeText(code, node.callee as AstNode)) ? 'object-id' : 'nosql-scalar', varName: name, negated });
     }
 
     // `x.length > 0`: an operator object such as `{ $ne: null }` has no length.
@@ -954,9 +955,54 @@ function extractGuardFromCondition(
   return results;
 }
 
+const SERIALISED = 'Passed through JSON.stringify()';
+
+const SQL_TEXT = /^\s*(?:select\b[\s\S]+\bfrom|insert\s+into|update\s+[\w.`"]+\s+set|delete\s+from)\b/i;
+const RUNS_SQL = /\.(?:query|execute|raw|run|all|get|exec|prepare|each|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(|\brun_?[qQ]uery\s*\(/;
+
+/**
+ * `WHERE name = '${name}'` with `name` a parameter of the function: the quotes around it are typed by hand, so a quote in the value ends
+ * the string whoever the caller is. Returns the line of each such statement and the parameter.
+ */
+function handQuotedSql(code: string, ast: AstNode): { line: number; from: number; to: number; name: string; node: AstNode }[] {
+  const found: { line: number; from: number; to: number; name: string; node: AstNode }[] = [];
+  walkAst(ast, (fn) => {
+    if (!/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod|ClassPrivateMethod)$/.test(fn.type)) return;
+    const body = nodeText(code, fn.body as AstNode);
+    if (!RUNS_SQL.test(body)) return;
+    const params = new Set(((fn.params as AstNode[]) ?? []).flatMap((p) => {
+      const id = (p.type === 'AssignmentPattern' ? p.left : p) as AstNode;
+      // A number, a date or a closed list of words cannot hold a quote.
+      const type = nodeText(code, id.typeAnnotation as AstNode);
+      return id.type === 'Identifier' && (!type || /^:\s*(?:string|any|unknown)\b/.test(type)) ? [String(id.name)] : [];
+    }).filter((name) => !new RegExp(`(?:^|[^.\\w])${name}\\s*=(?!=)|\\b${name}\\s*\\.(?:replace|test|match)|(?:escape|includes|has|test|valid|assert|check|sanitize)\\w*\\([^)]*\\b${name}\\b|typeof\\s+${name}\\b`, 'i').test(body)));
+    if (params.size === 0) return;
+    walkAst(fn.body, (n, parent) => {
+      let parts: (string | AstNode)[] = [];
+      if (n.type === 'TemplateLiteral' && parent?.type !== 'TaggedTemplateExpression') {
+        const quasis = n.quasis as AstNode[];
+        const values = n.expressions as AstNode[];
+        parts = quasis.flatMap((q, i) => [String((q.value as { cooked?: string }).cooked ?? ''), ...(values[i] ? [values[i]] : [])]);
+      } else if (n.type === 'BinaryExpression' && n.operator === '+' && !(parent?.type === 'BinaryExpression' && parent.operator === '+')) {
+        const flatten = (x: AstNode): void => {
+          if (x.type === 'BinaryExpression' && x.operator === '+') { flatten(x.left as AstNode); flatten(x.right as AstNode); }
+          else parts.push(getStringValue(x) ?? x);
+        };
+        flatten(n);
+      }
+      if (typeof parts[0] !== 'string' || !SQL_TEXT.test(parts.map((x) => (typeof x === 'string' ? x : '?')).join(''))) return;
+      const hit = parts.findIndex((x, i) => typeof x !== 'string' && x.type === 'Identifier' && params.has(String(x.name))
+        && /'%?$/.test(String(parts[i - 1])) && typeof parts[i + 1] === 'string' && /^%?'/.test(String(parts[i + 1])));
+      if (hit > 0) found.push({ line: nodeLine(n), from: nodeLine(fn), to: nodeLine(fn) + nodeText(code, fn).split('\n').length, name: String((parts[hit] as AstNode).name), node: n });
+    });
+  });
+  return found;
+}
+
 function applyGuardToEnv(env: TaintEnv, guard: GuardInfo): void {
   const contexts: SanitizerContext[] | null = guard.kind === 'closed' ? ALL_CONTEXTS
     : guard.kind === 'nosql-scalar' ? ['nosql']
+    : guard.kind === 'object-id' ? ['nosql', 'log']
     : guard.kind === 'safe-charset' ? ['sql', 'nosql', 'cmd', 'redirect', 'html', 'code', 'log']
       : guard.kind === 'fixed-host' ? ['ssrf', 'redirect'] : null;
   const tv = env.vars.get(guard.varName);
@@ -1111,6 +1157,10 @@ export function runLayer3SourceToSink(
   };
   const graph: ProjectTaintGraph = buildProjectTaintGraph(files, effectiveBudget);
   const flatQuery = files.some((f) => /\.[cm]?[jt]s$/i.test(f.path) && !isNotShipped(f.path) && /\.set\(\s*['"]query parser['"]\s*,\s*(?:['"]simple['"]|false)\s*\)/.test(f.content));
+  const shipped = files.filter((f) => /\.[cm]?[jt]s$/i.test(f.path) && !isNotShipped(f.path));
+  /** `app.use(mongoSanitize())` strips `$` operators from every request before a handler sees it. */
+  const stripsOperators = shipped.some((f) => /express-mongo-sanitize/.test(f.content) && /\.use\(\s*(?:mongoSanitize|sanitize|expressMongoSanitize)\w*\(/.test(f.content));
+  const usesMongoose = shipped.some((f) => /['"]mongoose['"]/.test(f.content));
   let filesAnalyzed = 0;
 
   const getModCpBindings = (m: ParsedModule): ModuleChildProcessBindings => {
@@ -1369,6 +1419,7 @@ export function runLayer3SourceToSink(
           const value = makeSourceTaint(directSource, curFile, nodeLine(expr), nodeText(curCode, expr));
           // Header and route values are always strings.
           if (/^req\.(?:headers[.[]|params\b|url\b|originalUrl\b)/.test(directSource)) seal(value, ['nosql']);
+          if (stripsOperators && /^req\.(?:body|query)\b/.test(directSource)) seal(value, ['nosql']);
           // The still-encoded route of the request itself: no markup, line break or foreign host in it.
           if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
           // `req.body?.ref` and `c.req.header('X-Event')` are one field, though the label names the whole.
@@ -1791,6 +1842,21 @@ export function runLayer3SourceToSink(
               return { value: null, props: nextProps };
             }
             return { value: null };
+          }
+
+          // Mongoose casts the id and throws on anything that is not one, so later lines only see a real id.
+          if (usesMongoose && /^[A-Z]\w*\.findById(?:And(?:Update|Delete|Remove))?$/.test(calleeText) && args[0]?.type === 'Identifier') {
+            const id = String(args[0].name);
+            const held = curEnv.vars.get(id);
+            if (held) curEnv.vars.set(id, seal(cloneTaint(held), ['nosql', 'log']));
+          }
+
+          // Serialised text keeps every line break of a value escaped.
+          if (calleeText === 'JSON.stringify' && args.length >= 1) {
+            const inner = evaluateExpr(args[0], curEnv);
+            if (inner.value) {
+              return { value: appendStep(inner.value, { role: 'propagator', label: SERIALISED, file: curFile.path, line: nodeLine(expr), snippet: nodeText(curCode, expr).slice(0, 120) }) };
+            }
           }
 
           // encodeURIComponent() / decodeURIComponent() / decodeURI() do NOT sanitize HTML XSS, SQL, CMDi, or Path Traversal!
@@ -2534,7 +2600,7 @@ export function runLayer3SourceToSink(
           // A parameter declared `: string` is one field, however the framework handed it over.
           const oneString = (t: AstNode) => t.type === 'Identifier' && new RegExp(`\\b${String(t.name)}\\??\\s*:\\s*string\\b`).test(sCode);
           // The HTTP parser refuses line breaks in headers and the request line; only decoding brings them back.
-          const oneLine = (tv: TaintValue) => tv.sourceLabel === QUEUED_JOB || (/^req\.(?:headers|url|originalUrl)\b/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Passed through decodeURI/.test(s.label)));
+          const oneLine = (tv: TaintValue) => tv.sourceLabel === QUEUED_JOB || tv.steps.some((s) => s.label === SERIALISED) || (/^req\.(?:headers|url|originalUrl)\b/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Passed through decodeURI/.test(s.label)));
           const forged = texts.map((t) => ({ t, tv: evaluateExpr(t, curEnv).value })).find(({ t, tv }) => isUnsanitizedFor(tv, 'log') && getMemberName(t) !== 'length'
             && /^req\./.test(tv.sourceLabel) && !oneLine(tv) && (oneString(t) || !(/^req\.(?:body|query|params|headers|cookies|session)$/.test(tv.sourceLabel) && !tv.steps.some((s) => /^Destructured property/.test(s.label)))));
           if (forged?.tv) emitFinding('TAINT-LOG-INJECTION', 'log-injection', 'CWE-117', 'Medium', 'Request Text Written to a Log Line', 'Strip line breaks, or log the value as a structured field.', forged.tv, sFile, line, col, fullSnippet);
@@ -4122,6 +4188,18 @@ export function runLayer3SourceToSink(
     authDetectionsProduced = authRes.detections.length + fromModel.length;
     for (const det of [...authRes.detections, ...fromModel.map((d) => d.finding)]) {
       emitOnce(det);
+    }
+  }
+  if (mode !== 'frontend' && !budget.cancelled) {
+    for (const mod of graph.modulesByPath.values()) {
+      if (isNotShipped(mod.file.path) || !/\b(?:select|insert|update|delete)\b/i.test(mod.file.content)) continue;
+      for (const { line, from, to, name, node } of handQuotedSql(mod.file.content, mod.ast)) {
+        // A traced request says more than the shape of the statement.
+        if (detections.some((d) => d.cweId === 'CWE-89' && d.file === mod.file.path && d.line >= from && d.line <= to)) continue;
+        const snippet = nodeText(mod.file.content, node);
+        emitFinding('TAINT-SQL-INJECTION', 'sql-injection', 'CWE-89', 'Medium', 'Function Pastes Its Parameter Between Quotes in SQL', 'Pass the value as a query parameter; a quote in it ends the string.',
+          makeSourceTaint(`parameter ${name}`, mod.file, from, name), mod.file, line, 1, snippet);
+      }
     }
   }
   const authAnalysisDurationMs = Math.max(0, Date.now() - authStartMs);

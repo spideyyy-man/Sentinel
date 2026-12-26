@@ -607,6 +607,11 @@ function passwordInQuery(p: Parsed, out: RawDetection[]) {
   const secret = /^(?:password|passwd|pwd|secret|client_?secret|api_?key)$/i;
   walkAst(p.ast, (n) => {
     if (/MemberExpression$/.test(n.type) && /^(?:req|request)\.query\.(?:password|passwd|pwd|secret|client_?[Ss]ecret)$/.test(nodeText(p.code, n))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
+    // `const { username, password } = req.query`
+    if (n.type === 'VariableDeclarator' && (n.id as AstNode).type === 'ObjectPattern' && /^(?:req|request)\.query$/.test(nodeText(p.code, n.init as AstNode))
+      && ((n.id as AstNode).properties as AstNode[]).some((x) => x.type === 'ObjectProperty' && secret.test(nodeText(p.code, x.key as AstNode)))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
+    // `router.delete('/posts/:password')`
+    if (n.type === 'CallExpression' && /^(?:app|router|\w*Router|server|fastify)\.(?:get|post|put|patch|delete)$/.test(nodeText(p.code, n.callee as AstNode)) && /\/:(?:password|passwd|pwd)\b/i.test(getStringValue(args(n)[0]) ?? '')) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
     // NestJS binds the query parameter in a decorator: `@Query('secret') secret`.
     if (n.type === 'Decorator') {
       const call = n.expression as AstNode;

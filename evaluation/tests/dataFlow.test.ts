@@ -382,3 +382,32 @@ test('an upload handler with a size limit', () => {
   assert.equal(up(', limits: { fileSize: 1000000 }'), 0);
   assert.equal(up(''), 1);
 });
+
+test('SQL text that puts its own quotes around a parameter', () => {
+  const lookup = (signature: string, body: string) => ({ 'src/lookup.js': `const db = require('./db');\nfunction find(${signature}) {\n  ${body}\n}\nmodule.exports = { find };` });
+  assert.equal(flows(lookup('name', "return db.query(\"SELECT * FROM boats WHERE name = '\" + name + \"'\");"), 'CWE-89'), 1);
+  assert.equal(flows(lookup('term', "const text = `SELECT * FROM boats WHERE name LIKE '%${term}%'`;\n  return db.all(text);"), 'CWE-89'), 1);
+  assert.equal(flows(lookup('name', "return db.query('SELECT * FROM boats WHERE name = ?', [name]);"), 'CWE-89'), 0);
+  assert.equal(flows(lookup('name', "return db.query(sql`SELECT * FROM boats WHERE name = '${name}'`);"), 'CWE-89'), 0);
+  assert.equal(flows(lookup('name', "return db.query(`SELECT * FROM boats WHERE name = '${db.escape(name)}'`);"), 'CWE-89'), 0);
+  assert.equal(flows(lookup('name', "if (!NAMES.includes(name)) return null;\n  return db.query(`SELECT * FROM boats WHERE name = '${name}'`);"), 'CWE-89'), 0);
+  assert.equal(flows({ 'src/lookup.ts': "export function find(day: Date) { return db.query(`SELECT * FROM boats WHERE day = '${day}'`); }" }, 'CWE-89'), 0);
+});
+
+test('one statement reached by a request is one finding', () => {
+  assert.equal(flows(route('res.send(await find(req.query.name));', "const find = (name) => db.query(`SELECT * FROM boats WHERE name = '${name}'`);"), 'CWE-89'), 1);
+});
+
+test('line breaks cannot survive in an id or in serialised text', () => {
+  const head = "const mongoose = require('mongoose');";
+  assert.equal(flows(route('const { note } = req.body;\n  console.log(`note ${note}`);', head), 'CWE-117'), 1);
+  assert.equal(flows(route('const { note } = req.body;\n  const text = JSON.stringify(note);\n  console.log(`note ${text}`);', head), 'CWE-117'), 0);
+  assert.equal(flows(route('const { note } = req.body;\n  if (!mongoose.isValidObjectId(note)) return res.end();\n  console.log(`note ${note}`);', head), 'CWE-117'), 0);
+  assert.equal(flows(route('const { note } = req.body;\n  const found = await Note.findById(note);\n  console.log(`note ${note}`);', head), 'CWE-117'), 0);
+});
+
+test('operators stripped from every request', () => {
+  const app = (use: string) => route('res.send(await User.findOne({ name: req.body.name }));', `const mongoose = require('mongoose');\nconst mongoSanitize = require('express-mongo-sanitize');\n${use}`);
+  assert.ok(flows(app(''), 'CWE-943') > 0);
+  assert.equal(flows(app('app.use(mongoSanitize());'), 'CWE-943'), 0);
+});

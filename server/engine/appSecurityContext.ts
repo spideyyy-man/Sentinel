@@ -186,6 +186,7 @@ export function runAppSecurityContextAnalysis(
   let hasCookieSessionMiddleware = false;
   let hasCookieParserOrCookieAuth = false;
   let hasBearerAuth = false;
+  let readsCookies = false;
   let hasGlobalCsrfMiddleware = false;
   let globalCsrfMinLineByFile = new Map<string, number>();
   let hasGlobalOriginRefererCheck = false;
@@ -341,6 +342,11 @@ export function runAppSecurityContextAnalysis(
       /Bearer\s+/i.test(src)
     ) {
       hasBearerAuth = true;
+    }
+    if (/\.(?:signedC|c)ookies\b|\bcookies\(\)|headers\.cookie\b|headers\[\s*['"]cookie|getCookie\(|cookie\.parse\(|\.session\b/.test(src)) readsCookies = true;
+    // `res.setHeader('Set-Cookie', `sid=${id}; HttpOnly; SameSite=Lax`)`
+    for (const [, text] of src.matchAll(/['"]Set-Cookie['"]\s*,\s*\[?\s*(`[^`]*`|'[^'\n]*'|"[^"\n]*")/gi)) {
+      if (/(?:session|sid|token|auth|jwt)\w*=/i.test(text)) authCookiesSameSite = authCookiesSameSite !== false && /SameSite=(?:Lax|Strict)/i.test(text);
     }
     if (/\b(?:csurf|csrf-csrf|doubleCsrf|lusca\.csrf|tiny-csrf)\b/.test(src)) {
       csrfImportedButUnwired = true;
@@ -748,7 +754,8 @@ export function runAppSecurityContextAnalysis(
 
   // 4. Emit Application-Level CSRF findings (Task C)
   const usesCookieAuth = hasCookieSessionMiddleware || hasCookieParserOrCookieAuth;
-  const isBearerOnlyApi = hasBearerAuth && !usesCookieAuth;
+  // Cookies that are parsed or set but never read back sign nobody in.
+  const isBearerOnlyApi = hasBearerAuth && !hasCookieSessionMiddleware && (!usesCookieAuth || !readsCookies);
 
   // 4a. State-changing GET routes (dangerous even when standard CSRF middleware exists, since CSRF middleware skips GET)
   for (const route of routes) {

@@ -36,6 +36,9 @@ export function namesACredential(name: string, value: string, entry = false): bo
   // `KEPT_PRIVATE_FLAG_KEY = 'kept_private_flag'`
   if (value.split('_').length > 2 && (name.toLowerCase().startsWith(`${value}_`) || name.toLowerCase().endsWith(`_${value}`))) return true;
   if (/^[a-z]+(?:_[a-z\d]+){3,}$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
+  // `KEYCLOAK_SECRET=DEV-KEYCLOAK-SECRET`: the name again, marked as a stand-in.
+  const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (/^(?:dev|test|local)[-_]/i.test(value) && flat(value.replace(/^[a-z]+[-_]/i, '')) === flat(name)) return true;
   // `my_secret_key` and `rootPassword` are what people type as the password itself.
   if (/\d/.test(value) || /^(?:my|our|the|super|very|just|root|admin|default|dev|test|top|strong|hard|insecure|secret|password)/i.test(value)) return false;
   if (/^[a-z]+[:.][a-z]+(?:_[a-z]+)+$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
