@@ -178,7 +178,8 @@ def parse_single_file(path, content):
 
 
 def main():
-    raw = sys.stdin.read()
+    # Text mode would use the code page of the system, and on Windows one accented letter then loses the file.
+    raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     if not raw.strip():
         payload = {"files": []}
     else:

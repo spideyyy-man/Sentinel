@@ -399,3 +399,23 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"] if ORIGINS == "*" else OR
 `;
   await pair('CWE-942', { 'main.py': cors }, { 'main.py': cors.replace('"ORIGINS", "*"', '"ORIGINS", "https://app.example"') }, { 'main.py': cors.replace('allow_credentials=True', 'allow_credentials=False') });
 });
+
+test('letters outside ASCII do not hide a file', async () => {
+  // The code page of a western Windows, wherever this test runs.
+  const before = process.env.PYTHONIOENCODING;
+  process.env.PYTHONIOENCODING = 'cp1252:surrogateescape';
+  try {
+    const app = `from flask import Flask, request
+import os
+app = Flask(__name__)
+TITLE = "Los \u00c1lamos, \u0141\u00f3d\u017a, \u6771\u4eac"
+
+@app.route("/ping")
+def ping():
+    return os.popen("ping " + request.args["host"]).read()  # HERE
+`;
+    await pair('CWE-78', { 'web.py': app });
+  } finally {
+    if (before === undefined) delete process.env.PYTHONIOENCODING; else process.env.PYTHONIOENCODING = before;
+  }
+});
