@@ -360,7 +360,7 @@ function logging(p: Parsed, out: RawDetection[], helpers: Passes, settings: bool
     // `logDebug('headers', req.headers)`: the project's own function around the logger.
     const list = direct ? args(n) : passedOn(p, n, helpers);
     if (list.some((a) => namesSensitiveValue(p, a, held) || isRecord(a) || printsPassword(a) || (settings && isWholeSettings(p, a)))) {
-      if (!COMMAND_LINE.test(p.path) || !/^console\./.test(nodeText(p.code, n.callee as AstNode))) report(p, 'BE-SENSITIVE-LOG', n, out);
+      if (!COMMAND_LINE.test(p.path) || (direct && !/^console\./.test(nodeText(p.code, n.callee as AstNode)))) report(p, 'BE-SENSITIVE-LOG', n, out);
     }
     else if (direct && list.some((a) => (a.type === 'TemplateLiteral' || (a.type === 'BinaryExpression' && a.operator === '+')) && REQUEST_TEXT.test(nodeText(p.code, a)))) {
       report(p, 'BE-LOG-INJECTION', n, out);

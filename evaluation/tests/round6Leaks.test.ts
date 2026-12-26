@@ -228,3 +228,40 @@ pair('a DTO field in the log', flow('TAINT-LOG-INJECTION'),
 
 const list = (cell: string) => ({ 'public/list.html': `<ul id="l"></ul><script>\nasync function go() { const rows = await (await fetch('/api/m')).json();\ndocument.querySelector('#l').innerHTML = rows.map((r) => \`<li>${cell}</li>\`).join(''); }\n</script>` });
 pair('rows of an answer written as markup', by('FE-RAW-HTML-TEMPLATE'), [list('${r.name}')], [list('${escapeHtml(r.name)}'), list('${r.tags.length}'), list('row')]);
+
+// Wrong warnings seen on ordinary projects after round 6: each safe twin next to the form that still has to be found.
+pair('only a check that guards something counts as a security check', by('BE-UNAWAITED-CHECK'), [
+  `async function hasPermission(u) { return (await load(u)).ok; }\nexport async function f(u) { if (!hasPermission(u)) throw new Error('no'); }`,
+], [
+  `async function isChanged() { return (await load()).dirty; }\nexport async function f() { if (!isChanged()) return; save(); }`,
+  `async function checkAlive(url) { return (await fetch(url)).ok; }\nexport async function f(url) { if (!checkAlive(url)) return; }`,
+]);
+pair('basic credentials for another service are no login token of ours', by('BE-UNSIGNED-TOKEN'), [
+  `${plain}function readToken(token) { return JSON.parse(Buffer.from(token, 'base64').toString()); }`,
+], [
+  `const exchangeToken = async (config, code) => { const pair = Buffer.from(\`\${config.clientId}:\${config.clientSecret}\`).toString('base64'); return fetch(config.tokenUrl, { headers: { Authorization: 'Basic ' + pair } }); };\nfunction readToken(token) { return JSON.parse(Buffer.from(token, 'base64').toString()); }`,
+]);
+pair('an end of life set next to the token', by('BE-JWT-NO-EXPIRY'), [
+  `import { SignJWT } from 'jose';\nexport const mint = (id) => { const claims = { sub: id }; return new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).sign(key); };`,
+], [
+  `import { SignJWT } from 'jose';\nexport const mint = (id) => { const exp = soon(); const claims = { sub: id, exp }; return new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).sign(key); };`,
+]);
+pair('a helper that prints in a command-line script', by('BE-SENSITIVE-LOG'), [
+  { 'src/server.js': `const log = (m) => console.log(m);\nexport const boot = (token) => log(\`token=\${token}\`);` },
+], [
+  { 'scripts/fake.js': `const log = (m) => console.log(m);\nexport const boot = (token) => log(\`token=\${token}\`);` },
+]);
+const mailing = (body: string) => `app.post('/m', async (req, res) => { ${body} res.end(); });`;
+pair('request text in the markup of a mail', flow('TAINT-REFLECTED-XSS'), [
+  mailing("const note = req.body.note; const options = { to: 'a@b.c', html: `<p>${note}</p>` }; await helper.sendMail(options);"),
+], [
+  mailing("const note = req.body.note; const clean = validator.escape(note); const options = { to: 'a@b.c', html: `<p>${(note && `Note: ${clean}`) || ''}</p>` }; await helper.sendMail(options);"),
+  mailing("const options = { to: 'a@b.c', html: req.body.html }; await helper.sendMail(options);"),
+  mailing("const id = Buffer.from(JSON.stringify([req.body.email])).toString('base64url'); const options = { to: 'a@b.c', html: `<a href=\"/x#${id}\">go</a>` }; await helper.sendMail(options);"),
+]);
+pair('an address refused by a call that throws', flow('TAINT-SSRF'), [
+  `app.get('/f', async (req, res) => { const target = req.query.u; res.json(await (await fetch(target)).json()); });`,
+  `app.get('/f', async (req, res) => { const target = req.query.u; res.status(200).json({ up: (await fetch(target)).ok }); });`,
+], [
+  `app.get('/f', async (req, res) => { const target = req.query.u; assertPublicUrl(target); res.json(await (await fetch(target)).json()); });`,
+]);

@@ -306,7 +306,7 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
       const nested = mod.allFunctions.some((f) => f !== fn && f.line > fn.line && f.endLine <= fn.endLine);
       const cookie = nested ? -1 : cookieProof(text);
       if (cookie >= 0) emit(COOKIE_PROOF(), fn.line + cookie);
-      if (ignoresPassword(fn)) emit(PASSWORD_IGNORED(), fn.line);
+      if (!/(?:^|\/)examples?\//.test(mod.file.replace(/\\/g, '/')) && ignoresPassword(fn)) emit(PASSWORD_IGNORED(), fn.line);
       looseDomains(fn, emit);
       if (!route && !tool) continue;
       if (route || network) sharedLogin(fn, emit);

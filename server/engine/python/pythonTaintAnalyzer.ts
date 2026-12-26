@@ -2891,7 +2891,8 @@ class PythonTaintSession {
           this.emitFinding({
             ruleId: 'PY-PATH-TRAVERSAL',
             vulnFamily: 'path-traversal',
-            sinkKey: `${rawDotted}@${line}`,
+            // One tool that reads, changes and writes the file it is told is one thing to fix.
+            sinkKey: pathTaint.sourceLabel.startsWith('MCP tool') ? `${pathTaint.sourceLabel}@${pathTaint.sourceLine}` : `${rawDotted}@${line}`,
             title: `Path Traversal in filesystem sink ${rawDotted}()`,
             description: `Attacker-controlled path input from ${pathTaint.sourceLabel} reaches \`${rawDotted}()\` without canonical directory confinement (\`resolve()\` + \`is_relative_to()\`/\`startswith()\`) or \`os.path.basename()\`.`,
             vulnerabilityCategory: 'Path Traversal',

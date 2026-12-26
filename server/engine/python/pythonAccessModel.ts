@@ -262,6 +262,19 @@ function ownerNeverAsked(graph: PythonProjectGraph, r: Route): boolean {
   const carried = [id, row, ...[...r.own.matchAll(new RegExp(`\\b(\\w+)\\.append\\(\\s*${id}\\b`, 'g'))].map((m) => m[1])].join('|');
   if (!changes.some((l) => new RegExp(`\\b(?:${carried})\\b`).test(l)) || changes.some((l) => ASKS.test(l))) return false;
   if (refusingConditions(r.own).some((c) => ASKS.test(c) || OWNER_WORD.test(c) || /\w+\([^)]*\b(?:session|user)/.test(c) || /\b(?:can|may|is|has|check|allow)\w*\(/i.test(c) || /member|perm|role/i.test(c))) return false;
+  // `if user.admin or row.owner_id == user.id:` around the change, with the refusal in its `else`.
+  const own = r.own.split('\n');
+  const depth = (l: string) => /^\s*/.exec(l)![0].length;
+  const wrapped = (at: number): boolean => {
+    let limit = depth(own[at]);
+    for (let i = at - 1; i >= 0 && limit > 0; i--) {
+      if (!own[i].trim() || depth(own[i]) >= limit) continue;
+      limit = depth(own[i]);
+      if (/^\s*(?:if|elif)\b/.test(own[i]) && ASKS.test(own[i]) && (OWNER_WORD.test(own[i]) || /[!=]=/.test(own[i]))) return true;
+    }
+    return false;
+  };
+  if (own.every((l, i) => !RECORD_CHANGE.test(l) || wrapped(i))) return false;
   // A helper that is handed the record may do the asking.
   let asked = false;
   walkPyAst(r.fn.node, (n) => {

@@ -33,6 +33,9 @@ export function namedFunctions(files: Parsed[]): Fn[] {
 
 const CHECK_NAME = /^(?:is|has|can|may|check|verify|validate|compare|match(?:es)?|authori[sz]e|authenticate|allow|owns?)(?=[A-Z_]|$)|(?:password|permission|access|token|signature)(?:Valid|Matches|Allowed|Ok)$/;
 
+/** `isChanged()` or `checkAlive(url)` without await is a bug too, but it guards nothing. */
+const GUARDS = /pass(?!ed|ive|age)|\bpin\b|Pin(?![a-z])|token|secret|signature|permission|access|auth|role|admin|owner|user|member|session|login|credential|allowed|\bcan[A-Z]|otp|code|key|captcha|licen[sc]e|quota|limit|^(?:has|validate|verify|authorize|compare|owns?)$/i;
+
 /** `if (!verifyPassword(user, input)) throw ...` with an async check: a promise is always true, so nothing is ever refused. */
 function unawaitedChecks(files: Parsed[], functions: Fn[], out: RawDetection[]): void {
   const declared = new Map<string, boolean>();
@@ -57,7 +60,7 @@ function unawaitedChecks(files: Parsed[], functions: Fn[], out: RawDetection[]):
         || (/^bcrypt(?:js)?\.compare$/i.test(text) && args(n).length === 2)
         || (/^(?:jose\.)?jwtVerify$/.test(text) && /['"]jose['"]/.test(p.code));
       // `cache.has(id)` shares its short name with every Map, so only the class's own `this.has(id)` counts.
-      const ours = declared.get(name) === true && CHECK_NAME.test(name) && (callee.type === 'Identifier' || /[a-z][A-Z]/.test(name) || (callee.object as AstNode)?.type === 'ThisExpression');
+      const ours = declared.get(name) === true && CHECK_NAME.test(name) && GUARDS.test(name) && (callee.type === 'Identifier' || /[a-z][A-Z]/.test(name) || (callee.object as AstNode)?.type === 'ThisExpression');
       if (library || ours) report(p, 'BE-UNAWAITED-CHECK', n, out);
     };
     walkAst(p.ast, (n) => {
@@ -73,6 +76,8 @@ const NOT_IDENTITY = /cursor|csrf|xsrf|next_?page|page_?token|sync_?token|\bstat
 /** `Buffer.from(JSON.stringify(user)).toString('base64')` handed out as a token and believed when it comes back. */
 function unsignedTokens(functions: Fn[], out: RawDetection[]): void {
   const issuers = functions.filter((f) => /token|session/i.test(f.text) && !PROVES.test(f.text) && !NOT_IDENTITY.test(f.name)
+    // `Basic ${btoa(clientId + ':' + clientSecret)}` is how the program itself signs in elsewhere.
+    && !/\bbasic\b|client_?secret/i.test(f.text)
     && (/(?:token|session)/i.test(f.name) || /\b\w*(?:token|session)\w*\s*=\s*(?:Buffer|btoa)/i.test(f.text))
     && /(?:\bbtoa|Buffer\.from)\(\s*(?:JSON\.stringify\(|`[^`]*\$\{[^}]*(?:id|user|email|name)\b)[\s\S]{0,300}?(?:\.toString\(\s*['"]base64|\)$)|\bbtoa\(\s*JSON\.stringify\(/i.test(f.text)
     // It names somebody: `{ t: changedAt, e: epoch }` is a bookmark, not a login.
@@ -155,7 +160,9 @@ function endlessJoseTokens(p: Parsed, out: RawDetection[]): void {
   walkAst(p.ast, (n) => {
     if (n.type !== 'CallExpression' || getMemberName(n.callee as AstNode) !== 'sign') return;
     const chain = nodeText(p.code, (n.callee as AstNode).object as AstNode);
-    if (/^new SignJWT\(/.test(chain) && !/setExpirationTime|\bexp\b|\.\.\./.test(chain)) report(p, 'BE-JWT-NO-EXPIRY', n, out);
+    if (/^new SignJWT\(/.test(chain) && !/setExpirationTime|\bexp\b|\.\.\./.test(chain)
+      // Claims put together elsewhere in the file may carry the end themselves.
+      && (/^new SignJWT\(\s*\{/.test(chain) || !/\bexp\s*[,:=]/.test(p.code))) report(p, 'BE-JWT-NO-EXPIRY', n, out);
   });
 }
 

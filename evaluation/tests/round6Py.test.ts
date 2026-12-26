@@ -68,6 +68,8 @@ test('arguments of an MCP tool come from outside', async () => {
   const read = tool('return open(target).read()  # HERE', 'target: str', 'transport="sse"');
   await pair('CWE-22', { 'srv.py': read }, { 'srv.py': tool('return open(os.path.join("/srv/notes", os.path.basename(target))).read()') });
   assert.match((await hits({ 'srv.py': read }, 'CWE-22'))[0], /Medium$/);
+  // The same file read and written by one tool is one finding.
+  assert.equal((await hits({ 'srv.py': tool('text = open(target).read()\n    open(target, "w").write(text.strip())', 'target: str', 'transport="sse"') }, 'CWE-22')).length, 1);
 });
 
 test('an editable cookie is no proof of who is calling', async () => {
@@ -238,6 +240,9 @@ def rename(board_id):  # HERE
     { 'web.py': edit.replace('@app.post', 'def check_owner(board):\n    if board["owner_id"] != session["user_id"]:\n        abort(403)\n\n@app.post').replace('    conn.execute', '    check_owner(board)\n    conn.execute') });
   const listed = edit.replace('    conn.execute("UPDATE boards SET title=? WHERE id=?", (request.form["title"], board_id))', '    values = [clean_title()]\n    values.append(board_id)\n    conn.execute("UPDATE boards SET title=? WHERE id=?", tuple(values))');
   await pair('PY-IDOR-BOLA', { 'web.py': listed }, { 'web.py': listed.replace('if not board:', 'if not board or board["owner_id"] != session["user_id"]:') });
+  // The change sits inside the question, and the refusal in its `else`.
+  const inside = edit.replace('    conn.execute(', '    if current_user.admin or board["owner_id"] == current_user.id:\n        conn.execute(').replace('    log_change', '    else:\n        flash("not yours")\n    log_change');
+  assert.deepEqual(await hits({ 'web.py': inside }, 'PY-IDOR-BOLA'), []);
 });
 
 test('a personal record without any sign-in', async () => {

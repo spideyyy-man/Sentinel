@@ -1613,6 +1613,8 @@ export function runLayer3SourceToSink(
               tagged.certainty = 'potential';
               return { value: tagged };
             }
+            // `input && escaped`: the input itself is only the result when it is empty.
+            if (expr.operator === '&&') return right;
             return {
               ...left,
               provenHtmlSanitized: left.provenHtmlSanitized && rightIsSafeFallback ? true : undefined,
@@ -1762,6 +1764,8 @@ export function runLayer3SourceToSink(
           const built = unwrapTsExpr(expr.callee as AstNode);
           // `dot.compile(source)()` runs the compiler inside the callee.
           if (built?.type === 'NewExpression' || built?.type === 'CallExpression') evaluateExpr(built, curEnv);
+          // `res.json({ page: await fetch(url) })`: the answer is harmless, the calls that make it still run.
+          if (isBackendCtx && mName === 'json') for (const a of args) evaluateExpr(a, curEnv);
 
           // Context-sensitive sanitizers
           if (
@@ -1824,6 +1828,8 @@ export function runLayer3SourceToSink(
                 snippet: nodeText(curCode, expr).slice(0, 120),
               });
               next.sanitizedFor.add('nosql');
+              // The alphabet of these encodings has no markup.
+              if (mName === 'toString' && /^(?:base64(?:url)?|hex)$/.test(getStringValue(args[0]) ?? '')) next.sanitizedFor.add('html');
               return { value: next };
             }
             return { value: null };
@@ -2607,7 +2613,8 @@ export function runLayer3SourceToSink(
         // Mail clients render the `html` part.
         if (beCtx && ((mName === 'sendMail' && args[0]?.type === 'ObjectExpression') || (/^(?:sendMail|sendEmail|send)$/.test(mName ?? '') && /^(?:ObjectExpression|Identifier)$/.test(args[0]?.type ?? '') && !isResponseReceiver && /\bhtml\s*[:,]/.test(sCode) && /\bto\s*[:,]/.test(sCode)))) {
           const tv = args[0].type === 'ObjectExpression' ? wholeOf(evaluateExpr((args[0].properties as AstNode[]).find((p) => p.type === 'ObjectProperty' && (p.key as AstNode).name === 'html')?.value as AstNode | undefined, curEnv)) : evaluateExpr(args[0], curEnv).props?.get('html') ?? null;
-          if (isUnsanitizedFor(tv, 'html')) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'Medium', 'Request Text Sent as the HTML Part of a Mail', 'Encode the value for HTML, or send it only in the text part.', tv, sFile, line, col, fullSnippet);
+          // A mail client sends the text its user wrote; only text put into the project's own markup forges anything.
+          if (isUnsanitizedFor(tv, 'html') && (mName === 'sendMail' && args[0].type === 'ObjectExpression' || tv.inHtml)) emitFinding('TAINT-REFLECTED-XSS', 'reflected-xss', 'CWE-79', 'Medium', 'Request Text Sent as the HTML Part of a Mail', 'Encode the value for HTML, or send it only in the text part.', tv, sFile, line, col, fullSnippet);
         }
 
         // `res.render(view, req.body)` lets the caller set template locals and engine options.
@@ -3159,7 +3166,9 @@ export function runLayer3SourceToSink(
             const fixedHost = /^[a-z]+:\/\/[^/?#]+[/?#]/i.test(literalHead(target, sCode));
             const evalRes = evaluateExpr(target, curEnv);
             const address = evalRes.value ?? ['url', 'uri', 'baseURL', 'host', 'hostname'].map((k) => evalRes.props?.get(k)).find(Boolean) ?? null;
-            const tainted = !fixedHost && !ownMethod && isUnsanitizedFor(address, 'ssrf') ? address : null;
+            // `assertPublicUrl(target)` above the call refuses by throwing.
+            const refused = target.type === 'Identifier' && new RegExp(`\\b(?:assert|ensure|require|validate|check|verify)\\w*(?:Public|Safe|External|Allowed|Remote)\\w*(?:Url|URL|Uri|Host|Address|Target)\\w*\\(\\s*${String(target.name).replace(/\$/g, '\\$')}\\s*[,)]`).test(sCode.slice(Math.max(0, Number(node.start) - 2000), Number(node.start)));
+            const tainted = !fixedHost && !ownMethod && !refused && isUnsanitizedFor(address, 'ssrf') ? address : null;
             if (tainted) {
               const api = mName ? `${objName}.${mName}` : calleeName;
               emitOnce({
