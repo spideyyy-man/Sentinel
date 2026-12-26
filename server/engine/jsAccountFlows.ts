@@ -68,13 +68,15 @@ function unawaitedChecks(files: Parsed[], functions: Fn[], out: RawDetection[]):
 }
 
 const PROVES = /\bverify\w*|\bhmac\b|createHmac|timingSafeEqual|signature|decipher|decrypt|\.subtle\b|\bunsign\b/i;
-const NOT_IDENTITY = /cursor|csrf|xsrf|next_?page|page_?token|\bstate\b|unsubscribe|captcha/i;
+const NOT_IDENTITY = /cursor|csrf|xsrf|next_?page|page_?token|sync_?token|\bstate\b|unsubscribe|captcha/i;
 
 /** `Buffer.from(JSON.stringify(user)).toString('base64')` handed out as a token and believed when it comes back. */
 function unsignedTokens(functions: Fn[], out: RawDetection[]): void {
   const issuers = functions.filter((f) => /token|session/i.test(f.text) && !PROVES.test(f.text) && !NOT_IDENTITY.test(f.name)
     && (/(?:token|session)/i.test(f.name) || /\b\w*(?:token|session)\w*\s*=\s*(?:Buffer|btoa)/i.test(f.text))
-    && /(?:\bbtoa|Buffer\.from)\(\s*(?:JSON\.stringify\(|`[^`]*\$\{[^}]*(?:id|user|email|name)\b)[\s\S]{0,300}?(?:\.toString\(\s*['"]base64|\)$)|\bbtoa\(\s*JSON\.stringify\(/i.test(f.text));
+    && /(?:\bbtoa|Buffer\.from)\(\s*(?:JSON\.stringify\(|`[^`]*\$\{[^}]*(?:id|user|email|name)\b)[\s\S]{0,300}?(?:\.toString\(\s*['"]base64|\)$)|\bbtoa\(\s*JSON\.stringify\(/i.test(f.text)
+    // It names somebody: `{ t: changedAt, e: epoch }` is a bookmark, not a login.
+    && /(?:stringify\(\s*|\$\{|[{,]\s*)(?:\w+\.)?\w*(?:user|account|member|payload|session|claims|email|role|(?<![a-z])sub(?![a-z])|(?<![a-z])id(?![a-z])|[a-z]Id(?![a-z]))/.test(f.text));
   if (!issuers.length) return;
   for (const f of functions) {
     if (!/token|session/i.test(f.text) || PROVES.test(f.text) || NOT_IDENTITY.test(f.name) || /\bbasic\b/i.test(f.text)) continue;

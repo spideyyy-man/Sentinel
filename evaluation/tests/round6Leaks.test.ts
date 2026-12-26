@@ -38,6 +38,7 @@ pair('a token has to be signed', by('BE-UNSIGNED-TOKEN'), [
   `${plain}function readToken(token) { return JSON.parse(Buffer.from(token, 'base64').toString()); }`,
 ], [
   `${make(`const b = Buffer.from(JSON.stringify({ id: user.id })).toString('base64'); return b + '.' + crypto.createHmac('sha256', key).update(b).digest('hex');`)}function readToken(token) { const [b, s] = token.split('.'); if (!timingSafeEqual(s, mac(b))) return null; return JSON.parse(Buffer.from(b, 'base64').toString()); }`,
+  `function packToken(at, epoch) { return Buffer.from(JSON.stringify({ t: at, e: epoch })).toString('base64'); }\nfunction unpackToken(token) { return JSON.parse(Buffer.from(token, 'base64').toString()); }`,
   `function encodeCursor(row) { return Buffer.from(JSON.stringify({ id: row.id })).toString('base64'); }\nfunction decodeCursor(cursor) { return JSON.parse(Buffer.from(cursor, 'base64').toString()); }`,
 ]);
 
