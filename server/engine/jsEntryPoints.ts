@@ -22,28 +22,42 @@ const keyOf = (n: AstNode) => String((n.key as AstNode | undefined)?.name ?? get
 const READS = /^(?:get|list|fetch|find|load|read|search|export|view|show|my|all)|^(?!create|add|update|delete|remove|set|save|send|reset|clear|mark|import)\w*s$/i;
 const SIGNS_IN = /cookie|session|token|jwt|auth/i;
 
-/** Which addresses the project's `middleware.ts` refuses to strangers. */
-function middlewareGuard(mods: ParsedModule[]): (path: string) => boolean {
+interface Gate { covers: (path: string) => boolean; /** Refuses by role too. */ role: boolean; /** Headers that only the gate can fill in: it removes what the visitor sent. */ headers: string[] }
+
+/** Which addresses the project's `middleware.ts` (`proxy.ts`) refuses to strangers. */
+function middlewareGuard(mods: ParsedModule[]): Gate {
+  const none: Gate = { covers: () => false, role: false, headers: [] };
   const file = mods.find((m) => /(?:^|\/)(?:middleware|proxy)\.[jt]s$/.test(m.file.path) && /\bmatcher\b|NextRequest|next\/server|clerk|next-auth/.test(m.file.content));
-  if (!file) return () => false;
-  const code = file.file.content.replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/[^\n]*/g, '');
-  if (!SIGNS_IN.test(code) || !/redirect|\b40[13]\b|clerk|next-auth|\bauth\b/i.test(code)) return () => false;
+  if (!file) return none;
+  const bare = (m: ParsedModule) => m.file.content.replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/[^\n]*/g, '');
+  let code = bare(file);
+  // `export default (request) => dashboardGuard(request)`: the asking is done in the file it hands over to.
+  if (!SIGNS_IN.test(code)) for (const i of file.imports.values()) {
+    const next = i.targetFilePath && mods.find((m) => m.file.path === i.targetFilePath);
+    if (next) code += `\n${bare(next)}`;
+  }
+  const headers = [...code.matchAll(/\.set\(\s*['"](x-[\w-]+)['"]/gi)].map((m) => m[1]).filter((h) => new RegExp(`\\.delete\\(\\s*['"]${h}['"]`, 'i').test(code));
+  if (!SIGNS_IN.test(code) || !/redirect|\b40[13]\b|clerk|next-auth|\bauth\b/i.test(code)) return { ...none, headers };
   const matcher = /\bmatcher\s*:\s*(\[[\s\S]*?\]|['"`][^'"`\n]*['"`])/.exec(code)?.[1];
   const patterns = matcher ? [...matcher.matchAll(/['"`]([^'"`\n]+)['"`]/g)].map((m) => m[1]) : ['/(.*)'];
   // `if (pathname.startsWith('/api')) return NextResponse.next()`, or only what lies under one page is asked about.
   const letsApiPass = /startsWith\(\s*['"]\/api\/?['"]\s*\)[^;{]*\)\s*\{?\s*return\s+(?:NextResponse\.next|undefined|;)/.test(code);
   const only = [...code.matchAll(/(?:protected\w*|private\w*)\s*(?::[^=\n]+)?=\s*(\[[^\]]*\]|['"][^'"]*['"])/gi)].flatMap((m) => [...m[1].matchAll(/['"](\/[^'"]*)['"]/g)].map((x) => x[1]));
-  return (path) => {
+  const covers = (path: string) => {
     const api = path.startsWith('/api');
     if (api && letsApiPass) return false;
     if (only.length && !only.some((o) => path.startsWith(o.replace(/[(:*].*$/, '')))) return false;
     return patterns.some((p) => (/\(\?!/.test(p) ? !(api && /\(\?![^)]*\bapi\b/.test(p)) : path.startsWith(p.replace(/\/?[(:*].*$/, '') || '/')));
   };
+  return { covers, role: /\bif\s*\(\s*!\s*(?:await\s+)?(?:\w+\.)*has_?(?:role|permission)\w*\(/i.test(code), headers };
 }
 
 export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoint[] {
   const out: EntryPoint[] = [];
-  const covered = middlewareGuard(mods);
+  const gate = middlewareGuard(mods);
+  const guardOf = (url: string, fn?: string) => (gate.covers(url) ? (gate.role ? 'middleware role' : 'middleware')
+    // `const email = req.headers['x-user-email']; if (!email) return 401`
+    : fn && /\b40[13]\b/.test(fn) && gate.headers.some((h) => fn.toLowerCase().includes(h.toLowerCase())) ? 'middleware' : undefined);
   const contextRefuses = /\bcontext\s*:\s*(?:async\s*)?\([^)]*\)\s*=>[\s\S]{0,500}?\bthrow\b|graphql-shield|schemaDirectives|@auth\b[^\n]*\bon\s+FIELD|shield\(/.test(code);
   // `app.use('/graphql', signedIn, graphqlHTTP(...))`
   const mount = /\.(?:use|all|post)\(\s*['"`][^'"`\n]*['"`]\s*,([^;{}]*?)\b(?:graphqlHTTP|createHandler|expressMiddleware|createYoga|yoga|graphqlExpress)\b/.exec(code)?.[1] ?? '';
@@ -63,8 +77,8 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
     const url = `/${(app?.[1] ?? page?.[1] ?? '').replace(/\([^)]*\)\//g, '').replace(/\[+(?:\.\.\.)?(\w+)\]+/g, ':$1')}`.replace(/(.)\/$/, '$1');
     const exported = (name: string, fn: AstNode) => {
       const base = { mod, fn, name, guards: [] };
-      if (app && /^(?:GET|POST|PUT|PATCH|DELETE)$/.test(name)) out.push({ ...base, kind: 'next', method: name.toLowerCase(), path: url, guard: covered(url) ? 'middleware' : undefined });
-      else if (isAction && !app) out.push({ ...base, kind: 'action', method: READS.test(name) ? 'get' : 'post', path: '', guard: covered('/') ? 'middleware' : undefined });
+      if (app && /^(?:GET|POST|PUT|PATCH|DELETE)$/.test(name)) out.push({ ...base, kind: 'next', method: name.toLowerCase(), path: url, guard: guardOf(url, text(fn)) });
+      else if (isAction && !app) out.push({ ...base, kind: 'action', method: READS.test(name) ? 'get' : 'post', path: '', guard: guardOf('/') });
     };
     if (app || page || isAction) {
       const local = new Map<string, AstNode>();
@@ -87,7 +101,7 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
       }
       if (page && main) {
         const verbs = new Set([...text(main).matchAll(/\bmethod\s*(?:===?|!==?)\s*['"](GET|POST|PUT|PATCH|DELETE)['"]|\bcase\s+['"](GET|POST|PUT|PATCH|DELETE)['"]/g)].map((m) => (m[1] ?? m[2]).toLowerCase()));
-        out.push({ mod, fn: main, name: '', guards: [], kind: 'next', path: url, method: verbs.size === 1 ? [...verbs][0] : verbs.size ? 'all' : 'get', guard: covered(url) ? 'middleware' : undefined });
+        out.push({ mod, fn: main, name: '', guards: [], kind: 'next', path: url, method: verbs.size === 1 ? [...verbs][0] : verbs.size ? 'all' : 'get', guard: guardOf(url, text(main)) });
       }
       continue;
     }

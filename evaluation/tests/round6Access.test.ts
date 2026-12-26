@@ -35,6 +35,18 @@ test('middleware.ts guards the addresses it matches', () => {
   const guard = (matcher: string) => clinic({ 'src/app/api/invoices/route.ts': route, 'src/middleware.ts': `import { NextResponse } from 'next/server';\nexport function middleware(request) {\n  if (!request.cookies.get('sid')) return NextResponse.redirect(new URL('/enter', request.url));\n  return NextResponse.next();\n}\nexport const config = { matcher: ['${matcher}'] };\n` });
   assert.deepEqual(guard('/((?!_next/static).*)'), []);
   assert.deepEqual(guard('/((?!api|_next/static).*)'), ['BE-MISSING-AUTHZ route.ts:2']);
+  // The gate hands over to a file next to it.
+  const handedOver = (asks: string) => clinic({ 'src/app/api/invoices/route.ts': route, 'src/deskGuard.ts': `import { NextResponse } from 'next/server';\nexport function desk(request) {\n  ${asks}\n  return NextResponse.next();\n}\n`,
+    'src/proxy.ts': "// Next.js entry, uses next/server\nimport { desk } from './deskGuard';\nexport default async function proxy(request) { return desk(request); }\nexport const config = { matcher: ['/((?!_next/static).*)'] };\n" });
+  assert.deepEqual(handedOver("if (!request.cookies.get('sid')) return NextResponse.redirect(new URL('/enter', request.url));"), []);
+  assert.deepEqual(handedOver("request.headers.get('accept-language');"), ['BE-MISSING-AUTHZ route.ts:2']);
+});
+
+test('a header the gate fills in says who is calling, if the visitor cannot send it', () => {
+  const page = "import { prisma } from '../../lib/db';\nexport default async function handler(req, res) {\n  const email = req.headers['x-desk-mail'];\n  if (!email) return res.status(401).end();\n  if (req.method === 'DELETE') { await prisma.invoice.delete({ where: { id: req.query.id } }); res.json({}); }\n}\n";
+  const gate = (drop: string) => clinic({ 'pages/api/invoice.ts': page, 'proxy.ts': `import { NextResponse } from 'next/server';\nexport default async (req) => {\n  const who = await readToken(req.cookies.get('sid'));\n  const headers = new Headers(req.headers);\n  if (who) headers.set('x-desk-mail', who.mail);\n  ${drop}\n  return NextResponse.next({ request: { headers } });\n};\n` });
+  assert.deepEqual(gate("else headers.delete('x-desk-mail');").filter((f) => f.includes('AUTHZ')), []);
+  assert.deepEqual(gate('').filter((f) => f.includes('AUTHZ')), ['BE-MISSING-AUTHZ invoice.ts:2']);
 });
 
 test('one pages/api file without the check that the others make', () => {

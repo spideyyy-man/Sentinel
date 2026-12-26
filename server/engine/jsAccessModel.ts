@@ -428,7 +428,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
   }
 
   for (const e of collectEntryPoints(mods, code)) {
-    const guards = [...e.guards.map((g) => ({ text: g.text, login: true, role: g.role, owner: false })), ...(e.guard ? [{ text: e.guard, login: true, role: false, owner: false }] : [])];
+    const guards = [...e.guards.map((g) => ({ text: g.text, login: true, role: g.role, owner: false })), ...(e.guard ? [{ text: e.guard, login: true, role: e.guard === 'middleware role', owner: false }] : [])];
     add({ mod: e.mod, node: e.fn, nest: e.decorated, receiver: e.owner ?? e.kind, kind: e.kind, method: e.method, path: e.path, guards, handler: { mod: e.mod, node: e.fn, owner: e.owner }, name: e.name, middleware: '', mounted: true });
   }
 
