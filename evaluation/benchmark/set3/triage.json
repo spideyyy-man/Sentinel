@@ -568,6 +568,45 @@
      180
     ]
    ]
+  },
+  {
+   "id": "brokencrystals-r7-1",
+   "project": "brokencrystals",
+   "class": "cleartext",
+   "note": "file with the database password committed",
+   "locations": [
+    [
+     ".env",
+     5,
+     5
+    ]
+   ]
+  },
+  {
+   "id": "brokencrystals-r7-2",
+   "project": "brokencrystals",
+   "class": "ldapi",
+   "note": "address placed unescaped in a directory filter",
+   "locations": [
+    [
+     "src/users/ldap.query.handler.ts",
+     5,
+     5
+    ]
+   ]
+  },
+  {
+   "id": "Vulnerable_Tornado_App-r7-3",
+   "project": "Vulnerable_Tornado_App",
+   "class": "logging",
+   "note": "whole request body written to the server output",
+   "locations": [
+    [
+     "server.py",
+     123,
+     123
+    ]
+   ]
   }
  ],
  "aliases": {

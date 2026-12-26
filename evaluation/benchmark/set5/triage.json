@@ -691,6 +691,19 @@
      88
     ]
    ]
+  },
+  {
+   "id": "vuln-nodejs-app-r7-1",
+   "project": "vuln-nodejs-app",
+   "class": "access",
+   "note": "any signed-in user reads the whole row of any user",
+   "locations": [
+    [
+     "controllers/vuln_controller.js",
+     553,
+     553
+    ]
+   ]
   }
  ],
  "aliases": {

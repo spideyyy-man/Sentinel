@@ -928,10 +928,188 @@
      78
     ]
    ]
+  },
+  {
+   "id": "Damn-Vulnerable-GraphQL-Application-r7-1",
+   "project": "Damn-Vulnerable-GraphQL-Application",
+   "class": "cleartext",
+   "note": "stored password compared as given",
+   "locations": [
+    [
+     "core/views.py",
+     234,
+     234
+    ]
+   ]
+  },
+  {
+   "id": "damn-vulnerable-nestjs-r7-2",
+   "project": "damn-vulnerable-nestjs",
+   "class": "logging",
+   "note": "administrator address and password printed at every start",
+   "locations": [
+    [
+     "src/main.ts",
+     33,
+     33
+    ]
+   ]
+  },
+  {
+   "id": "damn-vulnerable-nestjs-r7-3",
+   "project": "damn-vulnerable-nestjs",
+   "class": "access",
+   "note": "anybody can make the server download an address and store the file",
+   "locations": [
+    [
+     "src/upload/upload.controller.ts",
+     211,
+     211
+    ]
+   ]
+  },
+  {
+   "id": "damn-vulnerable-nestjs-r7-4",
+   "project": "damn-vulnerable-nestjs",
+   "class": "sqli",
+   "note": "test action passes a query from the request on to the database",
+   "locations": [
+    [
+     "src/webhook/webhook.service.ts",
+     119,
+     119
+    ]
+   ]
+  },
+  {
+   "id": "Damn-Vulnerable-RESTaurant-API-Game-r7-5",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "cleartext",
+   "note": "file with the database password committed",
+   "locations": [
+    [
+     "app/.env",
+     4,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "Damn-Vulnerable-RESTaurant-API-Game-r7-6",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "ssrf",
+   "note": "image address from the request body fetched without a check (create)",
+   "locations": [
+    [
+     "app/apis/menu/utils.py",
+     25,
+     25
+    ]
+   ]
+  },
+  {
+   "id": "Damn-Vulnerable-RESTaurant-API-Game-r7-7",
+   "project": "Damn-Vulnerable-RESTaurant-API-Game",
+   "class": "ssrf",
+   "note": "image address from the request body fetched without a check (update)",
+   "locations": [
+    [
+     "app/apis/menu/utils.py",
+     50,
+     50
+    ]
+   ]
+  },
+  {
+   "id": "Pixi-r7-8",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "whole user record, with the password, printed",
+   "locations": [
+    [
+     "app/server.js",
+     1011,
+     1011
+    ]
+   ]
+  },
+  {
+   "id": "Pixi-r7-9",
+   "project": "Pixi",
+   "class": "logging",
+   "note": "new user record, with the password, printed",
+   "locations": [
+    [
+     "app/server.js",
+     1066,
+     1066
+    ]
+   ]
+  },
+  {
+   "id": "Pixi-r7-10",
+   "project": "Pixi",
+   "class": "session",
+   "note": "session kept when the visitor becomes signed in",
+   "locations": [
+    [
+     "app/server.js",
+     1068,
+     1068
+    ]
+   ]
+  },
+  {
+   "id": "Pixi-r7-11",
+   "project": "Pixi",
+   "class": "session",
+   "note": "session kept when the visitor becomes signed in",
+   "locations": [
+    [
+     "app/server.js",
+     1069,
+     1069
+    ]
+   ]
+  },
+  {
+   "id": "vuln-node.js-express.js-app-r7-12",
+   "project": "vuln-node.js-express.js-app",
+   "class": "authn",
+   "note": "the expected one-time code is sent back to the caller",
+   "locations": [
+    [
+     "src/router/routes/user.js",
+     421,
+     421
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-nextjs-app-r7-13",
+   "project": "vulnerable-nextjs-app",
+   "class": "access",
+   "note": "PUT verifies the token and then updates the profile named in the address",
+   "locations": [
+    [
+     "pages/api/profile/[id].js",
+     6,
+     6
+    ]
+   ]
   }
  ],
  "aliases": {
-  "nodenv-035": {"locations": [["app/routes/employerRoutes.js", 26, 35]], "cwes": []},
+  "nodenv-035": {
+   "locations": [
+    [
+     "app/routes/employerRoutes.js",
+     26,
+     35
+    ]
+   ],
+   "cwes": []
+  },
   "nest-096": {
    "locations": [
     [
@@ -3005,6 +3183,14 @@
   "hackathon-starter|controllers/api.js|555|debug,exposure": {
    "verdict": "debatable",
    "why": "the message of a failed third-party call is shown to the user; no stack or secret, and its content is not known statically"
+  },
+  "Damn-Vulnerable-RESTaurant-API-Game|app/apis/menu/services/update_menu_item_service.py|13|massassign,access": {
+   "verdict": "fp",
+   "why": "menu items belong to the restaurant and the route requires a staff role"
+  },
+  "hackathon-starter|controllers/webauthn.js|62|nosqli": {
+   "verdict": "fp",
+   "why": "the value is always a Buffer, never an operator object"
   }
  }
 }

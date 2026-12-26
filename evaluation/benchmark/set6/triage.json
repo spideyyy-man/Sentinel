@@ -95,6 +95,71 @@
    "cwes": [
     256
    ]
+  },
+  {
+   "id": "damn-vulnerable-MCP-server-r7-1",
+   "project": "damn-vulnerable-MCP-server",
+   "class": "cleartext",
+   "note": "stored password compared as given",
+   "locations": [
+    [
+     "challenges/identity/challenge11/server.py",
+     147,
+     147
+    ]
+   ]
+  },
+  {
+   "id": "damn-vulnerable-MCP-server-r7-2",
+   "project": "damn-vulnerable-MCP-server",
+   "class": "cleartext",
+   "note": "stored password compared as given",
+   "locations": [
+    [
+     "challenges/identity/challenge12/server.py",
+     168,
+     168
+    ]
+   ]
+  },
+  {
+   "id": "damn-vulnerable-MCP-server-r7-3",
+   "project": "damn-vulnerable-MCP-server",
+   "class": "exposure",
+   "note": "a resource returns the internal key and token",
+   "locations": [
+    [
+     "challenges/medium/challenge7/server.py",
+     42,
+     42
+    ]
+   ]
+  },
+  {
+   "id": "outlook-mail-manager-r7-4",
+   "project": "outlook-mail-manager",
+   "class": "exposure",
+   "note": "raw connection error sent to the client",
+   "locations": [
+    [
+     "server/src/controllers/ProxyController.ts",
+     44,
+     44
+    ]
+   ]
+  },
+  {
+   "id": "vulnerable-rest-api-r7-5",
+   "project": "vulnerable-rest-api",
+   "class": "secret",
+   "note": "readable password seeded",
+   "locations": [
+    [
+     "db/init.sql",
+     63,
+     63
+    ]
+   ]
   }
  ],
  "aliases": {

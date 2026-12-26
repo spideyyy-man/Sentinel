@@ -584,12 +584,61 @@
     ]
    ]
   },
-  {"id":"VAmPI-a1","project":"VAmPI","class":"access","note":"user records with e-mail addresses readable without signing in","locations":[["api_views/users.py",19,21],["api_views/users.py",45,47]]}
+  {
+   "id": "VAmPI-a1",
+   "project": "VAmPI",
+   "class": "access",
+   "note": "user records with e-mail addresses readable without signing in",
+   "locations": [
+    [
+     "api_views/users.py",
+     19,
+     21
+    ],
+    [
+     "api_views/users.py",
+     45,
+     47
+    ]
+   ]
+  },
+  {
+   "id": "dvws-node-r7-1",
+   "project": "dvws-node",
+   "class": "exposure",
+   "note": "GraphQL user type offers the password field",
+   "locations": [
+    [
+     "src/graphql/schema.js",
+     27,
+     27
+    ]
+   ]
+  }
  ],
  "aliases": {
-  "dvws-node-22": {"locations": [], "cwes": [862]},
-  "VAmPI-04": {"locations": [], "cwes": [862]},
-  "dvws-node-56": {"locations": [["src/controllers/support-tickets.js", 24, 27]], "cwes": []},
+  "dvws-node-22": {
+   "locations": [],
+   "cwes": [
+    862
+   ]
+  },
+  "VAmPI-04": {
+   "locations": [],
+   "cwes": [
+    862
+   ]
+  },
+  "dvws-node-56": {
+   "locations": [
+    [
+     "src/controllers/support-tickets.js",
+     24,
+     27
+    ]
+   ],
+   "cwes": []
+  },
   "DSVW-05": {
    "locations": [
     [
@@ -1862,7 +1911,25 @@
    "verdict": "debatable",
    "why": "the tutorial app has no CSRF token and relies on the browser SameSite default"
   },
-  "nodejs-goof|routes/index.js|165|massassign,access": {"verdict":"debatable","why":"the to-do list is open to every visitor by design; only the admin and account pages ask for a login"},
-  "nodejs-goof|routes/index.js|254|massassign,access": {"verdict":"debatable","why":"the to-do list is open to every visitor by design; only the admin and account pages ask for a login"}
+  "nodejs-goof|routes/index.js|165|massassign,access": {
+   "verdict": "debatable",
+   "why": "the to-do list is open to every visitor by design; only the admin and account pages ask for a login"
+  },
+  "nodejs-goof|routes/index.js|254|massassign,access": {
+   "verdict": "debatable",
+   "why": "the to-do list is open to every visitor by design; only the admin and account pages ask for a login"
+  },
+  "vulpy|bad/api_post.py|24|exposure,logging": {
+   "verdict": "fp",
+   "why": "a command-line client shows its own user the key just received"
+  },
+  "vulpy|utils/httpbrute.py|26|exposure,logging": {
+   "verdict": "fp",
+   "why": "a password-guessing command-line tool reports its own guesses"
+  },
+  "vulpy|utils/httpbrute.py|28|exposure,logging": {
+   "verdict": "fp",
+   "why": "a password-guessing command-line tool reports its own result"
+  }
  }
 }
