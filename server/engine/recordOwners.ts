@@ -78,6 +78,30 @@ export interface RecordOwners {
    * sign up, that excuses reading only: a price list has no owner, yet not every customer may change it.
    */
   shared(code: string): boolean;
+  /** Belongs to a person, by a column of its own or through the record it is part of. */
+  belongs(name: string): boolean;
+  /** The columns of a table, or the keys of a list the program keeps in memory; undefined for a name nobody defines. */
+  columns(name: string): string | undefined;
+  /** The database itself compares rows with the caller (`auth.uid()`), so there are callers to tell apart. */
+  byCaller: boolean;
+  /** Names of lists of people's records kept in memory (`const USERS = [{ email, password }]`). */
+  inMemory: Set<string>;
+}
+
+/** `const ACCOUNTS: Account[] = [{ userId: 1, balance: 5 }]`, `{ notes: [{ user_id: 'a' }] }` */
+const IN_MEMORY = /([A-Za-z_$][\w$]*)['"]?\s*(?::[^=\n]{0,80}=|[=:])\s*\[(?:\s|\/\/[^\n]*\n)*\{/g;
+const PERSON_KEY = /^(?:user_?id|owner_?id|password|ssn|balance|iban|account_?id)$/i;
+
+function memoryLists(files: { path: string; content: string }[]): Map<string, string> {
+  const lists = new Map<string, string>();
+  for (const f of files) {
+    if (!/\.[cm]?[jt]sx?$/i.test(f.path) || /\.(?:test|spec)\.|(?:^|\/)(?:tests?|__tests__)\//i.test(f.path) || f.content.length > 250_000) continue;
+    for (const m of f.content.matchAll(IN_MEMORY)) {
+      const keys = [...block(f.content, m.index + m[0].length - 1).matchAll(/(?:^|[,{\n])\s*['"]?([\w$]+)['"]?\s*:/g)].map((k) => k[1]);
+      if (keys.some((k) => PERSON_KEY.test(k)) && !/^(?:columns|fields|headers|rows|data|items|default|children)$/i.test(m[1])) lists.set(m[1], keys.join('\n'));
+    }
+  }
+  return lists;
 }
 
 export function recordOwners(files: { path: string; content: string }[]): RecordOwners {
@@ -118,7 +142,15 @@ export function recordOwners(files: { path: string; content: string }[]): Record
   const identifiers = new Map<string, string>();
   for (const t of tables) for (const n of t.names) identifiers.set(n, stem(n));
 
+  const lists = memoryLists(files);
   return {
+    byCaller: files.some((f) => /\.sql$/i.test(f.path) && /\bauth\.uid\(\)/.test(f.content)),
+    inMemory: new Set(lists.keys()),
+    belongs: (name) => owned.has(stem(name)) || lists.has(name),
+    columns(name) {
+      const found = tables.filter((t) => [...t.names].some((n) => stem(n) === stem(name))).flatMap((t) => t.fields);
+      return found.length ? found.join('\n') : lists.get(name);
+    },
     shared(code) {
       if (known.size === 0 || (strangers && WRITES.test(code))) return false;
       const used = new Set<string>();

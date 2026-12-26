@@ -1,0 +1,138 @@
+/**
+ * Handlers that no `app.get(...)` announces: Next.js route files, server actions and GraphQL resolvers. Whoever knows
+ * the address can call each of them, so the access model asks the same questions about them as about any other route.
+ */
+import { getStringValue, nodeText, walkAst, type AstNode } from './astParser';
+import type { ParsedModule } from './taintGraph';
+
+export type EntryKind = 'next' | 'action' | 'graphql';
+export interface EntryPoint {
+  mod: ParsedModule; fn: AstNode; kind: EntryKind; name: string; method: string; path: string;
+  /** A file of its own answers under `middleware.ts`, or the GraphQL context refuses strangers. */
+  guard?: string;
+  /** Decorated class method. */
+  owner?: string; decorated?: AstNode;
+  guards: { text: string; role: boolean }[];
+}
+
+export const MOUNT_GUARD = 'guard of the GraphQL address';
+
+const isFunction = (n: AstNode | undefined | null) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type);
+const keyOf = (n: AstNode) => String((n.key as AstNode | undefined)?.name ?? getStringValue(n.key as AstNode) ?? '');
+const READS = /^(?:get|list|fetch|find|load|read|search|export|view|show|my|all)|^(?!create|add|update|delete|remove|set|save|send|reset|clear|mark|import)\w*s$/i;
+const SIGNS_IN = /cookie|session|token|jwt|auth/i;
+
+/** Which addresses the project's `middleware.ts` refuses to strangers. */
+function middlewareGuard(mods: ParsedModule[]): (path: string) => boolean {
+  const file = mods.find((m) => /(?:^|\/)(?:middleware|proxy)\.[jt]s$/.test(m.file.path) && /\bmatcher\b|NextRequest|next\/server|clerk|next-auth/.test(m.file.content));
+  if (!file) return () => false;
+  const code = file.file.content.replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/[^\n]*/g, '');
+  if (!SIGNS_IN.test(code) || !/redirect|\b40[13]\b|clerk|next-auth|\bauth\b/i.test(code)) return () => false;
+  const matcher = /\bmatcher\s*:\s*(\[[\s\S]*?\]|['"`][^'"`\n]*['"`])/.exec(code)?.[1];
+  const patterns = matcher ? [...matcher.matchAll(/['"`]([^'"`\n]+)['"`]/g)].map((m) => m[1]) : ['/(.*)'];
+  // `if (pathname.startsWith('/api')) return NextResponse.next()`, or only what lies under one page is asked about.
+  const letsApiPass = /startsWith\(\s*['"]\/api\/?['"]\s*\)[^;{]*\)\s*\{?\s*return\s+(?:NextResponse\.next|undefined|;)/.test(code);
+  const only = [...code.matchAll(/(?:protected\w*|private\w*)\s*(?::[^=\n]+)?=\s*(\[[^\]]*\]|['"][^'"]*['"])/gi)].flatMap((m) => [...m[1].matchAll(/['"](\/[^'"]*)['"]/g)].map((x) => x[1]));
+  return (path) => {
+    const api = path.startsWith('/api');
+    if (api && letsApiPass) return false;
+    if (only.length && !only.some((o) => path.startsWith(o.replace(/[(:*].*$/, '')))) return false;
+    return patterns.some((p) => (/\(\?!/.test(p) ? !(api && /\(\?![^)]*\bapi\b/.test(p)) : path.startsWith(p.replace(/\/?[(:*].*$/, '') || '/')));
+  };
+}
+
+export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoint[] {
+  const out: EntryPoint[] = [];
+  const covered = middlewareGuard(mods);
+  const contextRefuses = /\bcontext\s*:\s*(?:async\s*)?\([^)]*\)\s*=>[\s\S]{0,500}?\bthrow\b|graphql-shield|schemaDirectives|@auth\b[^\n]*\bon\s+FIELD|shield\(/.test(code);
+  // `app.use('/graphql', signedIn, graphqlHTTP(...))`
+  const mount = /\.(?:use|all|post)\(\s*['"`][^'"`\n]*['"`]\s*,([^;{}]*?)\b(?:graphqlHTTP|createHandler|expressMiddleware|createYoga|yoga|graphqlExpress)\b/.exec(code)?.[1] ?? '';
+  const mountGuard = /auth|login|logged|signed|jwt|passport|protect|guard|session/i.test(mount) ? MOUNT_GUARD : undefined;
+  const roots = new Set([...code.matchAll(/\brootValue(?:\s*:\s*(?:[\w$]+\.)*([\w$]+))?\s*[,}\n]/g)].map((m) => m[1] ?? 'rootValue'));
+  const usesRoles = /@Roles\(/.test(code);
+
+  for (const mod of mods) {
+    const src = mod.file.content;
+    const path = mod.file.path.replace(/\\/g, '/');
+    const program = (mod.ast.type === 'File' ? mod.ast.program : mod.ast) as AstNode;
+    const text = (n: AstNode | null | undefined) => nodeText(src, n);
+
+    const app = /(?:^|\/)app\/((?:.*\/)?)route\.[jt]sx?$/.exec(path);
+    const page = /(?:^|\/)pages\/(api\/.*?)(?:\/index)?\.[jt]sx?$/.exec(path);
+    const isAction = ((program.directives as AstNode[]) ?? []).some((d) => (d.value as AstNode).value === 'use server');
+    const url = `/${(app?.[1] ?? page?.[1] ?? '').replace(/\([^)]*\)\//g, '').replace(/\[+(?:\.\.\.)?(\w+)\]+/g, ':$1')}`.replace(/(.)\/$/, '$1');
+    const exported = (name: string, fn: AstNode) => {
+      const base = { mod, fn, name, guards: [] };
+      if (app && /^(?:GET|POST|PUT|PATCH|DELETE)$/.test(name)) out.push({ ...base, kind: 'next', method: name.toLowerCase(), path: url, guard: covered(url) ? 'middleware' : undefined });
+      else if (isAction && !app) out.push({ ...base, kind: 'action', method: READS.test(name) ? 'get' : 'post', path: '', guard: covered('/') ? 'middleware' : undefined });
+    };
+    if (app || page || isAction) {
+      const local = new Map<string, AstNode>();
+      let main: AstNode | undefined;
+      for (const stmt of (program.body as AstNode[]) ?? []) {
+        const decl = (/^Export/.test(stmt.type) ? stmt.declaration : stmt) as AstNode | null;
+        const pairs: [string, AstNode][] = decl?.type === 'VariableDeclaration'
+          ? (decl.declarations as AstNode[]).filter((d) => isFunction(d.init as AstNode)).map((d) => [String((d.id as AstNode).name), d.init as AstNode])
+          : isFunction(decl) ? [[String((decl!.id as AstNode | null)?.name ?? ''), decl!]] : [];
+        for (const [name, fn] of pairs) {
+          local.set(name, fn);
+          if (stmt.type === 'ExportNamedDeclaration') exported(name, fn);
+        }
+        if (stmt.type === 'ExportDefaultDeclaration') main = isFunction(decl) ? decl! : local.get(String(decl?.name ?? ''));
+        // `export { handler as GET, handler as POST }`
+        if (stmt.type === 'ExportNamedDeclaration' && !stmt.source) for (const s of (stmt.specifiers as AstNode[]) ?? []) {
+          const fn = local.get(String((s.local as AstNode | undefined)?.name));
+          if (fn) exported(String((s.exported as AstNode).name), fn);
+        }
+      }
+      if (page && main) {
+        const verbs = new Set([...text(main).matchAll(/\bmethod\s*(?:===?|!==?)\s*['"](GET|POST|PUT|PATCH|DELETE)['"]|\bcase\s+['"](GET|POST|PUT|PATCH|DELETE)['"]/g)].map((m) => (m[1] ?? m[2]).toLowerCase()));
+        out.push({ mod, fn: main, name: '', guards: [], kind: 'next', path: url, method: verbs.size === 1 ? [...verbs][0] : verbs.size ? 'all' : 'get', guard: covered(url) ? 'middleware' : undefined });
+      }
+      continue;
+    }
+
+    if (!/graphql|@Resolver|rootValue|\bresolvers?\b|\b(?:Query|Mutation)\b/i.test(src) && !roots.size) continue;
+    const functions = new Map([...mod.functionsByName].map(([k, f]) => [k, f.node]));
+    const member = (prop: AstNode, kind: 'get' | 'post' | null) => {
+      const value = (prop.type === 'ObjectMethod' ? prop : prop.value) as AstNode | undefined;
+      const fn = value?.type === 'Identifier' ? functions.get(String(value.name)) : value;
+      const name = keyOf(prop);
+      if (isFunction(fn)) out.push({ mod, fn: fn!, kind: 'graphql', name, method: kind ?? (READS.test(name) ? 'get' : 'post'), path: '', guards: [], guard: contextRefuses ? 'context' : mountGuard });
+    };
+    walkAst(mod.ast, (n) => {
+      if (n.type === 'ObjectProperty' || n.type === 'VariableDeclarator') {
+        const name = n.type === 'ObjectProperty' ? keyOf(n) : String((n.id as AstNode).name ?? '');
+        const value = (n.type === 'ObjectProperty' ? n.value : n.init) as AstNode | undefined;
+        if (value?.type !== 'ObjectExpression') return;
+        const props = ((value.properties as AstNode[]) ?? []).filter((x) => x.type !== 'SpreadElement');
+        if (/^(?:Query|Mutation)$/.test(name) && /graphql|resolver|gql|apollo|yoga/i.test(code)) for (const x of props) member(x, name === 'Query' ? 'get' : 'post');
+        else if (name === 'rootValue' || (n.type === 'VariableDeclarator' && roots.has(name))) for (const x of props) member(x, null);
+        return;
+      }
+      if (n.type !== 'ClassDeclaration') return;
+      const named = (x: AstNode) => ((x.decorators as AstNode[] | undefined) ?? []).map((d) => {
+        const e = d.expression as AstNode;
+        return { node: d, name: String(((e.callee as AstNode | undefined) ?? e).name ?? ''), text: text(d) };
+      });
+      const own = named(n);
+      if (!own.some((d) => d.name === 'Resolver')) return;
+      const all = /\bAPP_GUARD\b|\.useGlobalGuards\(/.test(code);
+      for (const m of ((n.body as AstNode).body as AstNode[]) ?? []) {
+        const found = m.type === 'ClassMethod' ? named(m) : [];
+        const verb = found.find((d) => /^(?:Query|Mutation)$/.test(d.name));
+        if (!verb || found.some((d) => /public|skipauth|anonymous/i.test(d.name))) continue;
+        const roles = [...own, ...found].some((d) => /^(?:Roles|Authorized)$/.test(d.name));
+        const guards = [...own, ...found].filter((d) => /^(?:UseGuards|Roles|Auth\w*|\w*Permissions?|Acl|UseMiddleware)$/.test(d.name)).map((d) => ({
+          text: d.text,
+          // A `RolesGuard` lets everybody through where no `@Roles` says who may pass.
+          role: /role|admin|permission|owner|polic|acl|abilit/i.test(usesRoles && !roles ? d.text.replace(/\bRoles?Guard\b/g, '') : d.text),
+        }));
+        if (all) guards.push({ text: 'module guard', role: roles });
+        const name = keyOf(m);
+        out.push({ mod, fn: m, kind: 'graphql', name, path: '', guards, decorated: verb.node, owner: String((n.id as AstNode | null)?.name ?? ''), method: verb.name === 'Query' ? 'get' : /^(?:create|add|register|send)/i.test(name) ? 'post' : 'patch' });
+      }
+    });
+  }
+  return out;
+}

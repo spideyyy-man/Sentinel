@@ -257,6 +257,9 @@ export function getRulePerspectives(
 
     // ── Layer 2: Auth, Access Control, Crypto, API Hygiene ─────────────────
     case 'BE-BOLA-IDOR':
+    case 'SQL-RLS-MISSING':
+    case 'SQL-DEFINER-ANON':
+    case 'SQL-BUCKET-PUBLIC':
       return [
         tm('user', 'UT-02'),
         tm('hacker', 'HT-03'),

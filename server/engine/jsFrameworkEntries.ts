@@ -29,6 +29,18 @@ const isResolver = (names: string[]) => /^(?:_+|_?(?:parent|root|obj|source|pare
 export const QUEUED_JOB = 'req.body (queued job)';
 const HTTP_EXPORT = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
 
+/** Nest guards that load the record named in the address and decide by its owner, password or token. */
+export function guardsOfRecords(sources: string[]): Set<string> {
+  const found = new Set<string>();
+  for (const s of sources) {
+    if (!/\bcanActivate\b/.test(s)) continue;
+    for (const part of s.split(/(?=\bclass\s+\w+)/).slice(1)) {
+      if (/\bcanActivate\b/.test(part) && /\bparams\b/.test(part) && /\.(?:find|get|load|query)\w*\(/.test(part) && /(?:creator|owner|author|user|tenant)_?Id\b|passw|[tT]oken\b/.test(part) && /\bthrow\b|return\s+false/.test(part)) found.add(/\w+/.exec(part.slice(5))![0]);
+    }
+  }
+  return found;
+}
+
 export function usesAuthentication(sources: string[]): boolean {
   return sources.some((s) => PROJECT_AUTH.test(s));
 }
@@ -46,7 +58,7 @@ function boundNames(p: AstNode | undefined): string[] {
   return [];
 }
 
-export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean, graphqlRoots: Set<string> = new Set()): Map<AstNode, FrameworkEntry> {
+export function findFrameworkEntries(ast: AstNode, code: string, filePath: string, hasAuth: boolean, graphqlRoots: Set<string> = new Set(), recordGuards: Set<string> = new Set()): Map<AstNode, FrameworkEntry> {
   const entries = new Map<AstNode, FrameworkEntry>();
   const path = filePath.replace(/\\/g, '/');
   const add = (fn: AstNode, params: (AstNode | undefined)[], label: string, protectedRead: boolean) => {
@@ -174,9 +186,13 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
         }
         if (seeds.length === 0) continue;
         const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');
+        // `@Roles('admin')`: staff may open any record.
+        const staff = [...decorators(n), ...decorators(m)].some((d) => decoratorName(d) === 'Roles' && /admin|staff|moderator|manager|super/i.test(nodeText(code, d)));
+        // `ShareOwnerGuard`, `AdminGuard`: the guard has looked at the caller already.
+        const asked = [...decorators(n), ...decorators(m)].some((d) => decoratorName(d) === 'UseGuards' && (nodeText(code, d).match(/\w+/g) ?? []).some((g) => /owner|admin/i.test(g) || recordGuards.has(g)));
         const signature = params(m).map((p) => nodeText(code, p)).join(' ');
         const identified = IDENTITY.test(nodeText(code, m.body as AstNode)) || /@(?:Req|User|CurrentUser|Request)\b/.test(signature);
-        entries.set(m, { seeds, unowned: protectedHere && !identified, redirects: decorators(m).some((d) => decoratorName(d) === 'Redirect') });
+        entries.set(m, { seeds, unowned: protectedHere && !identified && !staff && !asked, redirects: decorators(m).some((d) => decoratorName(d) === 'Redirect') });
       }
     }
     // graphql-js field config: `{ args: {...}, resolve(parent, args, context) {...} }`

@@ -25,9 +25,10 @@ import {
   resolveChildProcessCall,
   unwrapTsExpr,
 } from './commandInjectionAnalyzer';
-import { findFrameworkEntries, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
+import { findFrameworkEntries, guardsOfRecords, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
 import { analyzeRouteAccess } from './jsAccessModel';
+import { recordOwners } from './recordOwners';
 import {
   buildProjectTaintGraph,
   type CrossFileAnalysisBudget,
@@ -1190,6 +1191,7 @@ export function runLayer3SourceToSink(
 
   const hasAuth = usesAuthentication(files.map((f) => f.content));
   /** Names given to `graphqlHTTP({ rootValue })`, often an object from another file. */
+  const recordGuards = guardsOfRecords(files.map((f) => f.content));
   const graphqlRoots = new Set(files.flatMap((f) => [...f.content.matchAll(/\brootValue(?:\s*:\s*(?:[\w$]+\.)*([\w$]+))?\s*[,}\n]/g)].map((m) => m[1] ?? 'rootValue')));
   const taintStartMs = Date.now();
   const budget: AnalysisBudget = {
@@ -1347,7 +1349,7 @@ export function runLayer3SourceToSink(
     if (!allowFrontend && !allowBackend) return;
     filesAnalyzed++;
 
-    const entries = findFrameworkEntries(mod.ast, mod.file.content, mod.file.path, hasAuth, graphqlRoots);
+    const entries = findFrameworkEntries(mod.ast, mod.file.content, mod.file.path, hasAuth, graphqlRoots, recordGuards);
 
     const analyzeBody = (
       currentMod: ParsedModule,
@@ -4210,7 +4212,7 @@ export function runLayer3SourceToSink(
   let privilegedHandlers: { file: string; from: number; to: number }[] = [];
   // Reads the routes, not the data flow, so it runs even when the flow analysis had to stop early.
   if (mode !== 'frontend' && !budget.cancelled && !budget.abortSignal?.aborted) {
-    const access = analyzeRouteAccess(graph);
+    const access = analyzeRouteAccess(graph, recordOwners(files));
     const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
     guardedRoutes = [...access.guarded];
     privilegedHandlers = access.privileged;
