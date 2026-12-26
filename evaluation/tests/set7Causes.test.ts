@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { findHardcodedCredentials } from '../../server/engine/hardcodedCredentials';
 import { runJsSecurityRules } from '../../server/engine/jsSecurityRules';
 import { runLayer3SourceToSink } from '../../server/engine/layer3SourceToSink';
 
@@ -87,6 +88,8 @@ test('the text of a database error in a Next.js answer', () => {
   assert.ok(route(sql, 'return NextResponse.json({ error: err.message }, { status: 500 });') > 0);
   assert.ok(route(sql, 'const message = err instanceof Error ? err.message : String(err); return NextResponse.json({ error: message }, { status: 500 });') > 0);
   assert.equal(route(sql, "console.error(err); return NextResponse.json({ error: 'failed' }, { status: 500 });"), 0);
+  // The address, and a tool that is run: neither is a database.
+  assert.equal(route("await executor.execute({ job }); return NextResponse.json(plan(c.req.query('path')));", 'return NextResponse.json({ error: err.message }, { status: 400 });'), 0);
   assert.equal(route('return NextResponse.json(plan());', 'return NextResponse.json({ error: err.message }, { status: 400 });'), 0);
 });
 
@@ -104,4 +107,51 @@ test('a page with several holes names the lines the text goes into', () => {
   const d = runLayer3SourceToSink(files({ 'server/app.js': `${HEAD}\napp.get('/s',(req,res)=>{ const term=req.query.term; res.send(\`\n<h1>Find</h1>\n<p>words</p>\n<p>more</p>\n<input value="\${term}">\`); });` }), 'fullstack').detections.filter((x) => x.ruleId === 'TAINT-REFLECTED-XSS');
   assert.equal(d.length, 1);
   assert.deepEqual(d[0].additionalEvidence?.map((e) => e.line), [6]);
+});
+
+const js = (all: Record<string, string>, rule: string) => runJsSecurityRules(files(all), { backend: true, frontend: false }).filter((d) => d.ruleId === rule).map((d) => d.line);
+
+test('reset tokens anybody can compute, or that never run out', () => {
+  const make = (value: string) => js({ 'server/auth.js': `const crypto = require('crypto');\nexports.createResetToken = (email) => {\n  const token = crypto\n    .createHash('md5').update(${value}).digest('hex');\n  db.prepare('INSERT INTO password_resets (email, token) VALUES (?, ?)').run(email, token);\n  return token;\n};` }, 'BE-INSECURE-RANDOM').length;
+  assert.equal(make("email + 'reset-2024'"), 1);
+  assert.equal(make("email + crypto.randomBytes(16).toString('hex')"), 0);
+  assert.equal(make('rawToken'), 0);
+  const check = (body: string, order = '') => js({ 'server/auth.js': `exports.validateResetToken = (token) => {\n  const row = db.prepare("SELECT * FROM password_resets WHERE token = ?${order}").get(token);\n  ${body}\n};` }, 'BE-RESET-TOKEN-NEVER-EXPIRES').length;
+  assert.equal(check('return row || null;', ' ORDER BY created_at DESC LIMIT 1'), 1);
+  assert.equal(check('return row && Date.now() - row.created_at < 3600000 ? row : null;'), 0);
+});
+
+test('form fields that become columns set any column', () => {
+  const update = (inside: string) => js({ 'app/routes/profile.ts': `export async function action({ request }) {\n  const form = await request.formData();\n  const fields = {};\n  for (const [key, value] of form.entries()) { ${inside} }\n  const set = Object.keys(fields).map((f) => f + ' = ?').join(', ');\n  db.prepare(\`UPDATE users SET \${set} WHERE id = ?\`).run(...Object.values(fields), 1);\n}` }, 'BE-MASS-ASSIGNMENT').length;
+  assert.equal(update("if (key !== 'intent') fields[key] = value;"), 1);
+  assert.equal(update('if (ALLOWED.includes(key)) fields[key] = value;'), 0);
+});
+
+test('accounts with a fixed password made in code', () => {
+  const found = (code: string) => findHardcodedCredentials(files({ 'server/db.js': code })[0], new Set()).length;
+  assert.equal(found("const insertUser = db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)');\ninsertUser.run('admin@shop.io', pw('admin123'), 'admin');"), 1);
+  assert.equal(found("insertUser.run(user.email, pw(user.password));"), 0);
+  assert.equal(found("const a = new User('carol', 'qwerty', 'Carol');\nawait a.create();"), 1);
+  assert.equal(found("const a = new User('Carol', 'Danvers', 'x');\nawait a.create();"), 0);
+});
+
+test('one handler for several request methods is several routes', () => {
+  const page = (get: string) => flows({
+    'src/lib/db.ts': "import Database from 'better-sqlite3';\nconst db = new Database('x.db');\ndb.exec(`CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT, password TEXT); CREATE TABLE drafts (id INTEGER PRIMARY KEY, uuid TEXT, content TEXT, author_id INTEGER REFERENCES accounts(id))`);\nexport default db;".replace(/\\`/g, '`'),
+    'src/lib/auth.ts': "import jwt from 'jsonwebtoken';\nexport const getUserFromRequest = (req) => jwt.verify(req.cookies.token, process.env.KEY);",
+    'src/pages/api/drafts/[uuid].ts': `import db from '../../../lib/db';\nimport { getUserFromRequest } from '../../../lib/auth';\nexport default function handler(req, res) {\n  const { uuid } = req.query;\n  if (req.method === 'GET') {\n    ${get}\n    const draft = db.prepare('SELECT * FROM drafts WHERE uuid = ?').get(uuid);\n    return res.status(200).json(draft);\n  } else if (req.method === 'DELETE') {\n    const user = getUserFromRequest(req);\n    if (!user) return res.status(401).end();\n    const own = db.prepare('SELECT author_id FROM drafts WHERE uuid = ?').get(uuid);\n    if (own.author_id !== user.id) return res.status(403).end();\n    db.prepare('DELETE FROM drafts WHERE uuid = ?').run(uuid);\n    return res.end();\n  }\n}`,
+  }, /AUTHZ|IDOR/).length;
+  assert.equal(page(''), 1);
+  assert.equal(page("const user = getUserFromRequest(req); if (!user) return res.status(401).end(); const mine = db.prepare('SELECT author_id FROM drafts WHERE uuid = ?').get(uuid); if (mine.author_id !== user.id) return res.status(403).end();"), 0);
+});
+
+test('what the sign-in helper reads is not what the route sends', () => {
+  const route = (answer: string) => flows({
+    'db/init.sql': 'CREATE TABLE users (id serial PRIMARY KEY, email text, password text, api_key text);\nCREATE TABLE notes (id serial PRIMARY KEY, user_id integer REFERENCES users(id), body text);',
+    'src/lib/login.ts': "import { compare } from 'bcryptjs';\nexport const checkLogin = (user, password) => compare(password, user.password);",
+    'src/lib/api-auth.ts': "import { db } from './db';\nexport async function getAuthenticatedUser(request) { const key = request.headers.get('x-api-key'); return db.query('SELECT * FROM users WHERE api_key = $1', [key]); }",
+    'src/app/api/docs/route.ts': `import { NextResponse } from 'next/server';\nimport { db } from '@/lib/db';\nimport { getAuthenticatedUser } from '@/lib/api-auth';\nexport async function GET(request) {\n  const user = await getAuthenticatedUser(request);\n  if (!user) return NextResponse.json({ error: 'no' }, { status: 401 });\n  ${answer}\n}`,
+  }, /IDOR/).length;
+  assert.equal(route('const spec = getApiDocs();\n  return NextResponse.json(spec);'), 0);
+  assert.equal(route("const { rows } = await db.query('SELECT * FROM users');\n  return NextResponse.json(rows);"), 1);
 });

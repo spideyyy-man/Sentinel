@@ -93,6 +93,19 @@ const entropy = (s: string) => [...new Set(s)].reduce((sum, c) => {
 }, 0);
 const generated = (s: string) => /\d/.test(s) && /[A-Za-z]/.test(s) && entropy(s) >= 3.5;
 
+/** `insertUser.run('admin@x.io', hash('admin123'))`, `new User('mike', 'qwerty').create()` */
+function seededByCall(content: string): [number, string][] {
+  const at = (index: number) => content.slice(0, index).split('\n').length;
+  const literal = String.raw`\s*(["'])[^"'\n]+\1\s*,\s*`;
+  const found: [number, string][] = [];
+  for (const m of content.matchAll(new RegExp(String.raw`\.(?:run|execute)\(${literal}(?:await\s+)?[\w.]*(?:hash\w*|pw|passw\w*|crypt\w*)\(\s*(["'])([^"'\n]{3,})\2`, 'gi'))) found.push([at(m.index), m[3]]);
+  for (const m of content.matchAll(new RegExp(String.raw`\b\w*(?:user|account|admin)\w*\.run\(${literal}(["'])([^"'\n@]{3,})\2`, 'gi'))) found.push([at(m.index), m[3]]);
+  // The second text could as well be a surname, unless one of them is a password everybody knows.
+  const made = [...content.matchAll(new RegExp(String.raw`\bnew\s+(?:User|Account|Admin|Member)\(${literal}(["'])([^"'\n@]{3,})\2`, 'g'))];
+  if (made.some((m) => /^(?:p[a@]ss(?:w[o0]rd)?\d*|qwerty\w*|\d{4,10}|admin\d*|letmein|iloveyou|welcome\d*|secret\d*|changeme)$/i.test(m[3])) && /\.(?:create|save|insert|persist)\w*\(/.test(content)) for (const m of made) found.push([at(m.index), m[3]]);
+  return found;
+}
+
 /** Passwords written into the rows that seed a users table. */
 function seededSqlRows(content: string): [number, string][] {
   const found: [number, string][] = [];
@@ -283,7 +296,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
   });
   if (!text) {
     const content = lines.join('\n');
-    const seeded = [...seededSqlRows(content), ...seededParameterRows(content, /\.sql$/i.test(path))];
+    const seeded = [...seededSqlRows(content), ...seededByCall(content), ...seededParameterRows(content, /\.sql$/i.test(path))];
     for (const [line, value] of seeded) if (!hits.get(line)?.includes(value)) add(line, value);
   }
   return report(file, lines, hits, skipLines);

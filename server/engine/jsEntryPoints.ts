@@ -15,6 +15,28 @@ export interface EntryPoint {
   guards: { text: string; role: boolean }[];
 }
 
+/** The parts of a handler that each answer one request method; null when they share code that may refuse the caller. */
+function methodBranches(main: AstNode, text: (n: AstNode) => string): { method: string; fn: AstNode }[] | null {
+  const body = main.body as AstNode;
+  if (body?.type !== 'BlockStatement') return null;
+  const found: { method: string; fn: AstNode }[] = [];
+  const asRoute = (part: AstNode, method: string) => found.push({ method: method.toLowerCase(), fn: { ...main, type: 'ArrowFunctionExpression', body: part, start: part.start, end: part.end, loc: part.loc } as AstNode });
+  let before = '';
+  for (const stmt of (body.body as AstNode[]) ?? []) {
+    let any = false;
+    for (let at: AstNode | undefined = stmt; at?.type === 'IfStatement'; at = at.alternate as AstNode | undefined) {
+      const method = /^\(?\s*(?:req|request)\.method\s*===?\s*['"](\w+)['"]\s*\)?$/.exec(text(at.test as AstNode))?.[1];
+      if (method && (at.consequent as AstNode).type === 'BlockStatement') { asRoute(at.consequent as AstNode, method); any = true; }
+    }
+    if (stmt.type === 'SwitchStatement' && /^(?:req|request)\.method$/.test(text(stmt.discriminant as AstNode))) for (const c of stmt.cases as AstNode[]) {
+      const method = c.test ? getStringValue(c.test as AstNode) : null;
+      if (method) { asRoute(((c.consequent as AstNode[])[0]?.type === 'BlockStatement' ? (c.consequent as AstNode[])[0] : { ...c, type: 'BlockStatement', body: c.consequent }) as AstNode, method); any = true; }
+    }
+    if (!any && !found.length) before += text(stmt);
+  }
+  return found.length >= 2 && !SIGNS_IN.test(before) && !/\buser\b/i.test(before) ? found : null;
+}
+
 export const MOUNT_GUARD = 'guard of the GraphQL address';
 
 const isFunction = (n: AstNode | undefined | null) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type);
@@ -117,6 +139,12 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
         }
       }
       if (page && main) {
+        // `if (req.method === 'GET') {...} else if (req.method === 'PUT') {...}` is several routes in one function, unless a sign-in is asked above them.
+        const branches = methodBranches(main, text);
+        if (branches) {
+          for (const b of branches) out.push({ mod, fn: b.fn, name: '', guards: [], kind: 'next', path: url, method: b.method, guard: guardOf(url, text(main)) });
+          continue;
+        }
         const verbs = new Set([...text(main).matchAll(/\bmethod\s*(?:===?|!==?)\s*['"](GET|POST|PUT|PATCH|DELETE)['"]|\bcase\s+['"](GET|POST|PUT|PATCH|DELETE)['"]/g)].map((m) => (m[1] ?? m[2]).toLowerCase()));
         out.push({ mod, fn: main, name: '', guards: [], kind: 'next', path: url, method: verbs.size === 1 ? [...verbs][0] : verbs.size ? 'all' : 'get', guard: guardOf(url, text(main)) });
       }

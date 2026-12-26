@@ -87,7 +87,7 @@ function steerableWrite(src: string, handler: AstNode, identity: boolean): strin
       walkAst(target, (t) => { if (t.type === 'Identifier') names.push(String(t.name)); });
       if (SQL_WRITE.test(nodeText(src, value))) names.forEach((name) => sql.add(name));
       // A record found with the caller's value is not the caller's value.
-      if (mentions(value, chosen, true)) names.forEach((name) => (/^(?:await\s|.*\.(?:find|get|query|select|retrieve|fetch|load)\w*\()/s.test(nodeText(src, value)) ? lookedUp : chosen).add(name));
+      if (mentions(value, chosen, true)) names.forEach((name) => (/^(?:await\s|.*\.(?:find|get|query|select|retrieve|fetch|load|by[A-Z])\w*\()/s.test(nodeText(src, value)) ? lookedUp : chosen).add(name));
     }
     if (found || n.type !== 'CallExpression') return;
     const callee = n.callee as AstNode;
@@ -98,7 +98,9 @@ function steerableWrite(src: string, handler: AstNode, identity: boolean): strin
     const name = getMemberName(callee) || '';
     const receiver = nodeText(src, callee.object as AstNode);
     const isSql = args.some((a) => (/^(?:StringLiteral|TemplateLiteral|BinaryExpression)$/.test(a.type) && SQL_WRITE.test(nodeText(src, a))) || (a.type === 'Identifier' && sql.has(String(a.name))));
-    const record = identity && lookedUp.has(receiver) && /^(?:remove|deleteOne|destroy|save|delete)$/.test(name);
+    const record = identity && lookedUp.has(receiver) && /^(?:remove|deleteOne|destroy|save|delete)$/.test(name)
+      // `new Friend(me, found).create()`
+      || (identity && (callee.object as AstNode).type === 'NewExpression' && /^(?:create|save|insert)$/.test(name) && (mentions(callee.object as AstNode, lookedUp, false) || mentions(callee.object as AstNode, chosen, true)));
     if (!record && !isSql && !(WRITE_CALL.test(name) && !/session|socket|cache/i.test(receiver)) && !(GENERIC_WRITE.test(name) && DATA_RECEIVER.test(receiver))) return;
     const text = args.map((a) => nodeText(src, a)).join(' ');
     if (!identity && COUNTER.test(text)) return;
@@ -652,7 +654,8 @@ export function runAppSecurityContextAnalysis(
           const middlewareText = middlewareArgs.map((m) => nodeText(src, m)).join(' ');
           const handlerName = handlerNode.type === 'Identifier' ? String(handlerNode.name) : handlerNode.type === 'MemberExpression' ? getMemberName(handlerNode) : null;
           const named = handlerName ? handlerNamed(handlerNode.type === 'MemberExpression' ? nodeText(src, handlerNode) : handlerName) : undefined;
-          const handlerText = named?.text || nodeText(src, handlerNode);
+          // `(req.session as any).user`
+          const handlerText = (named?.text || nodeText(src, handlerNode)).replace(/\((req\.\w+)\s+as\s+\w+\)/g, '$1');
 
           const hasRouteCsrfMiddleware =
             routerHasCsrfInFile.has(routerVar) ||

@@ -11,7 +11,7 @@ import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
 import { guardsOfRecords } from './jsFrameworkEntries';
 import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
-import { callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
+import { CALLER, callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { findOpenAppFiles } from './openApps';
 import { recordOwners, type RecordOwners } from './recordOwners';
@@ -171,6 +171,15 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
   const names = [...populated].join('|');
   const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\b(?:require|ensure|assert)_?\\w*(?:Auth|User|Session|Admin|Login|SignedIn)\\w*\\s*\\(\\s*(?:event|req|request|ctx|context|c)\\b|\\bjwt\\b|api[_-]?key|headers\\??\\.?\\[\\s*['"]x-[\\w-]*(?:token|secret|signature)|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
 
+  /** What a sign-in helper looks up is about the caller; the route does not send it. */
+  const withoutSignIn = (fn: Fn, text: string): string => {
+    walkAst(fn.node, (n) => {
+      if (n.type !== 'CallExpression' || !CALLER.test(textOf(fn.mod, n.callee as AstNode))) return;
+      const helper = resolve(fn.mod, n.callee as AstNode, fn.owner);
+      if (helper) text = text.replace(reach(helper, 2).text, () => '');
+    });
+    return text;
+  };
   const cache = new Map<AstNode, { text: string; blind: boolean }>();
   /** The function's own text plus that of the project functions it calls, two levels down. */
   const reach = (fn: Fn, depth = 3, seen = new Set<AstNode>()): { text: string; blind: boolean } => {
@@ -516,7 +525,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
 
-    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && strangers.anyRead(facts);
+    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && strangers.anyRead({ ...facts, text: withoutSignIn(r.handler, r.text) });
     if (anyRead && (login || r.asks)) {
       report('BE-BOLA-IDOR', r, anyRead);
       continue;
@@ -524,7 +533,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
 
     if (!login) {
       // An admin page that reads the visitor's cart from the session still lets everybody in.
-      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text) || ROLE_TEST.test(r.text))) || FIRST_RUN.test(r.text)) continue;
+      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text) || /\b(?:require|ensure|assert)\w*(?:Admin|Role|Permission|Staff)\w*\s*\(/.test(r.own))) || FIRST_RUN.test(r.text)) continue;
       if (WIPES.test(r.path) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
@@ -544,7 +553,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       if (PUBLIC.test(/\/:/.test(r.path) ? about.replace(/(?:re)?(?:generate|create|rotate|new)-?token/i, '') : about) || (r.method === 'post' && SIGN_UP.test(r.path))) continue;
       // Controllers of a project that uses `@UseGuards` are judged by `unguardedControllers`.
       if (r.nest && !r.kind && /@UseGuards/.test(code)) continue;
-      if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text)) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
+      if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text) || (r.method === 'post' && !r.kind)) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
       else if (changes && guardedSibling && !(r.kind && COUNTS_UP.test(r.text)) && (r.method !== 'get' || CLIENT_KEY.test(r.own))) report('BE-MISSING-AUTHZ', r, 'Unguarded Change Next to Guarded Routes');
       else if (r.method === 'get' && !changes && READ.test(r.text) && !CATALOGUE.test(r.path) && (!r.kind || r.kind === 'next') && siblings.some((s) => s.method === 'get' && s.guards.some((g) => g.login) && collection(s.path) === collection(r.path))) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Records Another Route Guards');
       else if (r.method === 'get' && guardedSibling && PERSONAL.test(r.path) && !CATALOGUE.test(r.path) && READ.test(r.text) && !changes) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Personal Records Next to Guarded Routes');

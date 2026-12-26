@@ -144,6 +144,26 @@ function passwordResets(files: Parsed[], functions: Fn[], out: RawDetection[]): 
   }
 }
 
+/** A reset token made from nothing but what everybody knows, and one that is looked up without asking how old it is. */
+function resetTokens(functions: Fn[], out: RawDetection[]): void {
+  for (const f of functions) {
+    if (!/reset/i.test(f.name + f.text) || !/token/i.test(f.name + f.text)) continue;
+    // Only the innermost function around the statement.
+    const inner = (index: number) => !functions.some((g) => g !== f && g.p === f.p && g.node.start! > f.node.start! && g.node.end! <= f.node.end! && f.node.start! + index >= g.node.start! && f.node.start! + index < g.node.end!);
+    const line = (index: number) => nodeLine(f.node) + f.text.slice(0, index).split('\n').length - 1;
+    for (const m of f.text.matchAll(/\b(\w*(?:token|code)\w*)\s*=\s*(?:\w+\s*\.\s*)?createHash\(\s*['"][\w-]+['"]\s*\)\s*\.update\(([^;]*?)\)\s*\.digest\(/gi)) {
+      // A digest of the token itself is how it should be stored; a secret or a random part cannot be guessed.
+      if (!/e-?mail|user|\bid\b|Date\.now/i.test(m[2]) || /token|code|random|nonce|uuid|salt|secret|process\.env/i.test(m[2]) || !inner(m.index)) continue;
+      report(f.p, 'BE-INSECURE-RANDOM', f.node, out, line(m.index));
+    }
+    const lookup = /\bSELECT\b[^;]{0,120}\bFROM\s+\W?\w*reset\w*[^;]{0,60}\bWHERE\s+\W?token\b/i.exec(f.text);
+    if (!lookup || !inner(lookup.index)) continue;
+    const around = [f, ...functions.filter((g) => g !== f && new RegExp(`\\b${f.name.replace(/\W/g, '\\$&')}\\(`).test(g.text))].map((g) => g.text.replace(/ORDER\s+BY\s+\w+/gi, '')).join('\n');
+    const age = EXPIRY.test(around.replace(/(['"`])(?:(?!\1)[^\\\n]|\\.)*\1/g, (s) => (/\bSELECT\b/i.test(s) ? s : '')));
+    if (!age && !out.some((d) => d.ruleId === 'BE-RESET-TOKEN-NEVER-EXPIRES' && d.file === f.p.path && Math.abs(d.line! - line(lookup.index)) < 3)) report(f.p, 'BE-RESET-TOKEN-NEVER-EXPIRES', f.node, out, line(lookup.index));
+  }
+}
+
 /** API keys are shown once and looked up by what the client sends: a digest is enough, the key itself is a password list. */
 function storedApiKeys(functions: Fn[], out: RawDetection[]): void {
   for (const f of functions) {
@@ -172,6 +192,7 @@ export function accountFlows(files: Parsed[], out: RawDetection[]): void {
   unsignedTokens(functions, out);
   unsignedWebhooks(files, functions, out);
   passwordResets(files, functions, out);
+  resetTokens(functions, out);
   storedApiKeys(functions, out);
   for (const p of files) endlessJoseTokens(p, out);
 }

@@ -2706,6 +2706,12 @@ export function runLayer3SourceToSink(
           if (isUnsanitizedFor(tv, 'code')) emitPollution(tv, sFile, line, col, fullSnippet, mName!);
         }
 
+        // AlaSQL runs text through the function itself.
+        if (beCtx && args.length >= 1 && /^alasql(?:\.(?:promise|exec))?$/.test(nodeText(sCode, node.callee as AstNode))) {
+          const tv = evaluateExpr(args[0], curEnv).value;
+          if (isUnsanitizedFor(tv, 'sql')) emitFinding('TAINT-SQL-INJECTION', 'sql-injection', 'CWE-89', 'Critical', 'SQL Injection: Untrusted Input Run by AlaSQL', 'Pass values as the second argument and keep the statement fixed.', tv, sFile, line, col, fullSnippet);
+        }
+
         // TypeORM query-builder clauses are raw SQL.
         if (beCtx && mName && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|groupBy)$/.test(mName) && args.length >= 1 &&
           (args[0].type === 'TemplateLiteral' || args[0].type === 'BinaryExpression') && /createQueryBuilder/.test(sCode)) {

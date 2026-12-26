@@ -12,7 +12,7 @@ export interface OpenRoute { kind: string; method: string; path: string; name: s
 /** Tables whose rows are about one person or one person's money, whatever else the schema says. */
 const PERSONS = /^(?:users?|customers?|patients?|employees?|(?:bank|user)_?accounts?|accounts?|transactions?|transfers?|payments?|payouts?|invoices?|wallets?|balances?|credits?|credit_?cards?|payslips?|salar(?:y|ies)|medical_?records?|prescriptions?|orders?)$/i;
 /** Private once a column names the owner; without one it may be a guest book or a help page. */
-const OWNED = /^(?:(?:private_?|user_?|direct_?|chat_?)?(?:notes?|messages?|profiles?|documents?|tickets?|appointments?|address(?:es)?|chats?|conversations?|uploads?|subscriptions?|files?|secrets?))$/i;
+const OWNED = /^(?:(?:private_?|user_?|direct_?|chat_?)?(?:notes?|drafts?|messages?|profiles?|documents?|tickets?|appointments?|address(?:es)?|chats?|conversations?|uploads?|subscriptions?|files?|secrets?))$/i;
 const SENSITIVE = /\b(?:ssn|password\w*|iban|balance|salary|phone\w*|date_?of_?birth|dob|diagnosis|card_?number|cvv|api_?key)\b/i;
 /** What the writer meant for everybody: a board, a blog. */
 const PUBLISHED = /^\W*(?:is_?)?(?:public\w*|published\w*|visib\w*|slug|title)\b/im;
@@ -166,7 +166,7 @@ function wholeRow(text: string, read: string[]): boolean {
   return !chosen.length || chosen.some((c) => /\*|\b(?:e-?mail|phone|address|ssn|balance|passw\w*|birth\w*|salary|iban)\b/i.test(c.replace(/-(?:e-?mail|passw\w*)\b|passw\w*\s*:\s*false/gi, '')));
 }
 
-const CALLER = /^(?:\w+\.)*(?:auth|get(?:Server)?Session|(?:get)?current_?User|(?:require|verify|validate|authenticate|decode)(?:User|Auth\w*|Session|Login|Token|Jwt|Request)\w*|(?:get_?)?(?:user|session|claims|payload)_?From\w*|get(?:Auth\w*|Session)User|jwt\w*\.(?:verify|decode))$/i;
+export const CALLER = /^(?:\w+\.)*(?:auth|get(?:Server)?Session|(?:get)?current_?User|(?:require|verify|validate|authenticate|decode)(?:User|Auth\w*|Session|Login|Token|Jwt|Request)\w*|(?:get_?)?(?:user|session|claims|payload)_?From\w*|get(?:Auth\w*|Session)User|jwt\w*\.(?:verify|decode))$/i;
 
 /** The caller is looked up, at most asked whether it is there, and never used again. */
 export function callerUnused(own: string): boolean {

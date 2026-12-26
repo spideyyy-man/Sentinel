@@ -275,6 +275,14 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
         report(p, 'BE-MASS-ASSIGNMENT', n, out);
       }
     }
+    // `for (const [k, v] of form.entries()) fields[k] = v` and then `UPDATE users SET ${fields}`
+    if (n.type === 'ForOfStatement') {
+      const loop = /^for\s*\(\s*(?:const|let|var)\s*\[\s*(\w+)\s*,\s*\w+\s*\]\s+of\s+(?:Object\.entries\(\s*([\w.]+)\s*\)|([\w.]+)\.entries\(\s*\))/.exec(nodeText(p.code, n));
+      const from = loop?.[2] ?? loop?.[3];
+      const sent = !!from && (/^(?:req|request)\.body$/.test(from) || aliases.has(from) || new RegExp(`\\b${from.replace(/\W/g, '\\$&')}\\s*=\\s*await\\s+(?:req|request|event\\.request)\\.(?:formData|json)\\(`).test(p.code));
+      const text = nodeText(p.code, n.body as AstNode);
+      if (sent && new RegExp(`\\w\\[\\s*${loop![1]}\\s*\\]\\s*=(?!=)`).test(text) && !/\.(?:includes|has|test|indexOf|hasOwnProperty)\(|\bin\b|\bhasOwn\(/.test(text) && /\bUPDATE\s+\S+\s+SET\s+\$\{/.test(p.code.slice(n.end!, n.end! + 1500))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+    }
     // `role: req.body.role || 'user'`, `user.isAdmin = req.body.isAdmin`
     const bound = n.type === 'ObjectProperty' ? [keyName(n), n.value] : n.type === 'AssignmentExpression' ? [getMemberName(n.left as AstNode) ?? '', n.right] : null;
     if (bound && PRIVILEGED_FIELD.test(bound[0] as string)) {
@@ -504,7 +512,7 @@ const ERROR_DETAIL = /^(?:message|sqlMessage|sql|stack)$/;
 function caughtErrors(p: Parsed) {
   const caught: { name: string; scope: AstNode; fromSql?: boolean }[] = [];
   walkAst(p.ast, (n, parent) => {
-    if (n.type === 'CatchClause' && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n, fromSql: parent?.type === 'TryStatement' && /\.(?:query|execute|prepare|raw|\$queryRaw(?:Unsafe)?)\s*(?:<[^>\n]*>)?[(`]/.test(nodeText(p.code, parent.block as AstNode)) });
+    if (n.type === 'CatchClause' && paramName(n.param as AstNode)) caught.push({ name: paramName(n.param as AstNode), scope: n, fromSql: parent?.type === 'TryStatement' && /(?<!\b(?:req|request|\w*[eE]xecutor|\w*[rR]unner))\.(?:query|execute|prepare|raw|\$queryRaw(?:Unsafe)?)\s*(?:<[^>\n]*>)?[(`]/.test(nodeText(p.code, parent.block as AstNode)) });
     if (isFunction(n)) {
       ((n.params as AstNode[]) ?? []).forEach((param, i) => {
         const name = paramName(param);
