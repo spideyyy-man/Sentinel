@@ -249,6 +249,7 @@ def patient(pid):  # HERE
   await pair('PY-IDOR-BOLA', { 'web.py': app },
     { 'web.py': app.replace('phone=row["phone"], address=row["address"]', 'ward=row["ward"]') },
     { 'web.py': app.replace('/patients/<pid>', '/shops/<pid>') },
+    { 'web.py': app.replace('    row =', '    if pid != visitor():\n        return "no", 403\n    row =') },
     // Another part of the same application knows who is calling.
     { 'web.py': `import members\n${app}`, 'members.py': `${SIGNED}@app.get("/me")\n@login_required\ndef me():\n    return "ok"\n` });
   // Several small applications in one repository.

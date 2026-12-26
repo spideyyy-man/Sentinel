@@ -280,6 +280,8 @@ const PERSON = /(?:\[\s*|\.get\(\s*|\.|['"{,\s])(e?mail|phone|address|dni|ssn|sa
 function personalRecord(r: Route): boolean {
   const id = r.fn.params.find((p) => !r.injected.includes(p) && new RegExp(`[<{:](?:\\w+:)?${p}\\b`).test(r.path));
   if (!id || /token|slug|uuid|code|hash/i.test(id) || !PERSONAL_PATH.test(r.path)) return false;
+  // Whoever is calling is looked at, or the id has to equal something.
+  if (ASKS.test(r.text) || new RegExp(`\\bif\\b[^\\n]*\\b${id}\\s*[!=]=|\\bif\\b[^\\n]*[!=]=\\s*${id}\\b`).test(r.own)) return false;
   if (!new RegExp(`\\[\\s*(?:int\\(|str\\()?${id}\\b|\\.get(?:_or_404)?\\([^\\n]*\\b${id}\\b|(?:execute|filter|filter_by|where)\\([^\\n]*\\b${id}\\b`).test(r.own)) return false;
   return new Set([...r.own.matchAll(PERSON)].map((m) => m[1].toLowerCase())).size > 1;
 }
