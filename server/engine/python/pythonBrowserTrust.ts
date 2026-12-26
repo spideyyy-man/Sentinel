@@ -60,7 +60,37 @@ function onlyRenders(fn: PyFunctionSymbol): boolean {
   return inert;
 }
 
-function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>, cookieAuth: boolean, laxSession: boolean): void {
+/** The methods a `before_request` hook refuses when the browser says the request comes from another site. */
+function refusedMethods(mod: PyModuleInfo, fn: PyFunctionSymbol): RegExp | null {
+  const hook = fn.decorators.find((d) => /\.before_(?:app_)?request$/.test(d.dottedName) || (/\.middleware$/.test(d.dottedName) && extractConstString(d.callNode?.args[0]) === 'http'));
+  const body = hook ? lines(mod, fn) : '';
+  const compares = /Sec-Fetch-Site['"][^\n]*(?:==|!=|\bin\b)|['"]cross-site['"]|['"](?:Origin|Referer)['"][\s\S]*(?:!=|\bnot\s+in\b)/i;
+  if (!compares.test(body) || !/\babort\(|\braise\b|\breturn\s+\S*[^\n]*\b40[013]\b/.test(body)) return null;
+  // `request.method == "DELETE"` leaves every form post alone.
+  const only = /\.method\s*(?:==|\bin\b)\s*([^:\n\\]*)/.exec(body)?.[1];
+  return only === undefined ? /./ : new RegExp(`^(?:${only.match(/[A-Z]{3,}/g)?.join('|') ?? '-'})$`);
+}
+
+/** Hooks of the application cover every route, those of a blueprint only its own file. */
+function crossSiteHooks(mods: PyModuleInfo[]): { file: string | null; methods: RegExp }[] {
+  return mods.flatMap((mod) => mod.allFunctions.flatMap((fn) => {
+    const methods = refusedMethods(mod, fn);
+    const [owner] = fn.decorators[0]?.dottedName.split('.') ?? [];
+    const whole = fn.decorators.some((d) => /before_app_request$/.test(d.dottedName)) || new RegExp(`\\b${owner}\\s*=\\s*(?:\\w+\\.)?(?:Flask|Quart|FastAPI)\\(`).test(mod.parsed.content);
+    return methods ? [{ file: whole ? null : mod.file, methods }] : [];
+  }));
+}
+
+/**
+ * quart-auth sets its login cookie with SameSite=Lax unless told otherwise (its documentation, "Configuration"):
+ * another site cannot post with it, but a link still carries it.
+ */
+const quartLaxLogin = (mods: PyModuleInfo[]) => mods.some((m) => /^\s*(?:from|import)\s+quart_auth\b/m.test(m.parsed.content)) &&
+  !mods.some((m) => /QUART_AUTH_COOKIE_SAMESITE['"\]]*\s*[=:]\s*(?:None|['"]None)/i.test(m.parsed.content));
+
+interface CsrfProject { protectedProject: boolean; headerAuth: Set<string>; cookieAuth: boolean; laxSession: boolean; laxLogin: boolean; hooks: { file: string | null; methods: RegExp }[] }
+
+function flaskCsrf(mod: PyModuleInfo, emit: Emit, signsIn: boolean, { protectedProject, headerAuth, cookieAuth, laxSession, laxLogin, hooks }: CsrfProject): void {
   for (const fn of mod.allFunctions) {
     const route = routeMethods(fn);
     if (!route) continue;
@@ -75,7 +105,10 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
       // The provider sends the browser back here, and the state value ties that to the sign-in this browser began.
       if (/authorize_access_token\(|\.fetch_token\(/.test(body)) continue;
       // The handler's own name (`def reset_page(`) is not a call that writes.
-      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
+      // Nor is a call of a function defined inside it: what that one does stands in the same text.
+      const inner = [...body.matchAll(/\n\s+(?:async\s+)?def\s+(\w+)/g)].map((m) => m[1]);
+      const calls = body.replace(/\bdef\s+\w+/g, 'def').replace(new RegExp(`\\b(?:${inner.join('|') || '-'})\\(`, 'g'), '(');
+      if (WRITE.test(calls) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
         // A value in the query string only makes it a forgery when a signed-in visitor's data is what changes.
         (!/request\.args/.test(body) || (COOKIE_IDENTITY.test(body) && CLEAR_WRITE.test(body) && !SECRET_ARG.test(body)))) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
@@ -86,6 +119,10 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
     if (route.methods.every((m) => /^(?:PUT|PATCH|DELETE)$/.test(m))) continue;
     // Starlette's session cookie is SameSite=Lax unless told otherwise.
     if (laxSession && !/\bcookies\b|\bCookie\(/.test(body)) continue;
+    // A route that takes GET as well and never asks which one it got can be reached by a link.
+    const byLink = route.methods.includes('GET') && !/\.method\b/.test(body);
+    if (!byLink && laxLogin && !/\bsession\b(?!\.clear\()|\bcookies\b/.test(body)) continue;
+    if (!byLink && hooks.some((h) => (!h.file || h.file === mod.file) && route.methods.every((m) => /^(?:GET|HEAD|OPTIONS|PUT|PATCH|DELETE)$/.test(m) || h.methods.test(m)))) continue;
     if (protectedProject || /validate_on_submit|csrf/i.test(body) || /log_?in|log_?out|sign_?(?:in|up)|register/i.test(route.path)) continue;
     // FastAPI's `current_user` dependency is normally a bearer token; only an explicit cookie counts there.
     const identity = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) ? /\brequest\.(?:cookies|session)\b|\bCookie\(/ : COOKIE_IDENTITY;
@@ -355,11 +392,12 @@ export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleIn
   const headerAuth = new Set(mods.flatMap((m) => [...m.parsed.content.matchAll(/^(\w+)\s*=\s*(?:\w+\.)?HTTP(?:Basic|Digest|Token)Auth\(/gm)].map((x) => x[1])));
   const cookieAuth = mods.some((m) => /\bSessionMiddleware\b|\bAPIKeyCookie\b|\bCookie\(|\brequest\.cookies\b/.test(m.parsed.content) && !/(?:^|\/)tests?\//.test(m.file));
   const laxSession = mods.some((m) => /(?:starlette|fastapi)\.middleware\.sessions import/.test(m.parsed.content)) && !mods.some((m) => /same_site\s*=\s*['"]none/i.test(m.parsed.content));
+  const project = { protectedProject, headerAuth, cookieAuth, laxSession, laxLogin: quartLaxLogin(mods), hooks: crossSiteHooks(mods) };
   for (const mod of mods) {
     const emit = emitIn(mod);
     // A repository may hold several small apps; a sign-in in one says nothing about another.
     const folder = mod.file.slice(0, mod.file.lastIndexOf('/') + 1);
-    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth, cookieAuth, laxSession);
+    flaskCsrf(mod, emit, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, project);
     djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);

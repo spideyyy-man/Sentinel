@@ -2,11 +2,12 @@ import type { IngestedFile } from '../../shared/types';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
 import { isNotShipped, looksGenerated } from './filePurpose';
+import { isExpiredToken } from './harmlessSecrets';
 import type { RawDetection } from './layer1ConfigSecrets';
 
 const SCANNED = /\.(?:[cm]?[jt]sx?|py|svelte|vue|json|ya?ml|toml|ini|conf|cfg|properties|sql|txt)$|(?:^|\/)\.env(?:\.[\w-]+)*$|(?:^|\/)(?:docker-compose[^/]*|Dockerfile[^/]*)$/i;
 const CONFIG = /\.(?:ya?ml|toml|ini|conf|cfg|properties)$|(?:^|\/)(?:Dockerfile[^/]*|\.env(?:\.[\w-]+)*)$/i;
-const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*|(?:i18n|locales?|translations?)[^/]*\.json)$/i;
+const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|[.-](?:example|exemple|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*|(?:i18n|locales?|translations?)[^/]*\.json)$/i;
 /** The name has to END in the credential word, so `passwordField` or `secretName` do not match. */
 const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|secret_?token|private_?key|(?:encryption|signing|jwt|hmac)_?key|(?:token|password|secret)_?salt|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
 const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my|invalid|per-user|replace)[_-]|^\(\w+\)$|^[a-z]+:\d{1,3}$|^[a-z_]+=[a-z_]+$|(?:^|-)no-key|-managed$|^(?:bg|text|border|ring|fill|stroke)-[a-z]+-\d{2,3}$|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
@@ -67,6 +68,8 @@ const HASHED = /\b(?:hash_?password|generate_password_hash|make_password|set_pas
 const PASSWORD_PAIR = /(?<![\w-])["']?(?:pass|passwd|password|pwd)["']?\s*[:=]\s*(["'])([^"'\\\n\s$<{]{3,})\1/i;
 /** `name:` also labels form fields, so it only counts on the password's own line. */
 const NAMED_PAIR = /(?<![\w-])["']?name["']?\s*:\s*(["'])(?!pass|pwd)[^"'\\\n]{2,}\1/i;
+/** `email: 'Correo electrónico'` labels the field, so the password beside it is a label as well. */
+const isLabel = (m: RegExpExecArray) => /^email$/i.test(m[1]) && /\s/.test(m[3]) && !m[3].includes('@');
 const IDENTITY_PAIR = /(?<![\w-])["']?(user|username|user_name|email|login)["']?\s*[:=]\s*(["'])([^"'\\\n]{2,})\2/i;
 const SEED_TUPLES = /^\s*\w*(?:user|account|credential)\w*\s*=\s*\[\s*\(/i;
 const DOCKER_ENV = /^\s*(?:ENV|ARG)\s+(\w*(?:SECRET|PASSWORD|PASSWD|SECRET_KEY|API_?KEY))(?:=|\s+)(["']?)([^\s"'$]+)\2\s*$/i;
@@ -142,7 +145,8 @@ function seededParameterRows(content: string, sqlFile: boolean): [number, string
       const value = /^['"]/.test(values[at] ?? '') ? values[at].slice(1, -1) : '';
       if (quoted < 2 || values.length < 2 || Math.abs(values.length - columns.length) > 2) return [];
       // In a .sql seed the digest itself is what every installation gets, so the account is open to whoever cracks or knows it.
-      if (value.length < 3 || /\s|[{}%]|^[?:]|^\$\d+$/.test(value) || (DIGEST.test(value) && !(sqlFile && /^\$2/.test(value)))) return [];
+      // `'" + user.password + "'` is put together from what the request sent.
+      if (value.length < 3 || /\s|[{}%]|^[?:]|^\$\d+$|^["'`]\s*\+|\+\s*["'`]$/.test(value) || (DIGEST.test(value) && !(sqlFile && /^\$2/.test(value)))) return [];
       return [[content.slice(0, offset + row.index! + row[0].indexOf(value)).split('\n').length, value] as [number, string]];
     });
     const later = rows(after, end);
@@ -182,6 +186,12 @@ function insideSentence(line: string, at: number, quote: string): boolean {
   return before.split(outer).length % 2 === 0 && /[A-Za-z]\s+$/.test(before) && !/\b(?:SET|AND|OR|WHERE|BY|WITH)\s+$/i.test(before);
 }
 
+/** `print("Password:", paint["x"](made))`: the quote after the name ends the text, and code follows. */
+function closesText(line: string, m: RegExpMatchArray): boolean {
+  const open = line.slice(0, m.index! + m[0].indexOf(m[2])).split(m[2]).length % 2 === 0;
+  return open && /^\s*[,)\]+]/.test(m[3]);
+}
+
 export function findHardcodedCredentials(file: IngestedFile, skipLines: ReadonlySet<number>): RawDetection[] {
   const path = file.path.replace(/\\/g, '/');
   const lines = file.content.split(/\r?\n/);
@@ -190,7 +200,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
   const shipped = !isNotShipped(path);
   // The template of a cluster secret, filled in at deployment: `client-secret: secret-key`.
   const manifest = /\.ya?ml$/i.test(path) && /^kind:\s*Secret\b/m.test(file.content);
-  const add = (line: number, value: string) => !(manifest && /^(?:secret|api|client|access|webhook)[-_](?:key|id|secret|token)$/i.test(value)) && (shipped || looksGenerated(value)) && hits.set(line, [...(hits.get(line) ?? []), value]);
+  const add = (line: number, value: string) => !isExpiredToken(value) && !(manifest && /^(?:secret|api|client|access|webhook)[-_](?:key|id|secret|token)$/i.test(value)) && (shipped || looksGenerated(value)) && hits.set(line, [...(hits.get(line) ?? []), value]);
   if (!SCANNED.test(path)) return [];
   if (/(?:^|\/)\.env\.(?:example|sample|template)$/i.test(path)) {
     // An example that carries a generated signing key instead of a placeholder ends up in every copy of the file.
@@ -228,7 +238,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     for (const m of line.matchAll(QUOTED)) {
       const before = line.slice(0, m.index!);
       // `wrong ? 'bad_password' : 'no_user'`, `x = 'password' in data` and `:has-password="expr"` assign nothing.
-      if (/\?\s*["'`]?$|(?:^|\s)(?:v-bind)?:$/.test(before) || /^\s+in\b/.test(line.slice(m.index! + m[0].length))) continue;
+      if (closesText(line, m) || /\?\s*["'`]?$|(?:^|\s)(?:v-bind)?:$/.test(before) || /^\s+in\b/.test(line.slice(m.index! + m[0].length))) continue;
       if (namesACredential(m[1], m[3], code && /^["']?\s*:/.test(m[0].slice(m[1].length)))) continue;
       if (!SECRET_KEY.test(m[1]) || !looksLikeValue(m[1], m[3]) || ADAPTIVE.test(m[3]) || insideSentence(line, m.index!, m[2]) || loginRequest) continue;
       // Migration tools set a stand-in so that loading the server's settings succeeds; the server never reads this file.
@@ -250,7 +260,8 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     const opened = login && (login[2] ?? constants.get(login[3]));
     if (opened) add(n, opened);
     for (const m of line.matchAll(TOKEN_ASSIGN)) if (generated(m[3]) && !PLACEHOLDER.test(m[3])) add(n, m[3]);
-    for (const m of line.matchAll(HASHED)) if (!/dummy/i.test(m[2])) add(n, m[2]);
+    // `DUMMY_HASH = hashPassword('…')` keeps the time of a failed login even; no account has it.
+    for (const m of line.matchAll(HASHED)) if (!/dummy/i.test(line.slice(0, m.index) + m[2])) add(n, m[2]);
     if (ACCOUNT_TABLE.test(lines.slice(Math.max(0, i - 6), n).join(' '))) {
       for (const m of line.matchAll(DIGESTED)) add(n, m[2]);
     }
@@ -259,7 +270,7 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     const pair = PASSWORD_PAIR.exec(line);
     if (pair && !ADAPTIVE.test(pair[2]) && !loginRequest && !(code && namesACredential('password', pair[2], true))) {
       const near = [line, ...lines.slice(Math.max(0, i - 3), i).reverse(), ...lines.slice(i + 1, i + 3)];
-      const identity = near.map((l) => IDENTITY_PAIR.exec(l)).find(Boolean);
+      const identity = near.map((l) => IDENTITY_PAIR.exec(l)).find((m) => m && !isLabel(m));
       const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
       if ((identity ? flat(identity[1]) !== flat(identity[3]) : NAMED_PAIR.test(line)) && !/^(?:\*+|x+|your.*|example|placeholder|redacted)$/i.test(pair[2])) add(n, pair[2]);
     }

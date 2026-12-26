@@ -41,6 +41,7 @@ import {
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
 import { scopeDetections } from './findingScope';
 import { recordOwners } from './recordOwners';
+import { unloadedControllers } from './unloadedControllers';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { runLayer2AstAnalysis } from './layer2AstAnalyzer';
 import { runLayer3SourceToSink } from './layer3SourceToSink';
@@ -685,11 +686,12 @@ export async function runScanPipeline(
     ...layer4.detections,
     ...nativeScanners.detections,
   ];
+  const unloaded = unloadedControllers(ingestion.files);
   const owners = recordOwners(ingestion.files);
   // Records nobody in particular owns cannot be somebody else's.
   const scoped = scopeDetections(baseRaw.filter((d) => !d.reaches || !owners.shared(d.reaches)));
   const allRaw = coordinateConfigDetections(scoped.kept, securityConfig, ingestion.files);
-  const uniqueFindings = correlateFindings(foldRepeats(allRaw, ingestion.files));
+  const uniqueFindings = correlateFindings(foldRepeats(allRaw, ingestion.files, unloaded));
   const severityTotals = computeSeverityTotals(uniqueFindings);
   const verificationTotals = computeVerificationTotals(uniqueFindings);
   const perspectives = computePerspectiveSummaries(uniqueFindings, mode);
@@ -705,6 +707,7 @@ export async function runScanPipeline(
 
   // Honest limitations list
   if (scoped.notShipped > 0) limitations.push(`${scoped.notShipped} code weakness(es) in test, example, documentation or developer script files were left out: that code is not deployed.`);
+  if (unloaded.size > 0) limitations.push(`${unloaded.size} controller or route file(s) that nothing loads were not judged, except for secrets in them: ${[...unloaded].slice(0, 5).join(', ')}.`);
   limitations.push(
     'Static analysis only: Sentinel never executes uploaded project code, install scripts, or dynamic exploit probes against your app.',
   );

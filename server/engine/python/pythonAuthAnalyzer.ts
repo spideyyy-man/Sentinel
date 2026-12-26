@@ -25,6 +25,7 @@ import {
   getKeywordArg,
   getPySnippet,
   walkPyAst,
+  type PyAssign,
   type PyAstNode,
   type PyCall,
   type PyCompare,
@@ -561,7 +562,7 @@ function inspectFunctionForResourceAndAuth(
       const callUsesId = callReferencesAnyVar(call, idVars);
 
       if (isOrmOrDbCall && callUsesId) {
-        const scoped = callHasOwnershipOrTenantScoping(call, snippet) || queryTextIsScoped(fn, call);
+        const scoped = callHasOwnershipOrTenantScoping(call, snippet) || queryTextIsScoped(fn, call) || belongsToOwned(fn, dotted);
         const isWrite =
           short === 'delete_one' ||
           short === 'update_one' ||
@@ -701,6 +702,22 @@ function queryTextIsScoped(fn: PyFunctionSymbol, call: PyCall): boolean {
     }
   });
   return /\b(?:WHERE|AND)\s+(?:[a-z_]+\.)?(?:owner|owner_id|user_id|tenant_id|org_id|account_id|created_by)\s*=/i.test(text);
+}
+
+/** `board = Board.get(owner_id=user.id)`, then `board.widgets.filter(id=…)`: only what hangs on the caller's own record. */
+function belongsToOwned(fn: PyFunctionSymbol, callee: string): boolean {
+  const [root, relation, method] = callee.split('.');
+  if (!method || relation === 'objects' || relation === 'query') return false;
+  let owned = false;
+  let loads = 0;
+  walkPyAst(fn.node, (n) => {
+    if (n._type !== 'Assign' || !(n as PyAssign).targets.some((t) => getDottedName(t) === root)) return;
+    loads++;
+    walkPyAst((n as PyAssign).value, (c) => {
+      if (c._type === 'Call' && (c as PyCall).keywords.some((k) => k.arg && OWNERSHIP_FIELD_RE.test(k.arg) && /^(?:current_user|request\.user|g\.user|user)\./.test(getDottedName(k.value) || ''))) owned = true;
+    });
+  });
+  return owned && loads === 1;
 }
 
 function callHasOwnershipOrTenantScoping(call: PyCall, snippet: string): boolean {

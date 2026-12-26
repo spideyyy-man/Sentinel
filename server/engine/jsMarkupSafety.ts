@@ -9,7 +9,7 @@ import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
 
 /** Names that hold a number, a date or a generated key. */
-const NUMERIC = /^(?:id|_id|uuid|n|i|j|idx|index|x|y|w|h|width|height|count|total|sum|size|length|percent|pct|port|year|month|day|hours?|minutes?|seconds?|age|offset|\w+(?:Id|_id|At|_at|Count|_count|Index|Percent|Pct|Ms|Bytes|Width|Height|Total|Size|_date|Date))$/;
+export const NUMERIC = /^(?:id|_id|uuid|n|i|j|idx|index|x|y|w|h|width|height|count|total|sum|size|length|percent|pct|port|year|month|day|hours?|minutes?|seconds?|age|offset|\w+(?:Id|_id|At|_at|Count|_count|Index|Percent|Pct|Ms|Bytes|Width|Height|Total|Size|_date|Date))$/;
 /** Text the project ships: `i18n.save`, `T.title`, `t('list.empty')`. */
 export const OWN_TEXT = /^(?:(?:window|globalThis|self|this)\.)?(?:T|\$?[iI]18[nN]\w*|I18N\w*|\w+I18[nN]|translations?|locales?)\b/;
 const TRANSLATE = /^(?:\$?t|_?tr|_tt?|__|translate|\$?n?p?gettext|\$?i18n)$/;
@@ -30,7 +30,7 @@ const BUDGET = 4000;
 type Verdict = ReadonlySet<number> | null;
 /** `part`: stored in that property of the name, which stays the object it was. */
 type Value = { node?: AstNode; param?: { fn: AstNode; index: number }; name?: string; part?: string };
-interface Source { path: string; code: string; ast: AstNode; parents: Map<AstNode, AstNode | null>; scopes: Map<AstNode, Map<string, Value[]>>; functions: Map<string, AstNode[]> }
+interface Source { path: string; code: string; ast: AstNode; parents: Map<AstNode, AstNode | null>; scopes: Map<AstNode, Map<string, Value[]>>; functions: Map<string, AstNode[]>; implicit: Set<string> }
 interface Context { src: Source; fn: AstNode | null }
 
 /** Settings of whoever runs the project. */
@@ -59,7 +59,7 @@ export const withoutServerTags = (script: string) => script.replace(/\{\{[\s\S]*
 function readSource(path: string, code: string): Source | null {
   const ast = parseSourceAst(code, path);
   if (!ast) return null;
-  const src: Source = { path, code, ast, parents: new Map(), scopes: new Map([[ast, new Map()]]), functions: new Map() };
+  const src: Source = { path, code, ast, parents: new Map(), scopes: new Map([[ast, new Map()]]), functions: new Map(), implicit: new Set() };
   const scopeOf = (n: AstNode | null): Map<string, Value[]> => {
     for (let at = n; at; at = src.parents.get(at) ?? null) { const scope = src.scopes.get(at); if (scope) return scope; }
     return src.scopes.get(ast)!;
@@ -105,6 +105,8 @@ function readSource(path: string, code: string): Source | null {
     else walkAst(root, (t) => { if (t.type === 'Identifier') names.push(String(t.name)); });
     let held: AstNode | undefined;
     for (let at = target; at !== root; at = at.object as AstNode) held = at;
+    // `rows = []` without a declaration makes a variable of the whole page.
+    if (target.type === 'Identifier' && !bindings(src, names[0], target)) { src.scopes.get(ast)!.set(names[0], []); src.implicit.add(names[0]); }
     for (const name of names) bindings(src, name, target)?.push({ node: value, part: held && ((!held.computed && getMemberName(held)) || '') });
   };
   walkAst(ast, (n) => {
@@ -268,6 +270,8 @@ export class MarkupSafety {
       if (/\.(?:svg|html?|css|json|md|txt)(?:\?\w+)?$/.test(from)) return SAFE;
       return this.shared(found[0].name || name, { from, by: src.path });
     }
+    // Another script of the page may write to it as well.
+    if (found && src.implicit.has(name) && bindings(src, name, src.ast) === found && this.files.some((f) => !src.path.startsWith(f.path) && new RegExp(`(?<![\\w.$])${name.replace(/\$/g, '\\$')}\\s*(?:\\+?=(?!=)|\\.push\\()`).test(f.content))) return null;
     if (!found) return OWN_TEXT.test(name) || NUMERIC.test(name) ? SAFE : this.shared(name);
     if (this.active.has(found)) return SAFE;
     this.active.add(found);
@@ -318,7 +322,9 @@ export class MarkupSafety {
     if (!name || ctx.src.functions.get(name)?.length !== 1) return null;
     const mention = new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`);
     // Another file, or an `onclick` of the same page, may call it too.
-    const uses = (code: string) => code.split(mention).length;
+    let fixed = 0;
+    // `onclick="addRow('list', 'Name')"` hands over texts of the page itself.
+    const uses = (code: string) => code.replace(/\bon\w+\s*=\s*"(\w+)\((?:\s*'[^'<&{%]*'\s*,?)*\s*\);?"/g, (all, called) => (called === name ? (fixed++, '') : all)).split(mention).length;
     if (this.files.some((f) => !isNotShipped(f.path) && uses(f.content) > (ctx.src.path.startsWith(f.path) ? uses(ctx.src.code) : 1))) return null;
     const calls: AstNode[] = [];
     let escapes = false;
@@ -327,7 +333,7 @@ export class MarkupSafety {
       if (up && /CallExpression$/.test(up.type) && up.callee === n) calls.push(up);
       else if (up && !(up.type === 'FunctionDeclaration' || up.type === 'VariableDeclarator') && !(getMemberName(up) === name)) escapes = true;
     }, null, { visited: 0, limit: 400_000 });
-    if (escapes || !calls.length) return null;
+    if (escapes || !(calls.length + fixed)) return null;
     return calls.every((c) => this.value(list(c.arguments)[index], { src: ctx.src, fn: null })) ? SAFE : null;
   }
 
