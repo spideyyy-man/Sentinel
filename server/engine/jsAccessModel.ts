@@ -443,7 +443,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
 
   // --- What stands out ---
   const open = findOpenAppFiles(mods.map((m) => m.file));
-  const onePassword = ONE_PASSWORD.test(code) && !PERSON.test(code) && !/@UseGuards|\b(?:User|users)\b/.test(code);
+  const onePassword = ONE_PASSWORD.test(code) && !PERSON.test(code) && !/@UseGuards|\b(?:User|users)\b/.test(mods.map((m) => uncommented(m.file.content)).join('\n'));
   const knowsRoles = routes.some((r) => r.guards.some((g) => g.role)) || /\bis_?admin\b|\brole['"]?\s*[:=!]|\.role\b/i.test(code);
   // A guard that is used on the admin pages only is the staff sign-in: passing it already means being staff.
   const usage = new Map<string, { admin: number; all: number }>();
