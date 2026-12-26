@@ -346,3 +346,9 @@ test('Flask: a public page that answers 404, and a lookup told whose record it i
   assert.deepEqual(await found(drop('get(owner_id=current_user.id, id=invoice_id)')), []);
   assert.ok((await found(drop('get(invoice_id)'))).length > 0);
 });
+
+test('a handler that begins by refusing everybody but staff', () => {
+  const page = (first: string) => project("app.use(require('./boats'));", `router.get('/mine', signedIn, async (req, res) => res.json(await Boat.find({ owner: req.member.id })));\nrouter.delete('/admin/boats/:id', async (req, res) => {\n  ${first}\n  await Boat.deleteOne({ _id: req.params.id });\n  res.end();\n});`);
+  assert.ok(page('').length > 0);
+  assert.deepEqual(page('if (!requireAdmin(req, res)) return;'), []);
+});

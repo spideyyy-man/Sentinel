@@ -5,6 +5,7 @@ const NOT_SHIPPED = [
   /^(?:(?!(?:src|app|pages|routes|views)\/)[^/]+\/)*(?:docs?|examples?)\//,
   /\.(?:test|spec|e2e|test-env|example|sample)\.[\w.]+$/,
   /(?:^|\/)(?:test_[^/]+|[^/]+_test|tests|conftest)\.py$/,
+  /(?:^|\/)(?:[\w.-]*[-_.])?(?:smoke|mocks?|emulators?|demo[-_]seed)\.[cm]?[jt]sx?$|(?:^|\/)\.env\.(?:tests?|e2e|ci)$/,
   /(?:^|\/)(?:playwright|vitest|jest|cypress|karma|wdio)(?:\.[\w-]+)+$/,
   // `scripts/test-login.js` drives the app; `src/routes/test-mail.ts` is part of it.
   /^(?:(?:.*\/)?(?:scripts?|tools?|bin)\/)?(?:test|smoke|ci)-[^/]+\.(?:[cm]?[jt]s|py|sh)$/,

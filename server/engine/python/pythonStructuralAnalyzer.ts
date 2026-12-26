@@ -107,7 +107,7 @@ const ENUMERATION = rule('PY-INFO-EXPOSURE', 'user-enumeration', 'Login failures
 const CARD = rule('PY-INFO-EXPOSURE', 'card-data-storage', 'Card security code stored', 'Cleartext Storage of Sensitive Data', 'CWE-312', 'High', 'Never keep the security code after authorisation.', 'Needs Review');
 const DEBUG = rule('PY-INSECURE-CONFIG', 'py-debug-default', 'Debug mode is on unless the environment turns it off', 'Security Misconfiguration', 'CWE-489', 'Medium', 'Default debug to off.', 'Needs Review');
 
-export type Emit = (r: Rule, line: number) => void;
+export type Emit = (r: Rule, line: number, reaches?: string) => void;
 
 /** Salts and nonces have to be unique rather than secret. */
 const randomRule = (name: string) => (/salt|nonce/i.test(name) ? RANDOM_SALT : RANDOM);
@@ -1054,7 +1054,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
   const emitIn = (mod: PyModuleInfo): Emit => {
     const content = mod.parsed.content;
     const file = { path: mod.file, content, size: Buffer.byteLength(content, 'utf8') };
-    const emit: Emit = (r, line) => {
+    const emit: Emit = (r, line, reaches) => {
       const key = `${mod.file}::${r.family}::${line}`;
       if (seen.has(key) || (r === SECRET && isNotShipped(mod.file))) return;
       seen.add(key);
@@ -1064,6 +1064,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
         vulnFamily: r.family,
         sinkKey: `${r.family}@${line}`,
         ...(r.repeats && { repeats: r.repeats }),
+        ...(reaches && { reaches }),
         title: r.title,
         description: why,
         vulnerabilityCategory: r.category,
@@ -1115,7 +1116,7 @@ export function runPythonStructuralAnalysis(graph: PythonProjectGraph, alreadyFo
     const families = gap.kind === 'price' ? /^client-price$/ : gap.kind === 'mass' ? /^mass-assignment$/ : /^(?:idor-bola|broken-access)$/;
     // One route, one finding: a traced or more specific one stays.
     if (byRules.some((d) => d.file === gap.mod.file && families.test(d.vulnFamily) && d.line >= gap.from && d.line <= gap.to)) continue;
-    emitIn(gap.mod)(kinds[gap.kind], gap.line);
+    emitIn(gap.mod)(kinds[gap.kind], gap.line, gap.kind === 'idor' ? gap.reaches : undefined);
   }
   return detections;
 }

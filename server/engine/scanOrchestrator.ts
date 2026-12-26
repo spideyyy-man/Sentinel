@@ -40,6 +40,7 @@ import {
 } from './languageDetector';
 import { runLayer1ConfigAndSecrets } from './layer1ConfigSecrets';
 import { scopeDetections } from './findingScope';
+import { recordOwners } from './recordOwners';
 import { runJsSecurityRules } from './jsSecurityRules';
 import { runLayer2AstAnalysis } from './layer2AstAnalyzer';
 import { runLayer3SourceToSink } from './layer3SourceToSink';
@@ -684,7 +685,9 @@ export async function runScanPipeline(
     ...layer4.detections,
     ...nativeScanners.detections,
   ];
-  const scoped = scopeDetections(baseRaw);
+  const owners = recordOwners(ingestion.files);
+  // Records nobody in particular owns cannot be somebody else's.
+  const scoped = scopeDetections(baseRaw.filter((d) => !d.reaches || !owners.shared(d.reaches)));
   const allRaw = coordinateConfigDetections(scoped.kept, securityConfig, ingestion.files);
   const uniqueFindings = correlateFindings(foldRepeats(allRaw, ingestion.files));
   const severityTotals = computeSeverityTotals(uniqueFindings);

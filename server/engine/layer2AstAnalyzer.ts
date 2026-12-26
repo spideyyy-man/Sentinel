@@ -195,6 +195,10 @@ function storedName(node: AstNode | undefined): string {
 }
 
 /** `setItem('sessionExpired', '1')` and `setItem('auth_method', method)` store no token; `setItem(KEY, JSON.stringify(session))` does. */
+/** `forSession`, `LIBRARY_SESSION` and `sessionKey` are about the browser session; a sign-in is called `session` or `userSession`. */
+const OTHER_SESSION = (name: string) => /session(?:_?(?:data|info))?$/i.test(name) &&
+  !/^(?:(?:user|auth|login|my|app|current|admin|web|access|saved|stored|new|supabase|customer|member|sb)_?)?session(?:_?(?:data|info))?$/i.test(name);
+
 function storesToken(code: string, key: AstNode, value: AstNode): boolean {
   const flag = (n: AstNode): boolean => /^(?:BooleanLiteral|NumericLiteral|NullLiteral|UnaryExpression)$/.test(n.type)
     || (n.type === 'BinaryExpression' && n.operator !== '+')
@@ -202,10 +206,11 @@ function storesToken(code: string, key: AstNode, value: AstNode): boolean {
     || /^['"`](?:[01]|true|false|yes|no)?['"`]$/.test(nodeText(code, n));
   if (flag(value)) return false;
   const name = storedName(value);
-  if (TOKEN_NAME.test(name)) return true;
+  if (TOKEN_NAME.test(name) && !OTHER_SESSION(name)) return true;
+  if (key.type === 'Identifier' && key.name === 'sessionKey') return false;
   // `TOKEN_STORAGE_KEY` is the entry's name in a constant.
   const entry = getStringValue(key) ?? (getMemberName(key) ?? String(key.name ?? '')).replace(/_?(?:storage|local)?_?key$/i, '');
-  return /session_?id$/i.test(entry) || (TOKEN_NAME.test(entry) && !NOT_A_TOKEN.test(name));
+  return /session_?id$/i.test(entry) || (TOKEN_NAME.test(entry) && !OTHER_SESSION(entry) && !NOT_A_TOKEN.test(name));
 }
 
 /** Every interpolated part of a `$where` string is a number, so it cannot carry script. */
@@ -1279,6 +1284,7 @@ export function runLayer2AstAnalysis(
                 addDetection({
                   node,
                   ruleId: 'BE-BOLA-IDOR',
+                  reaches: fullText,
                   vulnFamily: 'bola-idor',
                   title: `Potential Missing Ownership Check (BOLA / IDOR) on Route "${routePath}"`,
                   description: `Route \`${httpMethod.toUpperCase()} ${routePath}\` queries database records by ID without an observable authentication middleware or user-ownership predicate.`,

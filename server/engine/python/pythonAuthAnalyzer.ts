@@ -232,6 +232,7 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
 
     detections.push({
       ruleId: 'PY-IDOR-BOLA',
+      reaches: [handlerFn, ...inspection.accessHits.map((h) => graph.modules.get(h.file)?.allFunctions.find((f) => h.line >= f.line && h.line <= f.endLine))].map((f) => (f ? ownText(graph, f) : '')).join('\n'),
       vulnFamily: 'idor-bola',
       sinkKey: `py-idor:${route.path}:${handlerFn.qualifiedName}:${primaryHit.file}:${primaryHit.line}`,
       title: `Broken Object-Level Authorization (IDOR) in ${route.framework} route ${route.path}`,

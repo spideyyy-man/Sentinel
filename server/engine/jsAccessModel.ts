@@ -405,6 +405,15 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     });
   }
 
+  // `if (!requireAdmin(request, reply)) return;` as the handler's first step does what a guard on the route does.
+  for (const r of routes) {
+    const m = /(?:=>|\))\s*\{\s*(?:try\s*\{\s*)?(?:if\s*\(\s*!\s*\(?\s*(?:await\s+)?([\w.]+)\(\s*(?:req|request|c|ctx)\b[^\n]*\)\s*\{?\s*return\b|(?:await\s+)?((?:\w+\.)*(?:require|ensure|assert)\w+)\(\s*(?:req|request|c|ctx)\b[^\n]*\);)/.exec(textOf(r.handler.mod, r.handler.node));
+    const name = (m?.[1] ?? m?.[2] ?? '').split('.').pop()!;
+    if (/^(?:require|ensure|assert|authori[sz]e|check|verify|is|has|can)\w*(?:admin|auth|user|session|login|access|permission|role|owner|member|staff)/i.test(name)) {
+      r.guards.push({ text: name, login: true, role: /admin|role|permission|staff/i.test(name), owner: /^canAccess|owner/i.test(name) });
+    }
+  }
+
   // --- What stands out ---
   const open = findOpenAppFiles(mods.map((m) => m.file));
   const knowsRoles = routes.some((r) => r.guards.some((g) => g.role)) || /\bis_?admin\b|\brole['"]?\s*[:=!]|\.role\b/i.test(code);
@@ -431,7 +440,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const covers = (at: string, l: number) => (at === file.path && l >= nodeLine(span) && l <= (span.loc?.end.line ?? line)) || (at === r.mod.file.path && l === nodeLine(r.node));
     result.detections.push({ covers, finding: {
       ...base,
-      ...(rule === 'BE-BOLA-IDOR' ? { ruleId: rule, cweId: 'CWE-639', sinkKey: `bola:access:line:${line}`, vulnFamily: 'bola-idor' } : {}),
+      ...(rule === 'BE-BOLA-IDOR' ? { ruleId: rule, reaches: r.text, cweId: 'CWE-639', sinkKey: `bola:access:line:${line}`, vulnFamily: 'bola-idor' } : {}),
       title,
       engine: ENGINE,
       file: file.path,

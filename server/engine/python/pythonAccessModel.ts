@@ -31,7 +31,7 @@ const KEYED_BY_CALLER = /\b(?:user|owner|account|member|author|tenant)_?id\s*=\s
 const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.\s-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
-export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price'; mod: PyModuleInfo; line: number; from: number; to: number }
+export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price'; mod: PyModuleInfo; line: number; from: number; to: number; reaches: string }
 
 interface Route {
   mod: PyModuleInfo; fn: PyFunctionSymbol; path: string; methods: string[];
@@ -155,7 +155,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
   }
 
   const out: AccessFinding[] = [];
-  const report = (kind: AccessFinding['kind'], r: Route, line = r.fn.line) => out.push({ kind, mod: r.mod, line, from: r.fn.line, to: r.fn.endLine });
+  const report = (kind: AccessFinding['kind'], r: Route, line = r.fn.line) => out.push({ kind, mod: r.mod, line, from: r.fn.line, to: r.fn.endLine, reaches: r.text });
   const oneAccount = hasOneAccount(graph);
   const guarded = routes.filter((r) => r.login && !PUBLIC.test(`${r.path} ${r.fn.name}`));
   const code = mods.map((m) => m.parsed.content).join('\n');

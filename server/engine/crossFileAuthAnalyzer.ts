@@ -1482,6 +1482,7 @@ export function runCrossFileAuthorizationAnalysis(
     objectLevel.add(route);
     detections.push({
       ruleId: 'BE-BOLA-IDOR',
+      reaches: `${nodeText(handlerMod.file.content, handlerFn.node)}\n${trace.unverifiedDbSink.file.content.split('\n').slice(Math.max(trace.unverifiedDbSink.line - 10, 0), trace.unverifiedDbSink.line + 5).join('\n')}`,
       vulnFamily: 'bola-idor',
       sinkKey: `bola:${route.method}:${route.routePath}:line:${firstParamLine}`,
       title: `${isCrossFile ? 'Cross-File ' : ''}Missing Object-Level Authorization (BOLA / IDOR) on "${route.routePath}"`,

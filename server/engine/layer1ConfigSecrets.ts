@@ -34,6 +34,8 @@ export interface RawDetection {
   line: number;
   column?: number;
   evidence: ReturnType<typeof buildCodeEvidence>;
+  /** Source of the code that reaches the record, for findings that say its owner is not checked. */
+  reaches?: string;
   /** Additional cross-file evidence locations (e.g., route registration, unverified DAO/sink, branch condition) */
   additionalEvidence?: ReturnType<typeof buildCodeEvidence>[];
   perspectives: ThreatMapping[];

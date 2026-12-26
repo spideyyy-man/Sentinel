@@ -1109,6 +1109,7 @@ export function runLayer3SourceToSink(
     return cached;
   };
   const graph: ProjectTaintGraph = buildProjectTaintGraph(files, effectiveBudget);
+  const flatQuery = files.some((f) => /\.set\(\s*['"]query parser['"]\s*,\s*(?:['"]simple['"]|false)\s*\)/.test(f.content));
   let filesAnalyzed = 0;
 
   const getModCpBindings = (m: ParsedModule): ModuleChildProcessBindings => {
@@ -1371,6 +1372,8 @@ export function runLayer3SourceToSink(
           if (/^req\.(?:path|baseUrl)(?:\.|$)/.test(directSource)) seal(value, ['nosql', 'html', 'log', 'redirect']);
           // `req.body?.ref` and `c.req.header('X-Event')` are one field, though the label names the whole.
           const field = expr.type === 'CallExpression' ? getStringValue((expr.arguments as AstNode[])[0]) : getMemberName(expr);
+          // One field of a query string that is not parsed into objects is text or a list, never `{ $ne: 1 }`.
+          if (flatQuery && /^req\.query\b/.test(directSource) && field && field !== 'query') seal(value, ['nosql']);
           return { value: /^(?:body|headers|payload)$/.test(field ?? '') ? value : propertyOf(value, field) };
         }
         // `req.files.field` (express-fileupload) matters only when stored; multer keeps server paths there, so no other sink sees it.
@@ -3635,7 +3638,7 @@ export function runLayer3SourceToSink(
                 bindPattern(
                   targetPattern,
                   {
-                    value: appendStep(evalRes.value, {
+                    value: appendStep(flatQuery && evalRes.value.sourceLabel === 'req.query' ? seal(cloneTaint(evalRes.value), ['nosql']) : evalRes.value, {
                       role: 'propagator',
                       label: `Destructured property "${keyName}"`,
                       file: curFile.path,

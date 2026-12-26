@@ -9,7 +9,7 @@ const CONFIG = /\.(?:ya?ml|toml|ini|conf|cfg|properties)$|(?:^|\/)(?:Dockerfile[
 const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*|(?:i18n|locales?|translations?)[^/]*\.json)$/i;
 /** The name has to END in the credential word, so `passwordField` or `secretName` do not match. */
 const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|secret_?token|private_?key|(?:encryption|signing|jwt|hmac)_?key|(?:token|password|secret)_?salt|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
-const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my)[_-]|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
+const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my|invalid|per-user)[_-]|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
 
 /** `name: 'value'`, `name = "value"`, `['NAME'] = 'value'`. */
 const QUOTED = /([A-Za-z_][\w.-]*)["']?\]?\s*(?::|=)\s*(["'`])((?:(?!\2)[^\\\n])+)\2/g;
@@ -30,7 +30,7 @@ const lastWords = (s: string, count: number) => s.replace(/([a-z\d])([A-Z])/g, '
 export function namesACredential(name: string, value: string, entry = false): boolean {
   if (/^x-[a-z]+(?:-[a-z]+)+$/i.test(value)) return true;
   // `KEPT_PRIVATE_FLAG_KEY = 'kept_private_flag'`
-  if (value.split('_').length > 2 && name.toLowerCase().startsWith(`${value}_`)) return true;
+  if (value.split('_').length > 2 && (name.toLowerCase().startsWith(`${value}_`) || name.toLowerCase().endsWith(`_${value}`))) return true;
   if (/^[a-z]+(?:_[a-z\d]+){3,}$/.test(value) && lastWords(name, 2) === lastWords(value, 2)) return true;
   // `my_secret_key` and `rootPassword` are what people type as the password itself.
   if (/\d/.test(value) || /^(?:my|our|the|super|very|just|root|admin|default|dev|test|top|strong|hard|insecure|secret|password)/i.test(value)) return false;
@@ -231,7 +231,9 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
     for (const m of line.matchAll(COMPARED)) {
       const [, dot, name, , value] = m;
       // A bare `key` or `token` is often a map or keyboard key, so it needs a value with letters and digits.
-      const loose = !dot && /^(?:key|token)$/i.test(name) && value.length >= 6 && /\d/.test(value) && /[a-z]/i.test(value);
+      const loose = !dot && /^(?:key|token)$/i.test(name) && value.length >= 6 && /\d/.test(value) && /[a-z]/i.test(value) &&
+        // `key === 'plan_5_1'` picks an entry.
+        (!/^[a-z]+(?:[-_][a-z\d]+)+$/.test(value) || /secret|pass|key|admin/.test(value));
       if ((COMPARED_NAME.test(name) || loose) && value.length >= 4 && looksLikeValue(name, value)) add(n, value);
     }
     const login = LOGIN_PAIR.exec(line);
