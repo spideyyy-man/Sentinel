@@ -9,6 +9,7 @@ import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust, logoutKeepsSession, sessionCookieIsSameSite } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
 import { buildCodeEvidence } from './evidenceHelper';
+import { clientSays } from './jsClientSays';
 import { extendedFinding, isInSignOut, type ExtendedRuleId } from './extendedRules';
 import { MarkupSafety, withoutServerTags } from './jsMarkupSafety';
 import { accountRecordLeaks } from './jsUserRecords';
@@ -1263,6 +1264,8 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     hooks: parsed.some((p) => /\.pre\(\s*['"]save|BeforeInsert|beforeCreate|beforeSave|passport-local-mongoose|\$use\(|\$extends\(/.test(p.code)),
     hashes: parsed.some((p) => /bcrypt|argon2|scrypt|pbkdf2|createHmac|createHash|\bmd5\b|\bsha(?:1|256|512)\b|hashPassword|passport-local-mongoose|\.pre\(\s*['"]save|BeforeInsert/i.test(p.code)),
   };
+  // A schema that only admits positive amounts, wherever it is declared.
+  const positiveAmounts = parsed.some((p) => /(?:amount|quantity)\w*['"]?\s*:\s*[^,\n]*(?:\.positive\(|\.min\(|\.gt\()|@(?:IsPositive|Min)\(/i.test(p.code));
   const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
   const masked = masksServerErrors(parsed);
   const requestUserIsRecord = !hidesPassword && parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
@@ -1287,6 +1290,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     browserTrust(p, out, sameSiteSession);
     handDecodedJwt(p, out);
     requestRegExp(p, out);
+    clientSays(p, out, positiveAmounts);
   }
   return out;
 }

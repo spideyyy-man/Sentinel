@@ -234,7 +234,8 @@ export function findHardcodedCredentials(file: IngestedFile, skipLines: Readonly
       add(n, m[3]);
     }
     for (const m of line.matchAll(KEY_ARGUMENT)) if (looksLikeValue('key', m[2])) add(n, m[2]);
-    for (const m of line.matchAll(FALLBACK)) if (SECRET_KEY.test(m[1]) && !namesACredential(m[1], m[3]) && looksLikeValue(m[1], m[3])) add(n, m[3]);
+    // `process.env.JWT_SECRET || 'your-secret'` signs tokens with a string everybody can read whenever the variable is unset.
+    for (const m of line.matchAll(FALLBACK)) if (SECRET_KEY.test(m[1]) && !namesACredential(m[1], m[3]) && (looksLikeValue(m[1], m[3]) || (/(?:jwt|session|cookie|signing)_?secret(?:_?key)?$/i.test(m[1]) && /^(?:your|my|change|replace|default|secret)[\w-]*$/i.test(m[3])))) add(n, m[3]);
     for (const m of line.matchAll(COMPARED)) {
       const [, dot, name, , value] = m;
       // A bare `key` or `token` is often a map or keyboard key, so it needs a value with letters and digits.

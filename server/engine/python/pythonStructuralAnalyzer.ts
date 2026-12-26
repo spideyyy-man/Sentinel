@@ -87,6 +87,28 @@ const ERROR_TEXT: Rule = { ...TRACE, repeats: 'error-text' };
 const ENVIRON = rule('PY-INFO-EXPOSURE', 'info-exposure-env', 'Process environment returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Never serialize os.environ into a response.');
 
 const PASSWORD_URL = rule('PY-PASSWORD-IN-QUERY', 'password-in-query', 'Password read from the URL', 'Sensitive Information Exposure', 'CWE-598', 'Medium', 'Accept credentials only in the body of a POST request.');
+const CLIENT_ADMIN = rule('PY-CLIENT-ADMIN-FLAG', 'client-admin-flag', 'Administrator decided by a value the client sends', 'Broken Access Control', 'CWE-639', 'High', 'Take the role from the verified session or the database.', 'Needs Review');
+const RESET_CODE = rule('PY-RESET-CODE-RETURNED', 'reset-code-returned', 'Reset code sent back to whoever asked for it', 'Broken Authentication', 'CWE-640', 'High', 'Send the code only to the address on file and answer the same for every account.', 'Needs Review');
+const NEGATIVE = rule('PY-NEGATIVE-AMOUNT', 'negative-amount', 'Balance changed by an amount that may be negative', 'Business Logic', 'CWE-840', 'High', 'Refuse amounts that are not greater than zero before using them.', 'Needs Review');
+
+/** What the server has to decide itself but leaves to the request; the JavaScript twin is `jsClientSays`. */
+function clientSays(mod: PyModuleInfo, fn: PyFunctionSymbol, emit: Emit): void {
+  const text = mod.parsed.lines.slice(fn.line - 1, fn.endLine).map((l) => l.replace(/(^|\s)#.*$/, '$1')).join('\n');
+  const lineAt = (index: number) => fn.line + text.slice(0, index).split('\n').length - 1;
+  const flag = /request\.(?:args|GET|cookies|COOKIES|headers|query_params)(?:\.get\(|\[)\s*['"](?:x-)?(?:is[-_]?)?admin(?:[-_](?:override|access|mode|flag))?['"][^)\]]*[)\]](?:\.lower\(\))?\s*(?:==\s*(?:['"](?:true|1|yes)['"]|True)|:\s*$)/im.exec(text);
+  if (flag) emit(CLIENT_ADMIN, lineAt(flag.index));
+  if (/reset|forgot|(?:^|_)otp/i.test(fn.name)) {
+    for (const m of text.matchAll(/\b(\w*(?:token|otp|code|pin))\s*=\s*[^\n]*(?:secrets\.|random\.|uuid|generate_\w*(?:token|otp|code))/gi)) {
+      const back = new RegExp(`\\breturn\\b[^\\n]*[:{=(]\\s*(?:str\\()?${m[1]}\\b(?!\\s*[=(])`).exec(text);
+      if (back && !/\bdebug\b/i.test(text)) emit(RESET_CODE, lineAt(back.index));
+    }
+  }
+  for (const m of text.matchAll(/\b(\w*(?:amount|quantity))\s*=\s*(?:float|int|Decimal)\(\s*(?:request\.\w+|data|payload|body)\b/gi)) {
+    const moves = new RegExp(`\\bbalance\\s*(?:-=|=[^\\n]*-)\\s*(?:${m[1]}\\b|(?:\\?|%s|:\\w+)[^\\n]*\\b${m[1]}\\b)`, 'i').exec(text);
+    if (moves && !new RegExp(`\\b${m[1]}\\s*(?:<=?|>=?)\\s*[01]\\b|\\b0\\s*<=?\\s*${m[1]}\\b|abs\\(\\s*${m[1]}|(?:valid|check|positive)\\w*\\([^)]*\\b${m[1]}\\b`, 'i').test(text)) emit(NEGATIVE, lineAt(moves.index));
+  }
+}
+
 const LOGGED_SECRET = rule('PY-SECRET-LOGGING', 'secret-logging', 'Credential or secret written to logs', 'Sensitive Data in Logs', 'CWE-532', 'Medium', 'Log an identifier or a redacted value, never the credential itself.', 'Needs Review');
 const UNSAFE_EXTRACT = rule('PY-PATH-TRAVERSAL', 'path-traversal', 'Archive members written outside the destination', 'Path Traversal', 'CWE-22', 'High', 'Use tarfile extractall(filter="data"), or check that each resolved member path stays inside the destination.');
 const PICKLE_CONFIG = rule('PY-UNSAFE-DESER', 'unsafe-deserialization', 'Task queue accepts pickle messages', 'Unsafe Deserialization', 'CWE-502', 'High', 'Accept only JSON content.');
@@ -1241,6 +1263,7 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
     // The one-time code a delivery helper is handed: `def send_reset_code(phone, code)`.
     if (fn.params.includes('code') && /(?:reset|verif|otp|login|send)\w*_code/i.test(fn.name)) scope.tainted.add('code');
 
+    if (!isNotShipped(mod.file)) clientSays(mod, fn, emit);
     const isTask = decoratorNames(fn).some((d) => /^(?:shared_task|task)$/.test(d));
     const fetched = new Set<string>();
     const members = new Set<string>();

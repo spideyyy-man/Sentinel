@@ -176,3 +176,32 @@ test('the marker tokens of a language model are not credentials', async () => {
   assert.ok((await py(log('access_token'))).some((d) => d.ruleId === 'PY-SECRET-LOGGING'));
   assert.ok(!(await py(log('eos_token'))).some((d) => d.ruleId === 'PY-SECRET-LOGGING'));
 });
+
+test('what the server decides itself, not the request', async () => {
+  const found = async (files: Files, rule: RegExp) => [...js(files), ...(await py(files))].filter((d) => rule.test(d.ruleId)).length;
+  const handler = (path: string, body: string): Files => ({ 'app.js': `${express}app.post('${path}', async (req, res) => {\n  ${body}\n});\n` });
+  const flaskView = (name: string, body: string): Files => ({ 'app.py': `import secrets\nfrom flask import Flask, request, session, jsonify\napp = Flask(__name__)\n@app.route('/${name}', methods=['POST'])\ndef ${name}():\n    ${body}\n` });
+
+  assert.equal(await found(handler('/list', "if (req.query.admin === 'true') return res.json(await all());\n  res.end();"), /CLIENT-ADMIN/), 1);
+  assert.equal(await found(handler('/list', "if (req.user.role === 'admin') return res.json(await all());\n  res.end();"), /CLIENT-ADMIN/), 0);
+  assert.equal(await found(handler('/list', "if (req.headers['x-admin-key'] === process.env.ADMIN_KEY) return res.json(await all());\n  res.end();"), /CLIENT-ADMIN/), 0);
+  assert.equal(await found(handler('/list', 'if (req.query.admin) filter.admin = true;\n  res.json(await all(filter));'), /CLIENT-ADMIN/), 0);
+  assert.equal(await found(flaskView('boats', "if request.cookies.get('is_admin') == 'true':\n        return jsonify(all_boats())\n    return jsonify([])"), /CLIENT-ADMIN/), 1);
+  assert.equal(await found(flaskView('boats', "if session.get('is_admin'):\n        return jsonify(all_boats())\n    return jsonify([])"), /CLIENT-ADMIN/), 0);
+
+  const make = "const token = crypto.randomBytes(20).toString('hex');\n  await save(token);\n  ";
+  assert.equal(await found(handler('/reset-password', `${make}res.json({ token });`), /RESET-CODE/), 1);
+  assert.equal(await found(handler('/reset-password', `${make}await mail(user.email, token);\n  res.json({ ok: true });`), /RESET-CODE/), 0);
+  assert.equal(await found(flaskView('forgot_password', "token = secrets.token_hex(20)\n    save(token)\n    return jsonify({'token': token})"), /RESET-CODE/), 1);
+  assert.equal(await found(flaskView('forgot_password', "token = secrets.token_hex(20)\n    mail(token)\n    return jsonify({'sent': True})"), /RESET-CODE/), 0);
+
+  const move = (check: string) => handler('/transfer', `const amount = Number(req.body.amount);\n  ${check}req.user.balance -= amount;\n  await req.user.save();\n  res.end();`);
+  assert.equal(await found(move(''), /NEGATIVE/), 1);
+  assert.equal(await found(move('if (!(amount > 0)) return res.sendStatus(400);\n  '), /NEGATIVE/), 0);
+  const pay = (check: string) => flaskView('transfer', `amount = float(request.form.get('amount', 0))\n    ${check}db.execute('UPDATE users SET balance = balance - ? WHERE id = ?', (amount, session['id']))\n    return 'ok'`);
+  assert.equal(await found(pay(''), /NEGATIVE/), 1);
+  assert.equal(await found(pay("if amount <= 0:\n        return 'no', 400\n    "), /NEGATIVE/), 0);
+
+  assert.equal(await found(handler('/wallet', 'res.jsonp({ total: req.user.total });'), /JSONP/), 1);
+  assert.equal(await found(handler('/wallet', 'res.json({ total: req.user.total });'), /JSONP/), 0);
+});
