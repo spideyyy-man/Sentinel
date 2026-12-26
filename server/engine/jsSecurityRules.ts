@@ -1082,7 +1082,15 @@ export function markupParts(n: AstNode, values: AstNode[], text: string[]) {
   } else if (n.type === 'LogicalExpression') {
     markupParts(n.left as AstNode, values, text);
     markupParts(n.right as AstNode, values, text);
-  } else if (!LITERAL.test(n.type)) values.push(n);
+  } else {
+    // `rows.map((r) => `<li>${r.name}</li>`).join('')`: the pieces are what the callback gives back.
+    const mapped = n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'join' ? (n.callee as AstNode).object as AstNode : undefined;
+    const each = mapped?.type === 'CallExpression' && getMemberName(mapped.callee as AstNode) === 'map' ? args(mapped)[0] : undefined;
+    const body = each && isFunction(each) ? each.body as AstNode : undefined;
+    const piece = body?.type === 'BlockStatement' ? ((body.body as AstNode[]).find((x) => x.type === 'ReturnStatement')?.argument as AstNode | undefined) : body;
+    if (piece) markupParts(piece, values, text);
+    else if (!LITERAL.test(n.type)) values.push(n);
+  }
 }
 
 /** HTML assembled around a value that is neither encoded nor a number. */

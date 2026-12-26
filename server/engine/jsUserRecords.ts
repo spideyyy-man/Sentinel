@@ -189,7 +189,7 @@ export function forwardedAccounts(files: SourceFile[], found: (file: SourceFile,
     const name = keyOf(fn);
     declared.set(name, (declared.get(name) ?? 0) + 1);
     const loads = (n: AstNode) => n.type === 'CallExpression' && LOADS_ACCOUNT.test(nodeText(file.code, n.callee as AstNode)) && !/\b(?:select|omit)\s*:/.test(nodeText(file.code, n));
-    if (LOADS_ACCOUNT.test((/[\w.]*\.user\.\w+/.exec(nodeText(file.code, fn)) ?? [''])[0]) && new RecordFlow(file, fn, loads).returns()) leaking.add(name);
+    if (/\.user\./.test(nodeText(file.code, fn)) && new RecordFlow(file, fn, loads).returns()) leaking.add(name);
   }
   for (const file of files) {
     if (!/@Controller\(/.test(file.code)) continue;

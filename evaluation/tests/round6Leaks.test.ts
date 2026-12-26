@@ -141,7 +141,7 @@ pair('raw errors through helpers and names', by('BE-ERROR-EXPOSURE'), [
 ]);
 
 const controller = `import { Controller, Post } from '@nestjs/common';\n@Controller('m')\nexport class MemberController { constructor(private members: MemberService) {}\n @Post('join') async join(@Body() dto: JoinDto) { const result = await this.members.enlist(dto); return result; } }`;
-const service = (user: string) => `import { Injectable } from '@nestjs/common';\n@Injectable() export class MemberService { async enlist(dto) { const user = await this.prisma.user.create({ data: { name: dto.name, password: await hash(dto.password) }${user} }); return { ok: true, user }; } }`;
+const service = (user: string) => `import { Injectable } from '@nestjs/common';\n@Injectable() export class MemberService { async enlist(dto) { const first = (await this.prisma.user.count()) === 0; const user = await this.prisma.user.create({ data: { name: dto.name, password: await hash(dto.password) }${user} }); return { ok: true, user }; } }`;
 pair('the account a service hands to its controller', by('BE-USER-RECORD-EXPOSURE'), [
   { 'src/m.controller.ts': controller, 'src/m.service.ts': service('') },
 ], [
@@ -224,3 +224,6 @@ const signIn = (text: string) => `import { Injectable, Logger } from '@nestjs/co
 pair('a DTO field in the log', flow('TAINT-LOG-INJECTION'),
   [{ 'src/s.ts': signIn('`Login ${dto.name}`'), 'src/c.ts': `import { S } from './s';\nimport { Body, Controller, Post } from '@nestjs/common';\n@Controller('a') export class C { constructor(private s: S) {}\n @Post() go(@Body() dto: SignInDto) { return this.s.signIn(dto); } }` }],
   [{ 'src/s.ts': signIn('`Login ${JSON.stringify(dto.name)}`'), 'src/c.ts': `import { S } from './s';\nimport { Body, Controller, Post } from '@nestjs/common';\n@Controller('a') export class C { constructor(private s: S) {}\n @Post() go(@Body() dto: SignInDto) { return this.s.signIn(dto); } }` }]);
+
+const list = (cell: string) => ({ 'public/list.html': `<ul id="l"></ul><script>\nasync function go() { const rows = await (await fetch('/api/m')).json();\ndocument.querySelector('#l').innerHTML = rows.map((r) => \`<li>${cell}</li>\`).join(''); }\n</script>` });
+pair('rows of an answer written as markup', by('FE-RAW-HTML-TEMPLATE'), [list('${r.name}')], [list('${escapeHtml(r.name)}'), list('${r.tags.length}'), list('row')]);
