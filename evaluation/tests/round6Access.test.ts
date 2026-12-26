@@ -176,3 +176,19 @@ test('a GraphQL address behind a sign-in', () => {
   assert.deepEqual(api("payslip: async (args) => { const rows = await db.query('SELECT * FROM payslips WHERE id = ?', [args.id]); return rows[0]; },"), ['BE-BOLA-IDOR root.js:3']);
   assert.deepEqual(api("payslips: async (args, req) => { const rows = await db.query('SELECT * FROM payslips WHERE user_id = ?', [req.user.id]); return rows; },"), []);
 });
+
+test('a guard that loads the record and asks for its owner', () => {
+  const album = (condition: string) => scan({
+    'src/album.guard.ts': `@Injectable()\nexport class AlbumGuard extends JwtGuard {\n  async canActivate(ctx) {\n    const request = ctx.switchToHttp().getRequest();\n    const album = await this.prisma.album.findUnique({ where: { id: request.params.id } });\n    ${condition}\n    return true;\n  }\n}\n`,
+    'src/album.service.ts': "@Injectable()\nexport class AlbumService {\n  constructor(private prisma: PrismaService) {}\n  remove(id: string) { return this.prisma.album.delete({ where: { id } }); }\n}\n",
+    'src/album.controller.ts': "import { AlbumService } from './album.service';\n@Controller('albums')\nexport class AlbumController {\n  constructor(private albums: AlbumService) {}\n  @Delete(':id')\n  @UseGuards(AlbumGuard)\n  remove(@Param('id') id: string) { return this.albums.remove(id); }\n}\n",
+  });
+  assert.deepEqual(album('if (album.creatorId !== request.user.id) throw new ForbiddenException();'), []);
+  assert.notDeepEqual(album('request.seen = true;'), []);
+});
+
+test('one password for a tool with nobody to keep apart', () => {
+  const tool = (rest: string) => scan({ 'src/server.js': `const express = require('express');\nconst app = express();\nfunction checkAuth(req, res, next) { if (req.headers.authorization !== process.env.TOOL_PASSWORD) return res.sendStatus(401); next(); }\napp.delete('/feeds/:id', checkAuth, async (req, res) => { await Feed.deleteOne({ _id: req.params.id }); res.json({}); });\n${rest}\napp.listen(1);\n` });
+  assert.deepEqual(tool(''), []);
+  assert.deepEqual(tool("app.post('/people', checkAuth, async (req, res) => { await User.create({ name: req.body.name }); res.json({}); });"), ['BE-BOLA-IDOR server.js:4']);
+});

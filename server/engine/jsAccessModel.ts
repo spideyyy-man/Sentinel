@@ -9,6 +9,7 @@ import { unwrapTsExpr } from './commandInjectionAnalyzer';
 import { classifyRoleCheckText } from './crossFileAuthAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
+import { guardsOfRecords } from './jsFrameworkEntries';
 import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
 import { COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -45,6 +46,10 @@ const onlyHere = (code: string) => {
   const hosts = (code.match(/\blisten\([^\n]*|\bhost\w*\s*[:=][^\n]*/gi) ?? []).join(' ');
   return /127\.0\.0\.1|localhost/.test(hosts) && !/0\.0\.0\.0/.test(hosts);
 };
+/** The password comes from the settings of the tool, not from an account. */
+const ONE_PASSWORD = /\b(?:process\.env|config\w*|settings|options)\.\w*(?:passw\w*|PIN)\b/i;
+/** Signs that callers are told apart: an account of the caller, a table of users, a token made for one of them. */
+const PERSON = /\buser_?id\b|\b(?:req|request|ctx|c|context|session|state|locals)\??\.(?:user|auth|account|member|customer)\b|current_?user|\bjwt\.sign|passport/i;
 /** Forms that strangers fill in. */
 const INTAKE = /\/(?:contacts?(?:-?us)?|enquir(?:y|ies)|inquir(?:y|ies)|subscribers|leads|submissions)\/?$/i;
 const ADMIN_PATH = /(?:^|[/_-])(?:admin|administration|backoffice|back-office|superadmin)(?:[/_-]|$)/i;
@@ -438,6 +443,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
 
   // --- What stands out ---
   const open = findOpenAppFiles(mods.map((m) => m.file));
+  const onePassword = ONE_PASSWORD.test(code) && !PERSON.test(code) && !/@UseGuards|\b(?:User|users)\b/.test(code);
   const knowsRoles = routes.some((r) => r.guards.some((g) => g.role)) || /\bis_?admin\b|\brole['"]?\s*[:=!]|\.role\b/i.test(code);
   // A guard that is used on the admin pages only is the staff sign-in: passing it already means being staff.
   const usage = new Map<string, { admin: number; all: number }>();
@@ -476,7 +482,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
   for (const r of routes) {
     if (!r.guards.some((g) => g.role || staff(g))) clientDecides(r, result.detections);
     const login = r.guards.some((g) => g.login);
-    const settles = r.guards.some((g) => g.role || g.owner || staff(g));
+    // One password for the whole tool: whoever is in may do everything, there is nobody else.
+    const settles = (login && onePassword) || r.guards.some((g) => g.role || g.owner || staff(g));
     const facts = { ...r, kind: r.kind ?? 'http', params: ((r.handler.node.params as AstNode[]) ?? []).map((p) => textOf(r.handler.mod, p)).join(' ') };
     if (!r.guards.some((g) => g.role)) trustsTheClient(r, facts, result.detections);
     const places = [`${r.mod.file.path}:${nodeLine(r.node)}`, `${r.handler.mod.file.path}:${nodeLine(r.handler.node)}`,
@@ -633,6 +640,7 @@ function clientDecides(r: Route, out: AccessModelResult['detections']) {
 function collectNest(mods: ParsedModule[], code: string, add: (r: Omit<Route, 'text' | 'own' | 'asks' | 'blind' | 'scoped'>) => void) {
   const global = /\bAPP_GUARD\b|\.useGlobalGuards\(/.test(code);
   const usesRoles = /@Roles\(/.test(code);
+  const ofRecords = guardsOfRecords(mods.map((m) => m.file.content));
   const covered: { path: string; method: string }[] = [];
   for (const m of code.matchAll(/\.apply\(([^)]*)\)([\s\S]{0,400}?)\.forRoutes\(([\s\S]*?)\)\s*[;}]/g)) {
     if (!AUTH_NAME.test(m[1])) continue;
@@ -658,7 +666,7 @@ function collectNest(mods: ParsedModule[], code: string, add: (r: Omit<Route, 't
         if (!verb) continue;
         const path = join(join(controller.arg, verb.arg), '');
         const guards: Guard[] = [...own, ...found].filter((d) => /^(?:UseGuards|Roles|Auth\w*|\w*Permissions?|Acl)$/.test(d.name))
-          .map((d) => ({ text: d.text, login: true, role: /role|admin|permission|owner|polic|acl|abilit/i.test(d.text), owner: false }));
+          .map((d) => ({ text: d.text, login: true, role: /role|admin|permission|owner|polic|acl|abilit/i.test(d.text), owner: (d.text.match(/\w+/g) ?? []).some((g) => ofRecords.has(g)) }));
         // A `RolesGuard` lets everybody through where no `@Roles` says who may pass.
         const named = [...own, ...found].some((d) => d.name === 'Roles');
         if (usesRoles && !named) for (const g of guards) if (/\bRoles?Guard\b/.test(g.text)) g.role = /role|admin|permission|owner|polic|acl|abilit/i.test(g.text.replace(/\bRoles?Guard\b/g, ''));
