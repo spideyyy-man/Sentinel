@@ -411,15 +411,15 @@ function resolveBridgeScriptPath(): string {
   return candidates[candidates.length - 1];
 }
 
-function probeCandidate(cmd: string, prefixArgs: string[]): Promise<PythonRuntimeInfo | null> {
+function probeCandidate(cmd: string, prefixArgs: string[], timeout: number): Promise<PythonRuntimeInfo | 'slow' | null> {
   return new Promise((resolve) => {
     execFile(
       cmd,
       [...prefixArgs, '-I', '-c', 'import ast, json, sys; print(json.dumps(list(sys.version_info[:3])))'],
-      { timeout: 5000, windowsHide: true },
+      { timeout, windowsHide: true },
       (err, stdout) => {
         if (err) {
-          resolve(null);
+          resolve(err.killed ? 'slow' : null);
           return;
         }
         try {
@@ -450,7 +450,7 @@ function probeCandidate(cmd: string, prefixArgs: string[]): Promise<PythonRuntim
   });
 }
 
-export async function detectPythonRuntime(forceRefresh = false): Promise<PythonRuntimeInfo> {
+export async function detectPythonRuntime(forceRefresh = false, timeoutMs = 15_000): Promise<PythonRuntimeInfo> {
   if (cachedRuntime && !forceRefresh) {
     return cachedRuntime;
   }
@@ -467,13 +467,18 @@ export async function detectPythonRuntime(forceRefresh = false): Promise<PythonR
           { cmd: 'python', args: [] },
         ];
 
+  let slow = false;
   for (const c of candidates) {
-    const info = await probeCandidate(c.cmd, c.args);
-    if (info) {
+    const info = await probeCandidate(c.cmd, c.args, timeoutMs);
+    if (info === 'slow') slow = true;
+    else if (info) {
       cachedRuntime = info;
       return info;
     }
   }
+
+  // A busy computer is not one without Python: ask again at the next scan.
+  if (slow) return { available: false, command: '', prefixArgs: [], reason: `Python did not start within ${timeoutMs / 1000} seconds; the computer may be overloaded. Scan again.` };
 
   cachedRuntime = {
     available: false,

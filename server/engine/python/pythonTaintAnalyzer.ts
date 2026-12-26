@@ -3198,8 +3198,8 @@ class PythonTaintSession {
     // The request's own URL already names this host.
     const ownUrl = /^request\.(?:url|base_url|build_absolute_uri)$/.test(getDottedName(call.args[0]?._type === 'Call' ? (call.args[0] as PyCall).func : call.args[0]) || '') &&
       !(call.args[0]?._type === 'Call' && (call.args[0] as PyCall).args.length);
-    // The browser fills in where the visitor came from; a link cannot choose it.
-    const wayBack = /^request\.(?:headers|META)(?:\.get)?[[(]['"](?:HTTP_)?REFERER['"]|^request\.referrer\b/i.test(getPySnippet(mod.parsed.lines, line).split(/redirect\w*\(/i)[1] ?? '');
+    // Back to where the form was: no link reaches a view that only takes POST. A GET address sends visitors of another site on to that site.
+    const wayBack = fn.decorators.some((d) => /(?:^|\.)(?:require_POST|post)$/.test(d.rawName) || (!!d.callNode && /\(\s*\[\s*['"]POST['"]\s*\]|methods\s*=\s*[[(]\s*['"]POST['"]\s*,?\s*[\])]/.test(getPySnippet(mod.parsed.lines, d.callNode.lineno || fn.line)))) && /^request\.(?:headers|META)(?:\.get)?[[(]['"](?:HTTP_)?REFERER['"]|^request\.referrer\b/i.test(getPySnippet(mod.parsed.lines, line).split(/redirect\w*\(/i)[1] ?? '');
     if (isRedirectSink && !ownUrl && !wayBack) {
       const targetTaint = argTaints[0] || kwTaints.get('url') || kwTaints.get('location') || null;
       if (targetTaint) {

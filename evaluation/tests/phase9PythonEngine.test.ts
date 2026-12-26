@@ -25,6 +25,13 @@ function makeIngestion(name: string, files: { path: string; content: string }[])
   };
 }
 
+test('a slow start is not remembered as a missing Python', async () => {
+  const slow = await detectPythonRuntime(true, 1);
+  assert.equal(slow.available, false);
+  assert.match(slow.reason ?? '', /did not start within/);
+  assert.equal((await detectPythonRuntime()).available, true);
+});
+
 test('Phase 9: Python 3 AST runtime detection & syntax-error isolation', async () => {
   const rt = await detectPythonRuntime();
   assert.equal(rt.available, true, 'Python 3.8+ must be available in this environment');
