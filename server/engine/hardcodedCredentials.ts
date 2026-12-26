@@ -28,6 +28,8 @@ const lastWords = (s: string, count: number) => s.replace(/([a-z\d])([A-Z])/g, '
 
 /** `HEADER = 'x-access-key'`, `STORED_AS = 'vault:s3_secret_key'`, `{ password: 'sshPassword' }`: where the credential is kept, not its value. */
 export function namesACredential(name: string, value: string, entry = false): boolean {
+  // Clients of a local model server insist on a key that nobody checks.
+  if (/api_?key$/i.test(name) && /^(?:local|unused|none|ollama|lm-?studio|not[-_]?(?:needed|used|required)|no[-_]?(?:key|auth))$/i.test(value)) return true;
   // `closing_date_no_password: 'refuse'` says what happens without one.
   if (/(?:^|_)(?:no|without|missing)_(?:password|token|secret|key)$/i.test(name)) return true;
   if (/^x-[a-z]+(?:-[a-z]+)+$/i.test(value)) return true;
@@ -47,7 +49,7 @@ function looksLikeValue(name: string, value: string): boolean {
   if (value.length < 3 || /\s/.test(value) || PLACEHOLDER.test(value)) return false;
   // `password: 'Password'`, `apiKey: 'API_KEY'` and `secret: 'config.secret'` are labels or references.
   const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return flat(name) !== flat(value) && !/^(?:[A-Z][A-Z_]+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)$/.test(value) && !/^[a-z]+(?:\.[A-Za-z_]+)+$/.test(value);
+  return flat(name) !== flat(value) && !/^(?:[A-Z][A-Z_]+|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)$/.test(value) && !/^[a-z][A-Za-z]*(?:\.[A-Za-z_]+)+$/.test(value) && !/^(?:test|dev)-only-/i.test(value);
 }
 
 /** `jwtSecret: process.env.JWT_SECRET || 'literal'`: the committed fallback is the secret. */

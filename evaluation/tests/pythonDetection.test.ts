@@ -177,6 +177,12 @@ test('imports resolve from a source root below the repository root; a sink wrapp
   assert.ok(!(await found(safe, 'CWE-78')).some((l) => l.startsWith('app/api.py')));
 });
 
+test('zipfile keeps members inside the target, tarfile does not', async () => {
+  const unpack = (open: string) => `import tarfile\nimport zipfile\n\ndef unpack(path, target):\n    with ${open} as box:\n        box.extractall(target)\n`;
+  assert.deepEqual(await found({ 'box.py': unpack('tarfile.open(path)') }, 'CWE-22'), ['box.py:6']);
+  assert.deepEqual(await found({ 'box.py': unpack('zipfile.ZipFile(path)') }, 'CWE-22'), []);
+});
+
 test('handlers named by an API description receive request data', async () => {
   const spec = 'openapi: 3.0.0\npaths:\n  /file:\n    post:\n      operationId: "files.fetch"\n';
   const code = 'def fetch(body):\n    return open(body.get("name")).read()\n';

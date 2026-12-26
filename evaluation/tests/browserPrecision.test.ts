@@ -20,7 +20,14 @@ const store = (call: string): Files => ({ 'src/keep.js': `export function keep(u
 const express = "const express = require('express');\nconst session = require('express-session');\nconst app = express();\n";
 const write = "app.post('/name', (req, res) => { db.users.update(req.session.user, req.body.name); res.end(); });\n";
 
+const importsClean = (from: string): Files => ({
+  'public/js/list.js': `import { clean } from '${from}';\nfetch('/n').then((r) => r.json()).then((n) => { box.innerHTML = clean(n.title); });`,
+  'public/js/text.js': `${escaper.replace('function', 'export function')}`,
+  'server/csv.js': 'export const clean = (text) => `"${String(text).trim()}"`;\n',
+});
+
 const jsPairs: [string, string, Files, Files][] = [
+  ['two helpers of one name, told apart by the import', 'FE-DOM-XSS', importsClean('../../server/csv.js'), importsClean('./text.js')],
   ['a value out of the address bar, and a number', 'FE-DOM-XSS',
     ui("const params = new URLSearchParams(window.location.search);\nconst name = params.get('name');\nbox.innerHTML = `<b>${name}</b>`;"),
     ui("const params = new URLSearchParams(window.location.search);\nconst name = Number(params.get('name'));\nbox.innerHTML = `<b>${name}</b>`;")],

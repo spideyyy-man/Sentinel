@@ -36,6 +36,9 @@ test('redirect with a literal same-origin prefix is not an open redirect', async
   const route = (target: string) => ({ 'server.js': `const express = require('express');\nconst app = express();\napp.get('/go', (req, res) => res.redirect(${target}));\n` });
   assert.ok((await ids(route("'/' + req.query.to"))).includes('TAINT-OPEN-REDIRECT'));
   assert.ok(!(await ids(route("'/user/' + req.query.to"))).includes('TAINT-OPEN-REDIRECT'));
+  const next = (origin: string) => ({ 'app/go/route.ts': `import { NextResponse } from 'next/server';\nexport async function GET(request: Request) {\n  const { searchParams } = new URL(request.url);\n  ${origin}\n  return NextResponse.redirect(\`\${origin}/boats?from=\${searchParams.get('from')}\`);\n}\n` });
+  assert.ok((await ids(next("const origin = searchParams.get('origin');"))).includes('TAINT-OPEN-REDIRECT'));
+  assert.ok(!(await ids(next('const { origin } = new URL(request.url);'))).includes('TAINT-OPEN-REDIRECT'));
 });
 
 test('$where built in a criteria helper is reported; numeric-only interpolation is not', async () => {

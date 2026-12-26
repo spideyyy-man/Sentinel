@@ -213,6 +213,7 @@ test('private keys: the header alone is not a key', async () => {
   assert.deepEqual(await key('src/sign.js', `const KEY = \`${pem}\n${keyBody}\n\`;\n`), ['src/sign.js:1 High']);
   assert.deepEqual(await key('src/sign.js', `const KEY = '${pem}\\n${keyBody}\\n';\n`), ['src/sign.js:1 High']);
   assert.deepEqual(await key('config/app.yml', `key: |\n  ${pem}\n  ${keyBody}\n`), ['config/app.yml:2 High']);
+  assert.deepEqual(await key('server/tls.test.js', `const KEY = \`${pem}\n${keyBody}\n\`;\n`), []);
   assert.deepEqual(await key('test/tls/server.key', `${pem}\n${keyBody}\n`), ['test/tls/server.key:1 Medium']);
 });
 
@@ -222,6 +223,10 @@ table('names, labels and test values are not credentials', SECRET, [
   ['src/map.ts', "const fields = { password: 'superSshPassword', privateKey: 'harbour-lamp-19' };\n", [1]],
   ['src/names.ts', "const JWT_SECRET_KEY = 'vault:jwt_secret_key';\nconst ACCESS_TOKEN = 'x-access-token';\n", []],
   ['src/names.ts', "const JWT_SECRET_KEY = 'orders_signing_value';\n", [1]],
+  ['src/ai.ts', "const model = connect({ apiKey: process.env.LOCAL_API_KEY || 'ollama' });\nconst other = { apiKey: 'not-needed' };\n", []],
+  ['src/ai.ts', "const model = connect({ apiKey: process.env.LOCAL_API_KEY || 'harbour-lamp-19' });\nconst db = { password: 'ollama' };\n", [1, 2]],
+  ['src/forms.ts', "const labels = { secret: 'boatSources.signingSecret' };\n", []],
+  ['src/config.fixture.json', '{ "password": "harbour-lamp-19" }\n', []],
   ['src/names.ts', "const VAULT_S3_SECRET_ACCESS_KEY = 'copy_s3_secret_access_key';\nconst ORDER_KEPT_PRIVATE_KEY = 'order_kept_private';\n", []],
   ['src/in.js', "const secret = 'client_secret' in body ? body.client_secret : old;\n", []],
   ['src/App.vue', '<template><form :has-password="!!user?.has_password" /></template>\n', []],

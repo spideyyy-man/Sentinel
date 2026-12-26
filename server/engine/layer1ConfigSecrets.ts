@@ -304,7 +304,8 @@ export function runLayer1ConfigAndSecrets(
           const found = pattern.regex.exec(rawLine);
           let confidence: Confidence | null = pattern.confidence;
           if (found && pattern.id === 'SEC-DB-CONN') confidence = connectionConfidence(rawLine, isTestContext);
-          if (found && pattern.id === 'SEC-PRIVATE-KEY') confidence = !holdsKeyMaterial(file.path, lines, idx) ? null : isTestContext ? 'Medium' : 'High';
+          if (found && pattern.id === 'SEC-PRIVATE-KEY') // A key pasted into the source of a test signs nothing outside it; a key file next to the tests may be in use.
+            confidence = !holdsKeyMaterial(file.path, lines, idx) || (isTestContext && /\.(?:[cm]?[jt]sx?|py)$/i.test(file.path)) ? null : isTestContext ? 'Medium' : 'High';
           if (found && pattern.id === 'SEC-SIGNED-TOKEN') confidence = isPublicToken(found[0]) || /^\s*\*/.test(rawLine) ? null : isTestContext ? 'Medium' : 'High';
           if (found && pattern.id === 'SEC-JWT-LITERAL' && isTestContext && !looksGenerated(found[1])) confidence = null;
           if (found && confidence) {

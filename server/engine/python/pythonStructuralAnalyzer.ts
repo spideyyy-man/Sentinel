@@ -293,6 +293,13 @@ function harmlessNames(mod: PyModuleInfo, scope: PyAstNode): string[] {
   return [...state].filter(([, safe]) => safe).map(([name]) => name);
 }
 
+/** `with zipfile.ZipFile(p) as z: z.extractall(d)`: zipfile drops `..` and absolute paths itself, tarfile does not. */
+function fromZip(mod: PyModuleInfo, raw: string, line: number): boolean {
+  const name = raw.replace(/\.extractall$/, '');
+  const opened = mod.parsed.lines.slice(0, line).reverse().find((l) => new RegExp(`\\bas\\s+${name}\\s*:|(?:^|\\s)${name}\\s*=[^=]`).test(l));
+  return /^\w+$/.test(name) && /\bZipFile\(/.test(opened ?? '');
+}
+
 /** `for member in tar.getmembers(): if not inside(...): raise` above the extraction. */
 function membersChecked(mod: PyModuleInfo, line: number): boolean {
   const above = mod.parsed.lines.slice(Math.max(0, line - 13), line - 1).join('\n').split(/\n(?=\s*def )/).pop()!;
@@ -1349,7 +1356,7 @@ function checkClassesAndCalls(graph: PythonProjectGraph, mod: PyModuleInfo, emit
       const d = resolve(mod, raw);
       if (d === 'tempfile.mktemp') emit(MKTEMP, node.lineno || 1);
       if (/(?:^|\.)jwt\.get_unverified_claims$/.test(d)) emit(JWT_CLAIMS, node.lineno || 1);
-      if (/\.extractall$/.test(raw) && !getKeywordArg(call, 'filter') && !getKeywordArg(call, 'members') && !membersChecked(mod, node.lineno || 1) && Array.from(mod.imports.values()).some((i) => i.rawModule === 'tarfile' || i.importedName === 'tarfile')) {
+      if (/\.extractall$/.test(raw) && !fromZip(mod, raw, node.lineno || 1) && !getKeywordArg(call, 'filter') && !getKeywordArg(call, 'members') && !membersChecked(mod, node.lineno || 1) && Array.from(mod.imports.values()).some((i) => i.rawModule === 'tarfile' || i.importedName === 'tarfile')) {
         emit(UNSAFE_EXTRACT, node.lineno || 1);
       }
     }

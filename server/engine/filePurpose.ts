@@ -2,9 +2,9 @@
 const NOT_SHIPPED = [
   /(?:^|\/)(?:tests?|specs?|__tests__|mocks?|__mocks__|fixtures?|__fixtures__|e2e|testing|cypress|playwright|[\w-]+-tests?|(?:integration|load)_?tests|test-(?:env|data|util|infra|support|\w*server)[\w-]*|\.github|\.devcontainer|\.agents?|\.claude|\.cursor)\//,
   // `docs/` is documentation, `src/app/docs/` a page.
-  /^(?:(?!(?:src|app|pages|routes|views)\/)[^/]+\/)*(?:docs?|examples?)\//,
-  /\.(?:test|spec|e2e|test-env|example|sample)\.[\w.]+$/,
-  /(?:^|\/)(?:test_[^/]+|[^/]+_test|tests|conftest)\.py$/,
+  /^(?:(?!(?:src|app|pages|routes|views)\/)[^/]+\/)*(?:docs?|examples?|cookbooks?)\//,
+  /\.(?:test|spec|e2e|test-env|fixture|example|sample)\.[\w.]+$/,
+  /(?:^|\/)(?:test_[^/]+|[^/]+_test|tests|conftest)\.py$|(?:^|\/)test_[^/]+\.(?:cfg|ini|toml|ya?ml|json)$/,
   /(?:^|\/)(?:[\w.-]*[-_.])?(?:smoke|mocks?|emulators?|demo[-_]seed)\.[cm]?[jt]sx?$|(?:^|\/)\.env\.(?:tests?|e2e|ci)$/,
   /(?:^|\/)(?:playwright|vitest|jest|cypress|karma|wdio)(?:\.[\w-]+)+$/,
   // `scripts/test-login.js` drives the app; `src/routes/test-mail.ts` is part of it.

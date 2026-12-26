@@ -3,6 +3,7 @@
  * Every part has to be harmless: text the code spells out, numbers, the project's own translations, or
  * the result of a function that escapes or only builds markup from such parts. Anything unknown is not harmless.
  */
+import { posix } from 'node:path';
 import { isNotShipped } from './filePurpose';
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
@@ -121,6 +122,14 @@ function bindings(src: Source, name: string, from: AstNode): Value[] | undefined
   return src.scopes.get(src.ast)?.get(name);
 }
 
+/** Whether `import … from 'from'`, written in the file `by`, means the file at `path`. */
+function isModule(path: string, from: string, by: string): boolean {
+  const bare = (p: string) => p.replace(/\.(?:[cm]?[jt]sx?|vue|svelte)$/, '').replace(/\/index$/, '');
+  if (/^\.\.?(?:\/|$)/.test(from)) return bare(path) === bare(posix.join(posix.dirname(by), from));
+  // `@/lib/text` starts at a source folder the build settings name.
+  return /^[@~#]\//.test(from) && `/${bare(path)}`.endsWith(`/${bare(from.slice(2))}`);
+}
+
 export class MarkupSafety {
   private readonly sources = new Map<string, Source | null>();
   private readonly verdicts = new Map<AstNode, Verdict>();
@@ -164,7 +173,7 @@ export class MarkupSafety {
   }
 
   /** Project files that define `name`, read only when a value depends on it. */
-  private definitions(name: string): Source[] {
+  private definitions(name: string, origin?: { from: string; by: string }): Source[] {
     if (!this.definedIn) {
       this.definedIn = new Map();
       const find = /(?:\bfunction\s*\*?\s+|\b(?:const|let|var)\s+)([\w$]+)|([\w$]+)\s*[:=]\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*(?::[^=\n]+)?=>|[\w$]+\s*=>)|^[ \t]*(?:(?:async|static|public|private|protected)\s+)*([\w$]+)\s*\([^()\n]*\)\s*(?::[^{\n]+)?\{/gm;
@@ -178,8 +187,11 @@ export class MarkupSafety {
         }
       }
     }
-    // shortcut: more than eight files defining one name are not told apart, resolve import paths if that hides real helpers.
-    const files = [...(this.definedIn.get(name) ?? [])];
+    const every = [...(this.definedIn.get(name) ?? [])];
+    // Two files may each have an `esc`; the import says which one is meant, unless it goes through a file that only passes it on.
+    const imported = origin ? every.filter((f) => isModule(f.path.replace(/\\/g, '/'), origin.from, origin.by)) : [];
+    const files = imported.length ? imported : every;
+    // shortcut: more than eight files defining one name are not told apart when no import settles it.
     if (files.length > 8) return [];
     return files.map((f) => (/\.[cm]?[jt]sx?$/i.test(f.path) ? this.source(f.path, f.content) : this.source(`${f.path}.${/\.(?:vue|svelte)$/i.test(f.path) ? 'ts' : 'js'}`, pageScripts(f.content)))).filter((s): s is Source => !!s);
   }
@@ -254,7 +266,7 @@ export class MarkupSafety {
     if (found?.length === 1 && /^Import/.test(found[0].node?.type ?? '')) {
       const from = getStringValue((src.parents.get(found[0].node!) as AstNode | null)?.source as AstNode) ?? '';
       if (/\.(?:svg|html?|css|json|md|txt)(?:\?\w+)?$/.test(from)) return SAFE;
-      return this.shared(found[0].name || name);
+      return this.shared(found[0].name || name, { from, by: src.path });
     }
     if (!found) return OWN_TEXT.test(name) || NUMERIC.test(name) ? SAFE : this.shared(name);
     if (this.active.has(found)) return SAFE;
@@ -273,8 +285,8 @@ export class MarkupSafety {
   }
 
   /** A name another file declares at its top level: every declaration has to be harmless. */
-  private shared(name: string): Verdict {
-    const values = this.definitions(name).flatMap((s) => (s.scopes.get(s.ast)!.get(name) ?? []).map((v) => ({ v, s })));
+  private shared(name: string, origin?: { from: string; by: string }): Verdict {
+    const values = this.definitions(name, origin).flatMap((s) => (s.scopes.get(s.ast)!.get(name) ?? []).map((v) => ({ v, s })));
     if (!values.length || this.active.has(name)) return null;
     this.active.add(name);
     const safe = values.every(({ v, s }) => v.node && !/^Import/.test(v.node.type) && this.value(v.node, { src: s, fn: null }));
@@ -353,7 +365,11 @@ export class MarkupSafety {
   private helpers(name: string, ctx: Context, object?: AstNode) {
     if (object && !this.isNamespace(rootOf(object), ctx)) return [];
     const own = ctx.src.functions.get(name);
-    return own ? own.map((node) => ({ node, src: ctx.src })) : this.definitions(name).flatMap((src) => (src.functions.get(name) ?? []).map((node) => ({ node, src })));
+    if (own) return own.map((node) => ({ node, src: ctx.src }));
+    const local = object ? idName(object) : name;
+    const binding = local ? ctx.src.scopes.get(ctx.src.ast)!.get(local)?.find((v) => /^Import/.test(v.node?.type ?? '')) : undefined;
+    const from = binding && getStringValue((ctx.src.parents.get(binding.node!) as AstNode | null)?.source as AstNode);
+    return this.definitions(name, from ? { from, by: ctx.src.path } : undefined).flatMap((src) => (src.functions.get(name) ?? []).map((node) => ({ node, src })));
   }
 
   /** `res.json()` on a local value is not the project's own function of that name; `util.json()` may be. */
