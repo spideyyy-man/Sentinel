@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' or 'set7' (all tools on that set; set7 is scored apart, its answer key is locked) or 'corpus' or 'corpus-hidden' (Sentinel on the false-alarm corpus); empty runs everything"
+        description: "'grid' or 'quick' (tests and Sentinel-only scores for sets 1-5) or 'set5' or 'set6' or 'set7' or 'set8' (all tools on that set; set8 is scored apart, its answer key is locked) or 'corpus' or 'corpus-hidden' (Sentinel on the false-alarm corpus); empty runs everything"
         required: false
         default: ''
 
@@ -224,13 +224,13 @@ jobs:
 
   held-out-benchmark:
     name: Held-out benchmark (${{ matrix.id }})
-    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5' || inputs.only == 'set6' || inputs.only == 'set7')
+    if: github.event_name == 'workflow_dispatch' && (!inputs.only || inputs.only == 'set5' || inputs.only == 'set6' || inputs.only == 'set7' || inputs.only == 'set8')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || inputs.only == 'set6' && '["set6"]' || inputs.only == 'set7' && '["set7"]' || '["set1", "set2", "set3", "set4", "set5", "set6"]') }}
+        id: ${{ fromJSON(inputs.only == 'set5' && '["set5"]' || inputs.only == 'set6' && '["set6"]' || inputs.only == 'set7' && '["set7"]' || inputs.only == 'set8' && '["set8"]' || '["set1", "set2", "set3", "set4", "set5", "set6"]') }}
     env:
       BENCH_SET: ${{ matrix.id == 'set1' && '.' || matrix.id }}
     steps:
