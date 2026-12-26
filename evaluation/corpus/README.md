@@ -65,3 +65,33 @@ libraries and teaching projects through; they stay in, since removing them by ha
 
 Compared are the rules `691b83b` and the frozen rules of this commit, judged as described above. Nothing is changed on this
 part either; the result is published whatever it is.
+
+### Result (2026-12-26, rules `11c58dc`)
+
+| | Before (`691b83b`) | After |
+|---|---|---|
+| Findings | 876 | 700 |
+| High confidence | 191 | 190 |
+| Projects with findings | 40 of 50 | 40 of 50 |
+| Median per project | 6 | 6 |
+
+Blind verdicts on 198 sampled findings, every project counted the same (95% interval over projects):
+
+| | Judged | tp | tp or debatable |
+|---|---|---|---|
+| Before, all | 190 | 6% (3-11%) | 35% (25-47%) |
+| After, all | 190 | 7% (3-12%) | 36% (26-47%) |
+| Before, high confidence | 63 | 14% (2-27%) | 33% (18-50%) |
+| After, high confidence | 65 | 14% (2-27%) | 33% (18-51%) |
+
+- No measurable gain in accuracy. The 20% fewer findings are nearly all one rule (HTML built in browser code, 245 to 88), and
+  the rest of the change made on the first hidden part did not show here.
+- Nothing real was lost: all 13 real and 49 debatable findings of the older rules in the sample are still reported.
+- 182 of the 198 sampled findings come from both versions, so the sample says little about the findings that disappeared.
+- About two in three findings on maintained apps are still wrong. Most often: stand-in passwords and keys, text already escaped
+  before it reaches the page, and file names already checked or made by the server.
+- The second reviewer gave the same verdict on 36 of 39. The limits named above hold here too: one AI model judged everything,
+  and no person has checked it. The sources given to the reviewers lacked `.lock` files; the two findings about a missing
+  lockfile were checked against the repositories and hold.
+
+This part is used up as well.
