@@ -484,7 +484,10 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
     }
     // `re.fullmatch(...)` / `re.match(r'^[...]+$', x)`
     if (dotted === 're.fullmatch' || dotted === 're.match' || short === 'fullmatch' || short === 'match') {
-      const targetArg = call.args.length >= 2 ? call.args[1] : call.args[0];
+      const given = call.args.length >= 2 ? call.args[1] : call.args[0];
+      // `re.fullmatch(p, name or "")` tests the name.
+      const either = given?._type === 'BoolOp' && (given as PyBoolOp).op === 'Or' ? (given as PyBoolOp).values : null;
+      const targetArg = either?.length === 2 && extractConstString(either[1]) === '' ? either[0] : given;
       const patStr = call.args.length >= 2 ? extractConstString(call.args[0]) : null;
       const varName = getDottedName(targetArg);
       // A pattern that admits any character validates nothing.

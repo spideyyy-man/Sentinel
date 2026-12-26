@@ -75,10 +75,7 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
       // The provider sends the browser back here, and the state value ties that to the sign-in this browser began.
       if (/authorize_access_token\(|\.fetch_token\(/.test(body)) continue;
       // The handler's own name (`def reset_page(`) is not a call that writes.
-      const does = body.replace(/\bdef\s+\w+/g, 'def');
-      // A commit with nothing set, added or removed in sight keeps a note of the visit, not a change somebody could want to force.
-      const changes = WRITE.test(does.replace(/\.commit\(/g, '(')) || /^\s*[\w.]+\.\w+\s*[-+]?=(?!=)|(?:^|[\s._])(?:delete|remove|update|create|set|add|reset|toggle|approve|cancel|clear|mark|save|insert)\w*\(/m.test(does);
-      if (WRITE.test(does) && changes && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
+      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
         // A value in the query string only makes it a forgery when a signed-in visitor's data is what changes.
         (!/request\.args/.test(body) || (COOKIE_IDENTITY.test(body) && CLEAR_WRITE.test(body) && !SECRET_ARG.test(body)))) emit(csrfRule('State changed by a GET request'), route.line);
       continue;

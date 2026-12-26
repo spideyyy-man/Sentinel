@@ -9,7 +9,7 @@ const CONFIG = /\.(?:ya?ml|toml|ini|conf|cfg|properties)$|(?:^|\/)(?:Dockerfile[
 const SKIPPED_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|mocks?|examples?|docs?|locales?|i18n|lang|translations?|\.github)\/|(?:^|\/)(?:tests|test_[\w-]+|[\w-]+_tests?|conftest)\.py$|\.(?:test|spec|example|sample|template)\.|\.(?:example|sample|template|dist)$|(?:^|\/)(?:package(?:-lock)?\.json|openapi[^/]*|swagger[^/]*|(?:i18n|locales?|translations?)[^/]*\.json)$/i;
 /** The name has to END in the credential word, so `passwordField` or `secretName` do not match. */
 const SECRET_KEY = /(?:^|[_.-])(?:password|passwd|pwd|secret|api_?key|secret_?key|access_?key|secret_?access_?key|session_?token|secret_?token|private_?key|(?:encryption|signing|jwt|hmac)_?key|(?:token|password|secret)_?salt|client_?secret|auth_?token|access_?token|db_?pass)$|[a-z](?:Password|Passwd|Secret|ApiKey|SecretKey|SecretAccessKey|AccessToken|AuthToken|SessionToken)$|^(?:apiKey|secretKey|secretAccessKey|clientSecret|privateKey|authToken|accessToken|sessionToken)$/i;
-const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my|invalid|per-user)[_-]|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
+const PLACEHOLDER = /(?:^|[_-])not[_-](?:a[_-])?real(?:$|[_-])|x{4,}|^[.#][a-z][\w-]*$|^\{[\w.]+\}$|\(\?[=!<:]|^\w+:\/\/|\$\{|\{\{|<[^>]*>|%[sd(]|process\.env|os\.environ|^(?:x+|\*+|\.+|-+)$|^(?:your|my|invalid|per-user|replace)[_-]|^\(\w+\)$|^[a-z]+:\d{1,3}$|^[a-z_]+=[a-z_]+$|(?:^|-)no-key|-managed$|^(?:bg|text|border|ring|fill|stroke)-[a-z]+-\d{2,3}$|example|placeholder|change[_-]?me$|^change[_-]?(?:this|it)|(?:must|should)_(?:be|have)_|…$|\.{3}$|[^ -~]|^pk\.eyJ|^pk_(?:live|test)_|dummy|redacted|^todo|^(?:https?:|\/|\.\/)|^(?:password|passwd|pwd|secret|token|key|string|str|text|hidden|required|optional|true|false|null|none|undefined|boolean|number|object|function|new-password|current-password)$/i;
 
 /** `name: 'value'`, `name = "value"`, `['NAME'] = 'value'`. */
 const QUOTED = /([A-Za-z_][\w.-]*)["']?\]?\s*(?::|=)\s*(["'`])((?:(?!\2)[^\\\n])+)\2/g;
@@ -28,6 +28,8 @@ const lastWords = (s: string, count: number) => s.replace(/([a-z\d])([A-Z])/g, '
 
 /** `HEADER = 'x-access-key'`, `STORED_AS = 'vault:s3_secret_key'`, `{ password: 'sshPassword' }`: where the credential is kept, not its value. */
 export function namesACredential(name: string, value: string, entry = false): boolean {
+  // `closing_date_no_password: 'refuse'` says what happens without one.
+  if (/(?:^|_)(?:no|without|missing)_(?:password|token|secret|key)$/i.test(name)) return true;
   if (/^x-[a-z]+(?:-[a-z]+)+$/i.test(value)) return true;
   // `KEPT_PRIVATE_FLAG_KEY = 'kept_private_flag'`
   if (value.split('_').length > 2 && (name.toLowerCase().startsWith(`${value}_`) || name.toLowerCase().endsWith(`_${value}`))) return true;

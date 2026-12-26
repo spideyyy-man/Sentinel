@@ -356,7 +356,7 @@ test('a handler that begins by refusing everybody but staff', () => {
 test('an application-wide hook covers what setup functions register; a guard that asks for privileges settles it', () => {
   const app = (hook: string) => js({
     'src/server.js': `import Fastify from 'fastify';\nimport { registerBoats } from './boats.js';\nconst app = Fastify();\n${hook}\nawait registerBoats(app);\napp.listen(1);\n`,
-    'src/boats.js': "export async function registerBoats(app) {\n  app.get('/api/boats', async (req) => prisma.boat.findMany());\n  app.post('/api/boats', async (req, reply) => { await prisma.boat.create({ data: { name: req.body.name } }); return {}; });\n  app.delete('/api/boats/:id', { preHandler: requireAdmin }, async (req) => prisma.boat.delete({ where: { id: 1 } }));\n}\n",
+    'src/boats.js': "import jwt from 'jsonwebtoken';\nconst requireAdmin = async (req, reply) => { if (jwt.verify(req.headers.authorization, KEY).role !== 'admin') return reply.code(403).send({}); };\nexport async function registerBoats(app) {\n  app.get('/api/boats', async (req) => prisma.boat.findMany());\n  app.post('/api/boats', async (req, reply) => { await prisma.boat.create({ data: { name: req.body.name } }); return {}; });\n  app.delete('/api/boats/:id', { preHandler: requireAdmin }, async (req) => prisma.boat.delete({ where: { id: 1 } }));\n}\n",
   });
   assert.ok(app('').includes('BE-MISSING-AUTHZ boats.js'));
   assert.ok(!app("app.addHook('onRequest', async (req, reply) => { if (!req.headers.authorization) return reply.code(401).send({}); req.user = check(req.headers.authorization); });").includes('BE-MISSING-AUTHZ boats.js'));

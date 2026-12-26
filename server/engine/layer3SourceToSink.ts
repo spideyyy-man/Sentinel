@@ -2397,8 +2397,8 @@ export function runLayer3SourceToSink(
             (!ownMethod && /^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName)) ||
             (/^(?:all|get|run|each|exec|prepare)$/.test(mName) && /(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode))) &&
           args.length >= 1 &&
-          // `idempotency.execute(key, () => work())` runs the function; a query's callback receives the rows.
-          !args.some((a) => a.type === 'ArrowFunctionExpression' && ((a.params as AstNode[]) ?? []).length === 0)
+          // `idempotency.execute(key, () => work())` runs the function.
+          !(mName === 'execute' && args.length > 1 && args.some((a) => a.type === 'ArrowFunctionExpression' && ((a.params as AstNode[]) ?? []).length === 0))
         ) {
           const sqlArg = args[0];
           const sqlText = nodeText(sCode, sqlArg);

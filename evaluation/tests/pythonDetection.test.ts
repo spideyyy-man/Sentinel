@@ -233,3 +233,17 @@ test('optional scalar parameters are not operator dictionaries; SQL that embeds 
   const sql = 'def login(c, name, password):\n    return c.execute("SELECT * FROM users WHERE password = \'{}\'".format(password))\n';
   assert.deepEqual(await found({ 'db.py': sql }, 'CWE-256'), ['db.py:2']);
 });
+
+test('a record behind a secret link, reached through the caller, or read for whoever asks', async () => {
+  const route = (path: string, param: string, body: string) => ({ 'app.py': `from flask import Flask, jsonify, abort\nfrom flask_login import login_required, current_user\napp = Flask(__name__)\n\nclass Letter(db.Model):\n    id = db.Column(db.Integer, primary_key=True)\n    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)\n\n@app.route('/letters/${path}')\n@login_required\ndef letter(${param}):\n    ${body}\n    return jsonify(row.text)\n` });
+  const idor = async (files: Record<string, string>) => (await found(files, 'CWE-639')).length > 0;
+  assert.equal(await idor(route('<int:letter_id>', 'letter_id', 'row = Letter.query.filter_by(id=letter_id).first()')), true);
+  assert.equal(await idor(route('<int:letter_id>', 'letter_id', 'row = current_user.letters.filter_by(id=letter_id).first()')), false);
+  assert.equal(await idor(route('<token>', 'token', 'row = Letter.query.filter_by(link=digest(token)).first()')), false);
+});
+
+test('a name checked with an empty default is checked', async () => {
+  const code = (check: string) => ({ 'app.py': `import re\nfrom flask import Flask, abort\napp = Flask(__name__)\n\ndef folder(name):\n    ${check}\n    return "/srv/boats/" + name\n\n@app.route("/boats/<path:name>")\ndef boat(name):\n    return open(folder(name) + "/log.txt").read()\n` });
+  assert.equal((await found(code('print(name)'), 'CWE-22')).length, 1);
+  assert.equal((await found(code('if not re.fullmatch(r"[a-z0-9-]+", name or ""):\n        abort(404)'), 'CWE-22')).length, 0);
+});

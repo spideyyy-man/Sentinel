@@ -11,7 +11,7 @@ import { getMemberName, getStringValue, nodeText, parseSourceAst, walkAst, type 
 const NUMERIC = /^(?:id|_id|uuid|n|i|j|idx|index|x|y|w|h|width|height|count|total|sum|size|length|percent|pct|port|year|month|day|hours?|minutes?|seconds?|age|offset|\w+(?:Id|_id|At|_at|Count|_count|Index|Percent|Pct|Ms|Bytes|Width|Height|Total|Size|_date|Date))$/;
 /** Text the project ships: `i18n.save`, `T.title`, `t('list.empty')`. */
 export const OWN_TEXT = /^(?:(?:window|globalThis|self|this)\.)?(?:T|\$?[iI]18[nN]\w*|I18N\w*|\w+I18[nN]|translations?|locales?)\b/;
-const TRANSLATE = /^(?:\$?t|_?tr|_tt?|__|translate|gettext|ngettext|\$?i18n)$/;
+const TRANSLATE = /^(?:\$?t|_?tr|_tt?|__|translate|\$?n?p?gettext|\$?i18n)$/;
 const ESCAPER = /^(?!.*(?:unescape|decode))(?:.*(?:sanitiz|purify|escape|encode(?:URI|HTML)|htmlentities).*|esc(?:[A-Z_]\w*)?)$/i;
 const RENDERER = /^(?:renderToString|renderToStaticMarkup|codeToHtml|highlightAuto)$/;
 /** A replacement that drops `<` or turns it into an entity (`\u003c` inside a script). */
@@ -213,7 +213,7 @@ export class MarkupSafety {
       case 'AssignmentExpression': return this.value(n.right as AstNode, ctx);
       case 'TSAsExpression': case 'TSNonNullExpression': case 'TSSatisfiesExpression': case 'TSTypeAssertion': case 'ParenthesizedExpression': return this.value(n.expression as AstNode, ctx);
       case 'FunctionExpression': case 'ArrowFunctionExpression': return this.returned(n, ctx);
-      case 'NewExpression': return /^(?:Date|URLSearchParams|Intl\.\w+)$/.test(nodeText(ctx.src.code, n.callee as AstNode)) ? SAFE
+      case 'NewExpression': return /^(?:Date|Intl\.\w+)$/.test(nodeText(ctx.src.code, n.callee as AstNode)) ? SAFE
         : /^(?:Map|Set|Array|String)$/.test(idName(n.callee as AstNode)) ? this.all(list(n.arguments), ctx) : null;
       case 'Identifier': return this.identifier(n, ctx);
       case 'MemberExpression': case 'OptionalMemberExpression': {

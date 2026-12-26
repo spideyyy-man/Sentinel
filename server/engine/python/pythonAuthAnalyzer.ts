@@ -61,7 +61,7 @@ const IDENTITY_EXPR_RE =
   /(?:current_user|request\.user|req\.user|g\.user|g\.current_user|session\[|session\.get|auth_user|logged_in_user|caller|actor|principal|user\.id|user\.pk|user\.tenant_id|user\.org_id|user_id|tenant_id|org_id)/i;
 
 const PRIVILEGED_ROLE_RE =
-  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|permission_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission|\buser\.admin$|_user\.admin$)/i;
+  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|permission_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission|(?:current_user|request\.user|\bg\.user)\.admin$)/i;
 
 const PRIVILEGED_ROLE_STRING_RE = /^(?:admin|administrator|superadmin|superuser|staff|root|owner|system_admin)$/i;
 
@@ -285,6 +285,8 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
 }
 
 function findResourceIdentifierParam(route: PyRouteRecord): string | null {
+  // `/setup/<token>`: whoever holds the secret link is the one it was made for.
+  if (/(?:^|_)(?:token|secret|signature)$/i.test(route.pathParams[0] ?? '')) return null;
   if (route.pathParams.length > 0) {
     return route.pathParams[0];
   }
@@ -342,7 +344,8 @@ function inspectRouteAuthorization(
       result.hasPrivilegedAdminRole = true;
       result.hasAuth = true;
     }
-    if (/(?:owner|ownership|tenant|authorize_invoice|authorize_resource|check_owner)/i.test(depLower)) {
+    // `Depends(require_team_access)` looks at the record named in the path.
+    if (/(?:owner|ownership|tenant|(?:require|check|verify|ensure)_(?!api|admin|user|login)\w+_(?:access|membership)$|authorize_invoice|authorize_resource|check_owner)/i.test(depLower)) {
       result.hasOwnershipOrTenantCheck = true;
       result.hasAuth = true;
     }
@@ -384,7 +387,7 @@ function staffManaged(graph: PythonProjectGraph, route: PyRouteRecord): boolean 
   return changes.length > 1 && changes.every((r) => [...r.authMarkers, ...r.dependencyCallables.map((d) => d.name)].some((name) => STAFF_DEPENDENCY.test(name)));
 }
 
-const CALLER_EXPR = /^(?:flask_login\.)?current_user\b|^(?:self\.)?request\.user\b|^g\.(?:current_)?user\b/;
+const CALLER_EXPR = /^(?:flask_login\.)?current_user\b|^(?:self\.)?request\.user\b|^g\.(?!(?:db|conn\w*|cursor|session|lang\w*|locale|config|request_id)\b)\w+/;
 /** Calls that keep a note of who did it, or make something new, decide nothing about the record. */
 const KEEPS_A_NOTE = /log|audit|track|notif|event|record|emit|send|publish|create|add|insert|print|render|respon|jsonify|dict|str|int|format/i;
 
@@ -732,6 +735,9 @@ function callHasOwnershipOrTenantScoping(call: PyCall, snippet: string): boolean
     });
     if (foundCmp) return true;
   }
+
+  // `get_object_or_404(request.user.boats.all(), ...)`, `filter(fleet__in=self.get_accessible_fleets())`
+  if (/\b(?:request\.user|current_user)\.\w+\.(?:all|filter|get|filter_by|exclude|select_related|prefetch_related)\(|\bget_(?:accessible|visible|permitted|allowed|owned|own)_\w+\(/.test(snippet)) return true;
 
   // 3. Fallback snippet check for chained `.filter_by(owner_id=...)` / `.filter(Model.user_id == ...)`
   if (/\b(?:owner_id|owner|user_id|tenant_id|org_id|organization_id|created_by)\s*(?:=|==)/i.test(snippet)) {
