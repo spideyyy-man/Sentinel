@@ -1,0 +1,395 @@
+// Round 6, Python: each rule has the dangerous form and the twins that have to stay silent.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PythonLanguageAdapter } from '../../server/engine/adapters/pythonLanguageAdapter';
+
+type Files = Record<string, string>;
+async function hits(files: Files, rule: string): Promise<string[]> {
+  const ingested = Object.entries(files).map(([path, content]) => ({ path, content, size: Buffer.byteLength(content, 'utf8') }));
+  const { detections } = await new PythonLanguageAdapter().analyze({ files: ingested, mode: 'fullstack' });
+  return detections.filter((d) => `${d.ruleId} ${d.cweId}`.includes(rule)).map((d) => `${d.file}:${d.line}:${d.confidence}`);
+}
+const lineOf = (source: string, marker: string) => source.split('\n').findIndex((l) => l.includes(marker)) + 1;
+/** The rule speaks on the marked line of the first file and says nothing about any of the twins. */
+async function pair(rule: string, bad: Files, ...safe: Files[]): Promise<void> {
+  const [file, source] = Object.entries(bad)[0];
+  const found = await hits(bad, rule);
+  assert.ok(found.some((h) => h.startsWith(`${file}:${lineOf(source, '# HERE')}:`)), `${rule} missing; found: ${found.join(' ') || 'nothing'}`);
+  for (const [i, files] of safe.entries()) assert.deepEqual(await hits(files, rule), [], `twin ${i + 1} of ${rule}`);
+}
+
+test('a view may give its request any name', async () => {
+  const view = `from django.http import HttpResponse
+from django.db import connection
+
+def lookup(incoming):
+    city = incoming.POST["city"]
+    cur = connection.cursor()
+    cur.execute("SELECT * FROM shops WHERE city = '" + city + "'")  # HERE
+    return HttpResponse(cur.fetchall())
+`;
+  await pair('CWE-89', { 'shops/views.py': view }, { 'shops/views.py': view.replace(`city = '" + city + "'")`, `city = %s", [city])`) });
+  const typed = `import os
+from fastapi import FastAPI, Request
+app = FastAPI()
+
+@app.get("/dig")
+async def dig(req: Request):
+    return os.popen("dig " + req.query_params["host"]).read()  # HERE
+`;
+  // A class of the project that only happens to end in Request, and an object that has nothing to do with HTTP.
+  await pair('CWE-78', { 'main.py': typed }, { 'main.py': 'import os\n\nclass Job:\n    GET = "ls"\n\ndef run(job):\n    return os.popen("ls " + job.folder).read()\n' });
+});
+
+const tool = (body: string, args = 'target: str', extra = '') => `import os, shlex, subprocess
+from mcp.server.fastmcp import FastMCP, Context
+server = FastMCP("netkit")
+
+@server.tool()
+def probe(${args}):
+    """Look at a host."""
+    ${body}
+
+if __name__ == "__main__":
+    server.run(${extra})
+`;
+test('arguments of an MCP tool come from outside', async () => {
+  const shell = 'return subprocess.run(f"whois {target}", shell=True, capture_output=True).stdout  # HERE';
+  await pair('CWE-78', { 'srv.py': tool(shell) },
+    { 'srv.py': tool('return subprocess.run(["whois", "--", target], capture_output=True).stdout') },
+    { 'srv.py': tool(shell, 'target: int') },
+    { 'srv.py': tool(shell).replace('@server.tool()\n', '') });
+  // Started by one user's own client, or open to a network.
+  assert.match((await hits({ 'srv.py': tool(shell) }, 'CWE-78'))[0], /Medium$/);
+  assert.match((await hits({ 'srv.py': tool(shell, 'target: str', 'transport="sse"') }, 'CWE-78'))[0], /High$/);
+  const read = tool('return open(target).read()  # HERE', 'target: str', 'transport="sse"');
+  await pair('CWE-22', { 'srv.py': read }, { 'srv.py': tool('return open(os.path.join("/srv/notes", os.path.basename(target))).read()') });
+  assert.match((await hits({ 'srv.py': read }, 'CWE-22'))[0], /Medium$/);
+});
+
+test('an editable cookie is no proof of who is calling', async () => {
+  const app = `from flask import Flask, request, render_template, redirect
+app = Flask(__name__)
+
+@app.route("/console")
+def console():
+    kind = request.cookies.get("role")
+    if kind == "manager":  # HERE
+        return render_template("console.html")
+    return redirect("/")
+`;
+  await pair('PY-COOKIE-IDENTITY', { 'web.py': app },
+    { 'web.py': app.replace('"role"', '"theme"').replace('"manager"', '"dark"') },
+    { 'web.py': app.replace('request.cookies.get("role")', 'signer.unsign(request.cookies.get("role"))') },
+    // Remembering the name for the form.
+    { 'web.py': app.replace('"role"', '"username"').replace('kind == "manager"', 'kind') });
+});
+
+test('a login that never reads the password', async () => {
+  const login = `def authenticate(username, password):  # HERE
+    account = STORE.find(username)
+    return {"user": account, "token": issue(account)}
+`;
+  await pair('PY-PASSWORD-IGNORED', { 'auth.py': login },
+    { 'auth.py': login.replace('    return', '    if not account.matches(password):\n        return None\n    return') },
+    { 'auth.py': 'def authenticate(username, password):\n    return None\n' },
+    { 'auth.py': 'def authenticate(request, username=None, password=None):\n    return STORE.find(request.META["REMOTE_USER"])\n' });
+});
+
+test('a domain ending without its dot or at sign', async () => {
+  const check = `def is_staff(email):
+    return email.lower().endswith("corp.example")  # HERE
+`;
+  await pair('PY-LOOSE-DOMAIN-CHECK', { 'rules.py': check },
+    { 'rules.py': check.replace('"corp', '"@corp') }, { 'rules.py': check.replace('"corp', '".corp') },
+    { 'rules.py': 'def is_archive(filename):\n    return filename.endswith("tar.gz")\n' });
+});
+
+test('one signed-in user for every connection', async () => {
+  const app = `from flask import Flask, request
+app = Flask(__name__)
+current_user = None
+
+@app.post("/enter")
+def enter():
+    global current_user
+    current_user = check(request.form["name"], request.form["pw"])  # HERE
+    return "ok"
+`;
+  await pair('PY-SHARED-LOGIN', { 'web.py': app },
+    { 'web.py': app.replace('global current_user', 'from flask import session').replace('    current_user =', '    session["user"] =') },
+    // A server on standard input has one client.
+    { 'srv.py': 'from mcp.server.fastmcp import FastMCP\nmcp = FastMCP("x")\n_current_user = None\n\n@mcp.tool()\ndef enter(name: str):\n    global _current_user\n    _current_user = find(name)\n    return "ok"\n\nmcp.run()\n' });
+});
+
+test('keys of the server in a reply', async () => {
+  const app = `import os
+from fastapi import FastAPI
+app = FastAPI()
+PAYMENT_API_KEY = os.environ["PAYMENT_API_KEY"]
+PUBLIC_API_KEY = os.environ["PUBLIC_API_KEY"]
+
+@app.get("/status")
+def status():
+    lines = ["ok"]
+    lines.append(f"key: {PAYMENT_API_KEY}")
+    return "\\n".join(lines)  # HERE
+`;
+  await pair('PY-INFO-EXPOSURE', { 'main.py': app },
+    { 'main.py': app.replace('{PAYMENT_API_KEY}', '{PUBLIC_API_KEY}') },
+    { 'main.py': app.replace('{PAYMENT_API_KEY}', '{bool(PAYMENT_API_KEY)}') },
+    { 'main.py': app.replace('{PAYMENT_API_KEY}', '{PAYMENT_API_KEY[:4]}') });
+});
+
+test('Django: a test nobody runs, and an edit view without an owner', async () => {
+  const models = `from django.conf import settings
+from django.db import models
+
+class Recipe(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    title = models.CharField(max_length=80)
+
+class Unit(models.Model):
+    title = models.CharField(max_length=80)
+`;
+  const view = `from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.views.generic import UpdateView
+from .models import Recipe, Unit
+
+class RecipeEdit(LoginRequiredMixin, UpdateView):  # HERE
+    model = Recipe
+    fields = ["title"]
+
+    def test_func(self):
+        return self.get_object().owner == self.request.user
+`;
+  await pair('PY-BROKEN-ACCESS', { 'kitchen/views.py': view, 'kitchen/models.py': models },
+    { 'kitchen/views.py': view.replace('(LoginRequiredMixin, UpdateView)', '(LoginRequiredMixin, UserPassesTestMixin, UpdateView)'), 'kitchen/models.py': models },
+    { 'kitchen/views.py': view.replace('(LoginRequiredMixin, UpdateView)', '(OwnerMixin, UpdateView)'), 'kitchen/models.py': models });
+  const bare = view.slice(0, view.indexOf('\n    def test_func'));
+  await pair('PY-IDOR-BOLA', { 'kitchen/views.py': bare, 'kitchen/models.py': models },
+    { 'kitchen/views.py': bare.replace('model = Recipe', 'model = Unit'), 'kitchen/models.py': models },
+    { 'kitchen/views.py': `${bare}\n    def get_queryset(self):\n        return Recipe.objects.filter(owner=self.request.user)\n`, 'kitchen/models.py': models },
+    { 'kitchen/views.py': bare, 'kitchen/models.py': models, 'kitchen/urls.py': 'from .views import RecipeEdit\nview = staff_member_required(RecipeEdit.as_view())\n' });
+});
+
+const SIGNED = `from functools import wraps
+from flask import Flask, request, session, abort, redirect, flash
+from db import conn
+app = Flask(__name__)
+
+def login_required(f):
+    @wraps(f)
+    def inner(*a, **k):
+        if "user_id" not in session:
+            abort(401)
+        return f(*a, **k)
+    return inner
+
+`;
+test('a list whose first record alone is checked', async () => {
+  const batch = `${SIGNED}@app.post("/files/hide")
+@login_required
+def hide():
+    chosen = request.json["files"]
+    head = load(chosen[0])
+    if head["owner_id"] != session["user_id"]:
+        abort(403)
+    marks = ",".join("?" for _ in chosen)
+    conn.execute(f"UPDATE files SET hidden=1 WHERE id IN ({marks})", tuple(chosen))  # HERE
+    return "ok"
+`;
+  await pair('PY-IDOR-BOLA', { 'web.py': batch },
+    { 'web.py': batch.replace('    head = load(chosen[0])\n    if head["owner_id"] != session["user_id"]:', '    if any(load(c)["owner_id"] != session["user_id"] for c in chosen):') },
+    { 'web.py': batch.replace('({marks})", tuple(chosen))', '({marks}) AND owner_id = ?", (*chosen, session["user_id"]))') });
+});
+
+test('the client names the organisation', async () => {
+  const report = `${SIGNED}@app.get("/invoices.csv")
+@login_required
+def invoices():
+    org_id = request.args.get("org_id") or session["org_id"]  # HERE
+    return to_csv(conn.execute("SELECT * FROM invoices WHERE org_id = ?", (org_id,)))
+`;
+  await pair('PY-IDOR-BOLA', { 'web.py': report },
+    { 'web.py': report.replace('    return to_csv', '    if org_id not in session["orgs"]:\n        abort(403)\n    return to_csv') },
+    { 'web.py': report.replace('    return to_csv', '    require_member(org_id)\n    return to_csv') },
+    { 'web.py': report.replace('request.args.get("org_id") or ', '') });
+});
+
+test('the owner is known and nobody is refused because of it', async () => {
+  const edit = `${SIGNED}@app.post("/boards/<int:board_id>")
+@login_required
+def rename(board_id):  # HERE
+    board = load(board_id)
+    if not board:
+        abort(404)
+    conn.execute("UPDATE boards SET title=? WHERE id=?", (request.form["title"], board_id))
+    log_change(board["owner_id"])
+    session["last"] = "rename"
+    return "ok"
+`;
+  await pair('PY-IDOR-BOLA', { 'web.py': edit },
+    { 'web.py': edit.replace('if not board:', 'if not board or board["owner_id"] != session["user_id"]:') },
+    { 'web.py': edit.replace('@app.post', 'def check_owner(board):\n    if board["owner_id"] != session["user_id"]:\n        abort(403)\n\n@app.post').replace('    conn.execute', '    check_owner(board)\n    conn.execute') });
+  const listed = edit.replace('    conn.execute("UPDATE boards SET title=? WHERE id=?", (request.form["title"], board_id))', '    values = [clean_title()]\n    values.append(board_id)\n    conn.execute("UPDATE boards SET title=? WHERE id=?", tuple(values))');
+  await pair('PY-IDOR-BOLA', { 'web.py': listed }, { 'web.py': listed.replace('if not board:', 'if not board or board["owner_id"] != session["user_id"]:') });
+});
+
+test('a personal record without any sign-in', async () => {
+  const app = `from flask import Flask, jsonify
+app = Flask(__name__)
+
+@app.get("/patients/<pid>")
+def patient(pid):  # HERE
+    row = PATIENTS.get(pid)
+    return jsonify(name=row["name"], phone=row["phone"], address=row["address"])
+`;
+  await pair('PY-IDOR-BOLA', { 'web.py': app },
+    { 'web.py': app.replace('phone=row["phone"], address=row["address"]', 'ward=row["ward"]') },
+    { 'web.py': app.replace('/patients/<pid>', '/shops/<pid>') });
+});
+
+test('reset, join and role: what the form says is not proof', async () => {
+  const reset = `${SIGNED}@app.post("/recover")
+def recover():
+    account = find(request.form["username"])
+    conn.execute("UPDATE users SET password_hash=? WHERE id=?", (digest(request.form["new_password"]), account["id"]))  # HERE
+    return redirect("/login")
+`;
+  await pair('PY-RESET-WITHOUT-PROOF', { 'web.py': reset },
+    { 'web.py': reset.replace('    conn.execute', '    if not consume_token(account, request.form["token"]):\n        abort(403)\n    conn.execute') },
+    { 'web.py': reset.replace('find(request.form["username"])', 'find(session["user_id"])') });
+  const join = `${SIGNED}@app.post("/register")
+def register():
+    team = conn.execute("SELECT id FROM teams WHERE name = ?", (request.form["team"],)).fetchone()
+    user = add_user(request.form["email"])
+    conn.execute("INSERT INTO memberships (user_id, team_id) VALUES (?, ?)", (user, team["id"]))  # HERE
+    return redirect("/login")
+`;
+  await pair('PY-BROKEN-ACCESS', { 'web.py': join },
+    { 'web.py': join.replace('    user = add', '    if not invitation_for(request.form["email"], team):\n        abort(403)\n    user = add') });
+  const role = `${SIGNED}@app.post("/invites/accept")
+@login_required
+def accept():
+    wanted = 1
+    asked_role = request.form.get("role", "")  # HERE
+    invite = load(request.form["invite"])
+    role = asked_role if asked_role in {"reader", "admin"} else invite["role"]
+    conn.execute("INSERT INTO members (user_id, role) VALUES (?, ?)", (session["user_id"], role))
+    return "ok"
+`;
+  await pair('PY-MASS-ASSIGNMENT', { 'web.py': role }, { 'web.py': role.replace('{"reader", "admin"}', '{"reader", "writer"}') });
+});
+
+test('the price the server knows and the one it is sent', async () => {
+  const buy = `${SIGNED}@app.post("/checkout")
+@login_required
+def checkout():
+    item = conn.execute("SELECT * FROM items WHERE id=?", (request.form["item"],)).fetchone()
+    price = to_int(request.form.get("price"), default=item["price"])  # HERE
+    charge(session["user_id"], price)
+    conn.execute("INSERT INTO orders (user_id, paid) VALUES (?, ?)", (session["user_id"], price))
+    return "ok"
+`;
+  await pair('PY-CLIENT-PRICE', { 'web.py': buy }, { 'web.py': buy.replace('to_int(request.form.get("price"), default=item["price"])', 'item["price"]') });
+});
+
+test('passwords and keys kept as given', async () => {
+  const login = `${SIGNED}@app.post("/login")
+def login():
+    password = request.form["password"]
+    if USERS[request.form["name"]]["password"] == password:  # HERE
+        session["user_id"] = request.form["name"]
+    return redirect("/")
+`;
+  await pair('PY-WEAK-HASH', { 'web.py': login },
+    { 'web.py': login.replace('USERS[request.form["name"]]["password"] == password', 'verify(USERS[request.form["name"]]["password"], password)') },
+    { 'web.py': login.replace('USERS[request.form["name"]]["password"]', 'CONFIG["password"]') });
+  const keys = `def add(db, api_key, limit):
+    db.execute("INSERT INTO api_keys (api_key, max_calls) VALUES (?, ?)", (api_key, limit))  # HERE
+`;
+  await pair('CWE-312', { 'keys.py': keys }, { 'keys.py': keys.replace('(api_key, max_calls)', '(key_hash, max_calls)') });
+  const salted = `import hashlib
+PEPPER_SALT = b"x"
+
+def store(password):
+    return hashlib.sha512(password.encode() + PEPPER_SALT).hexdigest()  # HERE
+`;
+  await pair('CWE-916', { 'pw.py': salted }, { 'pw.py': salted.replace('password.encode()', 'document') });
+});
+
+test('error text, passwords and people in the wrong place', async () => {
+  const abort = `from flask import Flask, abort
+app = Flask(__name__)
+
+@app.post("/convert")
+def convert():
+    try:
+        return run()
+    except Exception as problem:
+        abort(500, description=problem)  # HERE
+`;
+  await pair('CWE-209', { 'web.py': abort }, { 'web.py': abort.replace('description=problem', 'description="Conversion failed"') });
+  const helper = `from fastapi import HTTPException
+
+async def call(url):
+    try:
+        return await send(url)
+    except Exception as problem:
+        raise HTTPException(status_code=502, detail=f"Upstream: {problem}")  # HERE
+`;
+  await pair('CWE-209', { 'client.py': helper }, { 'client.py': helper.replace('{problem}', 'unreachable') });
+  const spelled = `def unlock(blob, passphrase):
+    if not fits(blob, passphrase):
+        raise ValueError("Wrong passphrase {}".format(passphrase))  # HERE
+`;
+  await pair('CWE-209', { 'box.py': spelled }, { 'box.py': spelled.replace('.format(passphrase)', '.format(blob.name)') });
+  const logged = `import logging
+logger = logging.getLogger(__name__)
+
+def screen(people):
+    note = "\\n".join(f"{p['name']} {p['email']} {p['phone']}" for p in people)
+    logger.info(note)  # HERE
+`;
+  await pair('CWE-532', { 'screen.py': logged }, { 'screen.py': logged.replace("{p['email']} {p['phone']}", "{p['id']}") }, { 'screen.py': logged.replace('info(note)', 'info(len(note))') });
+});
+
+test('a hand-written server: cookie flags, session ids and rows it sends', async () => {
+  const server = `import json, sqlite3
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler
+
+class Desk(BaseHTTPRequestHandler):
+    def start(self, params):
+        if "session_id" in params:
+            sid = params["session_id"][0]
+        else:
+            sid = fresh()
+        cookie1 = SimpleCookie()
+        cookie1["session_id"] = sid  # HERE
+        return cookie1.output()
+
+    def card(self, who):
+        found = sqlite3.connect("d").execute("SELECT * FROM users WHERE id=?", (who,)).fetchone()  # ROW
+        return json.dumps(found)
+
+    def do_GET(self):
+        self.reply(200, self.card(self.path[1:]))
+`;
+  await pair('CWE-1004', { 'desk.py': server }, { 'desk.py': server.replace('        return cookie1', '        cookie1["session_id"]["httponly"] = True\n        return cookie1') });
+  await pair('CWE-384', { 'desk.py': server }, { 'desk.py': server.replace('params["session_id"][0]', 'fresh()') });
+  const row = server.replace('  # HERE', '').replace('# ROW', '# HERE');
+  await pair('PY-INFO-EXPOSURE CWE-200', { 'desk.py': row }, { 'desk.py': row.replace('SELECT * FROM users', 'SELECT id, name FROM users') });
+});
+
+test('settings that are open until somebody closes them', async () => {
+  const cors = `import os
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+app = FastAPI()
+ORIGINS = os.getenv("ORIGINS", "*")
+app.add_middleware(CORSMiddleware, allow_origins=["*"] if ORIGINS == "*" else ORIGINS.split(","), allow_credentials=True)  # HERE
+`;
+  await pair('CWE-942', { 'main.py': cors }, { 'main.py': cors.replace('"ORIGINS", "*"', '"ORIGINS", "https://app.example"') }, { 'main.py': cors.replace('allow_credentials=True', 'allow_credentials=False') });
+});

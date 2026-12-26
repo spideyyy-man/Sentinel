@@ -302,6 +302,7 @@ export function getRulePerspectives(
 
     case 'PY-JWT-UNVERIFIED':
     case 'PY-UNSIGNED-COOKIE':
+    case 'PY-COOKIE-IDENTITY':
     case 'PY-SECRET-LOGGING':
       return [tm('user', 'UT-01'), tm('user', 'UT-03'), tm('hacker', 'HT-02'), tm('business', 'BT-07')];
 
@@ -491,6 +492,9 @@ export function getRulePerspectives(
       ];
 
     case 'PY-BROKEN-ACCESS':
+    case 'PY-PASSWORD-IGNORED':
+    case 'PY-RESET-WITHOUT-PROOF':
+    case 'PY-SHARED-LOGIN':
     case 'PY-MASS-ASSIGNMENT':
     case 'PY-IDOR-BOLA':
       return [

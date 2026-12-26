@@ -5,6 +5,7 @@
  */
 import type { PyAstNode, PyCall } from './pythonAstParser';
 import { codeLines, extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
+import { refusingConditions } from './pythonCallerClaims';
 import { appCovers, appMiddleware, resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
@@ -28,10 +29,12 @@ const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|cat
 const OWN_PATH = /(?:^|\/)(?:me|my|self)(?:\/|$)/i;
 /** `remove(user_id=request.user.id, pk=pk)` */
 const KEYED_BY_CALLER = /\b(?:user|owner|account|member|author|tenant)_?id\s*=\s*(?:request\.user|current_user|g\.user|session\b)/i;
+/** A path that names a person's record, with the id after it. */
+const PERSONAL_PATH = /\/(?:users?|accounts?|customers?|patients?|employees?|members?|profiles?|clients?)\/(?:\w+\/)?[<{:]/i;
 const ADMIN_PATH = /(?:^|[/_.-])(?:admin|administration|backoffice|superadmin)(?:[/_.\s-]|$)/i;
 const PRIVILEGE = 'role|roles|is_admin|isAdmin|admin|is_staff|is_superuser|permissions';
 
-export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price'; mod: PyModuleInfo; line: number; from: number; to: number; reaches: string }
+export interface AccessFinding { kind: 'open' | 'admin' | 'reset' | 'idor' | 'mass' | 'price' | 'scope' | 'personal'; mod: PyModuleInfo; line: number; from: number; to: number; reaches: string }
 
 interface Route {
   mod: PyModuleInfo; fn: PyFunctionSymbol; path: string; methods: string[];
@@ -171,9 +174,14 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     const changes = CHANGE.test(r.text);
     const isPublic = PUBLIC.test(about);
 
-    const cost = /\b(\w*(?:total|amount|price)\w*)\s*=\s*(?:(?:float|int|Decimal)\()?(?:data|payload|body|request\.\w+)(?:\.get\(|\[)\s*['"]\w*(?:total|amount|price)/i.exec(r.own);
-    if (cost && !r.role && changes && /order|checkout|purchase|\bbuy/i.test(about) && r.own.split(new RegExp(`\\b${cost[1]}\\b`)).length > 2 && !/SELECT[^;]{0,80}price|\.price\b/i.test(r.text)) report('price', r, lineOf(r, /(?:total|amount|price)\w*\s*=/i));
+    const cost = /\b(\w*(?:total|amount|price)\w*)\s*=\s*(?:\w+\(\s*)?(?:data|payload|body|request\.\w+)(?:\.get\(|\[)\s*['"]\w*(?:total|amount|price)[^\n]*/i.exec(r.own);
+    // `parse(form.get("price"), default=item["price"])`: the server knows the price and still prefers the one it is sent.
+    const knowsPrice = !!cost && /['"]\w*price\w*['"][^\n]*(?:\bor\b|default\s*=|,)\s*\w+(?:\[['"]|\.)\w*price/i.test(cost[0]);
+    if (cost && !r.role && changes && /order|checkout|purchase|\bbuy/i.test(about) && r.own.split(new RegExp(`\\b${cost[1]}\\b`)).length > 2 && (knowsPrice || !/SELECT[^;]{0,80}price|\.price\b/i.test(r.text))) report('price', r, lineOf(r, /(?:total|amount|price)\w*\s*=/i));
     if (!r.role) massAssignment(graph, r, changes, (line) => report('mass', r, line));
+
+    // One person's contact or bank details for whoever names an id, in an application that never asks who is calling.
+    if (!r.login && !routes.some((x) => x.login) && !isPublic && personalRecord(r)) { report('personal', r); continue; }
 
     if (!r.login) {
       if (/reset|setup|init|seed|wipe|clear|purge|drop|del(?:ete)?_?(?:all|items)/i.test(about) && WIPES.test(r.text)) {
@@ -188,6 +196,12 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       else if (changes && (r.methods.some((m) => m !== 'GET') || CLIENT_VALUE.test(r.own) || r.fn.params.length > 0 || /del|remove/i.test(about))) report('open', r);
       else if (!changes && personal && READ.test(r.text)) report('open', r);
       continue;
+    }
+    if (!r.guards.some((g) => /admin|staff|superuser/i.test(g)) && !ADMIN_PATH.test(about)) {
+      const foreign = foreignScope(r);
+      if (foreign >= 0) { report('scope', r, r.fn.line + foreign); continue; }
+      const known = ownerNeverAsked(graph, r);
+      if (known) { report('idor', r); continue; }
     }
     if (r.role) continue;
     if (ADMIN_PATH.test(`${about} ${r.mod.file}`) && !OWN_PATH.test(r.path) && (ADMIN_PATH.test(about) || !KEYED_BY_CALLER.test(r.own))) {
@@ -222,6 +236,50 @@ export function hasOneAccount(graph: PythonProjectGraph): boolean {
 }
 
 const comparesOwner = (text: string) => new RegExp(`${OWNER_WORD.source}\\w*['"\\])]*\\s*[!=]=\\s*[\\w.]*(?:user|session|identity|g\\.)`, 'i').test(text) || new RegExp(`(?:user|session)[\\w.[\\]'"()]*\\s*[!=]=\\s*[\\w.]*${OWNER_WORD.source}`, 'i').test(text);
+
+/** `org_id = form.get("org_id") or current_org()` that scopes a query: the client picks whose records, and nobody asks whether it belongs there. */
+function foreignScope(r: Route): number {
+  const pick = /\b((?:org|organi[sz]ation|tenant|company|workspace)_?(?:id|slug))\s*=(?!=)[^\n]*\brequest\.(?:args|form|values|GET|POST|json|data|query_params|get_json\(\))(?:\.get\(|\[)\s*['"]\1['"]/i.exec(r.own);
+  if (!pick || !new RegExp(`\\b${pick[1]}\\s*=\\s*(?:\\?|%s|:\\w+|\\$\\d)|\\.(?:filter|filter_by|get)\\([^\\n]*\\b${pick[1]}\\s*==?\\s*${pick[1]}\\b`).test(r.own)) return -1;
+  const name = new RegExp(`\\b${pick[1]}\\b`);
+  if (refusingConditions(r.own).some((c) => name.test(c)) || new RegExp(`\\b\\w*(?:require|check|assert|ensure|verify|authori[sz]e|can_)\\w*\\([^\\n]*\\b${pick[1]}\\b`, 'i').test(r.own)) return -1;
+  // A query that also joins the caller's memberships answers for itself.
+  if (/\bJOIN\s+\w*member|\buser_?id\s*=\s*(?:\?|%s|:|session|current_user|request\.user)/i.test(r.own)) return -1;
+  return lineOf(r, new RegExp(`\\b${pick[1]}\\s*=(?!=)[^\\n]*request`)) - r.fn.line;
+}
+
+/** The handler loads a record by the id in the address, looks at its owner column, changes it, and refuses nobody because of the owner. */
+function ownerNeverAsked(graph: PythonProjectGraph, r: Route): boolean {
+  const id = r.fn.params.find((p) => !r.injected.includes(p) && new RegExp(`[<{:](?:\\w+:)?${p}\\b`).test(r.path));
+  if (!id) return false;
+  const row = new RegExp(`\\b(\\w+)\\s*=(?!=)[^\\n]*\\([^\\n]*\\b${id}\\b`).exec(r.own)?.[1];
+  if (!row || !new RegExp(`\\b${row}(?:\\[['"]|\\.)(?:owner|author|creator|created_by|user_id|account_id|customer_id)`, 'i').test(r.own)) return false;
+  const changes = r.own.split('\n').filter((l) => RECORD_CHANGE.test(l));
+  // `params.append(board_id)`, then `execute(sql, tuple(params))`
+  const carried = [id, row, ...[...r.own.matchAll(new RegExp(`\\b(\\w+)\\.append\\(\\s*${id}\\b`, 'g'))].map((m) => m[1])].join('|');
+  if (!changes.some((l) => new RegExp(`\\b(?:${carried})\\b`).test(l)) || changes.some((l) => ASKS.test(l))) return false;
+  if (refusingConditions(r.own).some((c) => ASKS.test(c) || OWNER_WORD.test(c) || /\w+\([^)]*\b(?:session|user)/.test(c) || /\b(?:can|may|is|has|check|allow)\w*\(/i.test(c) || /member|perm|role/i.test(c))) return false;
+  // A helper that is handed the record may do the asking.
+  let asked = false;
+  walkPyAst(r.fn.node, (n) => {
+    if (asked || n._type !== 'Call') return;
+    const handed = (n as PyCall).args.some((a) => new RegExp(`^(?:${id}|${row})\\b`).test(getDottedName(a) || ''));
+    const name = getDottedName((n as PyCall).func) || '';
+    if (!handed || /\.execute\w*$/.test(name)) return;
+    const target = resolvePythonCallable(graph, r.fn.file, name, r.fn.className).fn;
+    const body = target ? codeLines(graph.modules.get(target.file)!.parsed).slice(target.line - 1, target.endLine).join('\n') : '';
+    if (target ? ASKS.test(body) : /can_|check|perm|auth|owner|require|ensure|verify/i.test(name)) asked = true;
+  });
+  return !asked;
+}
+
+const PERSON = /(?:\[\s*|\.get\(\s*|\.|['"{,\s])(e?mail|phone|address|dni|ssn|salary|balance|birth_?(?:date|day)|password|iban|passport|card_?number)\b/gi;
+function personalRecord(r: Route): boolean {
+  const id = r.fn.params.find((p) => !r.injected.includes(p) && new RegExp(`[<{:](?:\\w+:)?${p}\\b`).test(r.path));
+  if (!id || /token|slug|uuid|code|hash/i.test(id) || !PERSONAL_PATH.test(r.path)) return false;
+  if (!new RegExp(`\\[\\s*(?:int\\(|str\\()?${id}\\b|\\.get(?:_or_404)?\\([^\\n]*\\b${id}\\b|(?:execute|filter|filter_by|where)\\([^\\n]*\\b${id}\\b`).test(r.own)) return false;
+  return new Set([...r.own.matchAll(PERSON)].map((m) => m[1].toLowerCase())).size > 1;
+}
 
 function lineOf(r: Route, pattern: RegExp): number {
   const at = codeLines(r.mod.parsed).slice(r.fn.line - 1, r.fn.endLine).findIndex((l) => pattern.test(l));
