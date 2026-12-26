@@ -182,20 +182,23 @@ const LOADS_ACCOUNT = /(?:prisma|db)\.user\.(?:create|update|upsert|findUnique|f
  */
 export function forwardedAccounts(files: SourceFile[], found: (file: SourceFile, n: AstNode) => void): void {
   if (!files.some((f) => /@nestjs\/common/.test(f.code)) || files.some((f) => /\bomit\s*:\s*\{[^}]*passw|@Exclude\(/.test(f.code) && /ClassSerializerInterceptor/.test(f.code))) return;
-  const declared = new Map<string, number>();
+  /** `AuthService.signUp`: two services may each have a method of that name. */
   const leaking = new Set<string>();
-  for (const file of files) if (!/@Controller\(/.test(file.code)) for (const fn of functionsOf(file.ast)) {
-    if (fn.type !== 'ClassMethod') continue;
-    const name = keyOf(fn);
-    declared.set(name, (declared.get(name) ?? 0) + 1);
-    const loads = (n: AstNode) => n.type === 'CallExpression' && LOADS_ACCOUNT.test(nodeText(file.code, n.callee as AstNode)) && !/\b(?:select|omit)\s*:/.test(nodeText(file.code, n));
-    if (/\.user\./.test(nodeText(file.code, fn)) && new RecordFlow(file, fn, loads).returns()) leaking.add(name);
-  }
+  for (const file of files) if (!/@Controller\(/.test(file.code) && /\.user\./.test(file.code)) walkAst(file.ast, (owner) => {
+    if (owner.type !== 'ClassDeclaration') return;
+    for (const fn of list((owner.body as AstNode).body)) {
+      const loads = (n: AstNode) => n.type === 'CallExpression' && LOADS_ACCOUNT.test(nodeText(file.code, n.callee as AstNode)) && !/\b(?:select|omit)\s*:/.test(nodeText(file.code, n));
+      if (fn.type === 'ClassMethod' && new RecordFlow(file, fn, loads).returns()) leaking.add(`${nameOf(owner.id as AstNode)}.${keyOf(fn)}`);
+    }
+  });
   for (const file of files) {
     if (!/@Controller\(/.test(file.code)) continue;
     for (const fn of functionsOf(file.ast)) {
       if (fn.type !== 'ClassMethod' || !list(fn.decorators).some((d) => /^@(?:Get|Post|Put|Patch|Delete)\(/.test(nodeText(file.code, d)))) continue;
-      const calls = (n: AstNode) => n.type === 'CallExpression' && /^this\.\w+\.\w+$/.test(nodeText(file.code, n.callee as AstNode)) && leaking.has(getMemberName(n.callee as AstNode) ?? '') && declared.get(getMemberName(n.callee as AstNode) ?? '') === 1;
+      const calls = (n: AstNode) => {
+        const [, held, method] = n.type === 'CallExpression' ? /^this\.(\w+)\.(\w+)$/.exec(nodeText(file.code, n.callee as AstNode)) ?? [] : [];
+        return !!held && leaking.has(`${new RegExp(`\\b${held}\\s*:\\s*(\\w+)`).exec(file.code)?.[1]}.${method}`);
+      };
       if (new RecordFlow(file, fn, calls).returns()) found(file, returned(fn) ?? fn);
     }
   }

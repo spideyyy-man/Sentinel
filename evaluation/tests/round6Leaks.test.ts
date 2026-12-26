@@ -144,7 +144,7 @@ pair('raw errors through helpers and names', by('BE-ERROR-EXPOSURE'), [
 const controller = `import { Controller, Post } from '@nestjs/common';\n@Controller('m')\nexport class MemberController { constructor(private members: MemberService) {}\n @Post('join') async join(@Body() dto: JoinDto) { const result = await this.members.enlist(dto); return result; } }`;
 const service = (user: string) => `import { Injectable } from '@nestjs/common';\n@Injectable() export class MemberService { async enlist(dto) { const first = (await this.prisma.user.count()) === 0; const user = await this.prisma.user.create({ data: { name: dto.name, password: await hash(dto.password) }${user} }); return { ok: true, user }; } }`;
 pair('the account a service hands to its controller', by('BE-USER-RECORD-EXPOSURE'), [
-  { 'src/m.controller.ts': controller, 'src/m.service.ts': service('') },
+  { 'src/m.controller.ts': controller, 'src/m.service.ts': service(''), 'src/o.service.ts': `@Injectable() export class OtherService { async enlist(dto) { return 1; } }` },
 ], [
   { 'src/m.controller.ts': controller, 'src/m.service.ts': service(', select: { id: true, name: true }') },
   { 'src/m.controller.ts': controller.replace('return result;', 'return { ok: result.ok };'), 'src/m.service.ts': service('') },
