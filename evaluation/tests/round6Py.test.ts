@@ -558,7 +558,7 @@ def login():  # HERE
     ${first}
     return jsonify(token=issue_token(sub='admin', role='admin'))
 ` });
-  await pair('CWE-306', login('role = "admin"'), login("if not check_password(request.json['password']): abort(401)"), login('role = "guest"', '/api/login/guest'));
+  await pair('CWE-306', login('role = "admin"'), login("if not check_password(request.json['password']): abort(401)"), login("if app.current_request.json_body['pin'] != PIN: abort(401)"), login('role = "guest"', '/api/login/guest'));
 });
 
 test('a page for local callers, known by the name they asked for', async () => {

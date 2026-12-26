@@ -64,7 +64,7 @@ function expiryOff(about: string, text: string): number {
 
 const ISSUES = /\b_*(?:issue|create|make|sign|generate|encode|build)\w*(?:token|jwt)\w*\s*\(|\bjwt\.encode\(|\blogin_user\(/i;
 /** Anything of the request that could prove who is there, read here or handed on. */
-const ASKS = /\brequest\.(?!method\b|path\b|url\b|remote_addr\b)\w+|\(\s*request\s*[,)]|\b(?:passw\w*|credentials?|code|otp|form|body|payload_in|secret|ticket)\b\s*[:=,)]|\bcurrent_user\b|\bsession\b|\bg\.\w+|\boauth/i;
+const ASKS = /passw|credential|get_(?:body_)?argument|\bevent\b|request\.(?!method\b|path\b|url\b|remote_addr\b)\w+|\(\s*request\s*[,)]|\b(?:passw\w*|credentials?|code|otp|form|body|payload_in|secret|ticket)\b\s*[:=,)]|\bcurrent_user\b|\bsession\b|\bg\.\w+|\boauth/i;
 
 function asksNothing(path: string, params: string[], text: string): number {
   if (!/\/(?:log-?in|sign-?in|token|authenticate)(?:\/\w+)?\/?$/i.test(path) || /dev|test|guest|anonym|demo|callback|refresh/i.test(path)) return -1;
