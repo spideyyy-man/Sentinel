@@ -27,7 +27,9 @@ interface Gate { covers: (path: string) => boolean; /** Refuses by role too. */ 
 /** Which addresses the project's `middleware.ts` (`proxy.ts`) refuses to strangers. */
 function middlewareGuard(mods: ParsedModule[]): Gate {
   const none: Gate = { covers: () => false, role: false, headers: [] };
-  const file = mods.find((m) => /(?:^|\/)(?:middleware|proxy)\.[jt]s$/.test(m.file.path) && /\bmatcher\b|NextRequest|next\/server|clerk|next-auth/.test(m.file.content));
+  const file = mods.find((m) => /(?:^|\/)(?:middleware|proxy)\.[jt]s$/.test(m.file.path) && /\bmatcher\b|NextRequest|next\/server|clerk|next-auth/.test(m.file.content))
+    // SvelteKit and Nuxt run these before every request.
+    ?? mods.find((m) => /(?:^|\/)(?:hooks\.server|server\/middleware\/[\w.-]+)\.[jt]s$/.test(m.file.path) && SIGNS_IN.test(m.file.content) && /redirect|\b40[13]\b/.test(m.file.content));
   if (!file) return none;
   const bare = (m: ParsedModule) => m.file.content.replace(/\/\*[\s\S]*?\*\/|(?<![:'"])\/\/[^\n]*/g, '');
   let code = bare(file);
@@ -73,14 +75,24 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
 
     const app = /(?:^|\/)app\/((?:.*\/)?)route\.[jt]sx?$/.exec(path);
     const page = /(?:^|\/)pages\/(api\/.*?)(?:\/index)?\.[jt]sx?$/.exec(path);
+    // Remix and React Router (`app/routes/admin.users.$id.tsx`), SvelteKit (`routes/admin/+server.ts`), Nuxt (`server/api/users.get.ts`)
+    const remix = /(?:^|\/)app\/routes\/(.*?)(?:\/(?:route|index))?\.[jt]sx?$/.exec(path)?.[1];
+    const svelte = /(?:^|\/)routes\/((?:.*\/)?)\+(?:server|page\.server|layout\.server)\.[jt]s$/.exec(path)?.[1];
+    const nuxt = /(?:^|\/)server\/(?:api|routes)\/(.*?)(?:\.(get|post|put|patch|delete))?\.[jt]s$/.exec(path);
+    const fileRoute = remix?.replace(/\./g, '/').split('/').filter((part) => !part.startsWith('_')).join('/').replace(/\$(\w*)/g, ':$1') ?? svelte ?? (nuxt && `api/${nuxt[1]}`);
     const isAction = ((program.directives as AstNode[]) ?? []).some((d) => (d.value as AstNode).value === 'use server');
-    const url = `/${(app?.[1] ?? page?.[1] ?? '').replace(/\([^)]*\)\//g, '').replace(/\[+(?:\.\.\.)?(\w+)\]+/g, ':$1')}`.replace(/(.)\/$/, '$1');
+    const url = `/${(app?.[1] ?? page?.[1] ?? fileRoute ?? '').replace(/\([^)]*\)\//g, '').replace(/\[+(?:\.\.\.)?(\w+)\]+/g, ':$1')}`.replace(/(.)\/$/, '$1');
     const exported = (name: string, fn: AstNode) => {
       const base = { mod, fn, name, guards: [] };
       if (app && /^(?:GET|POST|PUT|PATCH|DELETE)$/.test(name)) out.push({ ...base, kind: 'next', method: name.toLowerCase(), path: url, guard: guardOf(url, text(fn)) });
+      else if (remix !== undefined && /^(?:loader|action)$/.test(name)) out.push({ ...base, kind: 'next', method: name === 'loader' ? 'get' : 'post', path: url, guard: guardOf(url, text(fn)) });
+      else if (svelte !== undefined && /^(?:load|GET|POST|PUT|PATCH|DELETE)$/.test(name)) out.push({ ...base, kind: 'next', method: name === 'load' ? 'get' : name.toLowerCase(), path: url, guard: guardOf(url, text(fn)) });
       else if (isAction && !app) out.push({ ...base, kind: 'action', method: READS.test(name) ? 'get' : 'post', path: '', guard: guardOf('/') });
     };
-    if (app || page || isAction) {
+    const handler = nuxt && /\bdefineEventHandler\s*\(/.test(src) ? ((program.body as AstNode[]) ?? []).find((s) => s.type === 'ExportDefaultDeclaration') : undefined;
+    const nuxtFn = ((handler?.declaration as AstNode | undefined)?.arguments as AstNode[] | undefined)?.find(isFunction);
+    if (nuxtFn) out.push({ mod, fn: nuxtFn, name: '', guards: [], kind: 'next', path: url, method: nuxt![2] ?? 'get', guard: guardOf(url, text(nuxtFn)) });
+    if (app || page || isAction || remix !== undefined || svelte !== undefined) {
       const local = new Map<string, AstNode>();
       let main: AstNode | undefined;
       for (const stmt of (program.body as AstNode[]) ?? []) {
@@ -88,6 +100,11 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
         const pairs: [string, AstNode][] = decl?.type === 'VariableDeclaration'
           ? (decl.declarations as AstNode[]).filter((d) => isFunction(d.init as AstNode)).map((d) => [String((d.id as AstNode).name), d.init as AstNode])
           : isFunction(decl) ? [[String((decl!.id as AstNode | null)?.name ?? ''), decl!]] : [];
+        // `export const actions = { delete: async ({ request }) => ... }`
+        if (svelte !== undefined && decl?.type === 'VariableDeclaration') for (const d of decl.declarations as AstNode[]) if ((d.id as AstNode).name === 'actions') {
+          const object = ((d.init as AstNode)?.type.startsWith('TS') ? (d.init as AstNode).expression : d.init) as AstNode;
+          for (const p of (object?.properties as AstNode[] | undefined) ?? []) { const run = (p.type === 'ObjectMethod' ? p : p.value) as AstNode; if (isFunction(run)) out.push({ mod, fn: run, name: keyOf(p), guards: [], kind: 'next', path: url, method: 'post', guard: guardOf(url, text(run)) }); }
+        }
         for (const [name, fn] of pairs) {
           local.set(name, fn);
           if (stmt.type === 'ExportNamedDeclaration') exported(name, fn);

@@ -25,6 +25,14 @@ const SHAPES: Record<string, Record<string, string>> = {
   'prototype method': route('new M(IN).run();', 'function M(n){this.n=n;}\nM.prototype.run=function(){ SINK(this.n); };'),
   'prototype object': route('const o=new M(IN); o.run();', 'function M(n){this.n=n;}\nM.prototype={ run(){ SINK(this.n); } };'),
   'function attached to a model': route('M.find(new M(ALL));', 'const M=function(d){this.n=d.n;};\nM.find=(o)=>{ SINK(o.n); };'),
+  'model that starts as an empty object': {
+    'server/model.js': `${HEAD}const M={};\nM.find=async (n)=>{ SINK(n); };\nmodule.exports=M;`,
+    'server/app.js': `${HEAD}const M=require('./model');\napp.post('/x',async (req,res)=>{ await M.find(IN); });`,
+  },
+  'model that is the exports object': {
+    'server/model.js': `${HEAD}const M=module.exports={};\nM.find=(n)=>{ SINK(n); };`,
+    'server/app.js': `${HEAD}const M=require('./model');\napp.post('/x',(req,res)=>{ M.find(IN); });`,
+  },
   'model in another file': {
     'server/model.js': `${HEAD}const M=function(d){this.n=d.n;};\nM.find=(o,cb)=>{ SINK(o.n); };\nmodule.exports=M;`,
     'server/app.js': `${HEAD}const M=require('./model');\napp.post('/x',(req,res)=>{ const o=new M({n:IN}); M.find(o,()=>{}); });`,

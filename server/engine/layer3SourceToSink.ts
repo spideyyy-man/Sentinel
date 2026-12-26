@@ -600,7 +600,8 @@ function detectDirectUntrustedSource(
     // Nuxt / Nitro
     const h3 = text.match(/^(readBody|readFormData|getQuery|getRouterParams?|getHeader|getRequestHeader|getCookie)\(\s*event\b/);
     if (h3) return h3[1].startsWith('read') ? 'req.body' : h3[1] === 'getQuery' ? 'req.query' : h3[1].startsWith('getRouter') ? 'req.params' : 'req.headers';
-    if (/^(?:req|request)\.(?:get|header)\(\s*['"`]/.test(text)) return 'req.headers';
+    // Back to the page the visitor came from: a stranger cannot choose it for somebody else.
+    if (/^(?:req|request)\.(?:get|header)\(\s*['"`](?!refer)/i.test(text)) return 'req.headers';
 
     const reqMatch = text.match(
       /^(?:req|request)\.(body|query|params|headers|cookies|originalUrl|url|baseUrl|path(?!\w)|file\.originalname)(?:\.[A-Za-z0-9_$]+|\[[^\]]+\])*/,
@@ -862,6 +863,12 @@ function extractGuardFromCondition(
             const targetVar = env.relativePathOf.get(varName)!;
             // `if (rel.startsWith('..')) return` -> negated=false means inside consequent it's UNSAFE, so early-return guards AFTER!
             results.push({ kind: 'path-strong', varName: targetVar, negated: !negated });
+            return;
+          }
+
+          // `rel = path.posix.normalize(x); if (rel.startsWith('../')) throw`: normalising moves every `..` to the front.
+          if (/^\.\.\/?$/.test(argStr ?? '') && new RegExp(`\\b${varName}\\s*=\\s*[^;\\n]*\\bnormalize\\(`).test(code)) {
+            results.push({ kind: 'no-dotdot', varName, negated: !negated });
             return;
           }
 
@@ -1519,6 +1526,8 @@ export function runLayer3SourceToSink(
               if (objProps.has(propName)) {
                 return { value: cloneTaint(objProps.get(propName)!) };
               }
+              // Filled under names that are not known here.
+              if (objProps.has('*')) return { value: cloneTaint(objProps.get('*')!) };
               // Known clean sibling property on an object literal!
               if (!curEnv.vars.has(obj.name)) {
                 return { value: null };
@@ -2149,8 +2158,13 @@ export function runLayer3SourceToSink(
             if (value) return { value: cloneTaint(value) };
           }
 
+          // Reading a parsed XML document: `doc.root().childNodes()[1].text()`
+          if (isMember && mName && /^(?:root|childNodes|child|text|get|find|attr|value|getElementsByTagName|item|toString)$/.test(mName) && /['"](?:libxmljs2?|@?xmldom(?:\/xmldom)?)['"]/.test(curCode)) {
+            const value = evaluateExpr((callee as AstNode).object as AstNode, curEnv).value;
+            if (value) return { value: cloneTaint(value) };
+          }
           // Parsers and copies hand the same untrusted data on.
-          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone|Object\.fromEntries)$/.test(calleeText) && args.length >= 1) {
+          if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone|libxmljs2?\.parse(?:Xml|XmlString|Html|HtmlString))$/.test(calleeText) && args.length >= 1) {
             const value = wholeOf(evaluateExpr(args[0], curEnv));
             if (!value) return { value: null };
             const next = cloneTaint(value);
@@ -2167,6 +2181,12 @@ export function runLayer3SourceToSink(
           if (calleeText === 'eval' && args.length >= 1) {
             const value = evaluateExpr(args[0], curEnv).value;
             return { value: value ? { ...cloneTaint(value), certainty: 'potential' } : null };
+          }
+          // The keys are the client's only when all of the form or body is copied; in `FIELDS.map((f) => [f, body[f]])` they are ours.
+          if (calleeText === 'Object.fromEntries' && args.length >= 1) {
+            const value = wholeOf(evaluateExpr(args[0], curEnv));
+            if (!value) return { value: null };
+            return /^req\.(?:body|query)$/.test(value.sourceLabel) ? { value: cloneTaint(value) } : { value: null, props: new Map([['*', cloneTaint(value)]]) };
           }
           // `'... '.concat(input)` and `util.format('... %s', input)` build one text out of all parts.
           if (calleeText === 'util.format' || (mName === 'concat' && isBackendCtx)) {
@@ -2209,7 +2229,8 @@ export function runLayer3SourceToSink(
 
           if (/^Object\.(?:entries|keys|values)$/.test(calleeText) && args.length >= 1) {
             const res = evaluateExpr(args[0], curEnv);
-            return { value: wholeOf(res) };
+            // The names in `{ name: input }` are the program's own.
+            return { value: calleeText === 'Object.keys' ? res.value : wholeOf(res) };
           }
 
           // `handlers[action](input)`: any function of the table may run.
@@ -3754,6 +3775,12 @@ export function runLayer3SourceToSink(
             } else if (node.operator === '=') {
               pMap.delete(propName);
             }
+          } else if (owner && left.computed) {
+            // `fields[key] = value`: a key from the request makes the names of the object input too, a value only its contents.
+            const key = evaluateExpr(left.property as AstNode, curEnv).value;
+            const held = wholeOf(rightEval);
+            if (key && isUnsanitizedFor(key, 'sql')) curEnv.vars.set(owner, combineTaint([curEnv.vars.get(owner) ?? null, key, held])!);
+            else if (key || held) curEnv.props.set(owner, new Map([...(curEnv.props.get(owner) ?? []), ['*', cloneTaint((held ?? key)!)]]));
           }
         }
       };

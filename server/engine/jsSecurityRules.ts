@@ -908,6 +908,13 @@ function handDecodedJwt(p: Parsed, out: RawDetection[]) {
 }
 
 /** Tokens without expiry, sessions kept across login, and weakly or never hashed passwords. */
+/** `... AND password = '${password}'`, `INSERT INTO users (name, password) VALUES ('" + name + "', '" + user.pass + "')`: the typed password itself goes into the statement. */
+function writesPasswordIntoSql(sql: string): boolean {
+  const typed = '(?:\\$\\{\\s*|[\'"`]\\s*\\+\\s*)[\\w.]*pass(?:w(?:or)?d)?\\s*(?:\\}|\\+)';
+  return new RegExp(`\\b(?:SELECT|UPDATE)\\b[\\s\\S]*\\bpass(?:w(?:or)?d)?\\s*=\\s*['"]*${typed}`, 'i').test(sql)
+    || new RegExp(`\\bINSERT\\s+INTO\\b[\\s\\S]*\\bVALUES\\b[\\s\\S]*${typed}`, 'i').test(sql);
+}
+
 function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: boolean; hashes: boolean; hooks: boolean; hashing: ReadonlySet<string>; protects: boolean; expires: boolean }) {
   const objects = new Map<string, string>();
   const fromRequest = new Set<string>();
@@ -969,8 +976,9 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       const values = second?.type === 'ArrayExpression' ? ((second.elements as (AstNode | null)[]) ?? []) : project.protects ? [] : args(n).slice(1);
       if (first && unhashed(n) && (/^[`'"]\s*INSERT\b[^)]*\bpassword\b/i.test(nodeText(p.code, first)) || (!project.protects && method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')))) && (method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')) ? args(n) : values).some((v) => !!v && /(?:^|\.)(?:password|passwd|pwd)(?:\s*(?:\|\||\?\?)\s*(?:''|""|null))?$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
       // `... WHERE name = ? AND password = ?` with the password as it was typed: the table holds it in the clear.
-      if (first && unhashed(n) && /^[`'"]\s*SELECT\b[\s\S]*\bWHERE\b[\s\S]*\bpassword\s*=\s*(?:\?|\$\d)/i.test(nodeText(p.code, first)) && values.some((v) => !!v && fromClient(v) && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+      if (first && unhashed(n) && /^[`'"]\s*SELECT\b[\s\S]*\bWHERE\b[\s\S]*\bpassword\s*=\s*(?:\?|\$\d)/i.test(nodeText(p.code, first)) && values.some((v) => !!v && (fromClient(v) || !project.protects) && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     }
+    if (!project.protects && (n.type === 'TemplateLiteral' || n.type === 'BinaryExpression') && unhashed(n) && writesPasswordIntoSql(nodeText(p.code, n))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     if (n.type === 'AssignmentExpression' && unhashed(n) && /\.(?:password|passwd|pwd)$/i.test(nodeText(p.code, n.left as AstNode)) && fromClient(n.right as AstNode) && !/^(?:req|request|this)\./.test(nodeText(p.code, n.left as AstNode))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     if (n.type === 'BinaryExpression' && unhashed(n) && /^[!=]==?$/.test(String(n.operator))) {
       const sides = [n.left as AstNode, n.right as AstNode];

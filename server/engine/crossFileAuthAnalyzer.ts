@@ -17,6 +17,7 @@ import {
   type IndexedFunction,
   type ParsedModule,
   type ProjectTaintGraph,
+  type ResolvedFunctionRef,
   resolveStaticCallee,
 } from './taintGraph';
 import { getRulePerspectives } from './threatMappingRegistry';
@@ -971,6 +972,28 @@ function looksLikeDbOrFileReceiver(
   );
 }
 
+/**
+ * `if (owned.length !== 1) throw new AccessDeniedError()`, here or in a helper called from here.
+ * Refusing only somebody who is not signed in (`if (!user) throw`) says nothing about the record.
+ */
+function refusesStrangers(graph: ProjectTaintGraph, ref: ResolvedFunctionRef, nested = false): boolean {
+  const code = ref.targetMod.file.content;
+  let found = false;
+  walkAst(ref.fn.body, (node) => {
+    if (found) return;
+    if (node.type === 'IfStatement') {
+      const signedInOnly = nodeText(code, node.test as AstNode).split(/\|\||&&/).every((part) => /^\s*!\s*[\w.?]+\s*$/.test(part));
+      const refusal = nodeText(code, node.consequent as AstNode);
+      found = !signedInOnly && /^\{?\s*throw\b[^;]*(?:AccessDenied|Forbidden|NotOwner|\b403\b)/.test(refusal);
+    } else if (!nested && node.type === 'CallExpression') {
+      const callee = resolveStaticCallee(graph, ref.targetMod, node.callee as AstNode, ref.fn.ownerObject);
+      // Only a helper that is waited for or runs at once can stop this function, and it needs the caller and the record.
+      if (callee && (node.arguments as AstNode[]).length >= 2) found = refusesStrangers(graph, callee, true);
+    }
+  });
+  return found;
+}
+
 function traceDataAccessInFunction(
   graph: ProjectTaintGraph,
   mod: ParsedModule,
@@ -1091,6 +1114,9 @@ function traceDataAccessInFunction(
             argPrincipalIndexes.push(i);
           }
         }
+
+        // `Job.abort(user, id)` gets the caller as well and refuses strangers itself.
+        if (argPrincipalIndexes.length > 0 && argTaintedIndexes.length > 0 && refusesStrangers(graph, resolved)) return { ownershipVerified: true, unresolvedAuthHelpers };
 
         if (argTaintedIndexes.length > 0 || (AUTH_HELPER_NAME_RE.test(calleeName) && argPrincipalIndexes.length > 0)) {
           const nextTainted = new Set<string>();

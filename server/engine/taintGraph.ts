@@ -1074,6 +1074,8 @@ export function buildProjectTaintGraph(
             : [s]);
     const bodyStmts = hoisted((program?.body as AstNode[] | undefined) || []);
 
+    // `const Job = {}` gets its functions later: `Job.remove = async () => {}`
+    const plainObjects = new Set([...file.content.matchAll(/(?:^|;)[ \t]*(?:export\s+)?(?:const|let|var)\s+(\w+)(?:\s*:[^=\n]+)?\s*=\s*(?:(?:module\.)?exports\s*=\s*)*\{/gm)].map((m) => m[1]));
     for (const stmt of bodyStmts) {
       // 1. ES Imports: `import { fn } from './service'`, `import svc from '@services/user'`, `import * as svc from './service'`
       if (stmt.type === 'ImportDeclaration') {
@@ -1333,7 +1335,7 @@ export function buildProjectTaintGraph(
           const right = expr.right as AstNode | undefined;
           // `Model.search = function () {}`, `Model.prototype.save = ...`, `Model.prototype = { save() {} }`
           const attached = /^(\w+)(?:\.prototype)?(?:\.(\w+))?$/.exec(leftText);
-          if (attached && right && (mod.functionsByName.has(attached[1]) || mod.methodsByOwner.has(attached[1]))) {
+          if (attached && right && (mod.functionsByName.has(attached[1]) || mod.methodsByOwner.has(attached[1]) || plainObjects.has(attached[1]))) {
             const [, owner, name] = attached;
             if (!name && right.type === 'ObjectExpression' && leftText.endsWith('.prototype')) indexObjectMembers(file, owner, right, false, mod);
             else if (name && right.body && /^(?:Arrow)?FunctionExpression$/.test(right.type)) {
@@ -1550,7 +1552,7 @@ export function buildProjectTaintGraph(
       }
     }
     // `module.exports = handlers` seen before the table was filled in
-    const exportedName = /\bmodule\.exports\s*=\s*([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1] ?? /\bexport\s+default\s+([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1];
+    const exportedName = /\bmodule\.exports\s*=\s*([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1] ?? /\bexport\s+default\s+([\w$]+)\s*(?:;|\r?\n|$)/.exec(file.content)?.[1] ?? /\b(\w+)\s*=\s*module\.exports\s*=\s*\{/.exec(file.content)?.[1];
     if (exportedName && !mod.defaultExportOwner && mod.methodsByOwner.has(exportedName)) mod.defaultExportOwner = exportedName;
 
     collectExpressRoutesFromAst(mod);

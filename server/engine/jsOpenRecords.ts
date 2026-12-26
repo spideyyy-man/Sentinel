@@ -102,6 +102,15 @@ export function openRecords(owners: RecordOwners, code: string) {
       if (!read.length || !answersWithRecord(r.own) || BY_SECRET.test(r.own) || !wholeRow(r.text, read)) return null;
       return 'Personal Records Returned Without Asking Who Is Calling';
     },
+    /** The same for reading: one record named by the request, or a list that no condition narrows. */
+    anyRead(r: OpenRoute): string | null {
+      if (!people || r.method !== 'get' || !callerUnused(r.own) || !answersWithRecord(r.own) || BY_SECRET.test(r.own.replace(/\btoken\b/g, ''))) return null;
+      // `JOIN users u` only adds the writer's name.
+      const read = [...stores(r.text.replace(/\bJOIN\s+\S+/gi, ''), owners)].filter((n) => personal(n) || (owners.belongs(n) && !SHARED.test(bare(n)) && !PUBLISHED.test(owners.columns(n) ?? '')));
+      if (!read.length || !wholeRow(r.text, read)) return null;
+      if (takesFromClient(r) && /\b(?:id|\w*(?:Id|ID|_id))\b/.test(r.params + r.own)) return 'Any Signed-In User Can Read Anybody\'s Record';
+      return /\bwhere\b/i.test(r.own) ? null : 'Any Signed-In User Can List Everybody\'s Records';
+    },
     /**
      * `const caller = verify(token); if (!caller) throw ...; update(args.userId)`: signed in is all that is asked,
      * while the request itself says whose record is changed.
@@ -112,6 +121,9 @@ export function openRecords(owners: RecordOwners, code: string) {
     },
   };
 }
+
+/** Written to be read by others. */
+const SHARED = /^(?:posts?|articles?|comments?|reviews?|replies|ratings?|products?|items?|recipes?|questions?|answers?|listings?|events?|books?|threads?|topics?|tags?|likes?|follow\w*|votes?)$/i;
 
 function takesFromClient(r: OpenRoute): boolean {
   if (r.kind === 'action' || r.kind === 'graphql') return r.params.length > 0;
@@ -156,7 +168,11 @@ export function callerUnused(own: string): boolean {
     names.push(...m[1].replace(/[{}\s]/g, '').split(',').map((n) => n.split(':').pop()!).filter(Boolean));
     body = body.replace(m[0], '');
   }
-  if (!names.length) return false;
+  // `await requireUser(request);`: the answer is thrown away, and nothing else asks what the caller may do.
+  if (!names.length) {
+    const asked = [...own.matchAll(/(?:^|[;{}\n])\s*(?:await\s+)?([\w.]+)\s*\([^\n;]*\)\s*;/g)].map((m) => m[1]).filter((n) => CALLER.test(n));
+    return asked.length > 0 && !/\b(?:\w+\.)*\w*(?:admin|role|owner|permission|authorize|ability|access|current_?user|get_?user|session)\w*\s*\(/i.test(own.replace(new RegExp(`\\b(?:${asked.map((n) => n.replace(/\./g, '\\.')).join('|')})\\s*\\(`, 'g'), ''));
+  }
   const any = `(?:${names.join('|')})`;
   body = body.replace(new RegExp(`!\\s*${any}(?:\\??\\.\\w+)*\\b(?!\\s*\\()`, 'g'), '').replace(new RegExp(`\\b${any}(?:\\??\\.\\w+)*\\s*===?\\s*(?:null|undefined)`, 'g'), '');
   return !new RegExp(`(?<![.\\w])${any}\\b`).test(body);

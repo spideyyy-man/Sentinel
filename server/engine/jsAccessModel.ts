@@ -11,7 +11,7 @@ import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
 import { guardsOfRecords } from './jsFrameworkEntries';
 import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
-import { COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
+import { callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { findOpenAppFiles } from './openApps';
 import { recordOwners, type RecordOwners } from './recordOwners';
@@ -504,7 +504,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     // Next.js keeps every route in a file of its own; the files together are what a router is elsewhere.
     const siblings = routes.filter((s) => s !== r && s.receiver === r.receiver && (s.mod === r.mod || r.kind === 'next'));
     const guardedSibling = siblings.some((s) => s.guards.some((g) => g.login) || (s.asks && REFUSES.test(s.text)));
-    const roleAsked = ROLE_TEST.test(r.text);
+    // Whoever is called on to sign in and then forgotten was not asked for a role either; `role` is then only a column.
+    const forgotten = callerUnused(r.own);
+    const roleAsked = !forgotten && ROLE_TEST.test(r.text);
     if (!ROLE_TEST.test(r.text.replace(/\brole\w*\s*[!=]==?\s*(?:undefined|null)\b/g, '')) && !r.nest && strangers.anyRecord(facts)) {
       report('BE-BOLA-IDOR', r, 'Caller Is Identified but May Name Anybody\'s Record');
       continue;
@@ -544,6 +546,11 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
     if (roleAsked) continue;
+    const anyRead = forgotten && !CATALOGUE.test(r.path) && strangers.anyRead(facts);
+    if (anyRead) {
+      report('BE-BOLA-IDOR', r, anyRead);
+      continue;
+    }
     // Membership and roles decide what others may do; the project knows roles and this change asks for none.
     if (knowsRoles && changes && /^(?:invite|remove|delete|add|update|change|set)\w*(?:Member|Role|Invitation)/i.test(r.name.split('.').pop() ?? '')) {
       report('BE-MISSING-AUTHZ', r, 'Membership or Role Change Without a Role Check');
