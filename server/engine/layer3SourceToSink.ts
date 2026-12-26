@@ -4167,7 +4167,9 @@ export function runLayer3SourceToSink(
     }
   };
 
-  for (const mod of graph.allModules) {
+  // One enormous file must not use up the time of all the others, so those go last.
+  const enormous = (mod: ParsedModule) => mod.file.content.length > 250_000;
+  for (const mod of [...graph.allModules.filter((m) => !enormous(m)), ...graph.allModules.filter(enormous)]) {
     if (isBudgetExhausted(budget)) break;
     analyzeModule(mod);
   }
@@ -4182,7 +4184,8 @@ export function runLayer3SourceToSink(
   let provenAuthorizedRoutes: string[] = [];
   let guardedRoutes: string[] = [];
   let privilegedHandlers: { file: string; from: number; to: number }[] = [];
-  if (mode !== 'frontend' && !budget.cancelled && !isBudgetExhausted(budget)) {
+  // Reads the routes, not the data flow, so it runs even when the flow analysis had to stop early.
+  if (mode !== 'frontend' && !budget.cancelled && !budget.abortSignal?.aborted) {
     const access = analyzeRouteAccess(graph);
     const authRes = runCrossFileAuthorizationAnalysis(graph, access.settled);
     guardedRoutes = [...access.guarded];

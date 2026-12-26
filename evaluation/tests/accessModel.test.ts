@@ -383,3 +383,11 @@ test('the caller is only the fallback for the user a request names', () => {
   assert.equal(cart('req.user!.userId'), 0);
   assert.equal(cart('userId ? parseInt(userId) : req.user.userId', "if (req.user.role !== 'admin') return res.sendStatus(403);\n  "), 0);
 });
+
+test('running out of data-flow steps does not switch off the check of who may call a route', () => {
+  const files = { 'src/app.js': APP("app.use('/boats', require('./boats'));"), 'src/guards.js': GUARDS, 'src/boat.js': 'module.exports = {};',
+    'src/boats.js': boats("router.get('/', signedIn, async (req, res) => res.json(await Boat.find({ owner: req.member.id })));\nrouter.post('/launch', async (req, res) => { await Boat.create({ name: req.body.name }); res.json({}); });") };
+  const result = runLayer3SourceToSink(Object.entries(files).map(([p, c]) => file(p, c)), 'fullstack', { maxTaintSteps: 1 });
+  assert.ok(result.limitations.some((l) => /step budget/.test(l)));
+  assert.ok(result.detections.some((d) => d.ruleId === 'BE-MISSING-AUTHZ'));
+});
