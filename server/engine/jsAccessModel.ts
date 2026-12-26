@@ -9,7 +9,7 @@ import { unwrapTsExpr } from './commandInjectionAnalyzer';
 import { classifyRoleCheckText } from './crossFileAuthAnalyzer';
 import { buildCodeEvidence } from './evidenceHelper';
 import { extendedFinding } from './extendedRules';
-import { collectEntryPoints, type EntryKind } from './jsEntryPoints';
+import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
 import { COUNTS_UP, creditsTwice, openRecords, overriddenByClient } from './jsOpenRecords';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { findOpenAppFiles } from './openApps';
@@ -543,6 +543,11 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     }
     if (r.method === 'get' && !r.asks && SIGN_UP.test(r.path) && knowsRoles && READ.test(r.text) && !changes) {
       report('BE-MISSING-AUTHZ', r, 'Any Signed-In User Can List All Accounts');
+      continue;
+    }
+    // One guard before the whole GraphQL address: the resolver is the only place that can keep people apart.
+    if (!r.asks && r.guards.some((g) => g.text === MOUNT_GUARD) && strangers.exposed(facts)) {
+      report('BE-BOLA-IDOR', r, 'Records of Anybody Open to Every Signed-In User');
       continue;
     }
     // Whoever is signed in names the account and gives it a new password.

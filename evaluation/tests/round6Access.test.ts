@@ -165,3 +165,14 @@ test('a list of people in memory, and a page that only mentions it', () => {
   assert.deepEqual(app('const one = customers.find((x) => x.id === Number(req.params.id));\n  res.json(one);'), ['BE-MISSING-AUTHZ app.js:6']);
   assert.deepEqual(app("const page = render(req.params.id);\n  res.send(`<p>All customers are listed at /api/customers/1</p>${page}`);"), []);
 });
+
+test('a GraphQL address behind a sign-in', () => {
+  const api = (member: string) => scan({
+    'src/schema.sql': 'CREATE TABLE users (id INT, email TEXT, password TEXT);\nCREATE TABLE payslips (id INT, user_id INT, amount INT);',
+    'src/guards.js': GUARDS,
+    'src/root.js': `const db = require('./db');\nconst rootValue = {\n  ${member}\n};\nmodule.exports = { rootValue };\n`,
+    'src/app.js': "const express = require('express');\nconst { graphqlHTTP } = require('express-graphql');\nconst { signedIn } = require('./guards');\nconst { rootValue } = require('./root');\nconst app = express();\napp.use('/graphql', signedIn, graphqlHTTP({ schema, rootValue }));\napp.listen(1);\n",
+  });
+  assert.deepEqual(api("payslip: async (args) => { const rows = await db.query('SELECT * FROM payslips WHERE id = ?', [args.id]); return rows[0]; },"), ['BE-BOLA-IDOR root.js:3']);
+  assert.deepEqual(api("payslips: async (args, req) => { const rows = await db.query('SELECT * FROM payslips WHERE user_id = ?', [req.user.id]); return rows; },"), []);
+});

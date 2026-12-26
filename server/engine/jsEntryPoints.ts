@@ -15,6 +15,8 @@ export interface EntryPoint {
   guards: { text: string; role: boolean }[];
 }
 
+export const MOUNT_GUARD = 'guard of the GraphQL address';
+
 const isFunction = (n: AstNode | undefined | null) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod)$/.test(n.type);
 const keyOf = (n: AstNode) => String((n.key as AstNode | undefined)?.name ?? getStringValue(n.key as AstNode) ?? '');
 const READS = /^(?:get|list|fetch|find|load|read|search|export|view|show|my|all)|^(?!create|add|update|delete|remove|set|save|send|reset|clear|mark|import)\w*s$/i;
@@ -43,6 +45,9 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
   const out: EntryPoint[] = [];
   const covered = middlewareGuard(mods);
   const contextRefuses = /\bcontext\s*:\s*(?:async\s*)?\([^)]*\)\s*=>[\s\S]{0,500}?\bthrow\b|graphql-shield|schemaDirectives|@auth\b[^\n]*\bon\s+FIELD|shield\(/.test(code);
+  // `app.use('/graphql', signedIn, graphqlHTTP(...))`
+  const mount = /\.(?:use|all|post)\(\s*['"`][^'"`\n]*['"`]\s*,([^;{}]*?)\b(?:graphqlHTTP|createHandler|expressMiddleware|createYoga|yoga|graphqlExpress)\b/.exec(code)?.[1] ?? '';
+  const mountGuard = /auth|login|logged|signed|jwt|passport|protect|guard|session/i.test(mount) ? MOUNT_GUARD : undefined;
   const roots = new Set([...code.matchAll(/\brootValue(?:\s*:\s*(?:[\w$]+\.)*([\w$]+))?\s*[,}\n]/g)].map((m) => m[1] ?? 'rootValue'));
   const usesRoles = /@Roles\(/.test(code);
 
@@ -93,7 +98,7 @@ export function collectEntryPoints(mods: ParsedModule[], code: string): EntryPoi
       const value = (prop.type === 'ObjectMethod' ? prop : prop.value) as AstNode | undefined;
       const fn = value?.type === 'Identifier' ? functions.get(String(value.name)) : value;
       const name = keyOf(prop);
-      if (isFunction(fn)) out.push({ mod, fn: fn!, kind: 'graphql', name, method: kind ?? (READS.test(name) ? 'get' : 'post'), path: '', guards: [], guard: contextRefuses ? 'context' : undefined });
+      if (isFunction(fn)) out.push({ mod, fn: fn!, kind: 'graphql', name, method: kind ?? (READS.test(name) ? 'get' : 'post'), path: '', guards: [], guard: contextRefuses ? 'context' : mountGuard });
     };
     walkAst(mod.ast, (n) => {
       if (n.type === 'ObjectProperty' || n.type === 'VariableDeclarator') {
