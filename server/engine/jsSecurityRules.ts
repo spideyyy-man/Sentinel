@@ -1228,6 +1228,19 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
   return out;
 }
 
+/** Everything put into a variable of the function around `at`. */
+function builtInside(p: Parsed, at: AstNode, name: string): AstNode[] {
+  let around: AstNode = p.ast;
+  walkAst(p.ast, (n) => { if (isFunction(n) && n.start! <= at.start! && n.end! >= at.end! && n.start! >= around.start!) around = n; });
+  const parts: AstNode[] = [];
+  walkAst(around, (n) => {
+    const target = (n.type === 'AssignmentExpression' ? n.left : n.type === 'VariableDeclarator' ? n.id : null) as AstNode | null;
+    const value = (n.type === 'AssignmentExpression' ? n.right : n.init) as AstNode | undefined;
+    if (target?.type === 'Identifier' && target.name === name && value) parts.push(value);
+  });
+  return parts;
+}
+
 /** `$sce.trustAsHtml(value)` turns Angular's sanitizer off, and a project component that assigns a prop to `innerHTML` is raw HTML wherever it is used. */
 function rawHtmlEscapes(files: Parsed[], out: RawDetection[], markup: MarkupSafety) {
   const components = new Map<string, string>();
@@ -1257,6 +1270,9 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[], markup: MarkupSafe
     walkAst(p.ast, (n) => {
       if (n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'trustAsHtml' && raw(p, args(n)[0])) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type === 'CallExpression' && setters.has(getMemberName(n.callee as AstNode) ?? '') && args(n).some((a) => (isDynamicMarkup(p.code, a) && !markup.isSafe(p.file.path, p.code, a)) || (DOM_SOURCE.test(nodeText(p.code, a)) && !SANITIZED.test(nodeText(p.code, a))))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
+      // `$('#list').html(rows)`, where `rows += '<td>' + reply[i].name` a few lines up.
+      if (n.type === 'CallExpression' && /^(?:html|append|prepend|after|before|replaceWith)$/.test(getMemberName(n.callee as AstNode) ?? '') && /^(?:\$|jQuery\b)/.test(nodeText(p.code, (n.callee as AstNode).object as AstNode))
+        && args(n).some((a) => (a.type === 'Identifier' ? builtInside(p, n, String(a.name)) : [a]).some((part) => isDynamicMarkup(p.code, part) && !markup.isSafe(p.file.path, p.code, part)))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type !== 'JSXOpeningElement') return;
       const prop = components.get(String((n.name as AstNode).name ?? ''));
       if (!prop) return;

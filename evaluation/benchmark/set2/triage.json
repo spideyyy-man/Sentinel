@@ -1077,6 +1077,9 @@
    "project": "vuln-node.js-express.js-app",
    "class": "authn",
    "note": "the expected one-time code is sent back to the caller",
+   "cwes": [
+    640
+   ],
    "locations": [
     [
      "src/router/routes/user.js",

@@ -150,8 +150,24 @@ test('what the sign-in helper reads is not what the route sends', () => {
     'db/init.sql': 'CREATE TABLE users (id serial PRIMARY KEY, email text, password text, api_key text);\nCREATE TABLE notes (id serial PRIMARY KEY, user_id integer REFERENCES users(id), body text);',
     'src/lib/login.ts': "import { compare } from 'bcryptjs';\nexport const checkLogin = (user, password) => compare(password, user.password);",
     'src/lib/api-auth.ts': "import { db } from './db';\nexport async function getAuthenticatedUser(request) { const key = request.headers.get('x-api-key'); return db.query('SELECT * FROM users WHERE api_key = $1', [key]); }",
-    'src/app/api/docs/route.ts': `import { NextResponse } from 'next/server';\nimport { db } from '@/lib/db';\nimport { getAuthenticatedUser } from '@/lib/api-auth';\nexport async function GET(request) {\n  const user = await getAuthenticatedUser(request);\n  if (!user) return NextResponse.json({ error: 'no' }, { status: 401 });\n  ${answer}\n}`,
+    'src/app/api/overview/route.ts': `import { NextResponse } from 'next/server';\nimport { db } from '@/lib/db';\nimport { getAuthenticatedUser } from '@/lib/api-auth';\nexport async function GET(request) {\n  const user = await getAuthenticatedUser(request);\n  if (!user) return NextResponse.json({ error: 'no' }, { status: 401 });\n  ${answer}\n}`,
   }, /IDOR/).length;
   assert.equal(route('const spec = getApiDocs();\n  return NextResponse.json(spec);'), 0);
   assert.equal(route("const { rows } = await db.query('SELECT * FROM users');\n  return NextResponse.json(rows);"), 1);
+});
+
+test('a guard that only asks whether the login header is there', () => {
+  const guard = (body: string) => js({ 'server/auth.js': `const jwt = require('jsonwebtoken');\nmodule.exports.guard = (req, res, next) => {\n  ${body}\n};` }, 'BE-HEADER-PRESENCE-AUTH').length;
+  assert.equal(guard("if (!req.headers.authorization) return res.status(401).end();\n  next();"), 1);
+  assert.equal(guard("const token = req.headers['x-access-token'];\n  if (!token) { return res.sendStatus(401); }\n  next();"), 1);
+  assert.equal(guard("const token = req.headers.authorization;\n  if (!token) return res.sendStatus(401);\n  req.user = jwt.verify(token, process.env.KEY);\n  next();"), 0);
+  assert.equal(guard("if (!req.headers.authorization) return res.sendStatus(401);\n  if (!check(req)) return res.sendStatus(403);\n  next();"), 0);
+  assert.equal(guard("if (req.headers.authorization !== process.env.KEY) return res.sendStatus(401);\n  next();"), 0);
+});
+
+test('jQuery writes a reply into the page', () => {
+  const page = (cell: string) => runJsSecurityRules(files({ 'static/list.js': `$.ajax({ url: '/contacts', success: (reply) => {\n  var rows = '';\n  for (var i = 0; i < reply.length; i++) { rows += '<tr><td>' + ${cell} + '</td></tr>'; }\n  $('#list').html(rows);\n} });` }), { backend: false, frontend: true }).filter((d) => /HTML|XSS/.test(d.ruleId)).length;
+  assert.equal(page('reply[i].name'), 1);
+  assert.equal(page('escapeHtml(reply[i].name)'), 0);
+  assert.equal(page('reply.length'), 0);
 });

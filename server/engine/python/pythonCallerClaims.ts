@@ -12,6 +12,7 @@ const DEAD_TEST = () => rule('PY-BROKEN-ACCESS', 'broken-access', 'Owner check n
 const UNOWNED_VIEW = () => rule('PY-IDOR-BOLA', 'idor-bola', 'Edit or delete view open to every user, not only the owner', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Limit get_queryset() to the records of request.user, or add UserPassesTestMixin with an owner check.', 'Needs Review');
 const FIRST_ONLY = () => rule('PY-IDOR-BOLA', 'idor-bola', 'Owner checked for the first record of a list, all of them changed', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Check every record, or put the owner into the condition of the statement.', 'Needs Review');
 const OPEN_RESET = () => rule('PY-RESET-WITHOUT-PROOF', 'reset-without-proof', 'Password reset for anyone who knows a user name', 'Broken Authentication', 'CWE-640', 'Critical', 'Send a one-time token to the address on file and require it.', 'Needs Review');
+const HEADER_PRESENT = () => rule('PY-HEADER-PRESENCE-AUTH', 'header-presence-auth', 'Access granted to any request that merely has a login header', 'Broken Authentication', 'CWE-287', 'Critical', 'Verify the token in the header before letting the request through.', 'Needs Review');
 const JOIN_BY_NAME = () => rule('PY-BROKEN-ACCESS', 'broken-access', 'Naming an existing organisation makes the caller a member', 'Broken Access Control', 'CWE-862', 'High', 'Require an invitation or the approval of an administrator.', 'Needs Review');
 const CHOSEN_ROLE = () => rule('PY-BROKEN-ACCESS', 'broken-access', 'Role taken from the form of the person who joins', 'Broken Access Control', 'CWE-863', 'High', 'Use the role stored with the invitation, or a fixed one.', 'Needs Review');
 
@@ -63,6 +64,15 @@ function cookieProof(text: string): number {
   if (/\bsession|\btoken|passw/i.test(text)) return -1;
   const who = [read(NAME_COOKIE), ...held(NAME_COOKIE).map((v) => `\\b${v}\\b`)].join('|');
   return at(new RegExp(`(?:\\.(?:get|filter|filter_by|get_or_404|first_or_404|find_one|execute|query)|\\bget_object_or_404|\\b(?:get|load|find)_(?:user|account)\\w*)\\([^\\n]*(?:${who})`, 'i'));
+}
+
+const LOGIN_HEADER = /\b(?:HTTP_)?(?:AUTHORIZATION|(?:X[-_])?(?:ACCESS[-_]TOKEN|AUTH[-_]TOKEN|API[-_]KEY))\b/i;
+/** `if 'HTTP_AUTHORIZATION' in request.META: return view(request)`, and what the header says is never read. */
+function headerPresence(text: string): number {
+  if (!LOGIN_HEADER.test(text) || !/\b401\b|\b403\b|unauthori[sz]ed|forbidden|PermissionDenied/i.test(text)) return -1;
+  // Read, or handed to somebody who may read it.
+  if (/\.(?:META|headers)\s*(?:\[|\.get\()|\bauthorization\b(?=\s*\.)|\b(?:verify|decode|validate|authenticate|check)\w*\(/.test(text)) return -1;
+  return text.split('\n').findIndex((l) => /^\s*(?:if|elif)\b.*\bin\s+(?:self\.)?request\.(?:META|headers)\b/.test(l));
 }
 
 /** The password parameter of a login function that nothing in it reads. */
@@ -307,6 +317,8 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
       const cookie = nested ? -1 : cookieProof(text);
       if (cookie >= 0) emit(COOKIE_PROOF(), fn.line + cookie);
       if (!/(?:^|\/)examples?\//.test(mod.file.replace(/\\/g, '/')) && ignoresPassword(fn)) emit(PASSWORD_IGNORED(), fn.line);
+      const present = nested ? -1 : headerPresence(text);
+      if (present >= 0) emit(HEADER_PRESENT(), fn.line + present);
       looseDomains(fn, emit);
       if (!route && !tool) continue;
       if (route || network) sharedLogin(fn, emit);

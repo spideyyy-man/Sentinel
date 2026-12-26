@@ -525,7 +525,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
 
-    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && strangers.anyRead({ ...facts, text: withoutSignIn(r.handler, r.text) });
+    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && !/\/(?:api-?)?(?:docs|openapi|swagger)(?:\.\w+)?$/i.test(r.path) && strangers.anyRead({ ...facts, text: withoutSignIn(r.handler, r.text) });
     if (anyRead && (login || r.asks)) {
       report('BE-BOLA-IDOR', r, anyRead);
       continue;

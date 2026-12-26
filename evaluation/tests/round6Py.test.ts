@@ -428,3 +428,47 @@ def ping():
     if (before === undefined) delete process.env.PYTHONIOENCODING; else process.env.PYTHONIOENCODING = before;
   }
 });
+
+test('a decorator that only asks whether the login header is there', async () => {
+  const guard = `from functools import wraps
+from django.http import HttpResponse
+
+def signed_in(view):
+    @wraps(view)
+    def wrap(request, *args, **kwargs):
+        if any(key in request.META for key in ['HTTP_AUTHORIZATION', 'HTTP_ACCESS_TOKEN']):  # HERE
+            return view(request, *args, **kwargs)
+        return HttpResponse('Unauthorized', status=401)
+    return wrap
+`;
+  await pair('PY-HEADER-PRESENCE-AUTH', { 'shop/guard.py': guard }, { 'shop/guard.py': guard.replace('            return view(', "            if not known(request.META['HTTP_AUTHORIZATION']):\n                return HttpResponse(status=403)\n            return view(") });
+});
+
+test('a key written in the source and used to encrypt', async () => {
+  const use = (value: string, call: string) => ({ 'app/token.py': `import hashlib, os
+from Crypto.Cipher import ARC4
+KEY = ${value}  # HERE
+
+def seal(msg):
+    return ${call}
+` });
+  await pair('PY-HARDCODED-SECRET', use("'ayyyyyyy lmaoooo'", 'ARC4.new(KEY).encrypt(msg)'), use("os.environ['KEY']", 'ARC4.new(KEY).encrypt(msg)'), use("'user-preferences'", 'msg[KEY]'));
+  await pair('PY-HARDCODED-SECRET', use("b'ayyyyyyyyyyy lmaao'", 'hashlib.sha1(KEY + msg).hexdigest()'));
+});
+
+test('a hash of key and message is not a signature', async () => {
+  const sign = (digest: string) => ({ 'app/sign.py': `import hashlib, hmac, os
+KEY = os.environb[b'KEY']
+
+def sign(msg):
+    return ${digest}.hexdigest()  # HERE
+` });
+  await pair('CWE-327', sign('hashlib.sha1(KEY + msg)'), sign('hmac.new(KEY, msg, hashlib.sha256)'), sign('hashlib.sha256(msg)'), sign('hashlib.sha3_256(KEY + msg)'));
+});
+
+test('Django accepts any password', async () => {
+  const settings = (value: string) => `INSTALLED_APPS = ['django.contrib.auth']
+AUTH_PASSWORD_VALIDATORS = ${value}  # HERE
+`;
+  await pair('CWE-521', { 'site/settings.py': settings('[]') }, { 'site/settings_dev.py': settings('[]') }, { 'site/settings.py': settings("[{'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'}]") });
+});

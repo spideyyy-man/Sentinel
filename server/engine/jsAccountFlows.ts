@@ -164,6 +164,21 @@ function resetTokens(functions: Fn[], out: RawDetection[]): void {
   }
 }
 
+const LOGIN_HEADER = /\breq(?:uest)?\.(?:headers(?:\.authorization\b|\[\s*['"](?:authorization|x-(?:api-key|access-token|auth-token))['"]\s*\])|(?:get|header)\(\s*['"](?:authorization|x-(?:api-key|access-token|auth-token))['"]\s*\))/gi;
+/** `if (!req.headers.authorization) return res.sendStatus(401); next();` */
+function headerPresence(functions: Fn[], out: RawDetection[]): void {
+  for (const f of functions) {
+    const first = f.text.search(LOGIN_HEADER);
+    if (first < 0 || !/\bnext\(\s*\)/.test(f.text) || !/\b40[13]\b|unauthori[sz]ed|forbidden/i.test(f.text)) continue;
+    const held = [...f.text.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*([^;\n]+)/g)].filter((m) => m[2].search(LOGIN_HEADER) === 0 && m[2].replace(LOGIN_HEADER, '').trim() === '').map((m) => m[1]);
+    // What is left once the question "is it there" is taken out may look at the value, or hand the request on.
+    const rest = f.text.replace(LOGIN_HEADER, '@').replace(new RegExp(`\\b(?:const|let|var)\\s+(?:${held.join('|') || '-'})\\s*=\\s*@`, 'g'), '');
+    const asked = rest.replace(new RegExp(`\\bif\\s*\\(\\s*!?\\s*(?:@|${held.join('|') || '-'})\\s*\\)`, 'g'), '');
+    if (asked === rest || /@/.test(asked) || held.some((h) => new RegExp(`\\b${h}\\b`).test(asked)) || /\((?:[^()]*,\s*)?req(?:uest)?\s*[,)](?!\s*(?:=>|\{|:))|\breq(?:uest)?\.(?:session|user|cookies|headers|get)\b/.test(asked.replace(/^[^{]*\{/, ''))) continue;
+    report(f.p, 'BE-HEADER-PRESENCE-AUTH', f.node, out, nodeLine(f.node) + f.text.slice(0, first).split('\n').length - 1);
+  }
+}
+
 /** API keys are shown once and looked up by what the client sends: a digest is enough, the key itself is a password list. */
 function storedApiKeys(functions: Fn[], out: RawDetection[]): void {
   for (const f of functions) {
@@ -193,6 +208,7 @@ export function accountFlows(files: Parsed[], out: RawDetection[]): void {
   unsignedWebhooks(files, functions, out);
   passwordResets(files, functions, out);
   resetTokens(functions, out);
+  headerPresence(functions, out);
   storedApiKeys(functions, out);
   for (const p of files) endlessJoseTokens(p, out);
 }

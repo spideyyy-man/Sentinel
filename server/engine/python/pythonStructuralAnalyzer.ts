@@ -74,6 +74,8 @@ const SECRET = rule('PY-HARDCODED-SECRET', 'py-hardcoded-secret', 'Hard-coded se
 const RANDOM = rule('PY-INSECURE-RANDOM', 'weak-random', 'Predictable random value used for a security purpose', 'Weak Randomness', 'CWE-330', 'Medium', 'Use the secrets module (secrets.token_urlsafe, secrets.choice).');
 const RANDOM_SALT = rule('PY-INSECURE-RANDOM', 'weak-random', 'Predictable random value used as a salt or nonce', 'Weak Randomness', 'CWE-330', 'Medium', 'Use the secrets module (secrets.token_bytes).', 'Needs Review');
 const HASH = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a fast, broken digest', 'Weak Cryptography', 'CWE-327', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.');
+const KEYED_HASH = rule('PY-WEAK-HASH', 'weak-hash', 'Signature made by hashing the key together with the message', 'Weak Cryptography', 'CWE-327', 'Medium', 'Use hmac.new(key, message, hashlib.sha256).', 'Needs Review');
+const NO_PASSWORD_RULES = rule('PY-WEAK-PASSWORD-POLICY', 'weak-password-policy', 'Password checks switched off', 'Broken Authentication', 'CWE-521', 'Medium', "Keep Django's default AUTH_PASSWORD_VALIDATORS.", 'Confirmed');
 const HASH_CHAIN = rule('PY-WEAK-HASH', 'weak-hash', 'SHA-1 selected by configuration', 'Weak Cryptography', 'CWE-327', 'Medium', 'Use SHA-256 or stronger.', 'Needs Review');
 const HASH_FAST = rule('PY-WEAK-HASH', 'weak-hash', 'Password hashed with a single fast digest', 'Weak Cryptography', 'CWE-916', 'High', 'Use hashlib.scrypt, bcrypt or argon2 for passwords.', 'Needs Review');
 const CIPHER = rule('PY-WEAK-HASH', 'weak-cipher', 'Broken cipher or ECB mode', 'Weak Cryptography', 'CWE-327', 'High', 'Use an authenticated cipher such as AES-GCM or Fernet.');
@@ -454,6 +456,8 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
           // Bytes of exactly an AES key's length, in a name that says key.
           const bytes = (assign.value as unknown as { value?: { __bytes__?: boolean; value?: string } | null }).value;
           if (scope === ast && assign.value._type === 'Constant' && bytes?.__bytes__ && /^(?:(?:AES|ENCRYPTION|CIPHER|CRYPTO|SIGNING|MASTER|HMAC|FERNET)_?)?KEY$/i.test(name) && [16, 24, 32, 44].includes(bytes.value?.length ?? 0)) emit(SECRET, line);
+          if (scope === ast && name === 'AUTH_PASSWORD_VALIDATORS' && assign.value._type === 'List' && !(assign.value as unknown as { elts: PyAstNode[] }).elts.length && !/(?:dev|local|test|ci)\w*\.py$/i.test(mod.file)) emit(NO_PASSWORD_RULES, line);
+          if (scope === ast && /^(?:\w+_)?KEY$/.test(name) && assign.value._type === 'Constant' && (bytes?.value ?? extractConstString(assign.value) ?? '').length >= 8 && encryptsWith(mod, name)) emit(SECRET, line);
           if (formatsSqlData(assign.value, numeric, mod)) for (const n of extractTargetIdentifiers(t)) builtSql.add(n);
           if (SECURITY_CONTEXT.test(name) && usesWeakRandom(mod, assign.value)) emit(randomRule(name), line);
         }
@@ -1317,6 +1321,11 @@ const USER_REFERENCE = /(?:^|[._])(?:user|current_user|owner|permissions?|author
 const decoratorNames = (fn: PyFunctionSymbol) => fn.decorators.map((d) => d.rawName);
 
 /** True when the project's model class is known and has no link to a user, i.e. records are not per-user. */
+/** `ARC4.new(KEY)`, `aes_cbc_encrypt(KEY, text)`, `hashlib.sha1(KEY + msg)` */
+function encryptsWith(mod: PyModuleInfo, name: string): boolean {
+  return new RegExp(`\\b(?:\\w*(?:encrypt|decrypt)\\w*|(?:AES|DES3?|ARC[24]|Blowfish|ChaCha20\\w*|Fernet|hmac)(?:\\.new)?|hashlib\\.\\w+)\\(\\s*${name}\\b`).test(codeLines(mod.parsed).join('\n'));
+}
+
 function isSharedModel(graph: PythonProjectGraph, mod: PyModuleInfo, name: string): boolean {
   const cls = resolvePythonCallable(graph, mod.file, name).cls;
   return !!cls && !contains(cls.node, (n) => /AUTH_USER_MODEL$|^User$|(?:^|_)(?:owner|user)(?:_id)?$/.test(getDottedName(n) || ''));
@@ -1434,6 +1443,14 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
           const session = (a: PyAstNode) => a._type === 'Name' && resolve(mod, getDottedName(a) || '') === 'flask.session';
           if (logged.some((a) => session(a) || leaksSecret(a, scope))) emit(LOGGED_SECRET, line);
           else if (personalFields([...logged, ...logged.map((a) => assigned.get(getDottedName(a) || '')).filter((a) => !!a)] as PyAstNode[]).size > 1) emit(LOGGED_PERSON, line);
+        }
+        // SHA-3 and BLAKE2 cannot be extended.
+        if (/^hashlib\.(?:md5|sha1|sha224|sha256|sha512)$/.test(d) && call.args[0]?._type === 'BinOp') {
+          const sum: PyAstNode[] = [];
+          const spread = (n: PyAstNode) => { const { left, right } = n as unknown as { left: PyAstNode; right: PyAstNode }; if (n._type === 'BinOp') { spread(left); spread(right); } else sum.push(n); };
+          spread(call.args[0]);
+          const secret = (n: PyAstNode) => /(?:^|[._])(?:key|secret(?:_key)?|(?:signing|hmac|api|private|server)_(?:key|secret))$/i.test((getDottedName(n) || '').replace(/\.encode\(\)$/, ''));
+          if (secret(sum[0]) && !secret(sum[sum.length - 1])) emit(KEYED_HASH, line);
         }
         if (/^(?:pickle|dill|cPickle)\.loads?$/.test(d)) {
           const data = call.args[0];

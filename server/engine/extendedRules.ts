@@ -316,6 +316,16 @@ const RULES = {
     example: 'if (!(await verifyPassword(user, input))) throw new ForbiddenError();',
     verify: 'Send a wrong value and confirm the request is refused.',
   }),
+  'BE-HEADER-PRESENCE-AUTH': { ...rule({
+    family: 'header-presence-auth', title: 'Access Granted to Any Request That Merely Has a Login Header',
+    description: 'The guard asks whether the login header is there and never looks at what it says.',
+    category: 'Broken Authentication', cwe: 'CWE-287', owasp: 'A07:2021 Identification and Authentication Failures', severity: 'Critical',
+    attack: 'Send the header with any text in it.',
+    impact: 'Every protected address is open to everyone.',
+    fix: 'Verify the token in the header before calling next().',
+    example: 'req.user = jwt.verify(header.slice(7), key); next();',
+    verify: 'Send the header with a made-up value and confirm the request is refused.',
+  }), ...HEURISTIC },
   'BE-UNSIGNED-TOKEN': { ...rule({
     family: 'unsigned-token', title: 'Login Token That Is Only Encoded, Not Signed',
     description: 'The token is base64 text naming the user, and the server believes whatever it decodes.',

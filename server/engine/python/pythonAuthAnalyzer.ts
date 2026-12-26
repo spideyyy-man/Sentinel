@@ -114,6 +114,7 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
   let findingsSuppressedByOwnershipCheck = 0;
 
   const oneAccount = hasOneAccount(graph);
+  const reported = new Set<string>();
   for (const route of graph.routes) {
     if (!route.handlerFunction) continue;
     routesAnalyzed++;
@@ -169,6 +170,10 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     const handlerMod = graph.modules.get(handlerFn.file);
     const hitMod = graph.modules.get(primaryHit.file);
     if (!handlerMod || !hitMod) continue;
+    // An app's own urls.py and the project's `include()` name the same view twice.
+    const once = `${handlerFn.file}:${handlerFn.line}:${primaryHit.file}:${primaryHit.line}`;
+    if (reported.has(once)) continue;
+    reported.add(once);
 
     const isCrossFile = primaryHit.file !== handlerFn.file;
     const isMutating = primaryHit.isWriteOrDelete || route.methods.some((m) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(m));
@@ -211,7 +216,7 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     ];
 
     const additionalEvidence = [];
-    if (isCrossFile) {
+    if (isCrossFile || primaryHit.line > handlerFn.line + 3) {
       const hitFileObj = {
         path: primaryHit.file,
         content: hitMod.parsed.content,
