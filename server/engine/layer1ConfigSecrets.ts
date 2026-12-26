@@ -10,6 +10,7 @@ import type {
 import { buildCodeEvidence } from './evidenceHelper';
 import { getRulePerspectives } from './threatMappingRegistry';
 import { extendedFinding, findExtendedTextHits } from './extendedRules';
+import { rowSecurity } from './sqlRowSecurity';
 import { findHardcodedCredentials } from './hardcodedCredentials';
 import { isNotShipped, looksGenerated } from './filePurpose';
 
@@ -214,6 +215,7 @@ export function runLayer1ConfigAndSecrets(
   mode: ScanMode,
 ): { detections: RawDetection[]; filesAnalyzed: number } {
   const detections: RawDetection[] = [];
+  if (mode !== 'frontend') detections.push(...rowSecurity(files));
   let filesAnalyzed = 0;
   let rootImages: RawDetection | undefined;
 
