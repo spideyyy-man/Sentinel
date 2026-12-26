@@ -61,7 +61,7 @@ const IDENTITY_EXPR_RE =
   /(?:current_user|request\.user|req\.user|g\.user|g\.current_user|session\[|session\.get|auth_user|logged_in_user|caller|actor|principal|user\.id|user\.pk|user\.tenant_id|user\.org_id|user_id|tenant_id|org_id)/i;
 
 const PRIVILEGED_ROLE_RE =
-  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|permission_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission)/i;
+  /(?:is_admin|is_staff|is_superuser|is_superadmin|admin_required|permission_required|staff_member_required|require_admin|superuser_required|IsAdminUser|has_perm|has_object_permission|\buser\.admin$|_user\.admin$)/i;
 
 const PRIVILEGED_ROLE_STRING_RE = /^(?:admin|administrator|superadmin|superuser|staff|root|owner|system_admin)$/i;
 
@@ -438,7 +438,7 @@ function creditRefusingHelper(graph: PythonProjectGraph, fn: PyFunctionSymbol, a
     if (n._type !== 'Compare' && n._type !== 'If') return;
     const test = (n._type === 'If' ? (n as unknown as { test: PyAstNode }).test : n) as PyCompare;
     if (test._type === 'Compare' && compareEnforcesOwnership(test)) acc.hasOwnershipOrTenantCheck = true;
-    if (/(?:is_admin|is_staff|is_superuser)/.test(JSON.stringify(test))) acc.hasPrivilegedAdminRole = true;
+    if (/(?:is_admin|is_staff|is_superuser|"attr":"admin")/.test(JSON.stringify(test))) acc.hasPrivilegedAdminRole = true;
   });
 }
 

@@ -4,7 +4,8 @@
  */
 import { type AstNode, getStringValue, nodeLine, nodeText, walkAst } from './astParser';
 
-export interface EntrySeed { name: string; label: string; line: number }
+/** `typed`: another service of the same project fills in a declared type. */
+export interface EntrySeed { name: string; label: string; line: number; typed?: boolean }
 export interface FrameworkEntry {
   seeds: EntrySeed[];
   /** A protected handler that never looks at who is calling: a lookup by id alone inside it is an IDOR. */
@@ -168,7 +169,8 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
           }
         }
         if (decorators(m).some((d) => NEST_MESSAGE.test(decoratorName(d))) && params(m)[0] && decorators(params(m)[0]).length === 0) {
-          seeds.push(...boundNames(params(m)[0]).filter((name) => !/^(?:client|socket|context|ctx)$/.test(name)).map((name) => ({ name, label: 'req.body (message)', line: nodeLine(m) })));
+          const typed = decorators(m).some((d) => /^(?:Message|Event)Pattern$/.test(decoratorName(d))) && /:\s*(?!any\b|unknown\b|object\b|Record\b|Object\b)[\w{]/.test(nodeText(code, params(m)[0]));
+          seeds.push(...boundNames(params(m)[0]).filter((name) => !/^(?:client|socket|context|ctx)$/.test(name)).map((name) => ({ name, label: 'req.body (message)', line: nodeLine(m), typed })));
         }
         if (seeds.length === 0) continue;
         const protectedHere = guarded || decorators(m).some((d) => decoratorName(d) === 'UseGuards');

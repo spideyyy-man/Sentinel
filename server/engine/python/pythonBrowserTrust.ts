@@ -60,7 +60,7 @@ function onlyRenders(fn: PyFunctionSymbol): boolean {
   return inert;
 }
 
-function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>, cookieAuth: boolean): void {
+function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, signsIn: boolean, headerAuth: Set<string>, cookieAuth: boolean, laxSession: boolean): void {
   for (const fn of mod.allFunctions) {
     const route = routeMethods(fn);
     if (!route) continue;
@@ -75,13 +75,20 @@ function flaskCsrf(mod: PyModuleInfo, emit: Emit, protectedProject: boolean, sig
       // The provider sends the browser back here, and the state value ties that to the sign-in this browser began.
       if (/authorize_access_token\(|\.fetch_token\(/.test(body)) continue;
       // The handler's own name (`def reset_page(`) is not a call that writes.
-      if (WRITE.test(body.replace(/\bdef\s+\w+/g, 'def')) && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
+      const does = body.replace(/\bdef\s+\w+/g, 'def');
+      // A commit with nothing set, added or removed in sight keeps a note of the visit, not a change somebody could want to force.
+      const changes = WRITE.test(does.replace(/\.commit\(/g, '(')) || /^\s*[\w.]+\.\w+\s*[-+]?=(?!=)|(?:^|[\s._])(?:delete|remove|update|create|set|add|reset|toggle|approve|cancel|clear|mark|save|insert)\w*\(/m.test(does);
+      if (WRITE.test(does) && changes && !bearer && !SECRET_LINK.test(`${route.path} ${fn.params.join(' ')}`) &&
         // A value in the query string only makes it a forgery when a signed-in visitor's data is what changes.
         (!/request\.args/.test(body) || (COOKIE_IDENTITY.test(body) && CLEAR_WRITE.test(body) && !SECRET_ARG.test(body)))) emit(csrfRule('State changed by a GET request'), route.line);
       continue;
     }
     // Flask-HTTPAuth reads the Authorization header, wherever the project creates its `auth` object.
     if (/flask_httpauth|HTTPBasicAuth|HTTPTokenAuth/.test(mod.parsed.content) || fn.decorators.some((d) => headerAuth.has(d.dottedName.split('.')[0]))) continue;
+    // No page of another site can send these without the server's consent (CORS preflight).
+    if (route.methods.every((m) => /^(?:PUT|PATCH|DELETE)$/.test(m))) continue;
+    // Starlette's session cookie is SameSite=Lax unless told otherwise.
+    if (laxSession && !/\bcookies\b|\bCookie\(/.test(body)) continue;
     if (protectedProject || /validate_on_submit|csrf/i.test(body) || /log_?in|log_?out|sign_?(?:in|up)|register/i.test(route.path)) continue;
     // FastAPI's `current_user` dependency is normally a bearer token; only an explicit cookie counts there.
     const identity = /^(?:from|import) fastapi\b/m.test(mod.parsed.content) ? /\brequest\.(?:cookies|session)\b|\bCookie\(/ : COOKIE_IDENTITY;
@@ -340,11 +347,12 @@ export function checkBrowserTrust(mods: PyModuleInfo[], emitIn: (mod: PyModuleIn
   const signsIn = signingIn.length > 0;
   const headerAuth = new Set(mods.flatMap((m) => [...m.parsed.content.matchAll(/^(\w+)\s*=\s*(?:\w+\.)?HTTP(?:Basic|Digest|Token)Auth\(/gm)].map((x) => x[1])));
   const cookieAuth = mods.some((m) => /\bSessionMiddleware\b|\bAPIKeyCookie\b|\bCookie\(|\brequest\.cookies\b/.test(m.parsed.content) && !/(?:^|\/)tests?\//.test(m.file));
+  const laxSession = mods.some((m) => /(?:starlette|fastapi)\.middleware\.sessions import/.test(m.parsed.content)) && !mods.some((m) => /same_site\s*=\s*['"]none/i.test(m.parsed.content));
   for (const mod of mods) {
     const emit = emitIn(mod);
     // A repository may hold several small apps; a sign-in in one says nothing about another.
     const folder = mod.file.slice(0, mod.file.lastIndexOf('/') + 1);
-    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth, cookieAuth);
+    flaskCsrf(mod, emit, protectedProject, APP.test(mod.parsed.content) ? signingIn.some((m) => m.file.startsWith(folder)) : signsIn, headerAuth, cookieAuth, laxSession);
     djangoCsrf(mod, emit, signsIn);
     tokens(mod, emit);
     cookies(mod, emit);

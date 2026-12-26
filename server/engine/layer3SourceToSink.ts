@@ -2396,7 +2396,9 @@ export function runLayer3SourceToSink(
             (mName === 'raw' && /^(?:knex|db|trx)$/i.test(objName)) ||
             (!ownMethod && /^(?:all|get|run|each|exec|prepare|one|oneOrNone|none|many|manyOrNone|any|result|multi|multiResult|unsafe|raw|fetchrow)$/.test(mName)) ||
             (/^(?:all|get|run|each|exec|prepare)$/.test(mName) && /(?:^|\.)\w*(?:db|database|sqlite|connection|conn)$/i.test(objName) && /['"](?:sqlite3|better-sqlite3|sqlite|node:sqlite)['"]/.test(sCode))) &&
-          args.length >= 1
+          args.length >= 1 &&
+          // `idempotency.execute(key, () => work())` runs the function; a query's callback receives the rows.
+          !args.some((a) => a.type === 'ArrowFunctionExpression' && ((a.params as AstNode[]) ?? []).length === 0)
         ) {
           const sqlArg = args[0];
           const sqlText = nodeText(sCode, sqlArg);
@@ -4053,7 +4055,8 @@ export function runLayer3SourceToSink(
         if (entry?.request) scopeEnv.requestAliases.add(entry.request);
         if (entry) {
           for (const seed of entry.seeds) {
-            scopeEnv.vars.set(seed.name, makeSourceTaint(seed.label, file, seed.line, `${seed.label} → ${seed.name}`));
+            const value = makeSourceTaint(seed.label, file, seed.line, `${seed.label} → ${seed.name}`);
+            scopeEnv.vars.set(seed.name, seed.typed ? seal(value, ['nosql']) : value);
           }
           if (entry.seeds.length > 0) scopeEnv.unowned = entry.unowned;
           scopeEnv.redirects = entry.redirects;

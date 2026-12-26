@@ -21,6 +21,12 @@ const express = "const express = require('express');\nconst session = require('e
 const write = "app.post('/name', (req, res) => { db.users.update(req.session.user, req.body.name); res.end(); });\n";
 
 const jsPairs: [string, string, Files, Files][] = [
+  ['a page object whose state is set elsewhere still names its own helpers', 'FE-DOM-XSS',
+    ui(`${escaper}const Rows = { _open: null, line(r) { return \`<li>\${r.title}</li>\`; } };\nRows._open = location.hash;\nbox.innerHTML = Rows.line(row);`),
+    ui(`${escaper}const Rows = { _open: null, line(r) { return \`<li>\${clean(r.title)}</li>\`; } };\nRows._open = location.hash;\nbox.innerHTML = Rows.line(row);`)],
+  ['the wording helper of the project, given its own words or somebody else\'s', 'FE-DOM-XSS',
+    ui("const Words = { mode: '', NEW: 'new', text(s) { return s.replace(/boat/g, (m) => m.toUpperCase()); } };\nWords.mode = row.mode;\nbox.innerHTML = `<b>${Words.text(row.title)} ${Words.NEW}</b>`;"),
+    ui("const Words = { mode: '', NEW: 'new', text(s) { return s.replace(/boat/g, (m) => m.toUpperCase()); } };\nWords.mode = row.mode;\nbox.innerHTML = `<b>${Words.text('Save boat')} ${Words.NEW}</b>`;")],
   ['the project escapes with its own helper', 'FE-DOM-XSS',
     ui(`${escaper}box.innerHTML = '<b>' + row.title + '</b>';`), ui(`${escaper}box.innerHTML = '<b>' + clean(row.title) + '</b>';`)],
   ['the helper lives in another file', 'FE-DOM-XSS',
@@ -123,4 +129,18 @@ test('a FastAPI GET behind a header token', async () => {
   const files = (more: string, who: string): Files => ({ 'app.py': `from fastapi import APIRouter, Depends, Request\nrouter = APIRouter()\n${more}@router.get('/assistant')\ndef assistant(db, ${who}):\n    db.add(make(1))\n    db.commit()\n\n@router.post('/login')\ndef login(user):\n    return authenticate(user)\n` });
   assert.ok((await py(files('def reader(request: Request):\n    return request.cookies["sid"]\n\n', 'principal: Principal'))).some((d) => d.ruleId === 'PY-CSRF'));
   assert.ok(!(await py(files('', 'principal: Principal'))).some((d) => d.ruleId === 'PY-CSRF'));
+});
+
+test('a forged request needs a cookie the browser sends along and something that changes', async () => {
+  const csrf = async (files: Files) => (await py(files)).filter((d) => d.ruleId === 'PY-CSRF').length;
+  const flaskApp = (route: string) => ({ 'app.py': `from flask import Flask, session\napp = Flask(__name__)\n${route}` });
+  const rename = (method: string) => flaskApp(`@app.route('/boat/<int:id>', methods=['${method}'])\n@login_required\ndef rename(id):\n    boat = Boat.query.get(id)\n    boat.name = request.form['name']\n    db.session.commit()\n    return 'ok'\n`);
+  assert.equal(await csrf(rename('POST')), 1);
+  assert.equal(await csrf(rename('PUT')), 0);
+  const visit = (line: string) => flaskApp(`@app.route('/boat/<int:id>/list')\n@login_required\ndef sheet(id):\n    boat = Boat.query.get(id)\n    ${line}\n    db.session.commit()\n    return render(boat)\n`);
+  assert.equal(await csrf(visit("boat.state = 'sold'")), 1);
+  assert.equal(await csrf(visit('text = boat.name')), 0);
+  const fast = (option: string) => ({ 'app.py': `from fastapi import FastAPI, Request\nfrom starlette.middleware.sessions import SessionMiddleware\napp = FastAPI()\napp.add_middleware(SessionMiddleware, secret_key=KEY${option})\n@app.post('/boat')\ndef boat(request: Request):\n    save_boat(request.session['member'])\n    db.commit()\n` });
+  assert.equal(await csrf(fast(", same_site='none'")), 1);
+  assert.equal(await csrf(fast('')), 0);
 });

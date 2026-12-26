@@ -150,7 +150,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     if (identity.test(m[2]) || (m[1] !== 'res.locals' && /user|decode|verif|session|jwt|claims|payload/i.test(m[3]) && !/^(?:body|query|params|files?|url|path|method|status|headers|message|flash|log|id|start\w*)$/.test(m[2]))) populated.add(m[2]);
   }
   const names = [...populated].join('|');
-  const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
+  const ASKS = new RegExp(`\\bc(?:tx|ontext)?\\.(?:get\\(\\s*['"](?:${names})['"]|var\\.(?:${names})\\b)|\\b(?:req|request|ctx|c|context|socket|res)\\)?\\??\\.(?:state\\??\\.|locals\\??\\.|req\\??\\.)?(?:${names})\\b|\\bauthorization\\b|current_?user|getSession|getServerSession|getToken\\(|\\bauth\\(\\)|isAuthenticated|verifyToken|\\bjwt\\b|api[_-]?key|headers\\??\\.?\\[\\s*['"]x-[\\w-]*(?:token|secret|signature)|(?:compare|verify|check|validate)(?:Sync)?_?(?:Password|\\([^)]*passw)|\\{[^{}]*\\b(?:user|session|auth)\\b[^{}]*\\}\\s*=\\s*(?:req|request|ctx)\\b`, 'i');
 
   const cache = new Map<AstNode, { text: string; blind: boolean }>();
   /** The function's own text plus that of the project functions it calls, two levels down. */
@@ -215,7 +215,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
     const literal = classifyRoleCheckText(text);
     const inBody = ROLE_TEST.test(body) && !classifyRoleCheckText(body).hasNonPrivilegedRoleOnly && PRIVILEGED.test(body.match(/role[^\n;]{0,80}/i)?.[0] ?? body);
     const role = !literal.hasNonPrivilegedRoleOnly && (literal.hasPrivilegedRole || inBody ||
-      (adminsOnly && /\bsession\b/.test(body)) || /\.(?:can|may|allow)[A-Z]\w*/.test(body) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
+      (adminsOnly && /\bsession\b/.test(body)) || /\.(?:can|may|allow)[A-Z]\w*/.test(body) || (/\b403\b/.test(body) && /\b(?:has|check|verify|can)\w*(?:Privilege|Permission)\w*\(/.test(body)) || /\bis_?mod(?![a-z])/i.test(text.replace(/([a-z])(?=[A-Z])/g, '$1_')) ||
       /admin|staff|role|permission|\bcan[A-Z(]|\bacl|policy|moderator|manager|(?:check|has|require)_?(?:access|scope)/i.test(text));
     const owner = OWNER_GUARD.test(text) || (/\b(?:req|request|ctx)\)?\??\.params\b/.test(body) && ASKS.test(body) && OWNER_COMPARE.test(body));
     // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
@@ -281,8 +281,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph): AccessModelResult 
       if (!method || !list.length) {
         // `require('./routes')(app)`, `setupRoutes(app)`: the routes are registered on the application handed over.
         const passed = list.findIndex((a) => a.type === 'Identifier' && /^(?:app|server|router|fastify|api)$/i.test(String(a.name)));
-        const key = passed >= 0 ? routerOf(mod, callee) : null;
-        const fn = passed >= 0 && !key ? resolve(mod, callee) : null;
+        // An imported setup function names its application itself: `function registerUsers(app)`.
+        const fn = passed >= 0 ? resolve(mod, callee) : null;
+        const key = passed >= 0 && !fn ? routerOf(mod, callee) : null;
         const param = fn ? textOf(fn.mod, ((fn.node.params as AstNode[]) ?? [])[passed]).split(':')[0] : '';
         if (key || param) uses.push({ mod, receiver: String(list[passed].name), pos: n.start ?? 0, prefix: '', guards: [], targets: [key ?? `${fn!.mod.file.path}#${param}`] });
         return;

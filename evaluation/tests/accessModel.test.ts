@@ -352,3 +352,26 @@ test('a handler that begins by refusing everybody but staff', () => {
   assert.ok(page('').length > 0);
   assert.deepEqual(page('if (!requireAdmin(req, res)) return;'), []);
 });
+
+test('an application-wide hook covers what setup functions register; a guard that asks for privileges settles it', () => {
+  const app = (hook: string) => js({
+    'src/server.js': `import Fastify from 'fastify';\nimport { registerBoats } from './boats.js';\nconst app = Fastify();\n${hook}\nawait registerBoats(app);\napp.listen(1);\n`,
+    'src/boats.js': "export async function registerBoats(app) {\n  app.get('/api/boats', async (req) => prisma.boat.findMany());\n  app.post('/api/boats', async (req, reply) => { await prisma.boat.create({ data: { name: req.body.name } }); return {}; });\n  app.delete('/api/boats/:id', { preHandler: requireAdmin }, async (req) => prisma.boat.delete({ where: { id: 1 } }));\n}\n",
+  });
+  assert.ok(app('').includes('BE-MISSING-AUTHZ boats.js'));
+  assert.ok(!app("app.addHook('onRequest', async (req, reply) => { if (!req.headers.authorization) return reply.code(401).send({}); req.user = check(req.headers.authorization); });").includes('BE-MISSING-AUTHZ boats.js'));
+  const routes = "router.get('/admin/list', async (req, res) => res.json(await Boat.find()));\nrouter.get('/admin/all', signedIn, chiefOnly, async (req, res) => res.json(await Boat.find()));";
+  const mount = (refuse: string) => `app.use(signedIn);\napp.use('/boats', async (req, res, next) => { const { member } = req; if (!(await ${refuse}(member))) return res.sendStatus(403); next(); }, require('./boats'));`;
+  assert.ok(project(mount('isAwake'), routes).includes('BE-MISSING-AUTHZ boats.js'));
+  assert.deepEqual(project(mount('hasFleetPrivileges'), routes), []);
+});
+
+test('a work queue called with a function is no database, and a declared message between services holds no operator', () => {
+  const rules = (files: Record<string, string>) => runLayer3SourceToSink(Object.entries(files).map(([p, c]) => file(p, c)), 'fullstack').detections.map((d) => d.ruleId);
+  const once = (last: string) => rules({ 'src/app.js': `const express = require('express');\nconst app = express();\napp.delete('/boats/:id', (req, res) => { once.execute(\`boat:delete:\${req.params.id}\`${last}); });\n` });
+  assert.ok(once('').includes('TAINT-SQL-INJECTION'));
+  assert.ok(!once(', () => boats.remove(req.params.id)').includes('TAINT-SQL-INJECTION'));
+  const service = (type: string) => rules({ 'src/boat.controller.ts': `@Controller()\nexport class BoatController {\n  constructor(private readonly boatModel: Model<Boat>) {}\n  @MessagePattern({ cmd: 'boat' })\n  async one(input: ${type}) { return this.boatModel.findOne({ name: input.name }); }\n}` });
+  assert.ok(service('any').includes('TAINT-NOSQL-INJECTION'));
+  assert.ok(!service('{ name: string }').includes('TAINT-NOSQL-INJECTION'));
+});

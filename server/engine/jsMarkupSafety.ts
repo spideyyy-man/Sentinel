@@ -20,14 +20,15 @@ const TO_NUMBER = /^(?:toFixed|toPrecision|getTime|get(?:UTC)?(?:FullYear|Month|
 /** String and list methods whose result holds nothing the receiver did not. */
 const KEEPS = /^(?:toString|toLocaleString|valueOf|trim\w*|slice|substr|substring|toUpperCase|toLowerCase|toLocale(?:Upper|Lower)Case|split|filter|sort|reverse|at|charAt|pop|shift|repeat|normalize|flat|values|keys|entries|get|find)$/;
 /** Calls that hand back their arguments, including the reactive wrappers of the frameworks. */
-const PASSES = /^(?:String|Array|Array\.(?:from|of)|Object\.(?:keys|values|entries|freeze|assign|fromEntries)|JSON\.stringify|computed|ref|shallowRef|unref|toRaw|readonly|useMemo|memo|\$derived|\$state)$/;
+const PASSES = /^(?:String|Array|Array\.(?:from|of)|Promise\.(?:all|resolve)|structuredClone|Object\.(?:keys|values|entries|freeze|assign|fromEntries)|JSON\.stringify|computed|ref|shallowRef|unref|toRaw|readonly|useMemo|memo|\$derived|\$state)$/;
 const ADDS = /^(?:push|unshift|splice|add|set|append)$/;
 const LOOPS = /^(?:map|flatMap|forEach|filter|find|some|every|sort)$/;
 const BUDGET = 4000;
 
 /** null: may carry foreign markup. Otherwise the parameters, by position, that have to be harmless too. */
 type Verdict = ReadonlySet<number> | null;
-type Value = { node?: AstNode; param?: { fn: AstNode; index: number }; name?: string };
+/** `part`: stored in that property of the name, which stays the object it was. */
+type Value = { node?: AstNode; param?: { fn: AstNode; index: number }; name?: string; part?: string };
 interface Source { path: string; code: string; ast: AstNode; parents: Map<AstNode, AstNode | null>; scopes: Map<AstNode, Map<string, Value[]>>; functions: Map<string, AstNode[]> }
 interface Context { src: Source; fn: AstNode | null }
 
@@ -101,7 +102,9 @@ function readSource(path: string, code: string): Source | null {
     const names: string[] = [];
     if (root.type === 'Identifier') names.push(String(root.name));
     else walkAst(root, (t) => { if (t.type === 'Identifier') names.push(String(t.name)); });
-    for (const name of names) bindings(src, name, target)?.push({ node: value });
+    let held: AstNode | undefined;
+    for (let at = target; at !== root; at = at.object as AstNode) held = at;
+    for (const name of names) bindings(src, name, target)?.push({ node: value, part: held && ((!held.computed && getMemberName(held)) || '') });
   };
   walkAst(ast, (n) => {
     if (n.type === 'AssignmentExpression') store(n.left as AstNode, n.right as AstNode);
@@ -210,18 +213,37 @@ export class MarkupSafety {
       case 'AssignmentExpression': return this.value(n.right as AstNode, ctx);
       case 'TSAsExpression': case 'TSNonNullExpression': case 'TSSatisfiesExpression': case 'TSTypeAssertion': case 'ParenthesizedExpression': return this.value(n.expression as AstNode, ctx);
       case 'FunctionExpression': case 'ArrowFunctionExpression': return this.returned(n, ctx);
-      case 'NewExpression': return /^(?:Date|Intl\.\w+)$/.test(nodeText(ctx.src.code, n.callee as AstNode)) ? SAFE
+      case 'NewExpression': return /^(?:Date|URLSearchParams|Intl\.\w+)$/.test(nodeText(ctx.src.code, n.callee as AstNode)) ? SAFE
         : /^(?:Map|Set|Array|String)$/.test(idName(n.callee as AstNode)) ? this.all(list(n.arguments), ctx) : null;
       case 'Identifier': return this.identifier(n, ctx);
       case 'MemberExpression': case 'OptionalMemberExpression': {
         const name = getMemberName(n) ?? '';
         // Markup read back from the page is already in the page.
         if (NUMERIC.test(name) || /^(?:inner|outer)HTML$/.test(name) || OWN_TEXT.test(text()) || OPERATOR.test(text())) return SAFE;
-        return this.value(n.object as AstNode, ctx);
+        return this.property(n, name, ctx) ?? this.value(n.object as AstNode, ctx);
       }
       case 'CallExpression': case 'OptionalCallExpression': return this.call(n, ctx);
       default: return null;
     }
+  }
+
+  /** `Lines.NEW` of an object the project spells out holds that entry and what is stored in it, not the rest of the object. */
+  private property(n: AstNode, name: string, ctx: Context): Verdict | undefined {
+    const object = idName(n.object as AstNode);
+    if (!object || n.computed) return undefined;
+    const own = bindings(ctx.src, object, n);
+    const holders = own ? [{ src: ctx.src, values: own }] : this.definitions(object).map((src) => ({ src, values: src.scopes.get(src.ast)!.get(object) ?? [] })).filter((h) => h.values.length);
+    if (holders.length !== 1) return undefined;
+    const [{ src, values }] = holders;
+    const literal = values.filter((v) => v.part === undefined);
+    if (literal.length !== 1 || literal[0].node?.type !== 'ObjectExpression') return undefined;
+    const held = list(literal[0].node.properties).find((p) => p.type === 'ObjectProperty' && !p.computed && (idName(p.key as AstNode) || getStringValue(p.key as AstNode)) === name);
+    if (!held || isFn(held.value as AstNode)) return undefined;
+    if (this.active.has(held)) return SAFE;
+    this.active.add(held);
+    const out = this.all([held.value as AstNode, ...values.filter((v) => v.node && (v.part === name || v.part === '')).map((v) => v.node!)], { src, fn: src === ctx.src ? ctx.fn : null });
+    this.active.delete(held);
+    return out;
   }
 
   private identifier(n: AstNode, ctx: Context): Verdict {
@@ -268,6 +290,8 @@ export class MarkupSafety {
     if (call && /CallExpression$/.test(call.type) && list(call.arguments).includes(fn)) {
       const method = getMemberName(call.callee as AstNode) ?? '';
       if (LOOPS.test(method)) return index === 0 ? this.value((call.callee as AstNode).object as AstNode, ctx) : null;
+      // The matched parts of a text hold nothing the text does not.
+      if (/^replace(?:All)?$/.test(method)) return this.value((call.callee as AstNode).object as AstNode, ctx);
       if (method === 'reduce') return index === 0 ? this.value(list(call.arguments)[1], ctx) : index === 1 ? this.value((call.callee as AstNode).object as AstNode, ctx) : null;
       if (/^Array\.from$/.test(nodeText(ctx.src.code, call.callee as AstNode))) return this.value(list(call.arguments)[0], ctx);
       return null;
@@ -336,7 +360,7 @@ export class MarkupSafety {
   private isNamespace(root: AstNode, ctx: Context): boolean {
     if (root.type === 'ThisExpression') return true;
     if (root.type !== 'Identifier') return false;
-    const found = bindings(ctx.src, String(root.name), root);
+    const found = bindings(ctx.src, String(root.name), root)?.filter((v) => v.part === undefined);
     return !found || (found.length > 0 && found.every((v) => /^(?:Import\w+|ObjectExpression|NewExpression|FunctionExpression|ArrowFunctionExpression)$/.test(v.node?.type ?? '')
       || /^require\(/.test(v.node ? nodeText(ctx.src.code, v.node) : '')));
   }
@@ -350,7 +374,7 @@ export class MarkupSafety {
     const object = member === null ? undefined : (callee.object as AstNode);
     // Placeholders of a translation still print what they are given.
     if (TRANSLATE.test(name)) return this.all(args.slice(1), ctx);
-    if (/^(?:Number|parseInt|parseFloat|Boolean|isNaN|BigInt|btoa|encodeURI|encodeURIComponent|Number\.\w+|Math\.\w+|Date\.\w+|performance\.now|crypto\.randomUUID)$/.test(full)) return SAFE;
+    if (/^(?:Number|parseInt|parseFloat|Boolean|isNaN|BigInt|btoa|setTimeout|setInterval|requestAnimationFrame|encodeURI|encodeURIComponent|Number\.\w+|Math\.\w+|Date\.\w+|performance\.now|crypto\.randomUUID)$/.test(full)) return SAFE;
     if (PASSES.test(full)) return this.all(args, ctx);
     if (isFn(callee)) return this.returned(callee, ctx);
     if (object) {
@@ -366,6 +390,8 @@ export class MarkupSafety {
       if (name === 'map' || name === 'flatMap') {
         const fn = args[0];
         if (isFn(fn)) return this.value(fn, ctx);
+        // `rows.map(row)` with the function handed in: what the caller passes decides.
+        if (idName(fn) && bindings(ctx.src, idName(fn), fn)?.every((v) => v.param)) return this.value(fn, ctx);
         const helpers = fn ? this.helpers(getMemberName(fn) ?? idName(fn), ctx) : [];
         return helpers.length ? this.apply(helpers, [object], ctx) : null;
       }
