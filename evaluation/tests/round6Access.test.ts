@@ -148,6 +148,7 @@ test('a tool server on the network asks who is calling', () => {
   assert.deepEqual(server(''), ['BE-MISSING-AUTHZ http.ts:6']);
   assert.deepEqual(server("app.use((req, res, next) => { if (req.headers.authorization !== `Bearer ${process.env.KEY}`) return res.sendStatus(401); next(); });"), []);
   assert.deepEqual(server('', ", '127.0.0.1'"), []);
+  assert.deepEqual(server('', ", open ? '0.0.0.0' : '127.0.0.1'"), ['BE-MISSING-AUTHZ http.ts:6']);
 });
 
 test('a roles guard counts only where a role is named', () => {
@@ -157,4 +158,10 @@ test('a roles guard counts only where a role is named', () => {
   });
   assert.match(desk('').join(), /^[A-Z-]*IDOR desk\.controller\.ts:9$/);
   assert.deepEqual(desk("  @Roles('admin')"), []);
+});
+
+test('a list of people in memory, and a page that only mentions it', () => {
+  const app = (answer: string) => scan({ 'src/app.js': `const express = require('express');\nconst jwt = require('jsonwebtoken');\nconst app = express();\nconst customers = [{ id: 1, email: 'a@example.org', password: 'x' }];\napp.post('/login', (req, res) => { const m = customers.find((x) => x.email === req.body.email && x.password === req.body.password); res.json({ token: m && jwt.sign({ id: m.id }, process.env.KEY) }); });\napp.get('/people/:id', (req, res) => {\n  ${answer}\n});\napp.listen(1);\n` });
+  assert.deepEqual(app('const one = customers.find((x) => x.id === Number(req.params.id));\n  res.json(one);'), ['BE-MISSING-AUTHZ app.js:6']);
+  assert.deepEqual(app("const page = render(req.params.id);\n  res.send(`<p>All customers are listed at /api/customers/1</p>${page}`);"), []);
 });

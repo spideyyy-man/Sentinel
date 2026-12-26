@@ -46,7 +46,8 @@ function stores(text: string, owners: RecordOwners): Set<string> {
   for (const m of text.matchAll(/\b(\w+)\.push\(/g)) found.add(m[1]);
   for (const m of text.matchAll(/\b(\w+?)_?(?:Repo(?:sitory)?|Model|Collection)\.\w+\s*\(/g)) found.add(m[1]);
   for (const m of text.matchAll(/\.(?:from|insert|update|delete|into|collection|table)\(\s*['"`]?(\w+)['"`]?\s*\)/g)) found.add(m[1]);
-  for (const name of owners.inMemory) if (new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\b`).test(text)) found.add(name);
+  // The name as code, not as a word of a page or an address.
+  for (const name of owners.inMemory) if (new RegExp(`(?<![\\w/'"\`-]|(?<!\\.\\.)\\.)${name.replace(/\$/g, '\\$')}\\s*(?:[.[),;}?\\n]|$)`).test(text)) found.add(name);
   return found;
 }
 

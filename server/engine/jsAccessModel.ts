@@ -40,8 +40,11 @@ const SHARED_GOODS = /product|coupon|discount|voucher|categor|inventory|stock|ca
 /** Setup that runs only while there is no account yet closes itself. */
 const FIRST_RUN = /count\w*(?:\([^)]*\))?\s*(?:===?|<|>)\s*[01]\b|\b(?:findAny|(?:has|any|isThereA?|no)_?(?:User|Admin|Account)s?\w*)\b/i;
 const MCP_REQUEST = /\b\w*[tT]ransport\w*\.(?:handleRequest|handlePostMessage)\(|['"]tools\/call['"]/;
-/** Every `listen(...)` with its host, and constants that hold one. */
-const listens = (code: string) => (code.match(/\blisten\([^\n]*|\bhost\w*\s*[:=][^\n]*/gi) ?? []).join('\n');
+/** Listens on this computer alone, with no option to open it to the network. */
+const onlyHere = (code: string) => {
+  const hosts = (code.match(/\blisten\([^\n]*|\bhost\w*\s*[:=][^\n]*/gi) ?? []).join(' ');
+  return /127\.0\.0\.1|localhost/.test(hosts) && !/0\.0\.0\.0/.test(hosts);
+};
 /** Forms that strangers fill in. */
 const INTAKE = /\/(?:contacts?(?:-?us)?|enquir(?:y|ies)|inquir(?:y|ies)|subscribers|leads|submissions)\/?$/i;
 const ADMIN_PATH = /(?:^|[/_-])(?:admin|administration|backoffice|back-office|superadmin)(?:[/_-]|$)/i;
@@ -483,7 +486,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     if (settles || helperChecks || r.scoped) for (const p of places) result.settled.add(p);
     if (login) for (const p of places) result.guarded.add(p);
     // Tools an assistant can run (commands, files, queries) behind an address that asks nobody who is calling.
-    if (toolServer && !login && !r.kind && !r.nest && r.method !== 'get' && MCP_REQUEST.test(r.own) && !/authorization|bearer|api_?key|\bauth\w*\(|(?:verify|require|check)\w*(?:Token|Auth)|127\.0\.0\.1|localhost/i.test(r.own + listens(r.mod.file.content))) {
+    if (toolServer && !login && !r.kind && !r.nest && r.method !== 'get' && MCP_REQUEST.test(r.own) && !/authorization|bearer|api_?key|\bauth\w*\(|(?:verify|require|check)\w*(?:Token|Auth)/i.test(r.own) && !onlyHere(r.mod.file.content)) {
       report('BE-MISSING-AUTHZ', r, 'Tool Server Answers Everyone Without a Sign-In');
       continue;
     }
