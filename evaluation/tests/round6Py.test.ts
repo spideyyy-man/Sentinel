@@ -463,7 +463,7 @@ KEY = os.environb[b'KEY']
 def sign(msg):
     return ${digest}.hexdigest()  # HERE
 ` });
-  await pair('CWE-327', sign('hashlib.sha1(KEY + msg)'), sign('hmac.new(KEY, msg, hashlib.sha256)'), sign('hashlib.sha256(msg)'), sign('hashlib.sha3_256(KEY + msg)'));
+  await pair('CWE-327', sign('hashlib.sha1(KEY + msg)'), sign('hmac.new(KEY, msg, hashlib.sha256)'), sign('hashlib.sha256(msg)'), sign('hashlib.sha3_256(KEY + msg)'), sign('hashlib.sha512(KEY + salt)'), sign('hashlib.sha512(KEY * 3)'));
 });
 
 test('Django accepts any password', async () => {

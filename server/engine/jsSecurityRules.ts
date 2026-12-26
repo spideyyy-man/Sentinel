@@ -5,6 +5,7 @@
  */
 import type { IngestedFile } from '../../shared/types';
 import { getMemberName, getStringValue, nodeLine, nodeText, parseSourceAst, walkAst, type AstNode } from './astParser';
+import { backtracksExponentially } from './layer3SourceToSink';
 import { findEjsUnescapedOutput } from './ejsTemplateRules';
 import { browserTrust, logoutKeepsSession, sessionCookieIsSameSite } from './jsBrowserTrust';
 import { htmlOutputRules, inlineWindowMessages, jsonInScript, viewLocals, windowMessages } from './htmlOutputRules';
@@ -313,6 +314,8 @@ function secretHolders(p: Parsed) {
     return ((n.expressions as AstNode[]) ?? []).some((e, i) => /[?&](?:\w*token|password|secret|api_?key)=$/i.test(text[i]) && isSensitiveName(getMemberName(e) ?? paramName(e)));
   };
   walkAst(p.ast, (n) => {
+    // `data.body = req.body`
+    if (n.type === 'AssignmentExpression' && (n.left as AstNode).type === 'MemberExpression' && /^(?:req|request)\.body$/.test(nodeText(p.code, n.right as AstNode)) && ((n.left as AstNode).object as AstNode).type === 'Identifier') add(paramName((n.left as AstNode).object as AstNode), n);
     if (n.type === 'VariableDeclarator' && (carries(n.init as AstNode) || holds(n.init as AstNode))) add(paramName(n.id as AstNode), n);
     // `update.password = req.body.password` fills the object one field at a time.
     if (n.type === 'AssignmentExpression' && /MemberExpression|Identifier/.test((n.right as AstNode).type) && SENSITIVE_NAME.test(getMemberName(n.left as AstNode) ?? '')) {
@@ -469,6 +472,12 @@ function fullUserRecords(p: Parsed, hidesPassword = false) {
     if (n.type === 'CallExpression') {
       const text = uncommented(nodeText(p.code, n.callee as AstNode));
       const callback = args(n).find((a) => isFunction(a));
+      // `db.query(sql, (err, rows) => ...)` with `SELECT * FROM users`, in a file that knows about passwords.
+      if (callback && /\.(?:query|execute|all|get)$/.test(text) && /passw/i.test(p.code)) {
+        const sql = args(n)[0]?.type === 'Identifier' ? builtInside(p, n, String(args(n)[0].name)).map((v) => nodeText(p.code, v)).join(' ') : nodeText(p.code, args(n)[0]);
+        const rows = paramName(((callback.params as AstNode[]) ?? [])[1]);
+        if (rows && /\bSELECT\s+\*\s+FROM\s+[`"]?(?:users?|accounts?|members?|customers?)\b/i.test(sql)) names.push({ name: rows, scope: callback });
+      }
       if (callback && loads.test(`${text}(`) && !projected.test(nodeText(p.code, n))) {
         // `.then((user) => ...)` hands over the record first; a Node callback hands it over after the error.
         const position = getMemberName(n.callee as AstNode) === 'then' ? 0 : 1;
@@ -639,6 +648,16 @@ function providedEnvironment(p: Parsed, out: RawDetection[]) {
   });
 }
 
+/** Validators run on whatever the request holds: `body('email').matches(/…/)`, `z.string().regex(/…/)`, `Joi.string().pattern(/…/)`. */
+function slowValidators(p: Parsed, out: RawDetection[]) {
+  if (!/express-validator|['"](?:zod|joi|yup|@hapi\/joi)['"]/.test(p.code)) return;
+  walkAst(p.ast, (n) => {
+    if (n.type !== 'CallExpression' || !/^(?:matches|regex|pattern)$/.test(getMemberName(n.callee as AstNode) ?? '')) return;
+    const pattern = args(n)[0];
+    if (pattern?.type === 'RegExpLiteral' && backtracksExponentially(String(pattern.pattern))) report(p, 'BE-SLOW-VALIDATOR', n, out);
+  });
+}
+
 /** A credential in the URL ends up in server logs, proxy logs and browser history. */
 function passwordInQuery(p: Parsed, out: RawDetection[]) {
   const secret = /^(?:(?:new|old|current|user)?_?(?:password|passwd|pwd)|secret|client_?secret|api_?key)$/i;
@@ -647,6 +666,9 @@ function passwordInQuery(p: Parsed, out: RawDetection[]) {
     // `const { username, password } = req.query`
     if (n.type === 'VariableDeclarator' && (n.id as AstNode).type === 'ObjectPattern' && /^(?:req|request)\.query$/.test(nodeText(p.code, n.init as AstNode))
       && ((n.id as AstNode).properties as AstNode[]).some((x) => x.type === 'ObjectProperty' && secret.test(nodeText(p.code, x.key as AstNode)))) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
+    // `const p = searchParams.get('p')`, which is then compared with a password.
+    if (n.type === 'VariableDeclarator' && paramName(n.id as AstNode) && /^(?:(?:req|request)\.query\.\w+|[\w.()]*\bsearchParams\.get\()/.test(nodeText(p.code, n.init as AstNode))
+      && new RegExp(`\\bpassw(?:or)?d\\s*={1,3}\\s*['"\`]?(?:\\$\\{\\s*)?${paramName(n.id as AstNode)}\\b`, 'i').test(p.code)) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
     // `router.delete('/posts/:password')`
     if (n.type === 'CallExpression' && /^(?:app|router|\w*Router|server|fastify)\.(?:get|post|put|patch|delete)$/.test(nodeText(p.code, n.callee as AstNode)) && /\/:(?:password|passwd|pwd)\b/i.test(getStringValue(args(n)[0]) ?? '')) report(p, 'BE-PASSWORD-IN-QUERY', n, out);
     // NestJS binds the query parameter in a decorator: `@Query('secret') secret`.
@@ -1267,11 +1289,13 @@ function rawHtmlEscapes(files: Parsed[], out: RawDetection[], markup: MarkupSafe
   const raw = (p: Parsed, value: AstNode | undefined) => !!value && !LITERAL.test(value.type) && !SANITIZED.test(nodeText(p.code, value))
     && !(value.type === 'TemplateLiteral' && !(value.expressions as AstNode[]).length) && !markup.isSafe(p.file.path, p.code, value);
   for (const p of files) {
+    // A jQuery plugin copied into the project, not the project's own page.
+    const library = /\$\.fn\.\w+\s*=|\bjQuery\.fn\b|\$\s*=\s*jQuery\b|\bundefined\s*\)\s*\{|\bCopyright\b|@licen[sc]e|^\s*\/\*!/i.test(p.code);
     walkAst(p.ast, (n) => {
       if (n.type === 'CallExpression' && getMemberName(n.callee as AstNode) === 'trustAsHtml' && raw(p, args(n)[0])) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type === 'CallExpression' && setters.has(getMemberName(n.callee as AstNode) ?? '') && args(n).some((a) => (isDynamicMarkup(p.code, a) && !markup.isSafe(p.file.path, p.code, a)) || (DOM_SOURCE.test(nodeText(p.code, a)) && !SANITIZED.test(nodeText(p.code, a))))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       // `$('#list').html(rows)`, where `rows += '<td>' + reply[i].name` a few lines up.
-      if (n.type === 'CallExpression' && /^(?:html|append|prepend|after|before|replaceWith)$/.test(getMemberName(n.callee as AstNode) ?? '') && /^(?:\$|jQuery\b)/.test(nodeText(p.code, (n.callee as AstNode).object as AstNode))
+      if (!library && n.type === 'CallExpression' && /^(?:html|append|prepend|after|before|replaceWith)$/.test(getMemberName(n.callee as AstNode) ?? '') && /^(?:\$|jQuery\b)/.test(nodeText(p.code, (n.callee as AstNode).object as AstNode))
         && args(n).some((a) => (a.type === 'Identifier' ? builtInside(p, n, String(a.name)) : [a]).some((part) => isDynamicMarkup(p.code, part) && !markup.isSafe(p.file.path, p.code, part)))) report(p, 'FE-RAW-HTML-TEMPLATE', n, out);
       if (n.type !== 'JSXOpeningElement') return;
       const prop = components.get(String((n.name as AstNode).name ?? ''));
@@ -1378,6 +1402,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     debugSurfaces(p, out);
     accountEnumeration(p, out);
     passwordInQuery(p, out);
+    slowValidators(p, out);
     jwtOptions(p, out);
     browserTrust(p, out, sameSiteSession);
     handDecodedJwt(p, out);

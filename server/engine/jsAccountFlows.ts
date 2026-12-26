@@ -74,7 +74,7 @@ const PROVES = /\bverify\w*|\bhmac\b|createHmac|timingSafeEqual|signature|deciph
 const NOT_IDENTITY = /cursor|csrf|xsrf|next_?page|page_?token|sync_?token|\bstate\b|unsubscribe|captcha/i;
 
 /** `Buffer.from(JSON.stringify(user)).toString('base64')` handed out as a token and believed when it comes back. */
-function unsignedTokens(functions: Fn[], out: RawDetection[]): void {
+function unsignedTokens(files: Parsed[], functions: Fn[], out: RawDetection[]): void {
   const issuers = functions.filter((f) => /token|session/i.test(f.text) && !PROVES.test(f.text) && !NOT_IDENTITY.test(f.name)
     // `Basic ${btoa(clientId + ':' + clientSecret)}` is how the program itself signs in elsewhere.
     && !/\bbasic\b|client_?secret/i.test(f.text)
@@ -82,6 +82,8 @@ function unsignedTokens(functions: Fn[], out: RawDetection[]): void {
     && /(?:\bbtoa|Buffer\.from)\(\s*(?:JSON\.stringify\(|`[^`]*\$\{[^}]*(?:id|user|email|name)\b)[\s\S]{0,300}?(?:\.toString\(\s*['"]base64|\)$)|\bbtoa\(\s*JSON\.stringify\(/i.test(f.text)
     // It names somebody: `{ t: changedAt, e: epoch }` is a bookmark, not a login.
     && /(?:stringify\(\s*|\$\{|[{,]\s*)(?:\w+\.)?\w*(?:user|account|member|payload|session|claims|email|role|(?<![a-z])sub(?![a-z])|(?<![a-z])id(?![a-z])|[a-z]Id(?![a-z]))/.test(f.text));
+  // `{ alg: 'none' }` in a header built by hand.
+  for (const p of files) for (const m of p.code.matchAll(/JSON\.stringify\(\s*\{[^{}]*\balg['"]?\s*:\s*['"]none['"]/gi)) report(p, 'BE-UNSIGNED-TOKEN', p.ast, out, p.code.slice(0, m.index).split('\n').length);
   if (!issuers.length) return;
   for (const f of functions) {
     if (!/token|session/i.test(f.text) || PROVES.test(f.text) || NOT_IDENTITY.test(f.name) || /\bbasic\b/i.test(f.text)) continue;
@@ -179,6 +181,59 @@ function headerPresence(functions: Fn[], out: RawDetection[]): void {
   }
 }
 
+const PRIVATE_KEY = /^(?:password|passwd|pwd|ssn|apiKey|api_key|cvv|pin)$/;
+const SERVER_KEY = /(?:SECRET|PRIVATE_KEY|ACCESS_KEY|PASSWORD|DATABASE_URL|STRIPE_KEY)/;
+const plain = (n: AstNode | undefined | null): AstNode | undefined => (n && /^TS(?:As|Satisfies|NonNull)Expression$/.test(n.type) ? plain(n.expression as AstNode) : n ?? undefined);
+const literalKeys = (n: AstNode | undefined) => (n?.type === 'ObjectExpression' ? (n.properties as AstNode[]).filter((x) => x.type === 'ObjectProperty' && (x.value as AstNode).type === 'StringLiteral') : []);
+
+/** `export const users = [{ name: 'admin', password: 'admin123' }]`: accounts, or the server's own secrets, kept in the source and sent out whole. */
+function literalStores(files: Parsed[], out: RawDetection[]): void {
+  const stores: { p: Parsed; name: string; people: boolean; line: number }[] = [];
+  for (const p of files) {
+    if (/(?:^|\/)(?:__)?(?:tests?|mocks?|fixtures?|stories)(?:__)?\/|\.(?:test|spec|stories)\./i.test(p.file.path)) continue;
+    for (const s of (((p.ast.type === 'File' ? p.ast.program : p.ast) as AstNode).body as AstNode[]) ?? []) {
+      const d = (s.type === 'ExportNamedDeclaration' ? s.declaration : s) as AstNode | undefined;
+      if (d?.type !== 'VariableDeclaration') continue;
+      for (const v of d.declarations as AstNode[]) {
+        const value = plain(v.init as AstNode);
+        const rows = value?.type === 'ArrayExpression' ? (value.elements as AstNode[]) : [];
+        const secret = rows.flatMap((r) => literalKeys(r ?? undefined)).find((x) => PRIVATE_KEY.test(keyName(x)));
+        const name = String((v.id as AstNode).name ?? '');
+        if (secret && literalKeys(rows[0]).some((x) => /user|name|e?mail|login/i.test(keyName(x)))) stores.push({ p, name, people: true, line: nodeLine(secret) });
+        else if (literalKeys(value).some((x) => SERVER_KEY.test(keyName(x)))) stores.push({ p, name, people: false, line: nodeLine(v) });
+      }
+    }
+  }
+  for (const store of stores) {
+    let compared = false;
+    for (const p of files) {
+      if (p !== store.p && !new RegExp(`\\bimport\\b[^;]*\\b${store.name}\\b[^;]*\\bfrom\\b|\\{[^{}]*\\b${store.name}\\b[^{}]*\\}\\s*=\\s*require\\(`).test(p.code)) continue;
+      compared ||= /\.(?:password|passwd|pwd)\s*={2,3}(?!=)|={2,3}\s*\w+\.(?:password|passwd|pwd)\b/.test(p.code);
+      const taken = new RegExp(`\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*${store.name}(?:\\.(?:find|filter|at|slice)\\(|\\[|\\s*;)`, 'g');
+      const names = new Set([store.name, ...[...p.code.matchAll(taken)].map((m) => m[1])]);
+      walkAst(p.ast, (n) => {
+        if (n.type !== 'CallExpression' || !/^(?:(?:res|reply|response|ctx|c)(?:\.status\([^()]*\))?\.(?:json|send)|(?:Next)?Response\.json)$/.test(nodeText(p.code, n.callee as AstNode))) return;
+        const sent = args(n)[0];
+        const values = sent?.type === 'ObjectExpression' ? (sent.properties as AstNode[]).map((x) => (x.type === 'SpreadElement' ? x.argument : x.value) as AstNode) : [sent];
+        if (values.some((v) => v?.type === 'Identifier' && names.has(String(v.name)))) report(p, store.people ? 'BE-USER-RECORD-EXPOSURE' : 'BE-ENV-EXPOSURE', n, out);
+      });
+    }
+    if (store.people && compared) report(store.p, 'BE-CLEARTEXT-PASSWORD', store.p.ast, out, store.line);
+  }
+}
+
+/** A Next.js page that looks up the person named in its address and shows what only that person should see. */
+function openProfilePages(files: Parsed[], out: RawDetection[]): void {
+  for (const p of files) {
+    if (!/(?:^|\/)(?:app\/(?:.*\/)?\[\w+\]\/page|pages\/(?!api\/).*\[\w+\])\.[jt]sx?$/.test(p.file.path) || /['"]use client['"]/.test(p.code)) continue;
+    const code = uncommented(p.code);
+    if (/session|cookies\(|headers\(|currentUser|\bauth\w*\(|getServerSession|redirect\(|(?:require|verify|check)\w*\(/i.test(code)) continue;
+    for (const m of code.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*(?:await\s+)?[\w.]*(?:users?|customers?|accounts?|patients?|employees?|members?)\.find\w*\([^;]*?\b(?:params|id)\b/gi)) {
+      if (new RegExp(`\\{\\s*${m[1]}\\??\\.(?:ssn|apiKey|api_key|password\\w*|iban|salary|dateOfBirth|phone\\w*)\\s*\\}`).test(code)) report(p, 'BE-OPEN-PROFILE-PAGE', p.ast, out, code.slice(0, m.index).split('\n').length);
+    }
+  }
+}
+
 /** API keys are shown once and looked up by what the client sends: a digest is enough, the key itself is a password list. */
 function storedApiKeys(functions: Fn[], out: RawDetection[]): void {
   for (const f of functions) {
@@ -204,10 +259,12 @@ function endlessJoseTokens(p: Parsed, out: RawDetection[]): void {
 export function accountFlows(files: Parsed[], out: RawDetection[]): void {
   const functions = namedFunctions(files);
   unawaitedChecks(files, functions, out);
-  unsignedTokens(functions, out);
+  unsignedTokens(files, functions, out);
   unsignedWebhooks(files, functions, out);
   passwordResets(files, functions, out);
   resetTokens(functions, out);
+  literalStores(files, out);
+  openProfilePages(files, out);
   headerPresence(functions, out);
   storedApiKeys(functions, out);
   for (const p of files) endlessJoseTokens(p, out);

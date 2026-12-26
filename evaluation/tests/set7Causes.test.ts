@@ -109,7 +109,7 @@ test('a page with several holes names the lines the text goes into', () => {
   assert.deepEqual(d[0].additionalEvidence?.map((e) => e.line), [6]);
 });
 
-const js = (all: Record<string, string>, rule: string) => runJsSecurityRules(files(all), { backend: true, frontend: false }).filter((d) => d.ruleId === rule).map((d) => d.line);
+const js = (all: Record<string, string>, rule: string) => runJsSecurityRules(files(all), { backend: true, frontend: false }).filter((d) => d.ruleId === rule).map((d) => { assert.ok(d.references && d.title, `${rule} is not in the rule list`); return d.line; });
 
 test('reset tokens anybody can compute, or that never run out', () => {
   const make = (value: string) => js({ 'server/auth.js': `const crypto = require('crypto');\nexports.createResetToken = (email) => {\n  const token = crypto\n    .createHash('md5').update(${value}).digest('hex');\n  db.prepare('INSERT INTO password_resets (email, token) VALUES (?, ?)').run(email, token);\n  return token;\n};` }, 'BE-INSECURE-RANDOM').length;
@@ -166,8 +166,53 @@ test('a guard that only asks whether the login header is there', () => {
 });
 
 test('jQuery writes a reply into the page', () => {
-  const page = (cell: string) => runJsSecurityRules(files({ 'static/list.js': `$.ajax({ url: '/contacts', success: (reply) => {\n  var rows = '';\n  for (var i = 0; i < reply.length; i++) { rows += '<tr><td>' + ${cell} + '</td></tr>'; }\n  $('#list').html(rows);\n} });` }), { backend: false, frontend: true }).filter((d) => /HTML|XSS/.test(d.ruleId)).length;
+  const page = (cell: string, head = '') => runJsSecurityRules(files({ 'static/list.js': `${head}$.ajax({ url: '/contacts', success: (reply) => {\n  var rows = '';\n  for (var i = 0; i < reply.length; i++) { rows += '<tr><td>' + ${cell} + '</td></tr>'; }\n  $('#list').html(rows);\n} });` }), { backend: false, frontend: true }).filter((d) => /HTML|XSS/.test(d.ruleId)).length;
   assert.equal(page('reply[i].name'), 1);
   assert.equal(page('escapeHtml(reply[i].name)'), 0);
   assert.equal(page('reply.length'), 0);
+  assert.equal(page('reply[i].name', '/*! list plugin */ '), 0);
+});
+
+const DB = "export const users = [{ id: 1, username: 'admin', password: 'admin123', ssn: '111' }];\nexport const SECRETS = { JWT_SECRET: 'abc-def-ghi' };\nexport const cities = [{ id: 1, name: 'Rome' }];";
+test('accounts and secrets kept in a source file and sent whole', () => {
+  const sent = (answer: string, rule: string) => js({ 'lib/db.ts': DB, 'app/api/x/route.ts': `import { NextResponse } from 'next/server';\nimport { users, SECRETS, cities } from '@/lib/db';\nexport async function GET(req) {\n  const u = users.find((x) => x.password === 'a');\n  return NextResponse.json(${answer});\n}` }, rule).length;
+  assert.equal(sent('{ count: users.length, users }', 'BE-USER-RECORD-EXPOSURE'), 1);
+  assert.equal(sent('{ ok: true, user: u }', 'BE-USER-RECORD-EXPOSURE'), 1);
+  assert.equal(sent('SECRETS', 'BE-ENV-EXPOSURE'), 1);
+  assert.equal(sent('{ count: users.length, name: u.username }', 'BE-USER-RECORD-EXPOSURE'), 0);
+  assert.equal(sent('cities', 'BE-USER-RECORD-EXPOSURE'), 0);
+  assert.equal(sent('cities', 'BE-CLEARTEXT-PASSWORD'), 1);
+});
+
+test('a page that shows the private fields of whoever the address names', () => {
+  const page = (field: string, first = '') => js({ 'lib/db.ts': DB, 'app/profile/[id]/page.tsx': `import { users } from '@/lib/db';\nexport default function Page({ params }) {\n  ${first}\n  const user = users.find((u) => u.id === Number(params.id));\n  return <p>{user.${field}}</p>;\n}` }, 'BE-OPEN-PROFILE-PAGE').length;
+  assert.equal(page('ssn'), 1);
+  assert.equal(page('username'), 0);
+  assert.equal(page('ssn', 'const session = getSession(); if (!session) redirect("/login");'), 0);
+});
+
+test('a token header that says no signature, and a password under another name in the address', () => {
+  const login = (alg: string, use: string) => ({ 'app/api/login/route.ts': `export async function GET(req) {\n  const p = req.nextUrl.searchParams.get('p') ?? '';\n  const head = Buffer.from(JSON.stringify({ alg: '${alg}', typ: 'JWT' })).toString('base64url');\n  return Response.json(${use});\n}` });
+  assert.equal(js(login('none', 'find(p)'), 'BE-UNSIGNED-TOKEN').length, 1);
+  assert.equal(js(login('HS256', 'find(p)'), 'BE-UNSIGNED-TOKEN').length, 0);
+  assert.equal(js(login('HS256', 'users.some((x) => x.password === p)'), 'BE-PASSWORD-IN-QUERY').length, 1);
+  assert.equal(js(login('HS256', 'users.slice(p)'), 'BE-PASSWORD-IN-QUERY').length, 0);
+});
+
+test('whole rows of the users table in a login answer', () => {
+  const login = (columns: string) => js({ 'server/index.js': `const express = require('express'); const app = express();\napp.post('/login', (req, res) => {\n  const { username, password } = req.body;\n  const query = 'SELECT ${columns} FROM users WHERE username = ? AND password = ?';\n  db.query(query, [username, password], (err, result) => { res.send({ result }); });\n});` }, 'BE-USER-RECORD-EXPOSURE').length;
+  assert.equal(login('*'), 1);
+  assert.equal(login('id, username'), 0);
+});
+
+test('the whole request body in the log, by way of an object', () => {
+  const logger = (value: string) => js({ 'server/logger.js': `const log = require('pino')();\nmodule.exports.logReq = (title, req) => {\n  const data = {};\n  data.body = ${value};\n  log.info(data, title);\n};` }, 'BE-SENSITIVE-LOG').length;
+  assert.equal(logger('req.body'), 1);
+  assert.equal(logger('req.path'), 0);
+});
+
+test('a validator that can be kept busy', () => {
+  const rule = (pattern: string) => js({ 'server/validators.js': `const { check } = require('express-validator');\nmodule.exports = [check('mail').matches(${pattern})];` }, 'BE-SLOW-VALIDATOR').length;
+  assert.equal(rule('/^([a-z0-9])(([\\-.]|[_]+)?([a-z0-9]+))*@[a-z]+$/'), 1);
+  assert.equal(rule('/^[a-z0-9]+(\\.[a-z0-9]+)*@[a-z]+$/'), 0);
 });

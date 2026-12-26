@@ -149,7 +149,7 @@ function answersWithRecord(own: string): boolean {
     }
     // `for (const row of rows) csv += `${row.email}\n``
     for (const m of body.matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+(\w+)/g)) if (names.has(m[2])) names.add(m[1]);
-    for (const m of body.matchAll(/\b(\w+)\s*\+=\s*([^;]*)/g)) if ([...names].some((n) => n && new RegExp(`\\b${n}\\.\\w`).test(m[2]))) names.add(m[1]);
+    for (const m of body.matchAll(/(?<![.\w])(\w+)\s*\+?=(?![=>])\s*([^;]*)/g)) if ([...names].some((n) => n && new RegExp(`\\b${n}\\.(?!length|count)\\w|\\$\\{${n}\\}`).test(m[2]))) names.add(m[1]);
   }
   for (const m of body.matchAll(/(?:\breturn\b|\.(?:json|send|render|end)\s*\()([^;]*)/g)) {
     // `return res.json(await User.findById(id))`
