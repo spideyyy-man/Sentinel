@@ -169,7 +169,7 @@ const store = (value: string) => `async function add(db, name, password) { await
 pair('passwords stored as typed', by('BE-CLEARTEXT-PASSWORD'), [
   store('password'),
   `const add = db.prepare('INSERT INTO boxes (mail, password) VALUES (?, ?)');\nexport function save(box) { add.run(box.mail, box.password); }`,
-], [store('await bcrypt.hash(password, 10)'), `import { hashPassword } from './h';\n${store('password')}\nexport const go = async (db, b) => add(db, b.name, await hashPassword(b.password));`]);
+], [store('await bcrypt.hash(password, 10)'), "const md5 = require('md5');\ndb.run('CREATE TABLE members (id INTEGER, password TEXT)').run(`INSERT INTO members (id, password) VALUES (1, '${md5('x')}')`);", `import { hashPassword } from './h';\n${store('password')}\nexport const go = async (db, b) => add(db, b.name, await hashPassword(b.password));`]);
 
 const mail = (value: string) => `const page = '<html><body>Hi {{name}}</body></html>';\nexport function render(data) { let out = page; for (const key of Object.keys(data)) out = out.replace(\`{{\${key}}}\`, ${value}); return out; }`;
 pair('a template filled without escaping', by('BE-TEMPLATE-UNESCAPED'), [mail('data[key]')], [

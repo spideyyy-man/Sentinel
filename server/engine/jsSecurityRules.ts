@@ -977,7 +977,7 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       const stored = (v: AstNode) => /^(?!(?:req|request|body|this)\b)\w+(?:\[0\])?\.(?:password|passwd|pwd)$/i.test(nodeText(p.code, v));
       if (sides.some(stored) && sides.some((v) => fromClient(v) || /^(?:password|passwd|pwd)$/.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     }
-    if ((!project.hashes || !project.protects) && (n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && /\bCREATE\s+TABLE\b[\s\S]*\b(?:password|passwd)\s+(?:TEXT|VARCHAR|CHAR)\b/i.test(nodeText(p.code, n))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+    if (!project.hashes && (n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && /\bCREATE\s+TABLE\b[\s\S]*\b(?:password|passwd)\s+(?:TEXT|VARCHAR|CHAR)\b/i.test(nodeText(p.code, n))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     // Card security codes may not be kept after authorisation, hashed or not.
     if ((n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && /\b(?:INSERT\s+INTO|CREATE\s+TABLE)\b[\s\S]*\b(?:cvv2?|cvc2?)\b/i.test(nodeText(p.code, n))) report(p, 'BE-CARD-DATA-STORAGE', n, out);
     if (n.type === 'ObjectProperty' && /^(?:cvv2?|cvc2?)$/i.test(keyName(n)) && /^(?:String|Number|\{\s*type\s*:)/.test(nodeText(p.code, n.value as AstNode)) && /\bSchema\b|\.define\(/.test(p.code)) report(p, 'BE-CARD-DATA-STORAGE', n, out);
