@@ -11,6 +11,8 @@ export interface Schema {
   fields: Set<string>;
   /** Objects of any shape may be left in it */
   objects: boolean;
+  /** The fields, at any depth, those objects may be in; undefined when it can be any field */
+  open?: Set<string>;
 }
 
 const BUILDER = String.raw`\b(?:z|zod|[jJ]oi|yup|Yup)\s*\.\s*`;
@@ -39,13 +41,13 @@ export class Schemas {
 
   /** The schema `callee` is called on, as in `Body.safeParse(…)`; undefined when it is not one of the project's. */
   of(path: string, code: string, node: AstNode): Schema | undefined {
-    const schema: Schema = { text: false, fields: new Set(), objects: false };
+    const schema: Schema = { text: false, fields: new Set(), objects: false, open: new Set() };
     return this.read(path, code, inner(node), schema, 0) ? schema : undefined;
   }
 
   /** Fields of a schema written as a call, or as the plain object `{ city: z.string() }`. */
   shape(path: string, code: string, node: AstNode): Schema {
-    const schema: Schema = { text: false, fields: new Set(), objects: false };
+    const schema: Schema = { text: false, fields: new Set(), objects: false, open: new Set() };
     if (!this.read(path, code, inner(node), schema, 0)) this.add(path, code, inner(node), schema, 0);
     return schema;
   }
@@ -75,17 +77,21 @@ export class Schemas {
       const name = String((n.key as AstNode).name ?? getStringValue(n.key as AstNode) ?? '');
       const value = inner(n.value as AstNode);
       const text = nodeText(code, value);
-      const nested: Schema = { text: false, fields: new Set(), objects: false };
+      const nested: Schema = { text: false, fields: new Set(), objects: false, open: new Set() };
       if (!/^\w[\w.]*(?:\(|$)/.test(text)) return;
       if (!this.read(path, code, value, nested, depth + 1)) return;
       object = true;
       if (nested.text || nested.fields.size > 0) into.fields.add(name);
       for (const f of nested.fields) into.fields.add(f);
+      if (nested.objects) into.open?.add(name);
+      if (nested.open) for (const f of nested.open) into.open?.add(f);
+      else into.open = undefined;
       into.objects ||= nested.objects;
       return false;
     });
     const text = nodeText(code, node);
     if (new RegExp(`${BUILDER}(?:any|unknown|record|mixed)\\(|\\.(?:passthrough|loose)\\(`).test(text)) into.objects = true;
+    if (/\.(?:passthrough|loose|catchall)\(/.test(text)) into.open = undefined;
     if (!object && LOOSE.test(text) && !CHECKED.test(text)) into.text = true;
   }
 }

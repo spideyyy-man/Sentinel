@@ -241,7 +241,7 @@ function sanitisedFields(graph: PythonProjectGraph): Set<string> {
 }
 
 /** `obj.attr|safe`, leaving out framework-generated and already-cleaned values. */
-function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<string>, loops: ParsedTemplateFile['loopBindings']): boolean {
+function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<string>, loops: ParsedTemplateFile['loopBindings'], page: string): boolean {
   // Bootstrap-Flask prints the columns named here without escaping.
   if (/\brender_table\(.*\bsafe_columns\s*=\s*[[(]\s*['"]/s.test(expr.rawExpr)) return true;
   // A project's own filter after `safe` returns plain text, which is escaped again; the built-in text filters keep the mark.
@@ -254,7 +254,7 @@ function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<
     : looped(expr.baseVar) && /^\w+(?:\[[^\]]+\])?$/.test(expr.fullVarPath) ? expr.fullVarPath : '';
   // `{% for id, name, message in rows %}` unpacks a row; `{% for category, message in messages %}` shows what the server flashed.
   const own = loops.find((l) => l.itemVar === column && expr.line >= l.startLine && expr.line <= l.endLine);
-  const unpacked = !!own && !/messages|flash|choices/i.test(own.iterVar) && loops.some((l) => l !== own && l.startLine === own.startLine && l.iterVar === own.iterVar && l.itemVar !== column);
+  const unpacked = !!own && !/messages|flash|choices/i.test(own.iterVar) && !new RegExp(`\\b${own.iterVar.replace(/\W/g, '\\$&')}\\s*=\\s*get_flashed_messages`).test(page) && loops.some((l) => l !== own && l.startLine === own.startLine && l.iterVar === own.iterVar && l.itemVar !== column);
   if (column && expr.filters.join() === 'safe') return !!expr.macroCall || !(unpacked ? /(?:html|id|url|markup|icon|svg)$/i : /(?:html|id|url|markup|icon|svg)$|^(?:form|field|error|message|item|tag|option|link|menu|widget)s?$/i).test(column.replace(/['"\]]+$/, ''));
   if (expr.macroCall || !(expr.filters.includes('safe') || expr.autoescapeOverride === 'off')) return false;
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
@@ -2536,7 +2536,7 @@ export function runPythonTemplateAnalysis(
   for (const tmpl of parsedByPath.values()) {
     if (!isInTemplatesDir(tmpl.file) && !tmpl.lines.some((l) => l.includes('{%'))) continue;
     for (const expr of tmpl.expressions) {
-      if (!isUntracedSafeAttribute(expr, cleaned, tmpl.loopBindings) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
+      if (!isUntracedSafeAttribute(expr, cleaned, tmpl.loopBindings, tmpl.lines.join('\n')) || tracedExprs.has(`${tmpl.file}:${expr.line}:${expr.fullVarPath}`)) continue;
       const key = `${tmpl.file}:${expr.line}:raw_html:${expr.baseVar}`;
       if (emittedKeys.has(key)) continue;
       emittedKeys.add(key);

@@ -484,7 +484,8 @@ def logs():  # HERE
 
 test('a row unpacked in the template and printed with |safe', async () => {
   const page = (loop: string) => ({ 'templates/list.html': `<ul>\n{% for ${loop} %}\n<li>{{ message|safe }}</li><!-- # HERE -->\n{% endfor %}\n</ul>\n`, 'app.py': 'from flask import Flask, render_template\napp = Flask(__name__)\n\n@app.get("/")\ndef index():\n    return render_template("list.html", rows=load_rows())\n' });
-  await pair('CWE-79', page('id, name, message in rows'), page('category, message in messages'), page('category, message in get_flashed_messages(with_categories=true)'));
+  await pair('CWE-79', page('id, name, message in rows'), page('category, message in messages'), page('category, message in get_flashed_messages(with_categories=true)'),
+    page('x in [1] %}{% endfor %}{% with msgs = get_flashed_messages(with_categories=true) %}{% for category, message in msgs'));
 });
 
 test('raw SQL pieces and directory filters built from an argument', async () => {
@@ -611,6 +612,47 @@ def case_page(request, pk):
     view('get_object_or_404(Case, pk=pk, company__in=request.user.companies.all())'),
     view('get_object_or_404(Case, pk=pk)', '\n    if case.company not in request.user.companies.all():\n        raise Http404()'),
     view('get_object_or_404(Case, pk=pk)', '\n    check_case_access(request.user, case)'),
+    view('get_object_or_404(Case, pk=pk, is_public=True)'),
+    desk(`class CaseFiles(ScopedAPIView):
+    def get_case(self, request):
+        ref = request.query_params.get("case")
+        return get_object_or_404(Case.objects.filter(company__in=self.get_accessible_companies()), uuid=ref)
+`),
+    desk(`@login_required
+def case_page(request, pk):
+    firm = request.GET["firm"]
+    if not request.user.companies.filter(uuid=firm).exists():
+        raise Http404()
+    case = Case.objects.filter(pk=pk, visit__uuid=firm).first()
+    return render(request, "case.html", {"case": case})
+`),
+    view('get_object_or_404(Case, pk=pk)', '\n    is_owner = case.owner == request.user\n    if not is_owner and not case.shared:\n        raise Http404()'),
+    desk(`def case_read(request, pk):
+    case = Case.objects.get(pk=pk)
+    if case.owner != request.user:
+        raise Http404()
+    return case
+
+def visit_read(request, pk):
+    visit = Visit.objects.get(pk=pk)
+    case_read(request, visit.case_id)
+    return visit
+`),
+    desk(`class CasePage(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
+    permission_required = "desk.view_case"
+
+    def get_object(self):
+        return get_object_or_404(Case, pk=self.kwargs.get("pk"))
+`),
+    desk(`@login_required
+def home(request):
+    return render(request, "home.html")
+
+class Script(TemplateView):
+    def get(self, *args, **kwargs):
+        case = Case.objects.get(pk=self.kwargs.get("pk"))
+        return render(self.request, "script.js", {"case": case})
+`),
     // Nothing in the project limits topics to anybody.
     view('get_object_or_404(Topic, pk=pk)'));
   for (const lookup of ['Case.objects.get(pk=pk)  # HERE', 'Case.objects.filter(id=pk).first()  # HERE', 'get_object_or_404(Case, uuid=request.GET["case"])  # HERE']) await speaks('CWE-639', view(lookup));

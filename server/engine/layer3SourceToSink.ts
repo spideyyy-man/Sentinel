@@ -77,6 +77,8 @@ interface TaintValue {
   branchConditions: string[];
   /** Checked by a schema: the only fields that still hold text of the visitor */
   fields?: ReadonlySet<string>;
+  /** Checked by a schema: the only fields that may hold an object of any shape */
+  open?: ReadonlySet<string>;
   /** Concatenated with HTML markup somewhere along the way */
   inHtml?: boolean;
   /** Built into text that reads as a SQL statement, whatever the call that later runs it is named */
@@ -231,6 +233,7 @@ function cloneTaint(tv: TaintValue): TaintValue {
     inSql: tv.inSql,
     plainPart: tv.plainPart,
     fields: tv.fields,
+    open: tv.open,
   };
 }
 
@@ -348,6 +351,7 @@ function combineTaint(parts: (TaintValue | null | undefined)[]): TaintValue | nu
     merged.inSql ||= p.inSql;
   }
   merged.fields = held.every((p) => p.fields) ? new Set(held.flatMap((p) => [...p.fields!])) : undefined;
+  merged.open = held.every((p) => p.open) ? new Set(held.flatMap((p) => [...p.open!])) : undefined;
   return merged;
 }
 
@@ -484,9 +488,17 @@ function makeSourceTaint(label: string, file: IngestedFile, line: number, snippe
 const holdsField = (tv: TaintValue, name: string | null | undefined): boolean =>
   !tv.fields || !name || tv.fields.has(name) || /^(?:data|value|output)$/.test(name);
 
+/** `id: z.string()` next to `extra: z.any()`: only the second can be a query operator. */
+const fieldOf = (tv: TaintValue, name: string | null | undefined): TaintValue => {
+  if (!tv.open || !name || tv.open.has(name) || /^(?:data|value|output)$/.test(name)) return tv;
+  const next = cloneTaint(tv);
+  next.sanitizedFor.add('nosql');
+  return next;
+};
+
 const SENSITIVE_KEY = /passw(?:or)?d|passwd|^pwd$|secret|token$|api_?key|^authorization$|^cookie$|^ssn$|^cvv$|card_?number|private_?key/i;
 const propertyOf = (tv: TaintValue, name: string | null | undefined): TaintValue | null =>
-  !holdsField(tv, name) ? null : name && /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !SENSITIVE_KEY.test(name) ? { ...tv, plainPart: true } : tv;
+  !holdsField(tv, name) ? null : name && /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !SENSITIVE_KEY.test(name) ? { ...fieldOf(tv, name), plainPart: true } : fieldOf(tv, name);
 
 /** The literal text a string expression starts with; `code` resolves a leading `const API = '...'`. */
 function literalHead(node: AstNode, code?: string): string {
@@ -786,6 +798,24 @@ function isLiteralList(node: AstNode | undefined): boolean {
   }
   const inner = (node.type === 'NewExpression' || node.type === 'CallExpression') ? (node.arguments as AstNode[] | undefined)?.[0] : undefined;
   return inner?.type === 'ArrayExpression' && isLiteralList(inner);
+}
+
+/** `(k) => ALLOWED.includes(k)`, alone or as one of several conditions that must all hold. */
+function keepsListed(callback: AstNode | undefined, code: string, lists: ReadonlySet<string>): boolean {
+  const fn = unwrapTsExpr(callback);
+  if (fn?.type !== 'ArrowFunctionExpression' && fn?.type !== 'FunctionExpression') return false;
+  const param = (fn.params as AstNode[])[0];
+  const block = fn.body as AstNode;
+  const statements = block.type === 'BlockStatement' ? (block.body as AstNode[]) : [];
+  const kept = (test: AstNode | undefined): boolean => {
+    const t = unwrapTsExpr(test);
+    if (t?.type === 'LogicalExpression' && t.operator === '&&') return kept(t.left as AstNode) || kept(t.right as AstNode);
+    const callee = t?.type === 'CallExpression' ? (t.callee as AstNode) : undefined;
+    if (callee?.type !== 'MemberExpression' || !/^(?:includes|has)$/.test(getMemberName(callee) ?? '')) return false;
+    const list = unwrapTsExpr(callee.object as AstNode);
+    return (isLiteralList(list) || lists.has(nodeText(code, list))) && nodeText(code, (t!.arguments as AstNode[])[0]) === String(param?.name);
+  };
+  return param?.type === 'Identifier' && kept(block.type !== 'BlockStatement' ? block : statements.length === 1 && statements[0].type === 'ReturnStatement' ? (statements[0].argument as AstNode) : undefined);
 }
 
 /** `x`, `req.query.x`, `String(x)` and `x.toString()` all check the same value. */
@@ -2163,6 +2193,8 @@ export function runLayer3SourceToSink(
               return { value: objEval.value };
             }
           } else if (callee?.type === 'MemberExpression') {
+            // `Object.keys(body).filter((k) => ALLOWED.includes(k))` leaves nothing but the names of the list.
+            if (mName === 'filter' && keepsListed(args[0], curCode, getModLists(currentMod))) return { value: null };
             // Backend string transformations preserve taint
             const objEval = evaluateExpr(callee.object as AstNode, curEnv);
             if (
@@ -2203,6 +2235,7 @@ export function runLayer3SourceToSink(
               const next = cloneTaint(value);
               next.fields = schema.text ? undefined : schema.fields;
               if (!schema.objects) next.sanitizedFor.add('nosql');
+              else if (!schema.text) next.open = schema.open;
               return { value: next };
             }
           }
@@ -3907,7 +3940,7 @@ export function runLayer3SourceToSink(
                 bindPattern(
                   targetPattern,
                   {
-                    value: appendStep(flatQuery && evalRes.value.sourceLabel === 'req.query' ? seal(cloneTaint(evalRes.value), ['nosql']) : evalRes.value, {
+                    value: appendStep(flatQuery && evalRes.value.sourceLabel === 'req.query' ? seal(cloneTaint(evalRes.value), ['nosql']) : fieldOf(evalRes.value, keyName), {
                       role: 'propagator',
                       label: `Destructured property "${keyName}"`,
                       file: curFile.path,

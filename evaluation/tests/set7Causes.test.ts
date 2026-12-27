@@ -330,6 +330,21 @@ test('a schema hands on the text it accepts, field by field', () => {
   assert.equal(fetches('"https://api.example.com/" + b.n'), 0);
 });
 
+test('a schema with one loose field leaves the others text, and names kept from a list are the program\'s own', () => {
+  const find = (schema: string, read: string, id: string) => flows({ 'server/app.js': `${HEAD}\nconst Body = z.object({ ${schema} });\napp.post('/x', async (req, res) => { ${read} res.json(await User.findOne({ _id: ${id} })); });` }, /NoSQL|NOSQL/i).length;
+  assert.equal(find('id: z.any(), more: z.string()', 'const { id } = Body.parse(req.body);', 'id'), 1);
+  assert.equal(find('id: z.any(), more: z.string()', 'const b = Body.parse(req.body);', 'b.id'), 1);
+  assert.equal(find('id: z.string(), more: z.record(z.any())', 'const { id } = Body.parse(req.body);', 'id'), 0);
+  assert.equal(find('id: z.string(), more: z.record(z.any())', 'const b = Body.parse(req.body);', 'b.id'), 0);
+  assert.equal(find('data: z.object({ ip: z.string() }), more: z.any()', 'const { data = {} } = Body.parse(req.body);', 'data.ip'), 0);
+  const update = (keep: string) => flows({ 'server/app.js': `${HEAD}\napp.put('/x/:id', (req, res) => { const allowed = ['name', 'color']; const sets = Object.keys(req.body)${keep}.map((k) => \`\${k} = ?\`); db.query(\`UPDATE t SET \${sets.join(', ')} WHERE id = ?\`, [req.params.id]); });` }, /SQL/).length;
+  assert.equal(update(''), 1);
+  assert.equal(update('.filter((k) => k.length < 90)'), 1);
+  assert.equal(update('.filter((k) => !allowed.includes(k))'), 1);
+  assert.equal(update('.filter((k) => allowed.includes(k))'), 0);
+  assert.equal(update('.filter((k) => allowed.includes(k) && req.body[k] !== undefined)'), 0);
+});
+
 test('SQL built from what a language model passes to a tool', () => {
   const tool = (schema: string, body: string) => flows({ 'src/tools.ts': `import { tool } from 'ai';\nimport { z } from 'zod';\nexport async function search(args) { return db.query(${body}); }\nexport const t = tool({ description: 'search', inputSchema: z.object({ ${schema} }), execute: async (args) => search(args) });` }, /SQL/).length;
   assert.equal(tool('filter: z.string()', '`SELECT * FROM people WHERE ${args.filter}`'), 1);
