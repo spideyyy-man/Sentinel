@@ -6,7 +6,7 @@
 import type { PyAstNode, PyCall } from './pythonAstParser';
 import { codeLines, extractConstString, getDottedName, walkPyAst } from './pythonAstParser';
 import { refusingConditions } from './pythonCallerClaims';
-import { appCovers, appMiddleware, resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
+import { appCovers, appMiddleware, CALLER_DEPENDENCY, resolvePythonCallable, TOOL_DEPENDENCY, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 const TEST_PATH = /(?:^|\/)(?:tests?|migrations?|alembic|scripts?|examples?)\/|(?:^|\/)(?:test_\w+|conftest|\w+_test)\.py$/i;
 const AUTH_NAME = /auth|login|logged|token|jwt|permission|role|admin|owner|current_?user|get_user|principal|api_?key|require|credential|protected|secur|session_user|super_?user|staff|current_/i;
@@ -143,7 +143,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       guardText += `\n${body}`;
     }
     // Rows a dependency already narrowed to the caller answer for the caller.
-    const narrowed = dependsOn(fn).filter((d) => askedBy(fn.file, d.inner)).map((d) => d.param);
+    const narrowed = narrowedParams(graph, fn);
     // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
     const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
     const first = (fn.node.body?.[0] as PyAstNode | undefined)?.lineno ?? fn.line;
@@ -261,6 +261,20 @@ function dependsOn(fn: PyFunctionSymbol): { param: string; inner: string }[] {
     });
     return inner ? [{ param, inner }] : [];
   });
+}
+
+/** Parameters holding records a dependency already looked up for the caller: `own_rows(user = Depends(signed_in))`. */
+export function narrowedParams(graph: PythonProjectGraph, fn: PyFunctionSymbol): string[] {
+  const caller = (file: string, name: string, depth: number): boolean => {
+    if (isSecurityScheme(graph, file, name) || (CALLER_DEPENDENCY.test(name) && !TOOL_DEPENDENCY.test(name))) return true;
+    const target = resolvePythonCallable(graph, file, name).fn;
+    return !!target && depth < 4 && dependsOn(target).some((d) => caller(target.file, d.inner, depth + 1));
+  };
+  return dependsOn(fn).filter(({ inner }) => {
+    const target = resolvePythonCallable(graph, fn.file, inner).fn;
+    const asked = target ? dependsOn(target).filter((d) => caller(target.file, d.inner, 0)) : [];
+    return asked.some((d) => new RegExp(`\\b${d.param}\\b`).test(codeLines(graph.modules.get(target!.file)!.parsed).slice((target!.node.body[0]?.lineno ?? target!.line) - 1, target!.endLine).join('\n')));
+  }).map((d) => d.param);
 }
 
 /** `token_scheme = APIKeyHeader(name="Authorization")`, here or in the module it is imported from. */

@@ -30,7 +30,7 @@ import {
   type PyDict,
   type PyJoinedStr,
 } from './pythonAstParser';
-import { findRouteAccessGaps } from './pythonAccessModel';
+import { findRouteAccessGaps, narrowedParams } from './pythonAccessModel';
 import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 import { checkBrowserTrust } from './pythonBrowserTrust';
@@ -1612,7 +1612,7 @@ function checkAnonymousRoutes(graph: PythonProjectGraph, mod: PyModuleInfo, emit
     if (!fn || route.serviceOnly || route.file !== mod.file || (route.framework !== 'Flask' && route.framework !== 'FastAPI')) continue;
     const reset = route.methods.includes('POST') && /\/reset\/?$/.test(route.path);
     if (!route.methods.includes('DELETE') && !/\/admin\b/.test(route.path) && !reset) continue;
-    if (route.authMarkers.length || route.hasUnresolvedAuthHelper || route.dependencyCallables.some((d) => AUTH_HINT.test(d.name))) continue;
+    if (route.authMarkers.length || route.hasUnresolvedAuthHelper || route.dependencyCallables.some((d) => AUTH_HINT.test(d.name)) || narrowedParams(graph, fn).length) continue;
     // A `username` parameter names the record to delete; it does not identify the caller.
     if (fn.decorators.length > 1 || fn.params.some((p) => CALLER_CHECK.test(`${p} ${fn.paramAnnotations[p] || ''}`))) continue;
     if (contains(fn.node, (n) => CALLER_CHECK.test(getDottedName(n) || '')) || reported(fn.line, fn.endLine)) continue;

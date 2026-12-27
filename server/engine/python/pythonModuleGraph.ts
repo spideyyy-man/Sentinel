@@ -377,8 +377,8 @@ function collectDependencies(modules: Map<string, PyModuleInfo>, file: string, n
 }
 
 /** A dependency that yields the caller, as opposed to a database session, a service or a setting. */
-const CALLER_DEPENDENCY = /user|auth|principal|actor|identity|admin|caller|login|jwt|claims|permission|role|member|account|tenant|api_?key|(?:^|\.)(?:require|verify|current)/i;
-const TOOL_DEPENDENCY = /(?:^|_|\.)db|database|session$|service|repo|client|settings|config|manager|factory|limit/i;
+export const CALLER_DEPENDENCY = /user|auth|principal|actor|identity|admin|caller|login|jwt|claims|permission|role|member|account|tenant|api_?key|(?:^|\.)(?:require|verify|current)/i;
+export const TOOL_DEPENDENCY = /(?:^|_|\.)db|database|session$|service|repo|client|settings|config|manager|factory|limit/i;
 
 const APP_INSTANCE = /\b(?:FastAPI|Flask|Starlette)\s*\(/;
 

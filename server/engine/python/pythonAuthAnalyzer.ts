@@ -32,7 +32,7 @@ import {
   type PyDict,
   type PyListOrTuple,
 } from './pythonAstParser';
-import { hasOneAccount, PERSONAL } from './pythonAccessModel';
+import { hasOneAccount, narrowedParams, PERSONAL } from './pythonAccessModel';
 import {
   resolvePythonCallable,
   type PyFunctionSymbol,
@@ -402,6 +402,8 @@ function tellsHelperWhoAsks(graph: PythonProjectGraph, route: PyRouteRecord, res
   const fn = route.handlerFunction!;
   const callers = new Set(route.callerParams ?? []);
   if (route.authMarkers.length) for (const p of fn.params) if (/^(?:current_)?user$/.test(p)) callers.add(p);
+  const narrowed = narrowedParams(graph, fn);
+  for (const p of narrowed) callers.add(p);
   const wanted = new Set([resourceParam]);
   const mentions = (node: PyAstNode | null | undefined, names: Set<string>, caller = false): boolean => {
     let hit = nodeReferencesAnyVar(node, names);
@@ -430,6 +432,8 @@ function tellsHelperWhoAsks(graph: PythonProjectGraph, route: PyRouteRecord, res
     const name = (getDottedName(call.func) || '').split('.').pop() || '';
     if (!name || KEEPS_A_NOTE.test(name)) return;
     const values = [...(call.args || []), ...(call.keywords || []).map((k) => k.value)];
+    // `rows.get(letter_id)` on rows that are the caller's already.
+    if (narrowed.includes((getDottedName(call.func) || '').split('.')[0])) values.unshift((call.func as unknown as { value: PyAstNode }).value);
     // Two different arguments: `f(record)` alone names no caller even when the record was fetched with one.
     if (values.some((v, i) => mentions(v, callers, true) && values.some((w, j) => i !== j && mentions(w, wanted)))) told = true;
   });
