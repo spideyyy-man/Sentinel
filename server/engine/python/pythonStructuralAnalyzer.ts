@@ -35,7 +35,7 @@ import { findRouteAccessGaps, narrowedParams } from './pythonAccessModel';
 import { resolvePythonCallable, type PyClassSymbol, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 import { checkBrowserTrust } from './pythonBrowserTrust';
-import { checkCallerClaims } from './pythonCallerClaims';
+import { checkCallerClaims, refusingConditions } from './pythonCallerClaims';
 import { checkHtmlOutput } from './pythonHtmlOutput';
 import { namesComeFromSchema } from './pythonSchemaNames';
 const TEST_FILE = /(?:^|\/)(?:tests?|specs?|fixtures|migrations)\/|(?:^|\/)(?:test_[^/]+|conftest)\.py$|_test\.py$/;
@@ -131,6 +131,8 @@ const UNSCOPED = rule('PY-IDOR-BOLA', 'idor-bola', 'Record fetched by client-sup
 const FOREIGN_SCOPE = rule('PY-IDOR-BOLA', 'idor-bola', 'Client chooses which organisation the records come from', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Take the organisation from the session, or check the membership before the query.', 'Needs Review');
 const PERSONAL_OPEN = rule('PY-IDOR-BOLA', 'idor-bola', 'Personal record returned to anyone who names its id', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Require a sign-in and return only the record of the caller.', 'Needs Review');
 const SECRET_RESPONSE = rule('PY-INFO-EXPOSURE', 'secret-response', 'Password or password hash returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Serialise an explicit list of public fields.', 'Needs Review');
+const LDAP = rule('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP filter built from a function argument', 'LDAP Injection', 'CWE-90', 'High', 'Escape the value with ldap.filter.escape_filter_chars().', 'Needs Review');
+const SQL_PIECE = rule('PY-SQL-INJECTION', 'sql-injection', 'Argument of the function used as raw SQL in a query', 'SQL Injection', 'CWE-89', 'High', 'Choose the column from a fixed table, and pass values as bound parameters.', 'Needs Review');
 const SECRET_LITERAL = rule('PY-INFO-EXPOSURE', 'secret-returned', 'Internal key or token written into a reply', 'Information Exposure', 'CWE-200', 'High', 'Leave keys and tokens of the server out of every reply.', 'Needs Review');
 const PLAINTEXT = rule('PY-WEAK-HASH', 'plaintext-password', 'Password stored or compared without hashing', 'Cleartext Storage of Passwords', 'CWE-256', 'High', 'Store a scrypt, bcrypt or argon2 hash and verify against it.', 'Needs Review');
 const CORS = rule('PY-INSECURE-CONFIG', 'py-cors', 'Credentialed CORS accepts any origin ending', 'Permissive CORS', 'CWE-942', 'High', 'List the allowed origins, or anchor the pattern and escape its dots.');
@@ -569,7 +571,7 @@ function isSaltedPassword(node: PyAstNode): boolean {
   if (node._type === 'Call' && call0Attr(node) === 'encode') return isSaltedPassword(((node as PyCall).func as unknown as { value: PyAstNode }).value);
   if (node._type !== 'BinOp' || (node as PyBinOp).op !== 'Add') return false;
   const { left, right } = node as PyBinOp;
-  const salt = (n: PyAstNode) => contains(n, (x) => /(?:^|[._])[A-Z_]*SALT$/.test(getDottedName(x) || ''));
+  const salt = (n: PyAstNode) => contains(n, (x) => /(?:^|[._])[A-Z_]*SALT$|^self\.(?:password|pass|global|app|secret)_salt$/.test(getDottedName(x) || ''));
   return (isBarePassword(left) && salt(right)) || (isBarePassword(right) && salt(left));
 }
 const call0Attr = (node: PyAstNode) => ((node as PyCall).func as unknown as { attr?: string }).attr;
@@ -637,6 +639,12 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
   }
   // One round of SHA-2 is fast too. Only when the digest of the bare password is all the function does with it.
   if (/^hashlib\.(?:sha224|sha256|sha384|sha512|sha3_\d+)$/.test(d) && call.args[0] && (isBarePassword(call.args[0]) || isSaltedPassword(call.args[0]))) emit(HASH_FAST, line);
+  // `h = hashlib.new("sha256"); h.update((password + SALT).encode())`, once and not in a loop.
+  if (attr === 'update' && call.args[0] && (isBarePassword(call.args[0]) || isSaltedPassword(call.args[0])) && !mod.parsed.lines.slice(Math.max(0, line - 8), line).some((l) => /^\s*(?:for|while)\b/.test(l))) {
+    const digest = locals.get(raw.split('.')[0]) as PyCall | undefined;
+    const kind = digest?._type === 'Call' ? resolve(mod, getDottedName(digest.func) || '') : '';
+    if (/^hashlib\.(?:sha224|sha256|sha384|sha512|sha3_\d+)$/.test(kind) || (kind === 'hashlib.new' && /^sha-?(?:224|256|384|512|3)/i.test(extractConstString(digest!.args[0]) || ''))) emit(HASH_FAST, line);
+  }
   if (/(?:^|\.)(?:Crypto\.Cipher|Cryptodome\.Cipher)\.(?:DES|DES3|ARC2|ARC4|Blowfish|XOR)\.new$/.test(d) || /algorithms\.(?:TripleDES|ARC4|Blowfish|IDEA)$/.test(d)) {
     emit(CIPHER, line);
   }
@@ -1491,6 +1499,16 @@ function spellsPassword(node: PyAstNode): boolean {
   return values.some(isPassword);
 }
 
+/** The parameter is a number or one of a list: by its type, or because the function looks before it uses it. */
+function settled(mod: PyModuleInfo, fn: PyFunctionSymbol, param: string): boolean {
+  const type = fn.paramAnnotations[param] ?? '';
+  if (/^(?:int|float|bool|UUID|date\w*|Literal\b.*|(?:\w+\.)?\w*(?:Enum|Sort|Order|Column)\w*)$/.test(type)) return true;
+  const text = codeLines(mod.parsed).slice(fn.line, fn.endLine).join('\n');
+  // Unlisted values are refused, the value is one of a constant list, or a helper checks or replaces it.
+  return refusingConditions(text).some((c) => new RegExp(`\\b${param}\\b`).test(c) && /\bnot\b/.test(c)) ||
+    new RegExp(`\\b${param}\\b[\\w.()]*\\s+in\\s+(?:[A-Z][A-Z_]+\\b|[[({])|^\\s*[\\w.]*(?:check|valid|ensure|assert)\\w*\\s*\\(?[^\\n]*\\b${param}\\b|^\\s*${param}\\s*=(?!=)|\\b${param}\\.(?:isalnum|isdigit|isidentifier)\\(`, 'm').test(text);
+}
+
 function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit, ownershipReported: (from: number, to: number) => boolean): void {
   for (const fn of mod.allFunctions) {
     const scope: LogScope = { graph, mod, tainted: new Set() };
@@ -1599,6 +1617,25 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
           const command = assigned.get(getDottedName(call.args[0]) || '') ?? call.args[0];
           const built = command._type === 'JoinedStr' || command._type === 'BinOp';
           if (built && isTask && isArgument(command) && !contains(command, (n) => /quote$/.test(getDottedName(n) || ''))) emit(SHELL, line);
+        }
+        // A search filter or a piece of SQL put together from an argument of this function.
+        const passedIn = (n: PyAstNode | undefined): boolean => {
+          const made = n?._type === 'Name' && !fn.params.includes(getDottedName(n)!) ? assigned.get(getDottedName(n)!) : n;
+          return !!made && isArgument(made) && !contains(made, (x) => x._type === 'Call' && /escape|filter_format|quote|^(?:int|float|bool|len)$/.test(getDottedName((x as PyCall).func) || '')) &&
+            !fn.params.some((p) => contains(made, (x) => getDottedName(x) === p) && settled(mod, fn, p));
+        };
+        const builds = (n: PyAstNode | undefined): boolean => {
+          const made = n?._type === 'Name' ? assigned.get(getDottedName(n)!) : n;
+          return !!made && (made._type === 'JoinedStr' || made._type === 'BinOp' || /^(?:format|replace)$/.test(made._type === 'Call' ? call0Attr(made) ?? '' : ''));
+        };
+        const directory = [...mod.imports.values()].find((i) => /^ldap3?(?:\.|$)/.test(i.rawModule))?.rawModule;
+        if (directory && /^search(?:_s|_st|_ext|_ext_s)?$/.test(call0Attr(call) ?? '')) {
+          const filter = getKeywordArg(call, 'filterstr') ?? getKeywordArg(call, 'search_filter') ?? call.args[directory.startsWith('ldap3') ? 1 : 2];
+          if (builds(filter) && passedIn(filter)) emit(LDAP, line);
+        }
+        if (/^(?:order_by|group_by|filter|where|having)$/.test(call0Attr(call) ?? '')) for (const arg of call.args) {
+          const piece = arg._type === 'Call' && /^sqlalchemy(?:\.\w+)*\.(?:text|literal_column)$/.test(resolve(mod, getDottedName((arg as PyCall).func) || '')) ? (arg as PyCall).args[0] : undefined;
+          if (piece && passedIn(piece)) emit(SQL_PIECE, arg.lineno || line);
         }
         const fromRequest = contains(call, (n) => /^request\.(?:GET|POST|args|form|query_params)$/.test(getDottedName(n) || ''));
         if (unscoped && (isArgument(call) || fromRequest)) {

@@ -4,6 +4,7 @@ import { isMcpEntry, resolvePythonCallable, servesMcpOverNetwork, type PyClassSy
 import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
 import { checkMoney, LOCKED, neverNegative, serialised } from './pythonMoneyRules';
 import { checkSignInState } from './pythonSignInState';
+import { checkTenantScope } from './pythonTenantScope';
 import { checkSeeds, checkSignInRoute, checkTokenTrust } from './pythonTokenTrust';
 
 const COOKIE_PROOF = () => rule('PY-COOKIE-IDENTITY', 'cookie-identity', 'Sign-in or role decided by a cookie the visitor can edit', 'Broken Authentication', 'CWE-565', 'High', 'Keep who is signed in, and the role, in a signed or server-side session.', 'Needs Review');
@@ -353,4 +354,5 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
   }
   djangoViews(graph, mods, emitIn);
   checkSignInState(graph, mods, codeOf, emitIn);
+  checkTenantScope(graph, mods, codeOf, emitIn);
 }

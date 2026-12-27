@@ -11,7 +11,7 @@ const LOGOUT_KEEPS = () => rule('PY-SESSION-NOT-ENDED', 'session-not-ended', 'Si
 const BLOCK_IGNORED = () => rule('PY-SESSION-NOT-ENDED', 'session-not-ended', 'A blocked account keeps its access: the flag is only read at sign-in', 'Broken Authentication', 'CWE-613', 'Medium', 'Check the flag for every request (user_lookup_loader, token_in_blocklist_loader), and let tokens expire.', 'Needs Review');
 const ACCOUNT_TABLE = () => rule('PY-HARDCODED-SECRET', 'py-hardcoded-secret', 'User names with clear-text passwords in the source', 'Exposed Credentials & Secrets', 'CWE-798', 'High', 'Keep accounts in a database with hashed passwords.', 'Needs Review');
 
-interface Part { mod: PyModuleInfo; fn: PyFunctionSymbol; text: string }
+interface Part { mod: PyModuleInfo; fn: PyFunctionSymbol; raw: string; text: string }
 
 /** What a string says is not code: `f"{name}|token"` signs nothing. */
 const withoutText = (code: string) => code.replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, (s) => [...s.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join(' '));
@@ -53,7 +53,7 @@ function editableCookie(parts: Part[], emitIn: (mod: PyModuleInfo) => Emit): voi
         const used = new RegExp(`\\b(?:${[...names].join('|') || '(?!)'})\\b`);
         return refusingConditions(r.text).some((c) => used.test(c)) || r.text.split('\n').some((l) => (/^\s*(?:if|elif)\b[^\n]*[=!]=/.test(l) || /\.(?:get|filter|filter_by|execute|find_one|query)\([^\n]*|\bget_\w*user\w*\(/.test(l) && !/cookies|COOKIES/.test(l)) && used.test(l));
       });
-      if (believed) emitIn(p.mod)(EDITABLE_COOKIE(), p.fn.line + p.text.slice(0, m.index).split('\n').length - 1);
+      if (believed) emitIn(p.mod)(EDITABLE_COOKIE(), p.fn.line + p.raw.slice(0, m.index).split('\n').length - 1);
     }
   }
 }
@@ -75,7 +75,7 @@ function endlessTokens(parts: Part[], mods: PyModuleInfo[], emitIn: (mod: PyModu
   const code = mods.map((m) => m.parsed.content.replace(/^\s*#.*$/gm, '')).join('\n');
   // A loader that is asked for every token.
   if (!endless || /token_in_block_?list_loader|token_in_blacklist_loader|user_(?:lookup|loader_callback)_loader|token_verification_loader/.test(code)) return;
-  for (const { mod, fn, text } of parts) {
+  for (const { mod, fn, raw, text } of parts) {
     const about = `${fn.name} ${fn.decorators.map((d) => extractConstString(d.callNode?.args[0]) ?? '').join(' ')}`;
     if (/log_?-?out|sign_?-?out/i.test(about) && fn.decorators.some((d) => /jwt_required/.test(d.rawName)) && !ENDS_TOKEN.test(text.slice(text.indexOf('def ')))) emitIn(mod)(LOGOUT_KEEPS(), fn.line);
     if (!/create_access_token\(/.test(text)) continue;
@@ -83,7 +83,7 @@ function endlessTokens(parts: Part[], mods: PyModuleInfo[], emitIn: (mod: PyModu
     const flag = check && BLOCKED.exec(check)![1];
     if (!flag || !new RegExp(`\\.${flag}\\s*=(?!=)`).test(code)) continue;
     if (parts.some((p) => p.fn !== fn && !/create_access_token\(/.test(p.text) && refusingConditions(p.text).some((c) => new RegExp(`\\.${flag}\\b`).test(c)))) continue;
-    emitIn(mod)(BLOCK_IGNORED(), fn.line + text.split('\n').indexOf(check));
+    emitIn(mod)(BLOCK_IGNORED(), fn.line + raw.slice(0, text.indexOf(check!)).split('\n').length - 1);
   }
 }
 
@@ -105,7 +105,10 @@ function accountTables(mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit
 export function checkSignInState(graph: PythonProjectGraph, mods: PyModuleInfo[], textOf: (mod: PyModuleInfo, fn: PyFunctionSymbol) => string, emitIn: (mod: PyModuleInfo) => Emit): void {
   accountTables(mods, emitIn);
   if (!graph.routes.length) return;
-  const parts = mods.flatMap((mod) => mod.allFunctions.map((fn) => ({ mod, fn, text: joined(textOf(mod, fn)) })));
+  const parts = mods.flatMap((mod) => mod.allFunctions.map((fn) => {
+    const raw = textOf(mod, fn);
+    return { mod, fn, raw, text: joined(raw) };
+  }));
   editableCookie(parts, emitIn);
   endlessTokens(parts, mods, emitIn);
 }

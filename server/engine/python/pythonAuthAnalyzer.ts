@@ -127,7 +127,9 @@ export function runPythonAuthAnalysis(graph: PythonProjectGraph): PythonAuthAnal
     if (!resourceParam) continue;
 
     const pathLower = route.path.toLowerCase();
-    const isPrivatePath = PRIVATE_RESOURCE_RE.test(pathLower) || PRIVATE_RESOURCE_RE.test(route.handlerName);
+    // `"owner_id": company.owner_id` in the answer: the record is somebody's.
+    const isPrivatePath = PRIVATE_RESOURCE_RE.test(pathLower) || PRIVATE_RESOURCE_RE.test(route.handlerName) ||
+      (!PUBLIC_RESOURCE_RE.test(pathLower) && /['"]owner_?id['"]\s*:/i.test(ownText(graph, route.handlerFunction)));
     const isPublicPath = PUBLIC_RESOURCE_RE.test(pathLower) && !isPrivatePath;
 
     const inspection = inspectRouteAuthorization(graph, route, resourceParam);

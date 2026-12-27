@@ -3083,7 +3083,7 @@ class PythonTaintSession {
       // ldap3 takes the filter second, python-ldap third.
       const filter = Array.from(mod.imports.values()).some((i) => /^ldap3/.test(i.rawModule))
         ? argTaints[1] || kwTaints.get('search_filter')
-        : argTaints[2];
+        : argTaints[2] || kwTaints.get('filterstr');
       if (filter) sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', filter, 'Escape filter values with ldap.filter.escape_filter_chars().');
     }
     // A client-chosen glob pattern lists whatever it names.
