@@ -252,7 +252,10 @@ function isUntracedSafeAttribute(expr: ParsedTemplateExpr, cleaned: ReadonlySet<
   const looped = (name: string) => loops.some((l) => l.itemVar === name && expr.line >= l.startLine && expr.line <= l.endLine);
   const column = expr.macroCall ? /(?:^|\.)b(?:ase)?64\w*$|decode$/.test(expr.macroCall.name) && expr.macroCall.args.some((a) => looped(a.split(/[.[]/)[0])) ? expr.macroCall.args[0] : ''
     : looped(expr.baseVar) && /^\w+(?:\[[^\]]+\])?$/.test(expr.fullVarPath) ? expr.fullVarPath : '';
-  if (column && expr.filters.join() === 'safe') return !!expr.macroCall || !/(?:html|id|url|markup|icon|svg)$|^(?:form|field|error|message|item|tag|option|link|menu|widget)s?$/i.test(column.replace(/['"\]]+$/, ''));
+  // `{% for id, name, message in rows %}` unpacks a row; `{% for category, message in messages %}` shows what the server flashed.
+  const own = loops.find((l) => l.itemVar === column && expr.line >= l.startLine && expr.line <= l.endLine);
+  const unpacked = !!own && !/messages|flash|choices/i.test(own.iterVar) && loops.some((l) => l !== own && l.startLine === own.startLine && l.iterVar === own.iterVar && l.itemVar !== column);
+  if (column && expr.filters.join() === 'safe') return !!expr.macroCall || !(unpacked ? /(?:html|id|url|markup|icon|svg)$/i : /(?:html|id|url|markup|icon|svg)$|^(?:form|field|error|message|item|tag|option|link|menu|widget)s?$/i).test(column.replace(/['"\]]+$/, ''));
   if (expr.macroCall || !(expr.filters.includes('safe') || expr.autoescapeOverride === 'off')) return false;
   if (expr.filters.some((f) => /escape|clean|sanitiz|bleach|striptags|json|int$|float|length|date/.test(f))) return false;
   const parts = expr.fullVarPath.split('.');
