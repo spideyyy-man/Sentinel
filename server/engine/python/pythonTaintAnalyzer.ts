@@ -501,6 +501,8 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
       // Check `'\\' in url` / `'\\' not in url` backslash rejection guard
       const leftLit = extractConstString(cmp.left);
       const rightVarName = getDottedName(cmp.comparators?.[0]);
+      // `root in path.parents` holds for what lies below `root`.
+      if (rightVarName?.endsWith('.parents')) effects.push({ varName: rightVarName.slice(0, -8), tag: 'path_confined', positiveBranchSafe: op0 === 'In' });
       if (leftLit === '..' && rightVarName) effects.push({ varName: rightVarName, tag: 'no_dotdot', positiveBranchSafe: op0 === 'NotIn' });
       if (leftLit === '\\' && rightVarName) {
         effects.push({
@@ -654,6 +656,12 @@ function inspectGuardCondition(test: PyAstNode, isConstantCollection: (node: PyA
   }
 
   return effects;
+}
+
+/** The variable a chain of attributes and subscripts starts from. */
+function pathRoot(node: PyAstNode | undefined): string | null {
+  while (node?._type === 'Subscript' || node?._type === 'Attribute') node = (node as unknown as { value: PyAstNode }).value;
+  return getDottedName(node);
 }
 
 function applyGuardEffects(
@@ -2688,9 +2696,28 @@ class PythonTaintSession {
       const cls = this.graph.modules.get(callee.file)?.classes.get(callee.className ?? '');
       this.storeObject(self, env, this.objectState('self', calleeEnv, receiver?.objectClass ?? cls));
     }
+    if (!closure) this.markLookedUp(callee, passed, env);
     // `text("order", valid_values=["asc", "desc"])`, where the function refuses what is not in that list.
     const listed = returned && passed.find((p) => p.key && p.node && this.isConstantCollection(p.node, mod, env, 0, fn) && this.refusesOthers(callee, p.key));
     return listed ? withSanitizer(returned!, 'strict_allowlist') : returned;
+  }
+
+  /** `job.kind = KINDS[job.kind]` in a function the object was handed to: afterwards the field holds one of the listed values. */
+  private markLookedUp(callee: PyFunctionSymbol, passed: Passed[], env: Env): void {
+    const method = /^(?:self|cls)$/.test(callee.params[0] ?? '') ? 1 : 0;
+    for (const stmt of callee.node.body) {
+      if (stmt._type !== 'Assign' || (stmt as PyAssign).value._type !== 'Subscript') continue;
+      const table = (stmt as PyAssign).value as PySubscript;
+      const field = getDottedName(table.slice);
+      const [param, attr, ...more] = field?.split('.') ?? [];
+      if (!attr || more.length || !(stmt as PyAssign).targets.some((t) => getDottedName(t) === field) || pathRoot(table.value) === param) continue;
+      const at = callee.params.indexOf(param) - method;
+      const name = getDottedName((passed.find((p) => p.key === param) ?? passed.filter((p) => !p.key)[at])?.node);
+      const state = at >= 0 && name ? env.get(name) : undefined;
+      if (!state) continue;
+      env.set(name!, { ...cloneTaint(state), cleanFields: new Set([...(state.cleanFields ?? []), attr]) });
+      env.delete(`${name}.${attr}`);
+    }
   }
 
   /** `if value not in choices: raise`, with `choices` a parameter. */
@@ -3056,7 +3083,7 @@ class PythonTaintSession {
       // ldap3 takes the filter second, python-ldap third.
       const filter = Array.from(mod.imports.values()).some((i) => /^ldap3/.test(i.rawModule))
         ? argTaints[1] || kwTaints.get('search_filter')
-        : argTaints[2];
+        : argTaints[2] || kwTaints.get('filterstr');
       if (filter) sink('PY-LDAP-INJECTION', 'ldap-injection', 'LDAP Injection', 'CWE-90', 'High', filter, 'Escape filter values with ldap.filter.escape_filter_chars().');
     }
     // A client-chosen glob pattern lists whatever it names.
@@ -3474,7 +3501,8 @@ class PythonTaintSession {
             title: `Insecure File Upload Path via unsanitized upload filename in ${rawDotted}()`,
             description: `Uploaded filename from ${pathTaint.sourceLabel} is used in a filesystem write/save operation without \`secure_filename()\`, \`os.path.basename()\`, or base-directory confinement, risking path traversal and arbitrary file overwrite.`,
             vulnerabilityCategory: 'Unrestricted File Upload / Path Traversal',
-            cweId: 'CWE-434',
+            // Any file type may be uploaded elsewhere; what is wrong here is where it lands.
+            cweId: 'CWE-22',
             owaspCategory: 'A04:2021 - Insecure Design',
             severity: 'High',
             confidence: pathTaint.certainty === 'definite' ? 'High' : 'Medium',

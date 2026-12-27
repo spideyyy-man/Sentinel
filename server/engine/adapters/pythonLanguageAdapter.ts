@@ -382,7 +382,7 @@ export class PythonLanguageAdapter implements SecurityLanguageAdapter {
       budgetExhaustionReasons: [] as string[],
     };
     try {
-      xxeResult = runPythonXxeAnalysis(graph, taintResult.tracedPayloads);
+      xxeResult = runPythonXxeAnalysis(graph, taintResult.tracedPayloads, ctx.files);
     } catch (err) {
       xxeResult.budgetExhaustionReasons.push(
         `XXE analyzer recovered from an unexpected error: ${(err as Error).message}`,

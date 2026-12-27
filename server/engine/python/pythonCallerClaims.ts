@@ -2,6 +2,9 @@
 import { codeLines, extractConstString, extractTargetIdentifiers, getDottedName, walkPyAst, type PyAssign, type PyAstNode, type PyCall, type PyDict } from './pythonAstParser';
 import { isMcpEntry, resolvePythonCallable, servesMcpOverNetwork, type PyClassSymbol, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 import { resolve, rule, type Emit } from './pythonStructuralAnalyzer';
+import { checkMoney, LOCKED, neverNegative, serialised } from './pythonMoneyRules';
+import { checkSignInState } from './pythonSignInState';
+import { checkTenantScope } from './pythonTenantScope';
 import { checkSeeds, checkSignInRoute, checkTokenTrust } from './pythonTokenTrust';
 
 const COOKIE_PROOF = () => rule('PY-COOKIE-IDENTITY', 'cookie-identity', 'Sign-in or role decided by a cookie the visitor can edit', 'Broken Authentication', 'CWE-565', 'High', 'Keep who is signed in, and the role, in a signed or server-side session.', 'Needs Review');
@@ -302,16 +305,25 @@ function choosesRole(about: string, text: string): number {
   return -1;
 }
 
+/** A function without its comments and docstrings, line for line. */
+const codeOf = (mod: PyModuleInfo, fn: PyFunctionSymbol) => codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).join('\n').replace(/("""|''')[\s\S]*?\1/g, (s) => s.replace(/[^\n]/g, '')).replace(/(^|\s)#[^\n]*/g, '$1');
+
 export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[], emitIn: (mod: PyModuleInfo) => Emit): void {
   const handlers = new Map(graph.routes.filter((r) => r.handlerFunction).map((r) => [r.handlerFunction!, r]));
   const network = servesMcpOverNetwork(graph);
+  const everything = mods.map((m) => m.parsed.content).join('\n');
+  const races = graph.routes.length > 0 && !serialised(everything);
+  // A helper that takes the lock, or loads the row with one.
+  const lockers = races ? mods.flatMap((m) => m.allFunctions.filter((f) => LOCKED.test(codeLines(m.parsed).slice(f.line - 1, f.endLine).join('\n'))).map((f) => f.name)) : [];
+  const locks = lockers.length ? new RegExp(`\\b(?:${lockers.join('|')})\\s*\\(`) : null;
+  const constrained = neverNegative(everything);
   for (const mod of mods) {
     const emit = emitIn(mod);
     const secrets = ownSecrets(mod);
     const whole = codeLines(mod.parsed).join('\n');
     checkSeeds(whole, (r, index) => { if (index >= 0) emit(r, whole.slice(0, index).split('\n').length); });
     for (const fn of mod.allFunctions) {
-      const text = codeLines(mod.parsed).slice(fn.line - 1, fn.endLine).join('\n').replace(/("""|''')[\s\S]*?\1/g, (s) => s.replace(/[^\n]/g, '')).replace(/(^|\s)#[^\n]*/g, '$1');
+      const text = codeOf(mod, fn);
       const report = (r: ReturnType<typeof rule>, index: number) => { if (index >= 0) emit(r, fn.line + text.slice(0, index).split('\n').length - 1); };
       const route = handlers.get(fn);
       const tool = isMcpEntry(mod, fn);
@@ -323,6 +335,7 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
       const present = nested ? -1 : headerPresence(text);
       if (present >= 0) emit(HEADER_PRESENT(), fn.line + present);
       if (!nested) checkTokenTrust(fn.name, text, report);
+      if (!nested && races && !locks?.test(text.slice(text.indexOf('\n') + 1)) && !fn.decorators.some((d) => /lock|serial|mutex/i.test(d.rawName)) && !/(?:^|\/)(?:commands|scripts?|migrations?|seeds?|fixtures|examples?)\/|(?:seed|populate|fixture)\w*\.py$/i.test(mod.file.replace(/\\/g, '/'))) checkMoney(text, constrained, report);
       looseDomains(fn, emit);
       if (!route && !tool) continue;
       if (route || network) sharedLogin(fn, emit);
@@ -340,4 +353,6 @@ export function checkCallerClaims(graph: PythonProjectGraph, mods: PyModuleInfo[
     }
   }
   djangoViews(graph, mods, emitIn);
+  checkSignInState(graph, mods, codeOf, emitIn);
+  checkTenantScope(graph, mods, codeOf, emitIn);
 }

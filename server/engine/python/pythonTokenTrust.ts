@@ -10,6 +10,9 @@ const EXPIRY_OFF = () => rule('PY-JWT-EXPIRY-OFF', 'jwt-expiry-off', 'Expired to
 const ASKS_NOTHING = () => rule('PY-LOGIN-WITHOUT-PROOF', 'login-without-proof', 'Sign-in route gives out a token without asking who is there', 'Broken Authentication', 'CWE-306', 'Critical', 'Require a password or another proof before issuing the token.', 'Needs Review');
 const LOCAL_BY_NAME = () => rule('PY-HOST-HEADER-AUTH', 'host-header-auth', 'Caller taken for local because of the Host header', 'Broken Authentication', 'CWE-290', 'High', 'Compare the address of the connection, or require a sign-in.', 'Needs Review');
 
+const FORWARDED = () => rule('PY-FORWARDED-ADDRESS-AUTH', 'forwarded-address-auth', 'Address list compared with a header the caller writes', 'Broken Authentication', 'CWE-290', 'High', 'Compare the address of the connection; behind a proxy of your own let ProxyFix (or the proxy) set it.', 'Needs Review');
+const LONG_WAIT = () => rule('PY-LOGIN-DELAY', 'login-delay', 'Failed sign-ins hold a worker for a time that doubles without end', 'Denial of Service', 'CWE-400', 'Medium', 'Cap the delay, or answer 429 at once until it has passed.', 'Needs Review');
+
 const OWNER_UNREAD = () => rule('PY-IDOR-BOLA', 'idor-bola', 'Record of somebody else returned by its id', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Add the signed-in user to the condition of the query, or compare the owner before answering.', 'Needs Review');
 const OPEN_LOG = () => rule('PY-BROKEN-ACCESS', 'broken-access', "Log of everybody's actions and addresses shown to any signed-in user", 'Broken Access Control', 'CWE-862', 'Medium', 'Ask for the administrator role before showing the log.', 'Needs Review');
 const FIXED_ADMIN = () => rule('PY-SEEDED-ADMIN', 'seeded-admin', 'Administrator created with a password written in the source', 'Exposed Credentials & Secrets', 'CWE-798', 'High', 'Read the first password from the environment, or make a random one and show it once.', 'Needs Review');
@@ -42,11 +45,13 @@ function noneAccepted(text: string): number {
   const lines = text.split('\n');
   let index = 0;
   for (let i = 0; i < lines.length; index += lines[i].length + 1, i++) {
-    if (!/^\s*(?:if|elif)\b.*\balg\w*(?:\.\w+\(\))?\s*(?:==|in)\s*[[({]?\s*['"]none['"]/i.test(lines[i])) continue;
+    if (!/^\s*(?:if|elif)\b.*\balg\w*(?:['"]\s*(?:,\s*['"]\w*['"]\s*)?[)\]])*(?:\.\w+\(\))*\s*(?:==|in)\s*[[({]?\s*['"]none['"]/i.test(lines[i])) continue;
     const depth = /^\s*/.exec(lines[i])![0].length;
     for (let j = i + 1; j < lines.length && (!lines[j].trim() || /^\s*/.exec(lines[j])![0].length > depth); j++) {
       if (/\braise\b|\babort\(/.test(lines[j])) break;
-      if (/\breturn\b/.test(lines[j])) {
+      // `claims = payload` for the code further down, with the checking of the signature left to the `else`.
+      if (/^\s*(?:claims|user|current_user|payload|decoded|g\.\w+)\s*=\s*(?:payload|claims|data|decoded)\b/i.test(lines[j]) && /^\s*else\s*:/m.test(lines.slice(j + 1).join('\n'))) return index;
+      if (/\breturn\b/.test(lines[j]) && !/\b40[13]\b/.test(lines[j])) {
         if (/\breturn\s+(?!None\b|False\b)\w*(?:payload|claims|data|user|decoded|body|True)\b/i.test(lines[j])) return index;
         break;
       }
@@ -81,11 +86,36 @@ function localByName(text: string): number {
   return test && /\b40[134]\b|\babort\(|PermissionDenied/.test(text.slice(test.index, test.index + 400)) ? read.index : -1;
 }
 
+/** `ip = request.headers.get("X-Forwarded-For", request.remote_addr)`, then `if ip not in ALLOWED: abort(403)`. */
+function forwardedAddress(text: string): number {
+  const read = /^[ \t]*(\w+)\s*(?::\s*\w+)?\s*=(?!=)[^\n]*(?:\brequest\.headers(?:\.get\(\s*|\[\s*)['"](?:X-Forwarded-For|X-Real-IP|X-Client-IP|True-Client-IP)['"]|\bMETA(?:\.get\(\s*|\[\s*)['"]HTTP_X_(?:FORWARDED_FOR|REAL_IP)['"]|\brequest\.access_route\[0\])/im.exec(text);
+  if (!read || /trusted_?prox|proxy_?(?:count|fix|ips)|num_proxies/i.test(text)) return -1;
+  // `ip = forwarded.split(",")[0].strip()` is still what the caller wrote.
+  const names = new Set([read[1]]);
+  for (const m of text.slice(read.index).matchAll(/^[ \t]*(\w+)\s*=(?!=)([^\n]*)$/gm)) if ([...names].some((n) => new RegExp(`\\b${n}\\b`).test(m[2]))) names.add(m[1]);
+  const listed = new RegExp(`^\\s*if\\s[^\\n]*\\b(?:${[...names].join('|')})\\b[^\\n]*?(?:\\bnot\\s+in\\b\\s+[\\w.[({]|!=\\s*['"\\w])[^\\n]*:`, 'm').exec(text.slice(read.index));
+  if (!listed || /remote_addr|client\.host/.test(listed[0]) || /block|deny|ban|count|limit|attempt/i.test(listed[0])) return -1;
+  return /\b40[13]\b|\babort\(|PermissionDenied|HttpResponseForbidden|unauthori[sz]ed|forbidden/i.test(text.slice(read.index + listed.index, read.index + listed.index + 300)) ? read.index + read[0].search(/\S/) : -1;
+}
+
+/** `time.sleep(base ** attempts)` with attempts counted per user name: anybody can raise them. */
+function longWait(about: string, text: string): number {
+  if (!/log_?in|sign_?in|auth|attempt|passw/i.test(about) || /\bmin\(|\bfor\b[^\n]*\brange\(|\bwhile\b|retr(?:y|ies)|backoff|^[ \t]*(?:async\s+)?def\s[^\n]*\bmax_/im.test(text)) return -1;
+  const grows = /\*\*\s*\(?\s*\w*(?:attempt|fail|tries|count)\w*|\bpow\([^\n]*(?:attempt|fail|tries|count)/i;
+  const sleep = /\b(?:time\.)?sleep\(\s*([^\n]*)\)/.exec(text);
+  if (!sleep) return -1;
+  const made = /^\w+$/.test(sleep[1]) ? new RegExp(`\\b${sleep[1]}\\s*=(?!=)([^\\n]*)`).exec(text)?.[1] ?? '' : sleep[1];
+  // A limit that ends the request before it waits.
+  return grows.test(made) && !/\bif\b[^\n]*(?:attempt|fail|tries|count)\w*\s*>/i.test(text) ? sleep.index : -1;
+}
+
 export function checkTokenTrust(name: string, text: string, report: Report): void {
   report(KEY_IN_TOKEN(), keyFromToken(text));
   report(PUBLIC_AS_SECRET(), publicAsSecret(text));
   report(NONE_ACCEPTED(), noneAccepted(text));
   report(EXPIRY_OFF(), expiryOff(name, text));
+  report(FORWARDED(), forwardedAddress(text));
+  report(LONG_WAIT(), longWait(name, text));
 }
 
 const ROLE_ASKED = /role|admin|staff|superuser|permission|privilege|\bcan_|\bowns?_|scope/i;
@@ -109,6 +139,8 @@ function openLog(guards: string, text: string): number {
 export function seededAdmin(code: string): number {
   for (const loop of code.matchAll(/\bfor\s+([\w \t,()]+?)\s+in\s+(\w+)\s*:/g)) {
     const at = loop[1].replace(/[()\s]/g, '').split(',').findIndex((n) => /^(?:pw|pwd|pass|password|passwd|plain\w*)$/i.test(n));
+    // Made-up accounts of a database that is gone when the program ends.
+    if (/:memory:|mode=memory/.test(code.slice(Math.max(0, code.slice(0, loop.index).search(/^(?:async\s+)?def (?![\s\S]*^(?:async\s+)?def )/m)), loop.index))) continue;
     if (at < 0 || /demo|test|sample|example/i.test(loop[2]) || !/INSERT\s+INTO|create_user|\.add\(|set_password|insert_one/i.test(code.slice(loop.index, loop.index + 700))) continue;
     const list = new RegExp(`^[ \\t]*${loop[2]}\\s*(?::[^=\\n]+)?=\\s*[[(]([\\s\\S]*?)^[ \\t]*[\\])]`, 'm').exec(code);
     for (const row of list?.[1].matchAll(/^[ \t]*\(([^\n]*)\)[ \t]*,?[ \t]*(?:#[^\n]*)?$/gm) ?? []) {
