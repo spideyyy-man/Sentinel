@@ -16,6 +16,7 @@ import { extendedFinding, isInSignOut, type ExtendedRuleId } from './extendedRul
 import { MarkupSafety, withoutServerTags } from './jsMarkupSafety';
 import { accountRecordLeaks, forwardedAccounts } from './jsUserRecords';
 import { accountFlows, uncommented } from './jsAccountFlows';
+import { commonSlips } from './jsCommonSlips';
 import { answerHelpers, graphqlSecrets, isWholeSettings, leaks, logHelpers, openInspector, passedOn, settingsHoldSecrets, type Passes } from './jsLeaks';
 import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -982,6 +983,9 @@ function writesPasswordIntoSql(sql: string): boolean {
 
 function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: boolean; hashes: boolean; hooks: boolean; hashing: ReadonlySet<string>; protects: boolean; expires: boolean }) {
   const objects = new Map<string, string>();
+  const statements: { name: string; at: number; text: string }[] = [];
+  /** `const sql = 'INSERT …'; db.run(sql, […])`: the nearest text of that name above the call. */
+  const sqlOf = (n: AstNode) => (n.type === 'Identifier' ? statements.filter((s) => s.name === n.name && s.at < n.start!).pop()?.text ?? '' : nodeText(p.code, n));
   const fromRequest = new Set<string>();
   const functions: AstNode[] = [];
   walkAst(p.ast, (n) => {
@@ -1002,6 +1006,7 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
     const id = n.id as AstNode;
     const init = nodeText(p.code, n.init as AstNode);
     if ((n.init as AstNode).type === 'ObjectExpression') objects.set(paramName(id), init);
+    if (/^(?:String|Template)Literal$/.test((n.init as AstNode).type)) statements.push({ name: paramName(id), at: n.start!, text: init });
     // Nest binds the request body to a `…Dto` parameter.
     if (!/^(?:(?:req|request|ctx\.request)\.(?:body|query)\b|\w*Dto$)/.test(init)) return;
     if (id.type === 'ObjectPattern') for (const x of (id.properties as AstNode[]) ?? []) fromRequest.add(paramName(x.value as AstNode));
@@ -1037,11 +1042,20 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
         const data = (first.properties as AstNode[]).find((x) => x.type === 'ObjectProperty' && keyName(x) === 'data')?.value as AstNode | undefined;
         storedPassword(data?.type === 'ObjectExpression' ? data : first);
       }
+      // A salted hash can't be searched for, so a lookup by password finds the password itself.
+      if (!project.protects && unhashed(n) && /^(?:find(?:One|First|Unique|All|Many|By|OneBy|AndCountAll)?|find_one|count(?:Documents)?|exists|where|getOne)$/.test(method)) {
+        for (const a of args(n)) if (a.type === 'ObjectExpression') {
+          const where = (a.properties as AstNode[]).find((x) => x.type === 'ObjectProperty' && keyName(x) === 'where')?.value as AstNode | undefined;
+          for (const x of ((where?.type === 'ObjectExpression' ? where : a).properties as AstNode[]) ?? []) {
+            if (x.type === 'ObjectProperty' && /^(?:password|passwd|pwd)$/i.test(keyName(x)) && /(?:^|\.)(?:password|passwd|pwd|pass)$/i.test(nodeText(p.code, x.value as AstNode))) report(p, 'BE-CLEARTEXT-PASSWORD', x, out);
+          }
+        }
+      }
       // `run(sql, name, password)` binds the values one by one.
       const values = second?.type === 'ArrayExpression' ? ((second.elements as (AstNode | null)[]) ?? []) : project.protects ? [] : args(n).slice(1);
-      if (first && unhashed(n) && (/^[`'"]\s*INSERT\b[^)]*\bpassword\b/i.test(nodeText(p.code, first)) || (!project.protects && method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')))) && (method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')) ? args(n) : values).some((v) => !!v && /(?:^|\.)(?:password|passwd|pwd)(?:\s*(?:\|\||\?\?)\s*(?:''|""|null))?$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+      if (first && unhashed(n) && (/^[`'"]\s*INSERT\b[^)]*\bpassword\b/i.test(sqlOf(first)) || (!project.protects && method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')))) && (method === 'run' && preparedPasswords.has(callee.replace(/\.run$/, '')) ? args(n) : values).some((v) => !!v && /(?:^|\.)(?:password|passwd|pwd)(?:\s*(?:\|\||\?\?)\s*(?:''|""|null))?$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
       // `... WHERE name = ? AND password = ?` with the password as it was typed: the table holds it in the clear.
-      if (first && unhashed(n) && /^[`'"]\s*SELECT\b[\s\S]*\bWHERE\b[\s\S]*\bpassword\s*=\s*(?:\?|\$\d)/i.test(nodeText(p.code, first)) && values.some((v) => !!v && (fromClient(v) || !project.protects) && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+      if (first && unhashed(n) && /^[`'"]\s*SELECT\b[\s\S]*\bWHERE\b[\s\S]*\bpassword\s*=\s*(?:\?|\$\d)/i.test(sqlOf(first)) && values.some((v) => !!v && (fromClient(v) || !project.protects) && /(?:^|\.)(?:password|passwd|pwd)$/i.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     }
     if (!project.protects && (n.type === 'TemplateLiteral' || n.type === 'BinaryExpression') && unhashed(n) && writesPasswordIntoSql(nodeText(p.code, n))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     if (n.type === 'AssignmentExpression' && unhashed(n) && /\.(?:password|passwd|pwd)$/i.test(nodeText(p.code, n.left as AstNode)) && fromClient(n.right as AstNode) && !/^(?:req|request|this)\./.test(nodeText(p.code, n.left as AstNode))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
@@ -1051,6 +1065,7 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       if (sides.some(stored) && sides.some((v) => fromClient(v) || /^(?:password|passwd|pwd)$/.test(nodeText(p.code, v)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
     }
     if (!project.hashes && (n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && /\bCREATE\s+TABLE\b[\s\S]*\b(?:password|passwd)\s+(?:TEXT|VARCHAR|CHAR)\b/i.test(nodeText(p.code, n))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+    if (!project.hashes && !project.hooks) storedColumn(n);
     // Card security codes may not be kept after authorisation, hashed or not.
     if ((n.type === 'StringLiteral' || n.type === 'TemplateLiteral') && /\b(?:INSERT\s+INTO|CREATE\s+TABLE)\b[\s\S]*\b(?:cvv2?|cvc2?)\b/i.test(nodeText(p.code, n))) report(p, 'BE-CARD-DATA-STORAGE', n, out);
     if (n.type === 'ObjectProperty' && /^(?:cvv2?|cvc2?)$/i.test(keyName(n)) && /^(?:String|Number|\{\s*type\s*:)/.test(nodeText(p.code, n.value as AstNode)) && /\bSchema\b|\.define\(/.test(p.code)) report(p, 'BE-CARD-DATA-STORAGE', n, out);
@@ -1062,6 +1077,14 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       report(p, 'BE-SESSION-FIXATION', n, out);
     }
   });
+  /** A model with a password, in a project that hashes nothing and leaves sign-in to no service. */
+  function storedColumn(n: AstNode) {
+    const callee = n.type === 'CallExpression' || n.type === 'NewExpression' ? nodeText(p.code, n.callee as AstNode) : '';
+    const model = /(?:^|\.)(?:define|init|(?:sqlite|pg|mysql)Table)$/.test(callee) || /(?:^|\.)Schema$/.test(callee) ? args(n).find((a) => a.type === 'ObjectExpression') : undefined;
+    const field = (model?.properties as AstNode[] | undefined)?.find((x) => x.type === 'ObjectProperty' && /^(?:password|passwd|pwd)$/i.test(keyName(x)));
+    if (field && /\b(?:String|STRING|TEXT|text|varchar)\b/.test(nodeText(p.code, field.value as AstNode))) report(p, 'BE-CLEARTEXT-PASSWORD', field, out);
+    if (n.type === 'ClassProperty' && /^(?:password|passwd|pwd)$/i.test(keyName(n)) && ((n.decorators as AstNode[]) ?? []).some((d) => /^@(?:Column|Property|Prop)\b/.test(nodeText(p.code, d)))) report(p, 'BE-CLEARTEXT-PASSWORD', n, out);
+  }
   /** `query.link.create({ password })` where the project's own `create` hashes it. ORM models and clients are not that. */
   function hashesInside(callee: string, method: string): boolean {
     const receiver = callee.split('.').slice(-2)[0];
@@ -1104,6 +1127,8 @@ function cookieSettings(p: Parsed, out: RawDetection[]) {
       const secret = property(first, 'secret');
       const owner = secret?.type === 'MemberExpression' && /^(?:name|version|description|author)$/.test(getMemberName(secret) ?? '') ? paramName(secret.object as AstNode) : '';
       if (owner && new RegExp(`\\b${owner}\\s*(?:=\\s*require\\(\\s*|from\\s+)['"][^'"]*package\\.json['"]`).test(p.code)) report(p, 'SEC-HARDCODED-CREDENTIAL', secret!, out);
+      // Whatever stands here signs the cookies, so `my_secret_key` is no placeholder.
+      if (secret?.type === 'StringLiteral' && !isNotShipped(p.file.path)) report(p, 'SEC-HARDCODED-CREDENTIAL', secret, out);
       const cookie = property(first, 'cookie');
       const literal = cookie?.type === 'Identifier' ? literals.get(String(cookie.name)) : cookie;
       // A cookie object built elsewhere, or a spread, cannot be judged here.
@@ -1405,7 +1430,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   };
   // A schema that only admits positive amounts, wherever it is declared.
   const positiveAmounts = parsed.some((p) => /(?:amount|quantity)\w*['"]?\s*:\s*[^,\n]*(?:\.positive\(|\.min\(|\.gt\()|@(?:IsPositive|Min)\(/i.test(p.code));
-  const hidesPassword = parsed.some((p) => /toJSON[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
+  const hidesPassword = parsed.some((p) => /toJSON(?!\(\)\s*[;,)}\]])[\s\S]{0,300}password|password[\s\S]{0,120}(?:select\s*:\s*false|private\s*:\s*true)|defaultScope[\s\S]{0,300}password/.test(p.code));
   const masked = masksServerErrors(parsed);
   const requestUserIsRecord = !hidesPassword && parsed.some((p) => assignsRecordToRequest(p, hidesPassword));
   const records = accountRecordLeaks(hidesPassword ? [] : parsed);
@@ -1437,6 +1462,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
   }
   accountFlows(parsed, out);
   leaks(parsed, out);
+  commonSlips(parsed, files, hidesPassword, out);
   if (!hidesPassword) forwardedAccounts(parsed, (f, n) => report(f as Parsed, 'BE-USER-RECORD-EXPOSURE', n, out));
   return out;
 }

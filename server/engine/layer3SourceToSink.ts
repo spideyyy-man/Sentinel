@@ -641,7 +641,7 @@ function detectDirectUntrustedSource(
 }
 
 const FROM_REQUEST = /^(?:String\()?(?:req|request|ctx)\.(query|body|params|headers|cookies)(?:\??\.\w+|\??\.?\[[^\]]+\])*(?:\??\.(?:trim|toLowerCase|toUpperCase|split|toString)\([^)]*\)(?:\[\d\])?)*\)?(?:\s*(?:\|\||\?\?)\s*(?:['"`][^'"`]*['"`]|\w+))?$/;
-const REQUEST_SLOT = /^(?:req|request|res\.locals|ctx\.state)\.(?!(?:query|body|params|headers|cookies|url|path|method|session)\b)\w+$/;
+const REQUEST_SLOT = /^(?:req|request|res\.locals|ctx\.state)\.(?:session\.\w+|(?!(?:query|body|params|headers|cookies|url|path|method|session)\b)\w+)$/;
 
 /** `req.filter = req.query.f` in one middleware is read by the next one: which names hold plain request input, and nothing else. */
 function requestSlots(mods: ParsedModule[]): Map<string, string> {
@@ -653,12 +653,24 @@ function requestSlots(mods: ParsedModule[]): Map<string, string> {
       .flatMap((s) => (s.type === 'VariableDeclaration' && s.kind !== 'const' ? (s.declarations as AstNode[]).map((d) => String((d.id as AstNode).name ?? '')) : []))
       .filter((name) => name && [...file.content.matchAll(new RegExp(`\\b(?:let|var|const)\\s+${name.replace(/\$/g, '\\$')}\\b`, 'g'))].length === 1));
     if (shared.size > 0) walkAst(ast, (n) => { for (const p of (n.params as AstNode[] | undefined) ?? []) for (const [name] of nodeText(file.content, p).matchAll(/[\w$]+/g)) shared.delete(name); });
+    const functions: AstNode[] = [];
+    walkAst(ast, (n) => { if (/Function/.test(n.type)) functions.push(n); });
+    /** `const name = req.cookies.user; …; req.user = name`, unless something looks at the name in between. */
+    const heldValue = (at: AstNode, name: string) => {
+      const fn = functions.filter((f) => f.start! <= at.start! && f.end! >= at.end!).pop();
+      const text = fn ? file.content.slice(fn.start!, at.start!) : '';
+      return new RegExp(`\\w\\(\\s*${name}\\b|\\b${name}\\s*(?:[!=]==?|\\.(?:match|test))`).test(text) ? undefined : new RegExp(`\\bconst\\s+${name}\\s*=\\s*([^;\\n]+)`).exec(text)?.[1].trim();
+    };
     walkAst(ast, (n) => {
       if (n.type !== 'AssignmentExpression' || n.operator !== '=') return;
       const written = nodeText(file.content, n.left as AstNode);
       const left = shared.has(written) ? `${file.path}#${written}` : written;
       if (left === written && !REQUEST_SLOT.test(left)) return;
-      const from = FROM_REQUEST.exec(nodeText(file.content, n.right as AstNode).trim())?.[1];
+      let value = nodeText(file.content, n.right as AstNode).trim();
+      if (/^\w+$/.test(value)) value = heldValue(n, value) ?? value;
+      const from = FROM_REQUEST.exec(value)?.[1];
+      // A session also written from the database stays open to whoever sends the cookie it is refilled from.
+      if (/\.session\./.test(left)) { if (from === 'cookies') slots.set(left, 'req.cookies'); return; }
       slots.set(left, from && slots.get(left) !== null ? `req.${from}` : null);
     });
   }
@@ -3253,7 +3265,7 @@ export function runLayer3SourceToSink(
           const clientAlias = isMember && /^\w+$/.test(objName) && new RegExp(
             `\\b${objName}\\s*=\\s*(?:require\\(\\s*['"](?:axios|got|needle|superagent|request|request-promise|https?)['"]|[^;\\n?]+\\?\\s*https?\\s*:\\s*https?\\b)|import\\s+${objName}\\s+from\\s+['"](?:axios|got|needle|superagent|request|node-fetch)['"]|\\b${objName}\\s*=\\s*(?:require\\(\\s*['"]axios['"]\\s*\\)|axios)\\.create\\(|\\{[^}]*\\b${objName}\\b[^}]*\\}\\s*(?:=\\s*require\\(|from)\\s*['"]node-libcurl['"]`).test(sCode);
           const isHttpClient =
-            calleeName === 'fetch' ||
+            calleeName === 'fetch' || (mName === 'fetch' && /^(?:global|globalThis|window|undici)$/.test(objName)) ||
             calleeName === 'axios' ||
             calleeName === 'got' ||
             calleeName === 'request' ||

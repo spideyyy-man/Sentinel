@@ -22,6 +22,8 @@ export class EjsOrigins {
 
   /** `path` is the printed name with its properties, `locals.` left out; true when it cannot hold markup of a visitor. */
   harmless(view: IngestedFile, path: string[]): boolean {
+    // `const icons = { home: '<svg …>' }` at the top of the view: the project wrote every value.
+    if (path.length > 1 && new RegExp(`\\b(?:const|let|var)\\s+${path[0]}\\s*=\\s*\\{(?:\\s*['"]?[\\w-]+['"]?\\s*:\\s*(?:'[^'\\n]*'|"[^"\\n]*")\\s*,?)+\\s*\\}`).test(view.content)) return true;
     const server = (this.known ??= this.read());
     const last = path[path.length - 1];
     return path.length === 1 ? this.passedSafely(view, last, server) : this.storedSafely(last, server);

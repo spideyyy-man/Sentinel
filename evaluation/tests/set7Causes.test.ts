@@ -216,3 +216,100 @@ test('a validator that can be kept busy', () => {
   assert.equal(rule('/^([a-z0-9])(([\\-.]|[_]+)?([a-z0-9]+))*@[a-z]+$/'), 1);
   assert.equal(rule('/^[a-z0-9]+(\\.[a-z0-9]+)*@[a-z]+$/'), 0);
 });
+
+const lines = (all: Record<string, string>, rule: string) => js(all, rule).length;
+
+test('CORS headers written by hand', () => {
+  const api = (body: string, credentials = "res.setHeader('Access-Control-Allow-Credentials', 'true');") => lines({ 'server/app.js': `const app = require('express')();\napp.use((req, res, next) => {\n  const origin = req.headers.origin;\n  ${body}\n  ${credentials}\n  next();\n});` }, 'BE-CORS-ANY-ORIGIN');
+  const send = "res.setHeader('Access-Control-Allow-Origin', origin);";
+  assert.equal(api(send), 1);
+  assert.equal(api(`if (origin) { ${send} }`), 1);
+  assert.equal(api("res.header('Access-Control-Allow-Origin', req.get('Origin') || '*');"), 1);
+  assert.equal(api(`if (ALLOWED.includes(origin)) { ${send} }`), 0);
+  assert.equal(api(`const known = ALLOWED.has(origin); if (!known) return res.sendStatus(403); ${send}`), 0);
+  assert.equal(api(send, ''), 0);
+});
+
+test('CORS packages that take every origin', () => {
+  const nest = (options: string) => lines({ 'src/main.ts': `async function start() {\n  const app = await NestFactory.create(AppModule);\n  app.enableCors(${options});\n}` }, 'BE-CORS-ANY-ORIGIN');
+  assert.equal(nest('{ origin: true, credentials: true }'), 1);
+  assert.equal(nest('{ origin: (origin, cb) => cb(null, true), credentials: true }'), 1);
+  assert.equal(nest("{ origin: 'https://app.example.com', credentials: true }"), 0);
+  assert.equal(nest('{ origin: (origin, cb) => cb(null, ALLOWED.has(origin)), credentials: true }'), 0);
+  assert.equal(nest('{ origin: (origin, cb) => { if (ALLOWED.has(origin)) cb(null, true); else cb(new Error("no")); }, credentials: true }'), 0);
+});
+
+test('an origin compared by a part of its text', () => {
+  const check = (test: string, before = '') => lines({ 'server/cors.js': `${before}\nconst allowed = (origin) => { if (${test}) return origin; return null; };\nmodule.exports = cors({ origin: allowed, credentials: true });` }, 'BE-CORS-WEAK-ORIGIN-CHECK');
+  assert.equal(check("origin.includes('example.com')"), 1);
+  assert.equal(check("origin.endsWith('example.com')"), 1);
+  assert.equal(check("origin.startsWith('https://example.com')"), 1);
+  assert.equal(check('/example.com/.test(origin)'), 1);
+  assert.equal(check('list.includes(origin)', "const list = ['https://example.com', 'null'];"), 1);
+  assert.equal(check("origin.endsWith('.example.com')"), 0);
+  assert.equal(check("origin === 'https://example.com'"), 0);
+  assert.equal(check('/^https:\\/\\/([a-z0-9-]+\\.)?example\\.com$/.test(origin)'), 0);
+  assert.equal(check('list.includes(origin)', "const list = ['https://example.com'];"), 0);
+});
+
+test('passwords kept as typed, by way of a named statement, an ORM lookup or a model', () => {
+  const app = (body: string) => lines({ 'server/users.js': `const { username, password } = req.body;\n${body}` }, 'BE-CLEARTEXT-PASSWORD');
+  assert.equal(app("const sql = 'INSERT INTO users (name, password) VALUES (?, ?)';\ndb.query(sql, [username, password]);"), 1);
+  assert.equal(app('User.findOne({ where: { username, password } });'), 1);
+  assert.equal(app('manager.findOne(User, { id: username, password: input.password });'), 1);
+  assert.equal(app("const sql = 'INSERT INTO visits (name, page) VALUES (?, ?)';\ndb.query(sql, [username, page]);"), 0);
+  assert.equal(app('const digest = await bcrypt.hash(password, 12);\nUser.create({ username, password: digest });'), 0);
+  const model = (more: string) => lines({ 'models/user.js': "module.exports = db.define('user', { name: DataTypes.STRING, password: { type: DataTypes.STRING } });", 'server/app.js': more }, 'BE-CLEARTEXT-PASSWORD');
+  assert.equal(model('start();'), 1);
+  assert.equal(model("const bcrypt = require('bcrypt');"), 0);
+});
+
+test('keys with a published default, and private files in a served folder', () => {
+  const settings = (rule: string) => lines({ 'src/config.ts': `import * as Joi from 'joi';\nexport const schema = Joi.object({ ACCESS_TOKEN_SECRET: ${rule}, PORT: Joi.number().default(3000) });` }, 'BE-SECRET-DEFAULT');
+  assert.equal(settings("Joi.string().default('ChangeMe!')"), 1);
+  assert.equal(settings('Joi.string().required()'), 0);
+  const copy = (folder: string) => lines({ 'server/app.js': `app.use('/files', express.static(path.join(__dirname, 'files')));\nfs.copyFileSync(DB, path.join(__dirname, '${folder}', 'shop.db'));` }, 'BE-PRIVATE-FILE-SERVED');
+  assert.equal(copy('files'), 1);
+  assert.equal(copy('private'), 0);
+  assert.equal(lines({ 'server/app.js': "app.get('/.env', (req, res) => res.sendFile(path.join(__dirname, '.env')));" }, 'BE-PRIVATE-FILE-SERVED'), 1);
+  assert.equal(lines({ 'server/app.js': "app.use(session({ secret: 'my_secret_key' }));", }, 'SEC-HARDCODED-CREDENTIAL'), 0, 'not express-session');
+  assert.equal(lines({ 'server/app.js': "const session = require('express-session');\napp.use(session({ secret: 'my_secret_key' }));", }, 'SEC-HARDCODED-CREDENTIAL'), 1);
+  assert.equal(lines({ 'server/app.js': "const session = require('express-session');\napp.use(session({ secret: process.env.SESSION_SECRET }));", }, 'SEC-HARDCODED-CREDENTIAL'), 0);
+});
+
+test('a random helper used for tokens in another file, and a whole user in a token', () => {
+  const helper = (use: string) => lines({ 'utils.js': "module.exports = {\n  makeId: function (n) {\n    let out = '';\n    for (let i = 0; i < n; i++) out += CHARS[Math.floor(Math.random() * 62)];\n    return out;\n  }\n};", 'models/user.js': use }, 'BE-INSECURE-RANDOM');
+  assert.equal(helper('user.resetToken = utils.makeId(16);'), 1);
+  assert.equal(helper('row.color = utils.makeId(16);'), 0);
+  const token = (what: string) => lines({ 'server/auth.js': `const token = jwt.sign(${what}, key, { expiresIn: '1h' });` }, 'BE-USER-RECORD-EXPOSURE');
+  assert.equal(token('user.toJSON()'), 1);
+  assert.equal(token('{ id: user.id }'), 0);
+});
+
+test('an object where the finder expects an address', () => {
+  const find = (inside: string, more = '') => lines({ 'models/user.js': `const mongoose = require('mongoose');${more}\nuser.statics.findByEmail = async function (email) {\n  return this.findOne({ ${inside} });\n};`, 'server/auth.js': 'const found = await User.findByEmail(req.body.email);' }, 'BE-NOSQL-OBJECT-INPUT');
+  assert.equal(find('email'), 1);
+  assert.equal(find('email: String(email)'), 0);
+  assert.equal(find('email', "\nmongoose.set('sanitizeFilter', true);"), 0);
+});
+
+test('a link whose address comes from the query', () => {
+  const page = (value: string, before = '') => lines({ 'views/form.hbs': '<a href="{{returnTo}}">Back</a>', 'server/form.js': `app.get('/new', (req, res) => { ${before} res.render('form', { returnTo: ${value} }); });` }, 'FE-LINK-FROM-QUERY');
+  assert.equal(page("req.query.returnTo || '/'"), 1);
+  assert.equal(page("'/list'"), 0);
+  assert.equal(page('req.query.returnTo', "if (!req.query.returnTo.startsWith('/')) return res.sendStatus(400);"), 0);
+});
+
+test('details of the server on an open status page', () => {
+  const page = (fields: string, before = '') => lines({ 'app/api/status/route.ts': `import os from 'os';\nexport async function GET(req) {\n  ${before}\n  const system = { ${fields} };\n  return Response.json({ system });\n}` }, 'BE-HOST-DETAILS');
+  const all = 'host: os.hostname(), net: os.networkInterfaces(), user: os.userInfo(), release: os.release()';
+  assert.equal(page(all), 1);
+  assert.equal(page('uptime: os.uptime()'), 0);
+  assert.equal(page(all, 'await requireAdmin(req);'), 0);
+});
+
+test('a login that copies the name from a cookie, and the query that trusts it', () => {
+  const app = (from: string) => flows({ 'server/app.js': `${HEAD}\napp.use((req,res,next)=>{ const name = ${from}; req.user = name; next(); });\napp.get('/me',(req,res)=>{ db.query(\`SELECT * FROM users WHERE name = '\${req.user}'\`); });` }, /SQL/).length;
+  assert.equal(app('req.cookies.session_user'), 1);
+  assert.equal(app('lookup(req.cookies.sid)'), 0);
+});
