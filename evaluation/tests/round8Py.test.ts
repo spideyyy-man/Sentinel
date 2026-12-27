@@ -515,7 +515,11 @@ class Directory:
   await pair('CWE-90', { 'd.py': ldap('"(uid=%s)" % name') },
     { 'd.py': ldap('"(uid=%s)" % escape_filter_chars(name)') },
     { 'd.py': ldap('filter_format("(uid=%s)", [name])') },
-    { 'd.py': ldap('"(objectClass=person)"') });
+    { 'd.py': ldap('"(objectClass=person)"') },
+    // The caller looked at it first.
+    { 'd.py': ldap('"(uid=%s)" % name'), 'app.py': 'from flask import Flask, request\nfrom d import Directory\napp = Flask(__name__)\n\n@app.get("/has")\ndef page():\n    name = request.args["name"]\n    if not name.isalnum():\n        return "no", 400\n    return str(Directory().has(name))\n' });
+  // A caller that only asks the question has checked nothing.
+  await speaks('CWE-90', { 'd.py': ldap('"(uid=%s)" % name'), 'app.py': 'from d import Directory\n\ndef create(name, **more):\n    if not Directory().has(name):\n        raise ValueError("unknown")\n    return save(name)\n' });
   for (const [f, c] of [['f"(uid={name})"'], ['self.pattern.replace("%s", name)', 'self.con.search_s(BASE, ldap.SCOPE_SUBTREE, filterstr=query)  # HERE'], ['"(uid={})".format(name)']]) await speaks('CWE-90', { 'd.py': ldap(f, c) });
 });
 

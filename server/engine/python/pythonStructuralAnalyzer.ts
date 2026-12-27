@@ -1500,13 +1500,25 @@ function spellsPassword(node: PyAstNode): boolean {
 }
 
 /** The parameter is a number or one of a list: by its type, or because the function looks before it uses it. */
-function settled(mod: PyModuleInfo, fn: PyFunctionSymbol, param: string): boolean {
+function settled(mod: PyModuleInfo, fn: PyFunctionSymbol, param: string, text = codeLines(mod.parsed).slice(fn.line, fn.endLine).join('\n')): boolean {
   const type = fn.paramAnnotations[param] ?? '';
   if (/^(?:int|float|bool|UUID|date\w*|Literal\b.*|(?:\w+\.)?\w*(?:Enum|Sort|Order|Column)\w*)$/.test(type)) return true;
-  const text = codeLines(mod.parsed).slice(fn.line, fn.endLine).join('\n');
   // Unlisted values are refused, the value is one of a constant list, or a helper checks or replaces it.
   return refusingConditions(text).some((c) => new RegExp(`\\b${param}\\b`).test(c) && /\bnot\b/.test(c)) ||
     new RegExp(`\\b${param}\\b[\\w.()]*\\s+in\\s+(?:[A-Z][A-Z_]+\\b|[[({])|^\\s*[\\w.]*(?:check|valid|ensure|assert)\\w*\\s*\\(?[^\\n]*\\b${param}\\b|^\\s*${param}\\s*=(?!=)|\\b${param}\\.(?:isalnum|isdigit|isidentifier)\\(`, 'm').test(text);
+}
+
+/** A caller in the project holds the value: it checked, escaped or read it there, and the taint analysis follows it from there. */
+function settledByCaller(graph: PythonProjectGraph, fn: PyFunctionSymbol): boolean {
+  const call = new RegExp(`(?<!def\\s)\\b${fn.name}\\(([^\\n]*)`);
+  return [...graph.modules.values()].some((mod) => !/(?:^|\/)(?:tests?\/|test_|conftest)/.test(mod.file) && mod.parsed.content.includes(`${fn.name}(`) && mod.allFunctions.some((caller) => {
+    if (caller === fn) return false;
+    const lines = codeLines(mod.parsed).slice(caller.line, caller.endLine);
+    const passed = call.exec(lines.join('\n'))?.[1].replace(/(["'])[^"']*\1/g, '""');
+    // `if not directory.has(name):` is the call, not a check before it.
+    const before = lines.filter((l) => !call.test(l)).join('\n');
+    return !!passed && (/escape|quote|\b(?:int|float|bool)\(/.test(passed) || (passed.match(/(?<![\w.])[a-z_]\w*(?![\w.(=[])/g) ?? []).some((name) => settled(mod, caller, name, before)));
+  }));
 }
 
 function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit, ownershipReported: (from: number, to: number) => boolean): void {
@@ -1631,11 +1643,11 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
         const directory = [...mod.imports.values()].find((i) => /^ldap3?(?:\.|$)/.test(i.rawModule))?.rawModule;
         if (directory && /^search(?:_s|_st|_ext|_ext_s)?$/.test(call0Attr(call) ?? '')) {
           const filter = getKeywordArg(call, 'filterstr') ?? getKeywordArg(call, 'search_filter') ?? call.args[directory.startsWith('ldap3') ? 1 : 2];
-          if (builds(filter) && passedIn(filter)) emit(LDAP, line);
+          if (builds(filter) && passedIn(filter) && !settledByCaller(graph, fn)) emit(LDAP, line);
         }
         if (/^(?:order_by|group_by|filter|where|having)$/.test(call0Attr(call) ?? '')) for (const arg of call.args) {
           const piece = arg._type === 'Call' && /^sqlalchemy(?:\.\w+)*\.(?:text|literal_column)$/.test(resolve(mod, getDottedName((arg as PyCall).func) || '')) ? (arg as PyCall).args[0] : undefined;
-          if (piece && passedIn(piece)) emit(SQL_PIECE, arg.lineno || line);
+          if (piece && passedIn(piece) && !settledByCaller(graph, fn)) emit(SQL_PIECE, arg.lineno || line);
         }
         const fromRequest = contains(call, (n) => /^request\.(?:GET|POST|args|form|query_params)$/.test(getDottedName(n) || ''));
         if (unscoped && (isArgument(call) || fromRequest)) {
