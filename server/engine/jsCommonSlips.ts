@@ -38,6 +38,8 @@ function reflectedOrigin(p: Parsed, out: RawDetection[]): void {
     const { origin, derived } = originNames(p.code, fn);
     // `origin || '*'` still answers with whatever came in.
     const sent = nodeText(p.code, value).replace(/\s*(?:\|\||\?\?)\s*['"][^'"]*['"]$/, '');
+    // `corsHeaders(origin)` is given its origin by a caller, who may have checked it.
+    if (((fn.params as AstNode[]) ?? []).some((x) => x.name === sent)) return;
     if (!origin.has(sent) && !(ORIGIN_READ.test(sent) && !/[?(].*:|includes|find\(/.test(sent.replace(ORIGIN_READ, '')))) return;
     const names = new Set([...origin, ...derived]);
     const asks = (test: AstNode) => mentions(nodeText(p.code, test).replace(new RegExp(`(?:^|(?<=(?:(?<!\\w)\\(|[&|])\\s*))!?\\s*(?:${[...origin].map(escaped).join('|') || '-'})(?=\\s*(?:$|[)&|]))`, 'g'), ''), names);

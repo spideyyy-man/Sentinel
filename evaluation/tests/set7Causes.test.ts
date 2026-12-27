@@ -228,6 +228,7 @@ test('CORS headers written by hand', () => {
   assert.equal(api(`if (ALLOWED.includes(origin)) { ${send} }`), 0);
   assert.equal(api(`const known = ALLOWED.has(origin); if (!known) return res.sendStatus(403); ${send}`), 0);
   assert.equal(api(send, ''), 0);
+  assert.equal(lines({ 'lib/cors.ts': "export function corsHeaders(origin: string) {\n  return new Headers({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' });\n}" }, 'BE-CORS-ANY-ORIGIN'), 0, 'the caller checks');
 });
 
 test('CORS packages that take every origin', () => {
