@@ -1283,7 +1283,9 @@ export function runLayer2AstAnalysis(
                 );
               const touchesDb = /pool\.query|db\.|prisma\.|findById|findOne|SELECT\s+/i.test(fullText);
 
-              const publicRead = httpMethod === 'get' && !hasAuthMw && /\/(?:public|products?|posts?|articles?|categories|blogs?|news|catalog|covers?|thumbnails?|avatars?)\b/i.test(routePath);
+              // `findOne({ _id }, { createdBy: false, ip: false })`: the writer took the owner out because everybody may read the rest.
+              const ownerLeftOut = /\b(?:created_?by|owner(?:_?id)?|ip)['"]?\s*:\s*(?:false|0)\b|\.select\(\s*['"][^'"]*-(?:created_?by|owner)/i.test(fullText);
+              const publicRead = httpMethod === 'get' && !hasAuthMw && (ownerLeftOut || /\/(?:public|products?|posts?|articles?|categories|blogs?|news|catalog|covers?|thumbnails?|avatars?)\b/i.test(routePath));
               const alreadyChecked =
                 /isAdmin|\.role\b|authorize|canAccess|checkOwner|isOwner|hasPermission|ensureOwner|requireOwner/i.test(fullText);
 

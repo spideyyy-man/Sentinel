@@ -84,6 +84,12 @@ function unsignedTokens(files: Parsed[], functions: Fn[], out: RawDetection[]): 
     && /(?:stringify\(\s*|\$\{|[{,]\s*)(?:\w+\.)?\w*(?:user|account|member|payload|session|claims|email|role|(?<![a-z])sub(?![a-z])|(?<![a-z])id(?![a-z])|[a-z]Id(?![a-z]))/.test(f.text));
   // `{ alg: 'none' }` in a header built by hand.
   for (const p of files) for (const m of p.code.matchAll(/JSON\.stringify\(\s*\{[^{}]*\balg['"]?\s*:\s*['"]none['"]/gi)) report(p, 'BE-UNSIGNED-TOKEN', p.ast, out, p.code.slice(0, m.index).split('\n').length);
+  // `const ALG = process.env.JWT_ALG ?? 'none'; const header = { alg: ALG, typ: 'JWT' }`
+  for (const p of files) for (const m of uncommented(p.code).matchAll(/\{[^{}]*\balg['"]?\s*:\s*(?:(['"])none\1|([A-Za-z_]\w*))[^{}]*\}/gi)) {
+    if (!/\btyp['"]?\s*:/.test(m[0]) || out.some((d) => d.ruleId === 'BE-UNSIGNED-TOKEN' && d.file === p.path)) continue;
+    if (m[2] && !new RegExp(`\\b${m[2]}\\s*(?::[^=\\n]+)?=\\s*(?:process\\.env\\.\\w+\\s*(?:\\?\\?|\\|\\|)\\s*)?['"]none['"]`, 'i').test(uncommented(p.code))) continue;
+    report(p, 'BE-UNSIGNED-TOKEN', p.ast, out, uncommented(p.code).slice(0, m.index).split('\n').length);
+  }
   if (!issuers.length) return;
   for (const f of functions) {
     if (!/token|session/i.test(f.text) || PROVES.test(f.text) || NOT_IDENTITY.test(f.name) || /\bbasic\b/i.test(f.text)) continue;
@@ -143,6 +149,20 @@ function passwordResets(files: Parsed[], functions: Fn[], out: RawDetection[]): 
       const set = [...f.text.matchAll(new RegExp(SETS_PASSWORD.source, 'gi'))].pop()!;
       report(f.p, 'BE-RESET-KEEPS-SESSIONS', f.node, out, at(set.index));
     }
+  }
+}
+
+const RESET_CODE = /\b\w*(?:otp|one_?time_?(?:password|code|pin)|(?:reset|recovery|verification)_?(?:code|pin|otp))\b|\bpin\b/i;
+
+/** A short code that is good for ever can be tried until it fits. */
+function resetCodes(files: Parsed[], functions: Fn[], out: RawDetection[]): void {
+  const about = new RegExp(`(?:reset|${RESET_CODE.source})[^\\n]{0,80}(?:expir|ttl|max_?age|created_?at|valid_?until)|(?:expir|ttl|valid_?until)\\w*[^\\n]{0,80}(?:reset|${RESET_CODE.source})`, 'i');
+  // An end to the code's life written anywhere in the project, or left to a cache or the package that makes it.
+  if (files.some((p) => { const code = uncommented(p.code); return about.test(code) || (/reset|otp/i.test(p.path) && EXPIRY.test(code)) || (/reset|otp/i.test(code) && /\bsetex\b|redis|\bspeakeasy\b|\botplib\b|better-auth/i.test(code)); })) return;
+  for (const f of functions) {
+    if (!RESET_NAME.test(f.name) || !SETS_PASSWORD.test(f.text) || FINDS_BY_TOKEN.test(f.text)) continue;
+    const compared = new RegExp(`(?:${RESET_CODE.source})\\s*={2,3}(?!=)|={2,3}\\s*(?:\\w+\\??\\.)*(?:${RESET_CODE.source})|(?:is_?valid|verify|check|match|compare)_?(?:otp|code|pin)\\w*\\(`, 'i').exec(f.text);
+    if (compared) report(f.p, 'BE-RESET-TOKEN-NEVER-EXPIRES', f.node, out, nodeLine(f.node) + f.text.slice(0, compared.index).split('\n').length - 1);
   }
 }
 
@@ -262,6 +282,7 @@ export function accountFlows(files: Parsed[], out: RawDetection[]): void {
   unsignedTokens(files, functions, out);
   unsignedWebhooks(files, functions, out);
   passwordResets(files, functions, out);
+  resetCodes(files, functions, out);
   resetTokens(functions, out);
   literalStores(files, out);
   openProfilePages(files, out);
