@@ -5,7 +5,7 @@
 import { type AstNode, getStringValue, nodeLine, nodeText, walkAst } from './astParser';
 
 /** `typed`: another service of the same project fills in a declared type. */
-export interface EntrySeed { name: string; label: string; line: number; typed?: boolean }
+export interface EntrySeed { name: string; label: string; line: number; typed?: boolean; schema?: AstNode; key?: string }
 export interface FrameworkEntry {
   seeds: EntrySeed[];
   /** A protected handler that never looks at who is calling: a lookup by id alone inside it is an IDOR. */
@@ -27,6 +27,8 @@ const NEST_MESSAGE = /^(?:GrpcMethod|GrpcStreamMethod|MessagePattern|EventPatter
 const isResolver = (names: string[]) => /^(?:_+|_?(?:parent|root|obj|source|parentValue))$/.test(names[0] ?? '') && (/^_?args$/.test(names[1] ?? '') || /^_?(?:context|ctx|info)$/.test(names[2] ?? ''));
 /** A job the application itself put on its own queue. */
 export const QUEUED_JOB = 'req.body (queued job)';
+/** Arguments of a tool that a language model calls. */
+export const MODEL_TOOL = 'req.body (tool argument chosen by a model)';
 const HTTP_EXPORT = /^(?:GET|POST|PUT|PATCH|DELETE)$/;
 
 /** Nest guards that load the record named in the address and decide by its owner, password or token. */
@@ -159,7 +161,29 @@ export function findFrameworkEntries(ast: AstNode, code: string, filePath: strin
   };
   const isFunction = (fn: AstNode | undefined) => Boolean(fn && /^(?:Arrow)?FunctionExpression$/.test(fn.type));
 
+  /** What a language model puts into a tool call follows any text it has read, so it is no safer than a request. */
+  const modelTool = (fn: AstNode | undefined, schema: AstNode | undefined) => {
+    const given = fn && params(fn)[0];
+    // Running the commands it is given is the purpose of a shell tool.
+    if (!given || entries.has(fn) || !schema || /\b(?:command|cmd|script|shell|sql|query)\s*:/i.test(nodeText(code, schema))) return;
+    const names = given.type === 'ObjectPattern' ? ((given.properties as AstNode[]) ?? []).flatMap((p) => boundNames((p.value ?? p.argument) as AstNode).map((name) => ({ name, key: String((p.key as AstNode | undefined)?.name ?? '') }))) : boundNames(given).map((name) => ({ name, key: '' }));
+    entries.set(fn, { seeds: names.map((x) => ({ ...x, label: MODEL_TOOL, line: nodeLine(given), schema })), unowned: false });
+  };
+  const usesModelTools = /['"](?:ai|@openai\/agents\w*|@langchain\/[\w/]+|langchain[\w/]*|@modelcontextprotocol\/[\w./-]+|@mastra\/[\w/]+|@anthropic-ai\/[\w/-]+|genkit|fastmcp)['"]/.test(code);
+
   walkAst(ast, (n) => {
+    // `tool({ parameters: z.object({…}), execute: async (args) => … })`, `server.tool('name', { … }, async (args) => …)`
+    if (usesModelTools && n.type === 'CallExpression') {
+      const list = (n.arguments as AstNode[]) ?? [];
+      const callee = nodeText(code, n.callee as AstNode);
+      const schemaOf = (o: AstNode | undefined) => ((o?.properties as AstNode[] | undefined) ?? []).find((p) => /^(?:parameters|inputSchema|schema|input)$/.test(String((p.key as AstNode | undefined)?.name)))?.value as AstNode | undefined;
+      const options = list.find((a) => a.type === 'ObjectExpression' && schemaOf(a));
+      if (/^(?:\w*[tT]ool|\w+\.(?:tool|registerTool|addTool|defineTool))$/.test(callee)) {
+        const run = ((options?.properties as AstNode[] | undefined) ?? []).find((p) => /^(?:execute|handler|func|run)$/.test(String((p.key as AstNode | undefined)?.name)));
+        const last = list[list.length - 1];
+        modelTool(run ? (run.type === 'ObjectMethod' ? run : run.value as AstNode) : isFunction(last) ? last : isFunction(list[0]) ? list[0] : undefined, schemaOf(options) ?? list.slice(1).find((a) => a.type === 'ObjectExpression'));
+      }
+    }
     // `app.get('/x', (request_, reply) => ...)`, `http.createServer((q, s) => ...)`, `server.on('request', ...)`
     if (n.type === 'CallExpression') {
       const callee = n.callee as AstNode;

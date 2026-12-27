@@ -313,3 +313,28 @@ test('a login that copies the name from a cookie, and the query that trusts it',
   assert.equal(app('req.cookies.session_user'), 1);
   assert.equal(app('lookup(req.cookies.sid)'), 0);
 });
+
+test('a schema hands on the text it accepts, field by field', () => {
+  const schema = "const Body = z\n  .object({ page: z.string().url().optional(), n: z.number(), kind: z.enum(['a', 'b']), id: z.string().uuid(), name: z.string().min(1), who: z.object({ bio: z.string() }) }).refine((b) => b.name);";
+  const sql = (get: string, use: string, declared = schema) => flows({ 'server/app.js': `${HEAD}\n${declared}\napp.post('/x', async (req, res) => { ${get} db.query(\`SELECT * FROM t WHERE a = '\${${use}}'\`); });` }, /SQL/).length;
+  assert.equal(sql('const b = Body.safeParse(req.body); if (!b.success) return res.sendStatus(400);', 'b.data.name'), 1);
+  assert.equal(sql('const b = Body.parse(req.body);', 'b.who.bio'), 1);
+  assert.equal(sql('const { name } = Body.parse(req.body);', 'name'), 1);
+  assert.equal(sql('const { error, value } = Body.validate(req.body); if (error) return;', 'value.name', 'const Body = Joi.object({ name: Joi.string().required() });'), 1);
+  assert.equal(sql('const b = Wide.parse(req.body);', 'b.name', `${schema}\nconst Wide = Body.extend({ extra: z.number() });`), 1);
+  for (const field of ['n', 'kind', 'id']) assert.equal(sql('const b = Body.parse(req.body);', `b.${field}`), 0, field);
+  assert.equal(sql('const { id } = Body.parse(req.body);', 'id'), 0);
+  const fetches = (use: string) => post(`const Body = z.object({ page: z.string().url(), n: z.number() }); const b = Body.parse(req.body); fetch(${use});`, /SSRF/).length + flows({ 'server/app.js': `${HEAD}\n${schema}\napp.post('/x', async (req, res) => { const b = Body.safeParse(req.body); const r = await fetch(${use.replace('b.', 'b.data.')}); });` }, /SSRF/).length;
+  assert.ok(fetches('b.page') > 0);
+  assert.equal(fetches('"https://api.example.com/" + b.n'), 0);
+});
+
+test('SQL built from what a language model passes to a tool', () => {
+  const tool = (schema: string, body: string) => flows({ 'src/tools.ts': `import { tool } from 'ai';\nimport { z } from 'zod';\nexport async function search(args) { return db.query(${body}); }\nexport const t = tool({ description: 'search', inputSchema: z.object({ ${schema} }), execute: async (args) => search(args) });` }, /SQL/).length;
+  assert.equal(tool('filter: z.string()', '`SELECT * FROM people WHERE ${args.filter}`'), 1);
+  assert.equal(tool('max: z.number()', '`SELECT * FROM people LIMIT ${args.max}`'), 0);
+  assert.equal(tool('filter: z.string()', "'SELECT * FROM people WHERE name = ?', [args.filter]"), 0);
+  const mcp = (type: string) => flows({ 'src/server.ts': `import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nimport { exec } from 'child_process';\nserver.tool('ping', { host: ${type} }, async ({ host }) => { exec(\`ping -c 1 \${host}\`); });` }, /CMD/).length;
+  assert.equal(mcp('z.string()'), 1);
+  assert.equal(mcp("z.enum(['a.example', 'b.example'])"), 0);
+});

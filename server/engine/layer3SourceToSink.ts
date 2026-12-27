@@ -25,10 +25,11 @@ import {
   resolveChildProcessCall,
   unwrapTsExpr,
 } from './commandInjectionAnalyzer';
-import { findFrameworkEntries, guardsOfRecords, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
+import { findFrameworkEntries, guardsOfRecords, MODEL_TOOL, QUEUED_JOB, usesAuthentication } from './jsFrameworkEntries';
 import { runCrossFileAuthorizationAnalysis } from './crossFileAuthAnalyzer';
 import { analyzeRouteAccess } from './jsAccessModel';
 import { recordOwners } from './recordOwners';
+import { Schemas } from './schemaFields';
 import {
   buildProjectTaintGraph,
   type CrossFileAnalysisBudget,
@@ -74,6 +75,8 @@ interface TaintValue {
   certainty: 'definite' | 'potential';
   /** Preserved branch conditions along which taint was introduced or modified */
   branchConditions: string[];
+  /** Checked by a schema: the only fields that still hold text of the visitor */
+  fields?: ReadonlySet<string>;
   /** Concatenated with HTML markup somewhere along the way */
   inHtml?: boolean;
   /** Built into text that reads as a SQL statement, whatever the call that later runs it is named */
@@ -227,6 +230,7 @@ function cloneTaint(tv: TaintValue): TaintValue {
     inHtml: tv.inHtml,
     inSql: tv.inSql,
     plainPart: tv.plainPart,
+    fields: tv.fields,
   };
 }
 
@@ -343,6 +347,7 @@ function combineTaint(parts: (TaintValue | null | undefined)[]): TaintValue | nu
     merged.inHtml ||= p.inHtml;
     merged.inSql ||= p.inSql;
   }
+  merged.fields = held.every((p) => p.fields) ? new Set(held.flatMap((p) => [...p.fields!])) : undefined;
   return merged;
 }
 
@@ -475,9 +480,13 @@ function makeSourceTaint(label: string, file: IngestedFile, line: number, snippe
   };
 }
 
+/** `data` and `value` are where zod and Joi put the checked object. */
+const holdsField = (tv: TaintValue, name: string | null | undefined): boolean =>
+  !tv.fields || !name || tv.fields.has(name) || /^(?:data|value|output)$/.test(name);
+
 const SENSITIVE_KEY = /passw(?:or)?d|passwd|^pwd$|secret|token$|api_?key|^authorization$|^cookie$|^ssn$|^cvv$|card_?number|private_?key/i;
-const propertyOf = (tv: TaintValue, name: string | null | undefined): TaintValue =>
-  name && /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !SENSITIVE_KEY.test(name) ? { ...tv, plainPart: true } : tv;
+const propertyOf = (tv: TaintValue, name: string | null | undefined): TaintValue | null =>
+  !holdsField(tv, name) ? null : name && /^req\.(?:body|headers)$/.test(tv.sourceLabel) && !SENSITIVE_KEY.test(name) ? { ...tv, plainPart: true } : tv;
 
 /** The literal text a string expression starts with; `code` resolves a leading `const API = '...'`. */
 function literalHead(node: AstNode, code?: string): string {
@@ -1359,6 +1368,7 @@ export function runLayer3SourceToSink(
     return { ret: { ...done.ret, value: value && cloneTaint(value), props: props && new Map([...props].map(([k, t]) => [k, cloneTaint(t)])) }, env: done.env };
   };
   const slots = requestSlots(graph.allModules);
+  const schemas = new Schemas(graph.allModules);
   /** Where a function passed as an argument was written. */
   const callbackScopes = new WeakMap<AstNode, { mod: ParsedModule; env: TaintEnv; owner?: string }>();
   /** `res.writeHead(200, headers)` with `headers` holding `text/html` in the module it is imported from. */
@@ -2183,6 +2193,18 @@ export function runLayer3SourceToSink(
           if (isMember && mName && /^(?:root|childNodes|child|text|get|find|attr|value|getElementsByTagName|item|toString)$/.test(mName) && /['"](?:libxmljs2?|@?xmldom(?:\/xmldom)?)['"]/.test(curCode)) {
             const value = evaluateExpr((callee as AstNode).object as AstNode, curEnv).value;
             if (value) return { value: cloneTaint(value) };
+          }
+          // `Body.parse(req.body)` hands on what the schema leaves as free text.
+          if (isMember && args.length >= 1 && /^(?:safeParse|parse|validate)(?:Async|Sync)?$/.test(mName ?? '')) {
+            const value = wholeOf(evaluateExpr(args[0], curEnv));
+            const schema = value && schemas.of(curFile.path, curCode, (callee as AstNode).object as AstNode);
+            if (schema) {
+              if (!schema.text && schema.fields.size === 0) return { value: null };
+              const next = cloneTaint(value);
+              next.fields = schema.text ? undefined : schema.fields;
+              if (!schema.objects) next.sanitizedFor.add('nosql');
+              return { value: next };
+            }
           }
           // Parsers and copies hand the same untrusted data on.
           if (/^(?:JSON\.parse|JSON\.stringify|Buffer\.(?:from|concat)|jwt\.decode|qs\.parse|querystring\.parse|url\.parse|URL\.parse|structuredClone|libxmljs2?\.parse(?:Xml|XmlString|Html|HtmlString))$/.test(calleeText) && args.length >= 1) {
@@ -3873,7 +3895,9 @@ export function runLayer3SourceToSink(
               if (!keyName || !targetPattern) continue;
 
               // Field-sensitive destructuring: if source is an object with tracked properties, ONLY taint matching keys!
-              if (evalRes.props && !evalRes.value) {
+              if (evalRes.value && !holdsField(evalRes.value, keyName)) {
+                bindPattern(targetPattern, { value: null }, curEnv, line, snippet);
+              } else if (evalRes.props && !evalRes.value) {
                 if (evalRes.props.has(keyName)) {
                   bindPattern(targetPattern, { value: cloneTaint(evalRes.props.get(keyName)!) }, curEnv, line, snippet);
                 } else {
@@ -4301,6 +4325,13 @@ export function runLayer3SourceToSink(
         if (entry) {
           for (const seed of entry.seeds) {
             const value = makeSourceTaint(seed.label, file, seed.line, `${seed.label} → ${seed.name}`);
+            if (seed.label === MODEL_TOOL) {
+              const schema = schemas.shape(file.path, file.content, seed.schema!);
+              if (seed.key ? !schema.fields.has(seed.key) : schema.fields.size === 0) continue;
+              value.fields = seed.key ? undefined : schema.fields;
+              // Fetching pages and reading files is what many tools are for; writing SQL or shell text is not.
+              seal(value, ALL_CONTEXTS.filter((c) => c !== 'sql' && c !== 'cmd'));
+            }
             scopeEnv.vars.set(seed.name, seed.typed ? seal(value, ['nosql']) : value);
           }
           if (entry.seeds.length > 0) scopeEnv.unowned = entry.unowned;
