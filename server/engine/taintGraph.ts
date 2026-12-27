@@ -1399,6 +1399,10 @@ export function buildProjectTaintGraph(
                 mod.defaultExportOwner = right.name;
                 for (const m of mod.methodsByOwner.get(right.name)!.values()) m.exported = true;
               }
+            } else if (right.type === 'ClassExpression') {
+              const className = String((right.id as AstNode | undefined)?.name || 'default');
+              indexClassMembers(file, className, right, true, mod);
+              mod.defaultExportOwner = className;
             } else if (
               (right.type === 'FunctionExpression' || right.type === 'ArrowFunctionExpression') &&
               right.body

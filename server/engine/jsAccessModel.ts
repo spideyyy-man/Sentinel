@@ -12,6 +12,7 @@ import { extendedFinding } from './extendedRules';
 import { guardsOfRecords } from './jsFrameworkEntries';
 import { MOUNT_GUARD, collectEntryPoints, type EntryKind } from './jsEntryPoints';
 import { CALLER, callerUnused, COUNTS_UP, creditsTwice, openRecords, overriddenByClient, picksShownColumns } from './jsOpenRecords';
+import { forgottenCaller } from './jsForgottenCaller';
 import type { RawDetection } from './layer1ConfigSecrets';
 import { findOpenAppFiles } from './openApps';
 import { recordOwners, type RecordOwners } from './recordOwners';
@@ -35,6 +36,20 @@ const LEFT_OPEN = /\bauth\s*:\s*(?:['"]none['"]|false)|\bpublic\s*:\s*true/;
 const LOADS_ADMIN = /\b(?:Admin\w*)\.(?:find(?:ById|One|Unique|ByPk|First)?)\s*\(/;
 /** Creating an account is how one gets to sign in. */
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)$/i;
+/** Rows of these tables are gone afterwards, whatever a count says about filling them again. */
+const DESTROYS = /\bDROP\s+(?:TABLE|DATABASE)\b|\bTRUNCATE\b|\bDELETE\s+FROM\b|\.(?:deleteMany|dropDatabase|drop|truncate)\s*\(|\bforce\s*:\s*true\b/i;
+/** `/populate`, `/seed-db`: creates accounts whose password stands in the source. */
+const SEEDS = /(?:^|[/_-])(?:seed|populate|fill|init|setup|bootstrap)\w*(?:[-_/]?(?:db|database|data|users?|all))?\/?$/i;
+const SEEDED_ACCOUNT = /\bpassw(?:or)?d\w*['"]?\s*:\s*(?:(?:await\s+)?[\w.]*hash\w*\(\s*)?['"`][^'"`$]+['"`]|INSERT\s+INTO\s+\W?users?\b[^;]*\bpassw\w*[^;]*VALUES\s*\(\s*['"][^;]*['"]/i;
+/** A folder whose name says that not everybody may look inside. */
+const PRIVATE_FOLDER = /(?:^|[/\\'"`\s,(_])(?:protected|private|confidential|internal|restricted|invoices?|exports?|payslips?|receipts?|statements?|contracts?|medical(?:[-_]?records?)?|kyc)['"`]?\/?$/i;
+/** Roles every visitor or customer has say nothing about a section of the site. */
+const ORDINARY_ROLE = /^(?:users?|customers?|members?|guests?|students?|patients?|clients?|buyers?|candidates?|employees?|subscribers?|visitors?|public|jwt|local|bearer|basic|session|google|github|facebook|auth\w*|login|api\w*|read\w*|write\w*|v\d+)$/i;
+/** A link that carries its own secret is meant for whoever holds it. */
+const SECRET_IN_PATH = /[:{]\w*(?:shar(?:e|ing)|token|slug|hash|secret|public|invit|signature)/i;
+/** The caller handed to a page for its header, or used only where the address names nobody: neither narrows what is answered. */
+const CALLER_VALUE = /^(?:req|request|ctx(?:\.state)?|res\.locals)\??\.(?:session|user)(?:\??\.\w+)*$/;
+const CALLER_FALLBACK = /(\b(?:req|request|ctx)\??\.(?:params|query|body)\??\.id\b\)?)\s*(?:\|\||\?\?|\?[^:;\n]*:)\s*(?:req|request|ctx(?:\.state)?)\??\.(?:session|user)(?:\??\.\w+)+/g;
 const WIPES = /(?:^|[/_-])(?:reset|clear|wipe|purge|truncate|drop|flush|re-?seed|delete-?all|re-?init\w*)(?:[-_/]?(?:db|database|data|all))?\/?$/i;
 const PERSONAL = /(?:^|\/)(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?)(?:\/|$)/i;
 /** Shown to every visitor even when the router is mounted under `/user`. */
@@ -184,10 +199,10 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     });
     return text;
   };
-  const cache = new Map<AstNode, { text: string; blind: boolean }>();
+  const cache = new Map<AstNode, { text: string; own: string; blind: boolean }>();
   /** The function's own text plus that of the project functions it calls, two levels down. */
-  const reach = (fn: Fn, depth = 3, seen = new Set<AstNode>()): { text: string; blind: boolean } => {
-    if (seen.has(fn.node) || seen.size > 40) return { text: '', blind: false };
+  const reach = (fn: Fn, depth = 3, seen = new Set<AstNode>()): { text: string; own: string; blind: boolean } => {
+    if (seen.has(fn.node) || seen.size > 40) return { text: '', own: '', blind: false };
     const known = depth === 3 ? cache.get(fn.node) : undefined;
     if (known) return known;
     seen.add(fn.node);
@@ -202,6 +217,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
         logs.push(n);
         return false;
       }
+      if (/\brender$/.test(textOf(fn.mod, callee))) for (const a of args(n)) if (a.type === 'ObjectExpression') for (const p of a.properties as AstNode[]) if (p.type === 'ObjectProperty' && CALLER_VALUE.test(textOf(fn.mod, p.value as AstNode))) logs.push(p);
       const target = depth > 0 ? resolve(fn.mod, callee, fn.owner) : null;
       if (target) {
         const deeper = reach(target, depth - 1, seen);
@@ -218,7 +234,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       at = l.end!;
     }
     own += src.slice(at, fn.node.end ?? at);
-    const out = { text: [uncommented(own), ...inner].join('\n'), blind };
+    own = uncommented(own).replace(CALLER_FALLBACK, '$1');
+    const out = { text: [own, ...inner].join('\n'), own, blind };
     if (depth === 3) cache.set(fn.node, out);
     return out;
   };
@@ -253,20 +270,30 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     // `adminCheck.unless({ path })` leaves an unknown set of routes to the weaker guard.
     return { text, login, role: role && !/\.unless\(/.test(text), owner };
   };
+  /** `(req, res) => { list(req, res); }`: the function called is the handler. */
+  const forwards = (fn: AstNode): AstNode | null => {
+    if (!isFunction(fn)) return null;
+    const body = fn.body as AstNode;
+    const only = body.type === 'BlockStatement' ? ((body.body as AstNode[]).length === 1 ? (body.body as AstNode[])[0] : null) : body;
+    let call = (only && /^(?:ExpressionStatement|ReturnStatement)$/.test(only.type) ? (only.expression ?? only.argument) : only) as AstNode | null;
+    if (call?.type === 'AwaitExpression') call = call.argument as AstNode;
+    const names = ((fn.params as AstNode[]) ?? []).map((p) => String(p.name));
+    return call?.type === 'CallExpression' && names.length > 1 && args(call).length > 1 && args(call).every((a, i) => a.type === 'Identifier' && a.name === names[i]) ? (call.callee as AstNode) : null;
+  };
   const flat = (list: AstNode[]) => list.flatMap((a) => (a?.type === 'ArrayExpression' ? ((a.elements as AstNode[]) ?? []).filter(Boolean) : a ? [a] : []));
 
   // --- Collect routes and mounts ---
   const routes: Route[] = [];
   const uses: Use[] = [];
+  const privateFolders: { mod: ParsedModule; node: AstNode; receiver: string; prefix: string; own: AstNode[] }[] = [];
   const add = (r: Omit<Route, 'text' | 'own' | 'asks' | 'blind' | 'scoped'>) => {
-    const { text, blind } = reach(r.handler);
+    const { text, own, blind } = reach(r.handler);
     const src = r.handler.mod.file.content;
-    const own = uncommented(src.slice(startOf(r.handler.node), r.handler.node.end ?? 0));
     // NestJS hands the caller over as a decorated parameter: `@CurrentUser() user`.
     const injected = !!r.nest && /@(?!(?:Param|Query|Body|Args?|Parent|Root|Info|Headers?|HostParam|Re[qs]|Request|Response|Next|Ip|UploadedFiles?)\b)\w+\(/.test(src.slice((r.handler.node.key as AstNode).end ?? 0, (r.handler.node.body as AstNode).start ?? 0));
     // A token of the record itself, compared in the handler, opens the door as well.
     const byToken = !!r.kind && /(?:[!=]==?\s*\w*[tT]oken|\b\w*[tT]oken\s*[!=]==?)\b/.test(own) && REFUSES.test(own);
-    routes.push({ ...r, text, own, blind, asks: byToken || blind || injected || ASKS.test(text.replace(/\bsession\??\.(?:cart|basket|message\w*|flash|captcha|locale|lang\w*)\b/gi, '')), scoped: injected && /\.(?:find\w*|delete\w*|remove\w*|update\w*)\(\s*\{[^}]*\b(?:owner|user|author|creator|account|tenant|org)\w*/i.test(text) });
+    routes.push({ ...r, text, own, blind, asks: byToken || blind || injected || ASKS.test(text.replace(/\[\s*['"](\w+)['"]\s*\]/g, '.$1').replace(/\bsession\??\.(?:cart|basket|message\w*|flash|captcha|locale|lang\w*)\b/gi, '')), scoped: injected && /\.(?:find\w*|delete\w*|remove\w*|update\w*)\(\s*\{[^}]*\b(?:owner|user|author|creator|account|tenant|org)\w*/i.test(text) });
   };
   const routeFiles = new Set(mods.filter((m) => /\.(?:get|post|put|patch|delete|all|use|register|route|addHook)\s*\(/.test(m.file.content)).map((m) => m.file.path));
 
@@ -288,6 +315,23 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       return `${imp.targetFilePath}#${/^(?:default|\*)$/.test(imp.importedName) || /^new\b/.test(text) ? '*' : imp.importedName}`;
     }
     return new RegExp(`\\b${root}\\s*(?::[^=\\n]+)?=\\s*(?:new\\s+)?[\\w.]*(?:Router|express|Hono|Koa|fastify)\\b`, 'i').test(mod.file.content) ? `${mod.file.path}#${root}` : null;
+  };
+
+  /** `const orders = require('./orders')(db)`, `const orders = orderRoutes(db)`: the call behind the name, if that file sets up routes. */
+  const calledFor = new Map<string, AstNode>();
+  for (const mod of mods) {
+    if (!routeFiles.has(mod.file.path)) continue;
+    walkAst(mod.ast, (n) => {
+      if (n.type === 'VariableDeclarator' && (n.id as AstNode).type === 'Identifier' && (n.init as AstNode | undefined)?.type === 'CallExpression') calledFor.set(`${mod.file.path}#${String((n.id as AstNode).name)}`, n.init as AstNode);
+    });
+  }
+  const SETS_ROUTES = /\.(?:get|post|put|patch|delete|all|route)\(\s*['"`]\//;
+  const behind = (mod: ParsedModule, expr: AstNode): AstNode => {
+    const call = expr.type === 'Identifier' ? calledFor.get(`${mod.file.path}#${String(expr.name)}`) : undefined;
+    if (!call || (call.callee as AstNode).type === 'MemberExpression') return expr;
+    const key = builtRouter(mod, call) ?? routerOf(mod, call);
+    const file = key && mods.find((m) => m.file.path === key.split('#')[0]);
+    return file && file !== mod && SETS_ROUTES.test(file.file.content) ? call : expr;
   };
 
   /** `signIn(db)`: a function of the project that returns a middleware, not one that sets up routes. */
@@ -331,7 +375,12 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
         const path = getStringValue(list[0]);
         const options = list[1]?.type === 'ObjectExpression' ? /prefix\s*:\s*['"`]([^'"`]+)/.exec(textOf(mod, list[1]))?.[1] : undefined;
         const use: Use = { mod, receiver, pos: n.end ?? 0, prefix: method === 'addHook' ? '' : path ?? options ?? '', guards: [], targets: [] };
-        for (const a of flat(list)) {
+        if (/\b(?:express\.static|serveStatic|koaStatic|fastifyStatic|serve)\b/.test(textOf(mod, n))) {
+          const folders = [path ?? options ?? '', ...flat(list).map((a) => (a.type === 'CallExpression' ? textOf(mod, args(a)[0]).replace(/\)$/, '') : ''))];
+          if (folders.some((f) => PRIVATE_FOLDER.test(f))) privateFolders.push({ mod, node: n, receiver, prefix: use.prefix, own: flat(list) });
+        }
+        for (const given of flat(list)) {
+          const a = behind(mod, given);
           if (a.type === 'StringLiteral' || a.type === 'ObjectExpression') continue;
           const plugin = method === 'register' ? resolve(mod, a) : null;
           const param = plugin ? textOf(plugin.mod, ((plugin.node.params as AstNode[]) ?? [])[0]).split(':')[0] : '';
@@ -377,7 +426,8 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       }
       if (!last) return;
       const classOf = [...mod.methodsByOwner.keys()].find((o) => receiver.startsWith('this.') && [...mod.methodsByOwner.get(o)!.values()].length > 0);
-      const handler: Fn | null = isFunction(last) ? { mod, node: last, owner: classOf } : resolve(mod, last, classOf, true);
+      const passedOn = forwards(last);
+      const handler: Fn | null = (passedOn && resolve(mod, passedOn, classOf, true)) ?? (isFunction(last) ? { mod, node: last, owner: classOf } : resolve(mod, last, classOf, true));
       if (!handler) return;
       if (wrapped && AUTH_NAME.test(wrapped)) guards.push({ text: wrapped, login: true, role: ROLE_TEST.test(wrapped), owner: false });
       const between = expanded.slice(0, -1).filter((a) => a.type !== 'ObjectExpression');
@@ -471,15 +521,22 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
   const staff = (g: Guard) => (usage.get(g.text)?.admin ?? 0) >= 4 && usage.get(g.text)!.admin >= 0.8 * usage.get(g.text)!.all;
 
   const strangers = openRecords(owners, code);
+  /** `validateSession(req)`, `req.headers['x-app-token']`: a way of its own to know the caller. */
+  const recognises = /\b(?:(?:validate|verify|require|check|authenticate)_?(?:Session|Auth|Token|User|Login)|get_?(?:Session|Auth))\w*\(\s*(?:req|request|ctx|c)\b|\bheaders?\??\.?(?:\[|get\(|\()\s*['"][\w-]*(?:token|session|api-?key|auth)/i.test(code);
+  // Somewhere else the same project shows people only what is theirs.
+  const keepsApart = /\b(?:user_?id|owner\w*|customer_?id|account_?id|user|author\w*)\b['"`]?\s*(?:===?|=|:)\s*(?:\$\{)?(?:req|request|ctx)\)?\??\.(?:user|session)\b|(?:user_?id|owner_?id|customer_?id)\s*=\s*\?[\s\S]{0,120}?(?:req|request)\??\.(?:user|session)\b/i.test(code);
+  const sectionRoles = new Set(routes.flatMap((r) => r.guards.flatMap((g) => (/^\w[\w.]*\(/.test(g.text) ? [...g.text.matchAll(/['"](\w+)['"]/g)].map((m) => m[1].toLowerCase()) : []))).filter((name) => !ORDINARY_ROLE.test(name)));
   const toolServer = /@modelcontextprotocol\/sdk/.test(code) && /\bexec(?:Sync|File)?\(|\bspawn(?:Sync)?\(|\b(?:write|read)File(?:Sync)?\(|\bunlink\(|\.query\(/.test(code);
   const seen = new Set<string>();
   const report = (rule: 'BE-MISSING-AUTHZ' | 'BE-BOLA-IDOR', r: Route, title: string) => {
-    const line = nodeLine(r.handler.node.type === 'ClassMethod' ? (r.handler.node.key as AstNode) : (r.handler.mod === r.mod && isFunction(args(r.node).at(-1)) ? r.node : r.handler.node));
-    const file = r.handler.mod.file;
+    // `router.get('/x', (req, res) => { find(req, res); })`: the guard is missing on the route, not in the function.
+    const handed = r.handler.mod !== r.mod && isFunction(args(r.node).at(-1));
+    const line = nodeLine(handed ? r.node : r.handler.node.type === 'ClassMethod' ? (r.handler.node.key as AstNode) : (r.handler.mod === r.mod && isFunction(args(r.node).at(-1)) ? r.node : r.handler.node));
+    const file = handed ? r.mod.file : r.handler.mod.file;
     if (seen.has(`${file.path}:${line}`)) return;
     seen.add(`${file.path}:${line}`);
     const base = extendedFinding('BE-MISSING-AUTHZ', line);
-    const span = r.handler.node;
+    const span = handed ? r.node : r.handler.node;
     const covers = (at: string, l: number) => (at === file.path && l >= nodeLine(span) && l <= (span.loc?.end.line ?? line)) || (at === r.mod.file.path && l === nodeLine(r.node));
     // The handler may start well above the statement that reads or changes the record.
     const touched = file.content.slice(startOf(span), span.end ?? 0).search(/\.(?:query|execute|prepare|find\w*|update\w*|delete\w*|insert\w*|from|select)\s*(?:<[^>\n]*>)?\(/);
@@ -501,7 +558,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     const login = r.guards.some((g) => g.login);
     // One password for the whole tool: whoever is in may do everything, there is nobody else.
     const settles = (login && onePassword) || r.guards.some((g) => g.role || g.owner || staff(g));
-    const facts = { ...r, kind: r.kind ?? 'http', params: ((r.handler.node.params as AstNode[]) ?? []).map((p) => textOf(r.handler.mod, p)).join(' ') };
+    const facts = { ...r, kind: r.kind ?? 'http', params: ((r.handler.node.params as AstNode[]) ?? []).map((p) => textOf(r.handler.mod, p)).join(' '), signedIn: login && !r.asks && keepsApart && !ADMIN_PATH.test(r.path) };
     if (!r.guards.some((g) => g.role)) trustsTheClient(r, facts, result.detections);
     const places = [`${r.mod.file.path}:${nodeLine(r.node)}`, `${r.handler.mod.file.path}:${nodeLine(r.handler.node)}`,
       ...(r.nest ? [r.nest, r.node.key as AstNode].map((n) => `${r.mod.file.path}:${nodeLine(n)}`) : [])];
@@ -514,10 +571,21 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       report('BE-MISSING-AUTHZ', r, 'Tool Server Answers Everyone Without a Sign-In');
       continue;
     }
-    if (settles || open.has(r.mod.file.path)) continue;
+    if (!login && !r.asks && !r.kind && !r.nest && r.mounted && SEEDS.test(r.path) && changesData(r.text) && SEEDED_ACCOUNT.test(r.text) && !/NODE_ENV/.test(r.text) && !FIRST_RUN.test(r.text)) {
+      report('BE-MISSING-AUTHZ', r, 'Seeding Route Anyone Can Call Creates Known Accounts');
+      continue;
+    }
+    if (settles || (open.has(r.mod.file.path) && !strangers.people)) continue;
 
     const about = `${r.path} ${r.name} `;
     const changes = changesData(r.text) || /upload|multer/i.test(r.middleware);
+    // People sign in here, yet nothing ever recognises them again: only what is plainly theirs or the staff's is worth a word.
+    if (open.has(r.mod.file.path)) {
+      if (login || r.asks || !r.mounted || r.nest || r.kind || recognises) continue;
+      const exposed = WIPES.test(r.path) && changes && DESTROYS.test(r.text) ? 'Reset Route Anyone Can Call' : strangers.exposed(facts);
+      if (exposed) report('BE-MISSING-AUTHZ', r, exposed);
+      continue;
+    }
     // Next.js keeps every route in a file of its own; the files together are what a router is elsewhere.
     const siblings = routes.filter((s) => s !== r && s.receiver === r.receiver && (s.mod === r.mod || r.kind === 'next'));
     const guardedSibling = siblings.some((s) => s.guards.some((g) => g.login) || (s.asks && REFUSES.test(s.text)));
@@ -529,16 +597,23 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       continue;
     }
 
-    const anyRead = forgotten && !roleAsked && !CATALOGUE.test(r.path) && !/\/(?:api-?)?(?:docs|openapi|swagger)(?:\.\w+)?$/i.test(r.path) && strangers.anyRead({ ...facts, text: withoutSignIn(r.handler, r.text) });
+    const anyRead = (forgotten || facts.signedIn) && !roleAsked && !(facts.signedIn && PUBLIC.test(about)) && !CATALOGUE.test(r.path) && !/\/(?:api-?)?(?:docs|openapi|swagger)(?:\.\w+)?$/i.test(r.path) && strangers.anyRead({ ...facts, text: withoutSignIn(r.handler, r.text) });
     if (anyRead && (login || r.asks)) {
       report('BE-BOLA-IDOR', r, anyRead);
       continue;
     }
 
+    const adminForAll = ADMIN_PATH.test(r.path) && knowsRoles && !roleAsked && (changes || READ.test(r.text));
+    if (!login && r.asks && !r.blind && forgotten && adminForAll) {
+      report('BE-MISSING-AUTHZ', r, 'Administrative Route Requires Only a Signed-In User');
+      continue;
+    }
+
     if (!login) {
+      const wipes = WIPES.test(r.path) && changes && DESTROYS.test(r.text) && !/NODE_ENV/.test(r.own);
       // An admin page that reads the visitor's cart from the session still lets everybody in.
-      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text) || /\b(?:require|ensure|assert)\w*(?:Admin|Role|Permission|Staff)\w*\s*\(/.test(r.own))) || FIRST_RUN.test(r.text)) continue;
-      if (WIPES.test(r.path) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
+      if ((r.asks && (r.blind || !ADMIN_PATH.test(r.path) || REFUSES.test(r.text) || /\b(?:require|ensure|assert)\w*(?:Admin|Role|Permission|Staff)\w*\s*\(/.test(r.own))) || (!wipes && FIRST_RUN.test(r.text))) continue;
+      if (WIPES.test(r.path) && (wipes || !/passw|e-?mail/i.test(r.path + r.own)) && (changes || /\breset\w*\s*\(|\bdrop\w*\(|\btruncate|\bseed\w*\(/i.test(r.text))) {
         report('BE-MISSING-AUTHZ', r, 'Reset Route Anyone Can Call');
         continue;
       }
@@ -560,18 +635,23 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       if (PUBLIC.test(/\/:/.test(r.path) ? about.replace(/(?:re)?(?:generate|create|rotate|new)-?token/i, '') : about) || (r.method === 'post' && SIGN_UP.test(r.path))) continue;
       // Controllers of a project that uses `@UseGuards` are judged by `unguardedControllers`.
       if (r.nest && !r.kind && /@UseGuards/.test(code)) continue;
-      if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text) || (r.method === 'post' && !r.kind)) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
-      else if (changes && guardedSibling && !(r.kind && COUNTS_UP.test(r.text)) && (r.method !== 'get' || CLIENT_KEY.test(r.own))) report('BE-MISSING-AUTHZ', r, 'Unguarded Change Next to Guarded Routes');
+      if (ADMIN_PATH.test(r.path) && (changes || READ.test(r.text) || (r.method === 'post' && !r.kind) || (r.method === 'get' && strangers.people && /\bres\.render\(/.test(r.own) && !/passw|log-?in|sign-?in/i.test(r.own))) && (r.mounted || guardedSibling)) report('BE-MISSING-AUTHZ', r, 'Administrative Route Without Any Guard');
+      else if (changes && guardedSibling && !((r.kind || r.method === 'get') && COUNTS_UP.test(r.text)) && (r.method !== 'get' || CLIENT_KEY.test(r.own))) report('BE-MISSING-AUTHZ', r, 'Unguarded Change Next to Guarded Routes');
       else if (r.method === 'get' && !changes && READ.test(r.text) && !CATALOGUE.test(r.path) && (!r.kind || r.kind === 'next') && siblings.some((s) => s.method === 'get' && s.guards.some((g) => g.login) && collection(s.path) === collection(r.path))) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Records Another Route Guards');
       else if (r.method === 'get' && guardedSibling && PERSONAL.test(r.path) && !CATALOGUE.test(r.path) && READ.test(r.text) && !changes) report('BE-MISSING-AUTHZ', r, 'Unguarded Read of Personal Records Next to Guarded Routes');
       continue;
     }
 
-    if (ADMIN_PATH.test(r.path) && knowsRoles && !roleAsked && !r.guards.some((g) => ROLE_TEST.test(g.text)) && (changes || READ.test(r.text))) {
+    if (adminForAll && !r.guards.some((g) => ROLE_TEST.test(g.text))) {
       report('BE-MISSING-AUTHZ', r, 'Administrative Route Requires Only a Signed-In User');
       continue;
     }
     if (roleAsked) continue;
+    const section = /^\/(?:api\/)?(?:v\d+\/)?([\w-]+)\/[\w-]/.exec(r.path)?.[1].toLowerCase();
+    if (section && changes && !r.asks && sectionRoles.has(section)) {
+      report('BE-MISSING-AUTHZ', r, 'Section of One Role Open to Every Signed-In User');
+      continue;
+    }
     // Membership and roles decide what others may do; the project knows roles and this change asks for none.
     if (knowsRoles && changes && /^(?:invite|remove|delete|add|update|change|set)\w*(?:Member|Role|Invitation)/i.test(r.name.split('.').pop() ?? '')) {
       report('BE-MISSING-AUTHZ', r, 'Membership or Role Change Without a Role Check');
@@ -598,15 +678,22 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
       if (r.method !== 'post' || /\/[:{]/.test(r.path) || /\bid\b|_id\b|\w+Id\b/.test(r.own)) report('BE-BOLA-IDOR', r, 'Record Changed by a Client-Supplied Key Without Looking at the Caller');
       // Creating shared records (products, coupons) is staff work where the project has staff.
       else if (SHARED_GOODS.test(about) && routes.some((s) => s.guards.some((g) => g.role))) report('BE-MISSING-AUTHZ', r, 'Any Signed-In User Can Create Shared Records');
-    } else if (!changes && byClientKey && READ.test(r.text) && /\/:/.test(r.path) && !CONTRIBUTION.test(r.path) && !CATALOGUE.test(r.path) && siblings.some((s) => s.method === 'get' && s.asks && CLIENT_KEY.test(`${s.own}${s.nest ? 'req.params' : ''}`))) {
+    } else if (!changes && byClientKey && READ.test(r.text) && /\/:/.test(r.path) && !SECRET_IN_PATH.test(r.path) && !CONTRIBUTION.test(r.path) && !CATALOGUE.test(r.path) && siblings.some((s) => s.method === 'get' && s.asks && CLIENT_KEY.test(`${s.own}${s.nest ? 'req.params' : ''}`))) {
       report('BE-BOLA-IDOR', r, 'Record Read by a Client-Supplied Key Without Looking at the Caller');
     }
+  }
+  for (const f of privateFolders) {
+    const outer = inherited(f.mod, f.receiver, f.node.start ?? 0);
+    if (open.has(f.mod.file.path) || [...outer.guards, ...before(f.mod, f.receiver, f.node.start ?? 0, f.prefix)].length || f.own.some((a) => a.type !== 'StringLiteral' && !/static|\bserve\b/i.test(textOf(f.mod, a)) && guardOf(f.mod, a))) continue;
+    const line = nodeLine(f.node);
+    result.detections.push({ covers: () => false, finding: { ...extendedFinding('BE-MISSING-AUTHZ', line), title: 'Private Folder Served to Everyone', engine: ENGINE, file: f.mod.file.path, line, evidence: buildCodeEvidence(f.mod.file, line, ENGINE, { note: 'No guard stands before the files' }) } });
   }
   const byRole = new Map<AstNode, boolean>();
   for (const r of routes) byRole.set(r.handler.node, (byRole.get(r.handler.node) ?? true) && r.guards.some((g) => g.role || staff(g)));
   for (const r of routes) if (byRole.get(r.handler.node)) result.privileged.push({ file: r.handler.mod.file.path, from: nodeLine(r.handler.node), to: r.handler.node.loc?.end.line ?? nodeLine(r.handler.node) });
   tenantFromClient(mods, result.detections);
   ownerless(mods, result.detections);
+  result.detections.push(...forgottenCaller(mods, owners, result.detections.map((d) => d.finding)).map((finding) => ({ covers: () => false, finding })));
   if (!/\bwhitelist\s*:\s*true/.test(code)) mergedIntoRecord(mods, result.detections);
   return result;
 }
@@ -643,13 +730,22 @@ function clientDecides(r: Route, out: AccessModelResult['detections']) {
     } });
   };
   for (const value of taken(ROLE_FIELD)) {
+    // `if (['user', 'admin'].includes(role))` at the public sign-up: the list itself lets administrators in.
+    const list = new RegExp(`(\\b\\w+|\\[[^\\]]*\\])\\.(?:includes|indexOf)\\(\\s*(?:${value})\\b`).exec(r.own)?.[1];
+    const offered = list && (list[0] === '[' ? list : new RegExp(`\\b${list}\\s*(?::[^=\\n]+)?=\\s*(?:new Set\\()?(\\[[^\\]]*\\])`).exec(r.handler.mod.file.content)?.[1]);
+    if (offered && /['"`](?:super_?-?)?admin(?:istrator)?['"`]/i.test(offered) && r.method === 'post' && !r.asks && !r.guards.some((g) => g.login) && /regist|sign-?_?up|\/users?$|\/accounts?$/i.test(`${r.path} ${r.name}`)) {
+      emit(value, { title: 'Sign-Up Lets the Visitor Choose the Administrator Role' });
+      break;
+    }
     // Compared with a list or a constant: the choice is limited by the server.
-    if (new RegExp(`(?:${value})\\b\\s*[=!]==?|(?:includes|has|indexOf|test)\\(\\s*(?:${value})\\b|\\[\\s*(?:${value})\\s*\\]`).test(r.own)) continue;
+    if (new RegExp(`(?:${value})\\b\\s*[=!]={1,2}(?![=\\s]*(?:['"]?undefined\\b|null\\b))|(?:includes|has|indexOf|test)\\(\\s*(?:${value})\\b|\\[\\s*(?:${value})\\s*\\]`).test(r.own)) continue;
     const flag = new RegExp(`if\\s*\\(\\s*(?:${value})\\s*\\)[^;]{0,40}?=\\s*true\\b`);
     const stored = new RegExp(`${STORES}[{,\\[:(]\\s*(?:!!)?(?:${value})\\s*(?:\\|\\||\\?\\?|[,}\\])])`);
     // `role: req.body.role` is reported where it stands by the single-file rule.
     if (new RegExp(`(?:${ROLE_FIELD})\\s*[:=]\\s*(?:req|request|ctx\\.request)\\.body\\.`).test(r.own) && value === taken(ROLE_FIELD)[0] && !flag.test(r.own)) continue;
-    if (!flag.test(r.own) && !stored.test(r.own)) continue;
+    // `if (body.role !== undefined) user.role = body.role; await user.save()`
+    const assigned = new RegExp(`\\b\\w+\\.(?:${ROLE_FIELD})\\s*=(?!=)\\s*(?:${value})\\s*[;\\n]`).test(r.own) && !/\b(?:req|request|ctx)\.(?:user|session\S*)\??\.\w*(?:role|admin)/i.test(r.own);
+    if (!flag.test(r.own) && !stored.test(r.own) && !assigned) continue;
     emit(value, { title: 'Role or Admin Flag Taken From the Request' });
     break;
   }

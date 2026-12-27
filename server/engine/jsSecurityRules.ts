@@ -17,6 +17,7 @@ import { MarkupSafety, withoutServerTags } from './jsMarkupSafety';
 import { accountRecordLeaks, forwardedAccounts } from './jsUserRecords';
 import { accountFlows, uncommented } from './jsAccountFlows';
 import { commonSlips } from './jsCommonSlips';
+import { callerIdentity } from './jsCallerIdentity';
 import { answerHelpers, graphqlSecrets, isWholeSettings, leaks, logHelpers, openInspector, passedOn, settingsHoldSecrets, type Passes } from './jsLeaks';
 import { isNotShipped } from './filePurpose';
 import type { RawDetection } from './layer1ConfigSecrets';
@@ -285,6 +286,18 @@ function massAssignment(p: Parsed, out: RawDetection[]) {
       const sent = !!from && (/^(?:req|request)\.body$/.test(from) || aliases.has(from) || new RegExp(`\\b${from.replace(/\W/g, '\\$&')}\\s*=\\s*await\\s+(?:req|request|event\\.request)\\.(?:formData|json)\\(`).test(p.code));
       const text = nodeText(p.code, n.body as AstNode);
       if (sent && new RegExp(`\\w\\[\\s*${loop![1]}\\s*\\]\\s*=(?!=)`).test(text) && !/\.(?:includes|has|test|indexOf|hasOwnProperty)\(|\bin\b|\bhasOwn\(/.test(text) && /\bUPDATE\s+\S+\s+SET\s+\$\{/.test(p.code.slice(n.end!, n.end! + 1500))) report(p, 'BE-MASS-ASSIGNMENT', n, out);
+    }
+    // `for (const k in req.body) user[k] = req.body[k]`, `for (const [k, v] of Object.entries(body)) record[k] = v`
+    if (n.type === 'AssignmentExpression' && (n.left as AstNode).computed && ((n.left as AstNode).property as AstNode)?.type === 'Identifier') {
+      const target = nodeText(p.code, (n.left as AstNode).object as AstNode);
+      const key = String(((n.left as AstNode).property as AstNode).name);
+      const value = nodeText(p.code, n.right as AstNode);
+      const before = p.code.slice(Math.max(0, n.start! - 900), n.start!);
+      const pair = new RegExp(`\\[\\s*${key}\\s*,\\s*${value.replace(/\W/g, '\\$&')}\\s*\\][^;{]*Object\\.entries\\(\\s*([\\w.]+)`).exec(before)?.[1] ?? (value.endsWith(`[${key}]`) ? value.slice(0, -key.length - 2) : '');
+      const whole = (name: string) => /^(?:req|request)\.body$/.test(name) || aliases.has(name) || (/^\w+$/.test(name) && new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*\\(?(?:req|request|ctx\\.request)\\.body\\b(?!\\??[.[])`).test(before));
+      const picked = /^\w+$/.test(pair) ? new RegExp(`\\b${pair}\\s*=\\s*[^;\\n]*?\\?\\s*(\\w[\\w.]*)\\s*:`).exec(before)?.[1] ?? '' : '';
+      const stored = records.has(target) || (/^\w+$/.test(target) && new RegExp(`\\b${target}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:[\\w.]+\\.(?:find\\w*|get)\\(|[A-Za-z]\\w*\\[)`).test(p.code));
+      if (stored && (whole(pair) || whole(picked)) && !/allow|permitted|whitelist|\.(?:includes|every|has|indexOf)\(|\bin\s+[a-z]*(?:fields|schema)|role|admin/i.test(uncommented(before).split(/\n\s*(?:app|router)\.\w+\(/).pop()!)) report(p, 'BE-MASS-ASSIGNMENT', n, out);
     }
     // `role: req.body.role || 'user'`, `user.isAdmin = req.body.isAdmin`
     const bound = n.type === 'ObjectProperty' ? [keyName(n), n.value] : n.type === 'AssignmentExpression' ? [getMemberName(n.left as AstNode) ?? '', n.right] : null;
@@ -871,7 +884,7 @@ function debugSurfaces(p: Parsed, out: RawDetection[]) {
 }
 
 const UNKNOWN_ACCOUNT = /\b(?:user(?:\s?name)?|e-?mail|account)\b[^'"`]{0,20}?\b(?:not\s+(?:found|exist|registered)|does\s?n[o']t\s+exist|unknown)|\bno such (?:user|account)\b|\bno (?:user|account|customer) with (?:that|this) e-?mail\b|\bunknown (?:user(?:\s?name)?|e-?mail|account)\b|\binvalid user\s?name\b(?!\s*(?:or|and|\/))/i;
-const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b(?!\s+(?:format|length|hash))|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b|\bcheck (?:your )?password\b/i;
+const WRONG_PASSWORD = /\b(?:wrong|incorrect|invalid)\s+password\b(?!\s+(?:format|length|hash))|\bpassword\s+(?:is\s+)?(?:not\s+correct|incorrect|wrong|invalid|does\s?n[o']t match)\b|\bpassword (?:for|of) [^'"`]{0,60}\b(?:incorrect|wrong|invalid)\b|\bcheck (?:your )?password\b/i;
 
 /** Two different failure messages at login tell an attacker which accounts exist. */
 function accountEnumeration(p: Parsed, out: RawDetection[]) {
@@ -880,7 +893,8 @@ function accountEnumeration(p: Parsed, out: RawDetection[]) {
     if (!isFunction(fn) || reported.some((r) => r.start! >= fn.start! && r.end! <= fn.end!)) return;
     // A signed-in caller changing their own password learns nothing about other accounts.
     const source = nodeText(p.code, fn);
-    if (/\b(?:req|request)\.(?:user\w*|auth|decoded|session\.user\w*)\b|\b(?:c|ctx)\.get\(\s*['"](?:user|account)/.test(source)) return;
+    // Signing in writes to the session; only somebody already signed in is read from it.
+    if (/\b(?:req|request)\.(?:user\w*|auth|decoded|session\.user\w*)\b(?!\s*=(?!=))|\b(?:c|ctx)\.get\(\s*['"](?:user|account)/.test(source)) return;
     // A lookup by id tells the caller nothing about a name.
     if (!/e-?mail|user_?name|login|phone|\bname\b/i.test(source)) return;
     let unknown: AstNode | undefined;
@@ -888,7 +902,7 @@ function accountEnumeration(p: Parsed, out: RawDetection[]) {
     walkAst(fn, (n) => {
       // What goes to the log is not an answer.
       if (n.type === 'CallExpression' && LOG_CALL.test(nodeText(p.code, n.callee as AstNode))) return false;
-      const text = n.type === 'StringLiteral' ? String(n.value) : n.type === 'TemplateElement' ? String((n.value as { raw?: string }).raw ?? '') : '';
+      const text = n.type === 'StringLiteral' ? String(n.value) : n.type === 'TemplateLiteral' ? (n.quasis as AstNode[]).map((q) => String((q.value as { raw?: string }).raw ?? '')).join('…').replace(/["'`]?…["'`]?/g, '…') : '';
       if (text && UNKNOWN_ACCOUNT.test(text)) unknown = n;
       if (text && WRONG_PASSWORD.test(text)) wrong = true;
     });
@@ -1022,9 +1036,9 @@ function accountRules(p: Parsed, out: RawDetection[], project: { regenerates: bo
       const callee = nodeText(p.code, n.callee as AstNode);
       const [first, second, third] = args(n);
       if (/bcrypt|argon2|scrypt|pbkdf2/i.test(callee) || project.hashing.has(callee.split('.').pop()!)) stretched.push(...args(n).filter((a) => !/^(?:Object|Array)Expression$|Function/.test(a.type)));
-      const options = third?.type === 'Identifier' ? objects.get(String(third.name)) : third?.type === 'ObjectExpression' ? nodeText(p.code, third) : undefined;
+      const options = third?.type === 'Identifier' ? objects.get(String(third.name)) : third?.type === 'ObjectExpression' ? uncommented(nodeText(p.code, third)) : undefined;
       if (/^(?:jwt|jsonwebtoken)\.sign$/i.test(callee) && first && second && (!third || /Function/.test(third.type) || (options !== undefined && !/expiresIn|\.\.\./.test(options)))) {
-        const payload = first.type === 'Identifier' ? objects.get(String(first.name)) ?? (project.expires ? undefined : '') : first.type === 'ObjectExpression' ? nodeText(p.code, first) : undefined;
+        const payload = first.type === 'Identifier' ? objects.get(String(first.name)) ?? (project.expires ? undefined : '') : first.type === 'ObjectExpression' ? nodeText(p.code, first) : first.type === 'MemberExpression' && !project.expires ? '' : undefined;
         if (payload !== undefined && !/\bexp\b|\.\.\./.test(payload)) report(p, 'BE-JWT-NO-EXPIRY', n, out);
       }
       if ((/^(?:md5|sha1)$/i.test(callee) && first && /passw|\bpwd\b/i.test(nodeText(p.code, first))) ||
@@ -1461,6 +1475,7 @@ export function runJsSecurityRules(files: IngestedFile[], checks: { backend: boo
     clientSays(p, out, positiveAmounts);
   }
   accountFlows(parsed, out);
+  callerIdentity(parsed, out);
   leaks(parsed, out);
   commonSlips(parsed, files, hidesPassword, out);
   if (!hidesPassword) forwardedAccounts(parsed, (f, n) => report(f as Parsed, 'BE-USER-RECORD-EXPOSURE', n, out));

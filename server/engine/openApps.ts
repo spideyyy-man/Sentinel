@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const APP = /\b(?:express\s*\(\s*\)|new\s+Koa\b|fastify\s*\(|Fastify\s*\(|NestFactory\.create|createServer\s*\(|\.listen\s*\()/;
 // Code that identifies a caller; the word "authorization" in a comment or a library's docs does not.
-const AUTH = /['"](?:passport(?:-[\w-]+)?|jsonwebtoken|express-jwt|koa-jwt|express-session|koa-session|cookie-session|@fastify\/(?:jwt|session|auth)|@nestjs\/(?:passport|jwt)|next-auth|@clerk\/[\w-]+|express-openid-connect|firebase-admin(?:\/auth)?|authorization)['"]|\bheaders\??\.authorization\b|\b(?:req|ctx|request)\??\.(?:session|user)\b|\bisAuthenticated\s*\(|@UseGuards/i;
+const AUTH = /['"](?:passport(?:-[\w-]+)?|jsonwebtoken|express-jwt|koa-jwt|express-session|koa-session|cookie-session|@fastify\/(?:jwt|session|auth)|@nestjs\/(?:passport|jwt)|next-auth|@clerk\/[\w-]+|express-openid-connect|firebase-admin(?:\/auth)?|authorization)['"]|\bheaders\??\.authorization\b|\b(?:req|ctx|request)\??\.(?:session|user)\b|\bisAuthenticated\s*\(|@UseGuards|\bcookies?\??(?:\.|\[\s*['"]|\.get\(\s*['"]|\([^()'"]*['"])(?:session|sid\b|user|uid\b|auth|jwt|token|log(?:ged|in))/i;
 const IMPORT = /(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*)['"](\.{1,2}\/[^'"]*)['"]/g;
 
 export function findOpenAppFiles(files: { path: string; content: string }[]): Set<string> {

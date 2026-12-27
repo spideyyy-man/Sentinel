@@ -30,6 +30,8 @@ interface ExpressAppLocation {
 
 interface RouteRegistration {
   bearerOnly: boolean;
+  /** `bearerOnly` for no better reason than that this file shows no cookie. */
+  noCookieHere: boolean;
   file: IngestedFile;
   line: number;
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -184,6 +186,8 @@ export function runAppSecurityContextAnalysis(
   // Project-wide context trackers
   const expressApps: ExpressAppLocation[] = [];
   const routes: RouteRegistration[] = [];
+  /** Files whose routes stand behind a guard put before every router: `app.use((req, res, next) => ...); app.use('/admin', adminRoutes)`. */
+  const behindGuard: { file: string; from: string }[] = [];
 
   let hasCookieSessionMiddleware = false;
   let hasCookieParserOrCookieAuth = false;
@@ -195,7 +199,8 @@ export function runAppSecurityContextAnalysis(
   let csrfTokenGeneratedAt: { file: IngestedFile; line: number } | null = null;
   let csrfImportedButUnwired = false;
   let hasSameSiteNoneCookie = false;
-  let hasSameSiteSession = sessionCookieIsSameSite(files.filter((f) => isJsTsFile(f.path)));
+  // A guide that quotes `session({ cookie: ... })` sets no cookie.
+  let hasSameSiteSession = sessionCookieIsSameSite(files.filter((f) => isJsTsFile(f.path) && (!/\b(?:cookieS|expressS|s)ession\s*\(/.test(f.content) || /(?:\brequire\(\s*|\bfrom\s*|\bimport\(\s*)['"][^'"\n]*session/i.test(f.content))));
   // Hand-set login cookies: null until one is seen, then whether all of them name SameSite.
   let authCookiesSameSite: boolean | null = null;
 
@@ -403,6 +408,14 @@ export function runAppSecurityContextAnalysis(
         const targetObj = nodeText(src, callee.object as AstNode);
         const callArgsText = args.map((a) => nodeText(src, a)).join(', ');
 
+        // Only what every request passes counts for the routers of other files.
+        if (/^(?:app|server)$/.test(targetObj)) {
+          if (args[0].type !== 'StringLiteral') { if (args.some((a) => guardIdentity(nodeText(src, a), false))) behindGuard.push({ file: file.path, from: '' }); }
+          else if (behindGuard.some((g) => g.file === file.path && !g.from)) for (const a of args.slice(1)) {
+            const from = (/\brequire\(\s*['"]([^'"]+)/.exec(nodeText(src, a)) ?? new RegExp(`\\b${nodeText(src, a).replace(/\W.*$/s, '')}\\b[^;\\n]*(?:require\\(\\s*|\\bfrom\\s*)['"]([^'"]+)`).exec(src))?.[1];
+            if (from) behindGuard.push({ file: '', from: from.replace(/^(?:\.\.?\/)+|\.[cm]?[jt]s$/g, '') });
+          }
+        }
         routerGuards.set(targetObj, [...(routerGuards.get(targetObj) ?? []), ...args.map((a) => nodeText(src, a))]);
 
         // A SameSite session cookie is not sent with a cross-site POST.
@@ -643,7 +656,7 @@ export function runAppSecurityContextAnalysis(
       if (
         callee?.type === 'MemberExpression' &&
         methodName &&
-        ['get', 'post', 'put', 'patch', 'delete'].includes(methodName) &&
+        ['get', 'post', 'put', 'patch', 'delete', 'all'].includes(methodName) &&
         args.length >= 2
       ) {
         const routePath = getStringValue(args[0]);
@@ -670,28 +683,32 @@ export function runAppSecurityContextAnalysis(
             ) && /(403|Forbidden|allowed|startsWith|===|!==)/i.test(handlerText);
 
           const guards = [...(routerGuards.get(routerVar) ?? []), ...middlewareArgs.map((m) => nodeText(src, m))];
+          // No guard, no session setup in this file and no cookie identity read: there is no cookie to forge with.
+          const noCookieHere = (guards.length === 0 && !readsIdentity(handlerText) && !/\breq\.(?:session|cookies|user)\b|\bisAuthenticated\b/.test(handlerText) &&
+              !/express-session|cookie-session|cookie-parser|cookieParser|passport/.test(src));
           const bearerOnly =
             guards.some((g) => /passport\.authenticate\(\s*['"](?:jwt|bearer)|express-?jwt/i.test(g) || bearerGuards.has(g.replace(/\(.*$/s, '').split('.').pop()!)) ||
             (TOKEN_HEADER.test(handlerText) && !/req\.(?:cookies|session)/.test(handlerText)) ||
-            // No guard, no session setup in this file and no cookie identity read: there is no cookie to forge with.
-            (guards.length === 0 && !readsIdentity(handlerText) && !/\breq\.(?:session|cookies|user)\b|\bisAuthenticated\b/.test(handlerText) &&
-              !/express-session|cookie-session|cookie-parser|cookieParser|passport/.test(src));
+            noCookieHere;
 
           const identity = middlewareArgs.some((m) => guardIdentity(nodeText(src, m), true)) || (routerGuards.get(routerVar) ?? []).some((g) => guardIdentity(g, false))
             ? 'guard' : readsIdentity(handlerText) ? 'handler' : null;
           let mutationHint: string | null = null;
-          if (methodName === 'get' && !SIGN_IN_PATH.test(routePath) && !(bearerOnly && guards.length > 0) && !SECRET_PARAM.test(routePath) && (identity || !SECRET_LINK.test(routePath))) {
+          // `app.all('/profile', ...)` answers a plain link too, unless the handler looks at the method.
+          if (/^(?:get|all)$/.test(methodName) && !(methodName === 'all' && /\bmethod\b/.test(handlerText)) && !SIGN_IN_PATH.test(routePath) && !(bearerOnly && guards.length > 0) && !SECRET_PARAM.test(routePath) && (identity || !SECRET_LINK.test(routePath))) {
             mutationHint = steerableWrite(named?.src ?? src, named?.node ?? handlerNode, !!identity)
               // `user.addItem(item)`: association helpers of an ORM.
               ?? (/req\.(?:query|params)\b/.test(handlerText) && /\bdb\.|findOne|findByPk/.test(handlerText)
-                ? handlerText.match(/\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/)?.[0] ?? null : null);
+                // `const sheet = workbook.addWorksheet()`: a document made for the answer is not a record.
+                ? [...handlerText.matchAll(/\b(\w+)\.add(?!EventListener|Trailers|Header)[A-Z]\w*\s*\(/g)].find(([, on]) => !new RegExp(`\\b${on}\\s*=\\s*(?:new\\b|\\w+\\.add[A-Z])`).test(handlerText))?.[0] ?? null : null);
           }
 
           routes.push({
             bearerOnly,
+            noCookieHere,
             file,
             line: nodeLine(node),
-            method: methodName as RouteRegistration['method'],
+            method: (methodName === 'all' ? 'get' : methodName) as RouteRegistration['method'],
             path: routePath,
             routerVar,
             hasRouteCsrfMiddleware,
@@ -803,6 +820,12 @@ export function runAppSecurityContextAnalysis(
     }
   }
 
+  for (const r of routes) {
+    if (r.identity || (r.bearerOnly && !r.noCookieHere) || !behindGuard.some((g) => g.from && r.file.path.replace(/(?:\/index)?\.[cm]?[jt]s$/, '').endsWith(g.from))) continue;
+    r.identity = 'guard';
+    r.bearerOnly = false;
+  }
+
   // 4b. Unwired / misconfigured CSRF middleware (token generated or library imported, or registered after mutation routes)
   // Routes mounted by test suites are not deployed, so CSRF rules do not apply to them.
   const deployedRoutes = routes.filter(
@@ -866,7 +889,9 @@ export function runAppSecurityContextAnalysis(
         }
 
         for (const [, fileRoutes] of byFile.entries()) {
-          const first = fileRoutes.find((r) => r.identity === 'guard') ?? fileRoutes[0];
+          // The change a victim would mind most.
+          const guarded = fileRoutes.filter((r) => r.identity === 'guard');
+          const first = (guarded.length ? guarded : fileRoutes).find((r) => /passw|(?:change|update|edit|new)\w*[-_/]?e-?mail|transfer|payment|withdraw/i.test(r.path)) ?? guarded[0] ?? fileRoutes[0];
           const routeSummary = fileRoutes
             .slice(0, 4)
             .map((r) => `${r.method.toUpperCase()} ${r.path}`)

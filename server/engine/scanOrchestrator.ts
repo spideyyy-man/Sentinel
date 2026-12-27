@@ -534,7 +534,7 @@ export async function runScanPipeline(
     if (/^(?:BE-BOLA-IDOR|BE-MISSING-AUTHZ)$/.test(det.ruleId) && openAppFiles.has(det.file)) {
       return false;
     }
-    if (det.ruleId === 'BE-MASS-ASSIGNMENT' && taintResult.privilegedHandlers?.some((h) => h.file === det.file && det.line >= h.from && det.line <= h.to)) {
+    if ((det.ruleId === 'BE-MASS-ASSIGNMENT' || /^client-trusted:(?:(?:is_?admin|roles?|permissions),?)+:/i.test(det.sinkKey ?? '')) && taintResult.privilegedHandlers?.some((h) => h.file === det.file && det.line >= h.from && det.line <= h.to)) {
       return false;
     }
     if (det.ruleId === 'BE-MISSING-AUTHZ' && (guardedRouteSet.has(`${det.file}:${det.line}`) || layer3AccessLocations.has(`${det.file}:${det.line}`))) {
