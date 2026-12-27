@@ -29,9 +29,10 @@ import {
   type PyCall,
   type PyDict,
   type PyJoinedStr,
+  type PyListOrTuple,
 } from './pythonAstParser';
 import { findRouteAccessGaps, narrowedParams } from './pythonAccessModel';
-import { resolvePythonCallable, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
+import { resolvePythonCallable, type PyClassSymbol, type PyFunctionSymbol, type PyModuleInfo, type PythonProjectGraph } from './pythonModuleGraph';
 
 import { checkBrowserTrust } from './pythonBrowserTrust';
 import { checkCallerClaims } from './pythonCallerClaims';
@@ -130,6 +131,7 @@ const UNSCOPED = rule('PY-IDOR-BOLA', 'idor-bola', 'Record fetched by client-sup
 const FOREIGN_SCOPE = rule('PY-IDOR-BOLA', 'idor-bola', 'Client chooses which organisation the records come from', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Take the organisation from the session, or check the membership before the query.', 'Needs Review');
 const PERSONAL_OPEN = rule('PY-IDOR-BOLA', 'idor-bola', 'Personal record returned to anyone who names its id', 'Broken Object Level Authorization', 'CWE-639', 'High', 'Require a sign-in and return only the record of the caller.', 'Needs Review');
 const SECRET_RESPONSE = rule('PY-INFO-EXPOSURE', 'secret-response', 'Password or password hash returned to the client', 'Information Exposure', 'CWE-200', 'High', 'Serialise an explicit list of public fields.', 'Needs Review');
+const SECRET_LITERAL = rule('PY-INFO-EXPOSURE', 'secret-returned', 'Internal key or token written into a reply', 'Information Exposure', 'CWE-200', 'High', 'Leave keys and tokens of the server out of every reply.', 'Needs Review');
 const PLAINTEXT = rule('PY-WEAK-HASH', 'plaintext-password', 'Password stored or compared without hashing', 'Cleartext Storage of Passwords', 'CWE-256', 'High', 'Store a scrypt, bcrypt or argon2 hash and verify against it.', 'Needs Review');
 const CORS = rule('PY-INSECURE-CONFIG', 'py-cors', 'Credentialed CORS accepts any origin ending', 'Permissive CORS', 'CWE-942', 'High', 'List the allowed origins, or anchor the pattern and escape its dots.');
 const CORS_DEFAULT = rule('PY-INSECURE-CONFIG', 'py-cors', 'Credentialed CORS accepts every origin unless a setting changes it', 'Permissive CORS', 'CWE-942', 'High', 'Default to no foreign origin, and list the allowed ones.');
@@ -448,7 +450,8 @@ function checkModule(mod: PyModuleInfo, emit: Emit): void {
         // `app.debug = True` on the app object is the same switch as `app.run(debug=True)`.
         if (extractConstBool(assign.value) === true && targets.some((t) => {
           const [app, ...field] = (getDottedName(t._type === 'Subscript' ? (t as unknown as { value: PyAstNode }).value : t) || '').split('.');
-          return mod.routerInstances.get(app)?.kind === 'Flask' && (field.join('.') === 'debug' || (field.join('.') === 'config' && targetName(t) === 'DEBUG'));
+          const made = mod.routerInstances.get(app)?.kind === 'Flask' || (new RegExp(`^[ \\t]+${app}\\s*=\\s*(?:\\w+\\.)?(?:Flask|Quart)\\(`, 'm').test(mod.parsed.content) && !onlySometimes(mod, line));
+          return made && (field.join('.') === 'debug' || (field.join('.') === 'config' && targetName(t) === 'DEBUG'));
         })) emit(CONSOLE, line);
         for (const t of targets) {
           const name = targetName(t);
@@ -571,6 +574,20 @@ function isSaltedPassword(node: PyAstNode): boolean {
 }
 const call0Attr = (node: PyAstNode) => ((node as PyCall).func as unknown as { attr?: string }).attr;
 
+/** The line sits under a condition, such as `if os.getenv("ENV") == "dev":`. */
+function onlySometimes(mod: PyModuleInfo, line: number): boolean {
+  const depth = (l: string) => /^\s*/.exec(l)![0].length;
+  let limit = depth(mod.parsed.lines[line - 1] ?? '');
+  for (let i = line - 2; i >= 0 && limit > 0; i--) {
+    const l = mod.parsed.lines[i];
+    if (!l.trim() || depth(l) >= limit) continue;
+    limit = depth(l);
+    if (/^\s*(?:if|elif|else)\b(?!\s+__name__)/.test(l)) return true;
+    if (/^\s*(?:async\s+)?def\b/.test(l)) return false;
+  }
+  return false;
+}
+
 function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql: Set<string>, numeric: Set<string>, emit: Emit, locals: Map<string, PyAstNode>): void {
   const line = call.lineno || 1;
   const raw = getDottedName(call.func) || '';
@@ -580,6 +597,13 @@ function checkCall(mod: PyModuleInfo, call: PyCall, scopeName: string, builtSql:
 
   for (const kw of call.keywords) {
     if (kw.arg && SECRET_NAME.test(kw.arg) && literalSecret(kw.value, kw.arg)) emit(SECRET, kw.value.lineno || line);
+  }
+  // `app.config.update(DEBUG=True)`, `app.config.from_mapping({...})`, also with a dict of the module.
+  if (/(?:^|\.)config\.(?:update|from_mapping)$/.test(raw) && [...mod.imports.values()].some((i) => /^(?:flask|quart)$/.test(i.rawModule)) && !onlySometimes(mod, line)) {
+    const tables = [...call.args, ...call.keywords.filter((k) => !k.arg).map((k) => k.value)].map((a) => (a._type === 'Name' ? mod.topLevelAssigns.get(getDottedName(a)!)?.value : a)).filter((a) => a?._type === 'Dict') as PyDict[];
+    const given = [...call.keywords.map((k) => ({ key: k.arg, value: k.value })), ...tables.flatMap((t) => t.values.map((value, i) => ({ key: extractConstString(t.keys[i] ?? undefined), value })))];
+    const debug = given.find((g) => g.key === 'DEBUG' && extractConstBool(g.value) === true);
+    if (debug && !given.some((g) => g.key === 'TESTING')) emit(CONSOLE, debug.value.lineno || line);
   }
   const literalKeyArg =
     /(?:^|\.)Fernet$/.test(d) ? call.args[0] : d === 'jwt.encode' || d === 'jwt.decode' ? call.args[1] : undefined;
@@ -860,13 +884,29 @@ function masked(file: { path: string; content: string; size: number }, line: num
 }
 
 /** Dictionary entries named like a password anywhere in what a route handler returns, following project calls. */
+const keepsPassword = (cls: PyClassSymbol) => [...cls.classAttributes.keys()].some((n) => PASSWORD_FIELD.test(n) || SECRET_FIELD_OUT.test(n));
+
 function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleInfo) => Emit): void {
   const seen = new Set<string>();
-  const returns = (fn: PyFunctionSymbol, depth: number) => {
+  const returns = (fn: PyFunctionSymbol, depth: number, shut: string[] = []) => {
     const mod = graph.modules.get(fn.file);
-    if (!mod || depth > 4 || seen.has(fn.id) || TEST_FILE.test(mod.file.toLowerCase())) return;
-    seen.add(fn.id);
+    const once = `${fn.id}:${shut.join()}`;
+    if (!mod || depth > 4 || seen.has(once) || TEST_FILE.test(mod.file.toLowerCase())) return;
+    seen.add(once);
     const assigned = new Map<string, PyAstNode>();
+    /** The model a value was queried from: `User.query.get(1)`, `session.get(User, 1)`, `select(User)`. */
+    const modelOf = (node: PyAstNode, hops = 0): PyClassSymbol | undefined => {
+      let found: PyClassSymbol | undefined;
+      walkPyAst(node, (n) => {
+        if (found || n._type !== 'Name') return !found;
+        const name = getDottedName(n)!;
+        const value = assigned.get(name);
+        if (value && value !== node && hops < 3) found = modelOf(value, hops + 1);
+        else if (/^[A-Z]/.test(name)) found = resolvePythonCallable(graph, mod.file, name).cls;
+        return !found;
+      });
+      return found;
+    };
     // `data["password"] = user.password` before `return jsonify(data)`.
     const copied = new Map<string, number>();
     const visited = new Set<PyAstNode>();
@@ -894,13 +934,32 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
           // `"password": {"type": "string", "required": True}` describes a form field.
           const describes = value._type === 'Dict' && (value as PyDict).keys.some((k) => extractConstString(k ?? undefined) === 'type') && (value as PyDict).values.every((v) => v._type === 'Constant');
           if (key && (PASSWORD_FIELD.test(key) || SECRET_FIELD_OUT.test(key)) && value._type !== 'Constant' && !describes) emitIn(mod)(SECRET_RESPONSE, value.lineno || fn.line);
+          const text = extractConstString(value);
+          if (key && /^(?:(?:internal|admin|service|master|private|secret|server|api)_?(?:token|key|secret)|client_?secret)$/i.test(key) && text && text.length > 11 && !/\s|\*\*|\.\.|x{4}/i.test(text) && !PLACEHOLDER.test(text)) emitIn(mod)(SECRET_LITERAL, value.lineno || fn.line);
           visit(value);
         });
+        return;
+      }
+      if (node._type === 'DictComp') {
+        // `{c.name: getattr(self, c.name) for c in self.__table__.columns}`: every column, the password among them.
+        const { generators } = node as unknown as { generators: { iter: PyAstNode; ifs: PyAstNode[] }[] };
+        const owner = fn.className ? mod.classes.get(fn.className) : undefined;
+        if (owner && generators.every((g) => !g.ifs.length) && /\b__(?:table__\.columns|mapper__|dict__)/.test(getDottedName(generators[0].iter) || '') && keepsPassword(owner)) emitIn(mod)(SECRET_RESPONSE, node.lineno || fn.line);
         return;
       }
       if (node._type === 'Call') {
         const call = node as PyCall;
         const raw = getDottedName(call.func) || '';
+        // `user.to_dict(...)`, where `user` came from a query for the model.
+        const method = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode; attr: string }) : undefined;
+        const model = method ? modelOf(method.value) : undefined;
+        const serialises = model?.methods.get(method!.attr);
+        if (serialises) {
+          const passed = (p: string) => getKeywordArg(call, p) ?? call.args[serialises.params.indexOf(p) - 1];
+          // `if include_secrets:` stays shut unless the call opens it.
+          returns(serialises, depth + 1, serialises.params.filter((p) => extractConstBool(serialises.paramDefaults[p]) === false && (!passed(p) || extractConstBool(passed(p)) === false)));
+          return;
+        }
         const target = raw ? resolvePythonCallable(graph, mod.file, raw, fn.className).fn : undefined;
         if (raw === 'dict') for (const k of call.keywords) if (k.arg && PASSWORD_FIELD.test(k.arg) && k.value._type !== 'Constant') emitIn(mod)(SECRET_RESPONSE, k.value.lineno || fn.line);
         if (target) returns(target, depth + 1);
@@ -914,6 +973,7 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
         visit((node as PyBinOp).right);
       } else if (node._type === 'ListComp' || node._type === 'GeneratorExp') {
         const comp = node as unknown as { elt: PyAstNode; generators: { iter: PyAstNode; target: PyAstNode }[] };
+        for (const g of comp.generators) if (g.target._type === 'Name') assigned.set(getDottedName(g.target)!, g.iter);
         visit(comp.elt);
         // `[dict(row) for row in rows]` is still the rows.
         const item = comp.elt._type === 'Call' && getDottedName((comp.elt as PyCall).func) === 'dict' && !(comp.elt as PyCall).keywords.length ? (comp.elt as PyCall).args[0] : comp.elt;
@@ -932,7 +992,10 @@ function checkSecretResponses(graph: PythonProjectGraph, emitIn: (mod: PyModuleI
       if (/\.fetch(?:all|one|many)$/.test(raw)) return !!receiver && (receiver._type === 'Call' ? accountQuery((receiver as PyCall).args[0]) : cursors.get(getDottedName(receiver) || '') === true);
       return /(?:^|[._])(?:query|query_db|execute_query|run_query|fetch_all|fetch_one|fetchall|fetchone)$/i.test(raw) && accountQuery(call.args[0]);
     };
+    const closed = new Set<PyAstNode>();
     walkPyAst(fn.node, (n) => {
+      if (closed.has(n)) return false;
+      if (n._type === 'If' && shut.includes(getDottedName((n as unknown as { test: PyAstNode }).test) || '')) for (const s of (n as unknown as { body: PyAstNode[] }).body) closed.add(s);
       if (n._type === 'Call') {
         const call = n as PyCall;
         const receiver = call.func._type === 'Attribute' ? (call.func as unknown as { value: PyAstNode; attr: string }) : undefined;
@@ -1092,7 +1155,9 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
     });
     const bodies = new Set<string>();
     const isWholeBody = (node: PyAstNode): boolean =>
-      node._type === 'Name'
+      // `request.get_json() or {}`
+      node._type === 'BoolOp' ? isWholeBody((node as unknown as { values: PyAstNode[] }).values[0])
+      : node._type === 'Name'
         ? bodies.has(getDottedName(node)!)
         : /^(?:flask\.)?request\.(?:json|form|data|POST|get_json)$/.test(getDottedName(node._type === 'Call' ? (node as PyCall).func : node) || '') && !(node._type === 'Call' && (node as PyCall).args.length);
     walkPyAst(fn.node, (n) => {
@@ -1163,6 +1228,10 @@ function checkCredentialHandling(graph: PythonProjectGraph, mod: PyModuleInfo, e
         if (attr === 'update' && identity.has(raw.split('.')[0]) && call.args[0] && contains(call.args[0], (n) => /^request\.(?:json|get_json)(?:\(\))?$/.test(getDottedName(n) || ''))) emit(MASS_ASSIGN, line);
       } else if (node._type === 'For') {
         const loop = node as unknown as { iter: PyAstNode; target: PyAstNode; body: PyAstNode[] };
+        const all = /\.items$/.test(getDottedName((loop.iter as PyCall).func) || '') ? ((loop.iter as PyCall).func as unknown as { value: PyAstNode }).value : undefined;
+        if (isRoute && all && isWholeBody(all) && !loop.body.some((b) => limitsKeys(b))) for (const b of loop.body) walkPyAst(b, (n) => {
+          if (n._type === 'Call' && getDottedName((n as PyCall).func) === 'setattr') emit(MASS_ASSIGN, n.lineno || line);
+        });
         const match = /^(\w+)\.(?:dict|model_dump)\(\)\.items\(\)$/.exec(getDottedName(loop.iter) || '');
         const annotation = match ? fn.paramAnnotations[match[1]] : undefined;
         const model = annotation ? resolvePythonCallable(graph, mod.file, annotation).cls : undefined;
@@ -1386,6 +1455,15 @@ function isAllowAny(node: PyAstNode | null | undefined): boolean {
   return contains(node, (n) => getDottedName(n)?.split('.').pop() === 'AllowAny');
 }
 
+/** Any test but `hasattr(row, key)` and a look at the value: those let every column through. */
+const limitsKeys = (node: PyAstNode): boolean => contains(node, (n) => {
+  if (n._type !== 'If') return false;
+  let test = (n as unknown as { test: PyAstNode }).test;
+  if (test._type === 'UnaryOp') test = (test as unknown as { operand: PyAstNode }).operand;
+  const { ops, comparators } = test as PyCompare;
+  return !(test._type === 'Name' || (test._type === 'Call' && getDottedName((test as PyCall).func) === 'hasattr') || (test._type === 'Compare' && /^Is/.test(ops[0]) && comparators[0]._type === 'Constant'));
+});
+
 const PERSONAL_FIELD = /^(?:(e?mail)(?:_address)?|(phone|mobile)(?:_?number)?|((?:home_|street_|postal_)?address)|(ssn|national_id|passport)(?:_number)?|(dob|birth_?date|date_of_birth)|(salary)|(iban)|(cv|resume)_text)$/i;
 /** Which kinds of personal data are spelled out in what is logged; one of them alone is often only an identifier. */
 function personalFields(nodes: PyAstNode[]): Set<number> {
@@ -1469,6 +1547,9 @@ function checkFunctions(graph: PythonProjectGraph, mod: PyModuleInfo, emit: Emit
       } else if (node._type === 'For') {
         const loop = node as unknown as { iter: PyAstNode; target: PyAstNode; body: PyAstNode[] };
         const iter = getDottedName(loop.iter) || '';
+        const table = mod.topLevelAssigns.get(iter)?.value;
+        // `for user in USERS: print(user)` over a list of accounts written here.
+        if (table?._type === 'List' && (table as PyListOrTuple).elts.some((e) => e._type === 'Dict' && (e as PyDict).keys.some((k) => secretName(extractConstString(k ?? undefined) || '')))) for (const n of extractTargetIdentifiers(loop.target)) scope.tainted.add(n);
         if (/\.(?:namelist|getnames|infolist|getmembers)\(\)$/.test(iter)) for (const n of extractTargetIdentifiers(loop.target)) members.add(n);
         // `for k, v in request.json.items(): setattr(obj, k, v)` with nothing limiting `k`.
         const body = { _type: 'Module', body: loop.body } as unknown as PyAstNode;

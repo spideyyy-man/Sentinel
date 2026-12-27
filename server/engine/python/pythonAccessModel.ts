@@ -191,6 +191,8 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     return at.length >= 4 && at.filter((r) => ADMIN_PATH.test(`${r.path} ${r.fn.name}`)).length >= 0.8 * at.length;
   };
 
+  const signsIn = routes.some((r) => /log_?-?in|sign_?-?in/i.test(`${r.path} ${r.fn.name}`) && /passw|\bpwd\b/i.test(r.text));
+
   for (const r of routes) {
     const about = `${r.path} ${r.fn.name}`;
     const changes = CHANGE.test(r.text);
@@ -210,6 +212,9 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
         report('reset', r, lineOf(r, WIPES));
         continue;
       }
+      if (signsIn && guarded.length < 2 && !isPublic && !ASKS.test(r.text) && strangersRecord(r)) { report('open', r); continue; }
+      // The log of the application, or a file behind an administration address.
+      if (guarded.length > 1 && !isPublic && !ASKS.test(r.text) && LOG_FILE.test(r.text)) { report('open', r); continue; }
       // Without a sign-in anywhere the application may be public by design.
       if (isPublic || guarded.length < 2 || ASKS.test(r.text)) continue;
       if (r.methods.includes('POST') && (SIGN_UP.test(r.path) || (/passw/i.test(r.own) && (/create|add|new|join/i.test(about) || (OPENS_ACCOUNT.test(r.own) && !ADMIN_PATH.test(about)))))) continue;
@@ -248,6 +253,15 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     else if (!changes && /\b(?:api_key|secret|password|token|email|balance|private)\b/i.test(r.own) && /\bWHERE\b|filter|\.get\(/i.test(r.text) && READ.test(r.text)) report('idor', r);
   }
   return out;
+}
+
+const LOG_FILE = /\b(?:open|send_file|FileResponse|read_text|Path)\(\s*(?:[\w.]*\blog_?(?:file|path)\w*|['"][^'"\n]*\.log['"])/i;
+
+/** An account deleted, or a record with its owner written on it returned, for the id in the request: in an application where people sign in. */
+function strangersRecord(r: Route): boolean {
+  if (!CLIENT_VALUE.test(r.own) && !/[<{]/.test(r.path)) return false;
+  return /\bDELETE\s+FROM\s+["'`]?(?:users?|accounts?|members?|customers?)\b[^\n]*\bWHERE\b|\b(?:User|Account|Member|Customer)\.(?:query|objects)\b[^\n]*\.delete\(/i.test(r.own) ||
+    /\bSELECT\s[^\n]*\b(?:owner|user|author|customer|account)_?id\b[^\n]*\bFROM\s+\w*(?:notes?|messages?|orders?|invoices?|documents?|files?|payments?|transactions?|tickets?|addresses|records?|reports?)\s+WHERE\s+(?:\w+\.)?id\s*=/i.test(r.own) && !/public|published|visib|shared/i.test(r.own);
 }
 
 /** Parameters filled by a dependency: `rows = Depends(own_rows)` and `rows: Annotated[Query, Depends(own_rows)]`. */

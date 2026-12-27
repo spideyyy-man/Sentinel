@@ -3501,7 +3501,8 @@ class PythonTaintSession {
             title: `Insecure File Upload Path via unsanitized upload filename in ${rawDotted}()`,
             description: `Uploaded filename from ${pathTaint.sourceLabel} is used in a filesystem write/save operation without \`secure_filename()\`, \`os.path.basename()\`, or base-directory confinement, risking path traversal and arbitrary file overwrite.`,
             vulnerabilityCategory: 'Unrestricted File Upload / Path Traversal',
-            cweId: 'CWE-434',
+            // Any file type may be uploaded elsewhere; what is wrong here is where it lands.
+            cweId: 'CWE-22',
             owaspCategory: 'A04:2021 - Insecure Design',
             severity: 'High',
             confidence: pathTaint.certainty === 'definite' ? 'High' : 'Medium',

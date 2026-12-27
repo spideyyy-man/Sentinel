@@ -42,11 +42,13 @@ function noneAccepted(text: string): number {
   const lines = text.split('\n');
   let index = 0;
   for (let i = 0; i < lines.length; index += lines[i].length + 1, i++) {
-    if (!/^\s*(?:if|elif)\b.*\balg\w*(?:\.\w+\(\))?\s*(?:==|in)\s*[[({]?\s*['"]none['"]/i.test(lines[i])) continue;
+    if (!/^\s*(?:if|elif)\b.*\balg\w*(?:['"]\s*(?:,\s*['"]\w*['"]\s*)?[)\]])*(?:\.\w+\(\))*\s*(?:==|in)\s*[[({]?\s*['"]none['"]/i.test(lines[i])) continue;
     const depth = /^\s*/.exec(lines[i])![0].length;
     for (let j = i + 1; j < lines.length && (!lines[j].trim() || /^\s*/.exec(lines[j])![0].length > depth); j++) {
       if (/\braise\b|\babort\(/.test(lines[j])) break;
-      if (/\breturn\b/.test(lines[j])) {
+      // `claims = payload` for the code further down, with the checking of the signature left to the `else`.
+      if (/^\s*(?:claims|user|current_user|payload|decoded|g\.\w+)\s*=\s*(?:payload|claims|data|decoded)\b/i.test(lines[j]) && /^\s*else\s*:/m.test(lines.slice(j + 1).join('\n'))) return index;
+      if (/\breturn\b/.test(lines[j]) && !/\b40[13]\b/.test(lines[j])) {
         if (/\breturn\s+(?!None\b|False\b)\w*(?:payload|claims|data|user|decoded|body|True)\b/i.test(lines[j])) return index;
         break;
       }
