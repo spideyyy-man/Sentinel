@@ -22,6 +22,8 @@ const READ = /\bSELECT\s|\.query\b|\.objects\b|\.(?:find|find_one|execute|scalar
 const CLIENT_VALUE = /\brequest\.(?:GET|POST|args|form|json|data|values|query_params|get_json|view_args|DELETE|PUT|files)\b|\bparse_args\(\)|\bapi\.payload\b/;
 const WIPES = /\bos\.(?:remove|unlink)\(|rmtree\(|drop_all\(|drop_database\(|\bDROP\s+TABLE\b|\bTRUNCATE\b|\bDELETE\s+FROM\s+\w+\s*;?\s*['"]|init_?db|reset_?db/i;
 const PUBLIC = /log_?-?(?:in|out)|sign_?-?(?:in|up|out)|regist(?:er|ration)|oauth|authori[sz]e\b|authenticat|saml|\bsso|callback|hook|forg[eo]t|password|passwd|verif|confirm|activat|contact|subscri|newsletter|public|health|\bping|csrf|captcha|token|refresh|install|search|guest|feedback|comment|vote|track/i;
+/** A new account with a password its owner chose, whatever the route is called. */
+const OPENS_ACCOUNT = /\bcreate_user\s*\(|(?=[\s\S]*(?:\bhash\w*\(|\w_hash\w*\(|\bmake_password\(|\.set_password\())(?=[\s\S]*(?:\b(?:User|Account|Member|Customer)\w*(?:\.objects\.create)?\(|\bINSERT\s+INTO\s+["'`]?(?:users?|accounts?|members?|customers?)\b))/i;
 const SIGN_UP = /\/(?:users?|accounts?|members?|customers?)\/?$/i;
 export const PERSONAL = /(?:^|\/)(?:(?:all|get|list)[_-])?(?:users?|accounts?|customers?|orders?|invoices?|payments?|messages?|patients?|employees?|transactions?|wallets?|profile)(?:\/|$)/i;
 const CATALOGUE = /\/(?:products?|items?|articles?|posts?|reviews?|comments?|categor(?:y|ies)|tags?|menus?|books?)(?:\/[<{][^/]*)?\/?$/i;
@@ -93,6 +95,23 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
   // Middleware that turns away whoever does not identify themselves, for the application it is added to.
   const gates = appMiddleware(graph.modules).filter((m) => ASKS.test(m.text) && REFUSES.test(m.text));
 
+  /** The text of a dependency that turns strangers away, itself or through what it depends on: `rows = Depends(own_rows)`, `own_rows(user = Depends(signed_in))`. */
+  const askedBy = (file: string, name: string, seen = new Set<string>()): string => {
+    const { fn: target, cls } = resolvePythonCallable(graph, file, name);
+    const check = target ?? cls?.methods.get('__call__');
+    if (!check || seen.has(check.id)) return '';
+    seen.add(check.id);
+    let body = reach(check);
+    let scheme = false;
+    const deeper: string[] = [];
+    for (const { inner } of dependsOn(check)) {
+      if (isSecurityScheme(graph, check.file, inner)) scheme = true;
+      else deeper.push(askedBy(check.file, inner, seen));
+    }
+    body += deeper.filter(Boolean).map((t) => `\n${t}`).join('');
+    return deeper.some(Boolean) || ((scheme || ASKS.test(body)) && REFUSES.test(body)) ? body : '';
+  };
+
   const routes: Route[] = [];
   const add = (fn: PyFunctionSymbol, path: string, methods: string[], markers: string[], receiver: string, callers: string[] = [], injected: string[] = [], dependencies: { name: string; file: string }[] = []) => {
     const mod = modOf(fn);
@@ -118,18 +137,18 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     }
     // A dependency counts for what it does, whatever it is called.
     for (const d of dependencies) {
-      const { fn: target, cls } = resolvePythonCallable(graph, d.file, d.name);
-      const check = target ?? cls?.methods.get('__call__');
-      const body = check ? reach(check) : '';
-      if (!ASKS.test(body) || !REFUSES.test(body)) continue;
+      const body = askedBy(d.file, d.name);
+      if (!body) continue;
       guards.push(d.name);
       guardText += `\n${body}`;
     }
+    // Rows a dependency already narrowed to the caller answer for the caller.
+    const narrowed = dependsOn(fn).filter((d) => askedBy(fn.file, d.inner)).map((d) => d.param);
     // `if 'user_id' not in session: return redirect(...)` at the start of the handler, or a helper that aborts.
     const inline = ASKS.test(text) && (REFUSES.test(own) || /return[^\n]*(?:error|log ?in|denied|missing)/i.test(own) || /\babort\s*\(|\braise\b/.test(text));
     const first = (fn.node.body?.[0] as PyAstNode | undefined)?.lineno ?? fn.line;
     const body = strip(codeLines(mod.parsed).slice(first - 1, fn.endLine).join('\n'));
-    routes.push({ mod, fn, path, methods, guards, own, body, text, callers, injected, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
+    routes.push({ mod, fn, path, methods, guards, own, body, text, callers: [...callers, ...narrowed], injected, inline, login: guards.length > 0 || inline, role: ROLE_TEST.test(guardText) || /admin|staff|role|superuser|perm|\brequires?\b|\bcan_|allow(?!any)|polic|owner/i.test(markers.join(' ')) || ROLE_TEST.test(text) });
   };
   const known = new Set<string>();
   for (const r of graph.routes) {
@@ -193,7 +212,7 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
       }
       // Without a sign-in anywhere the application may be public by design.
       if (isPublic || guarded.length < 2 || ASKS.test(r.text)) continue;
-      if (r.methods.includes('POST') && (SIGN_UP.test(r.path) || (/passw/i.test(r.own) && /create|add|new|join/i.test(about)))) continue;
+      if (r.methods.includes('POST') && (SIGN_UP.test(r.path) || (/passw/i.test(r.own) && (/create|add|new|join/i.test(about) || (OPENS_ACCOUNT.test(r.own) && !ADMIN_PATH.test(about)))))) continue;
       const personal = !CATALOGUE.test(r.path) && PERSONAL.test(r.path.replace(/<[^>]*>|\{[^}]*\}/g, ''));
       if (ADMIN_PATH.test(about) && (changes || READ.test(r.text))) report('open', r);
       else if (changes && (r.methods.some((m) => m !== 'GET') || CLIENT_VALUE.test(r.own) || r.fn.params.length > 0 || /del|remove/i.test(about))) report('open', r);
@@ -229,6 +248,26 @@ export function findRouteAccessGaps(graph: PythonProjectGraph): AccessFinding[] 
     else if (!changes && /\b(?:api_key|secret|password|token|email|balance|private)\b/i.test(r.own) && /\bWHERE\b|filter|\.get\(/i.test(r.text) && READ.test(r.text)) report('idor', r);
   }
   return out;
+}
+
+/** Parameters filled by a dependency: `rows = Depends(own_rows)` and `rows: Annotated[Query, Depends(own_rows)]`. */
+function dependsOn(fn: PyFunctionSymbol): { param: string; inner: string }[] {
+  const { posonlyargs = [], args = [], kwonlyargs = [] } = fn.node.args;
+  return [...posonlyargs, ...args, ...kwonlyargs].flatMap(({ arg: param, annotation }) => {
+    let inner: string | null = null;
+    for (const node of [annotation, fn.paramDefaults[param]]) if (node) walkPyAst(node, (n) => {
+      const depends = n._type === 'Call' && /(?:^|\.)(?:Depends|Security)$/.test(getDottedName((n as PyCall).func) || '') ? (n as PyCall).args[0] : undefined;
+      inner ??= getDottedName(depends?._type === 'Call' ? (depends as PyCall).func : depends);
+    });
+    return inner ? [{ param, inner }] : [];
+  });
+}
+
+/** `token_scheme = APIKeyHeader(name="Authorization")`, here or in the module it is imported from. */
+function isSecurityScheme(graph: PythonProjectGraph, file: string, name: string): boolean {
+  const imp = graph.modules.get(file)?.imports.get(name);
+  const value = graph.modules.get(imp?.resolvedFile ?? file)?.topLevelAssigns.get(imp?.resolvedSymbol || imp?.importedName || name)?.value;
+  return value?._type === 'Call' && /(?:^|\.)(?:APIKey(?:Header|Cookie|Query)|HTTP(?:Bearer|Basic|Digest)|OAuth2\w*|OpenIdConnect)$/.test(getDottedName((value as PyCall).func) || '');
 }
 
 /** The sign-in records that somebody signed in and not who: one password for the whole application, so no record has another owner. */

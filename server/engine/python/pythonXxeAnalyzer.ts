@@ -363,10 +363,12 @@ class PythonXxeAnalyzer {
   findingsSuppressedBySanitizer = 0;
 
   private readonly tracedPayloads: ReadonlyMap<PyCall, PyTaintState>;
+  private readonly expatLimitsEntities: boolean;
 
-  constructor(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState>) {
+  constructor(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState>, expatLimitsEntities: boolean) {
     this.graph = graph;
     this.tracedPayloads = tracedPayloads;
+    this.expatLimitsEntities = expatLimitsEntities;
   }
 
   run(): PythonXxeAnalysisResult {
@@ -1368,6 +1370,7 @@ class PythonXxeAnalyzer {
     explicitlyUnsafeConfig: boolean;
   }): void {
     const { mod, line, sinkCall, parserCfg, taint, framework, explicitlyUnsafeConfig } = opts;
+    if (parserCfg.risk === 'entity_expansion_dos' && this.expatLimitsEntities) return;
     // `if "<!ENTITY" in text: raise ValueError(...)` a few lines up: what is left cannot declare an entity.
     if (/['"]<!(?:ENTITY|DOCTYPE)[^\n]*\bin\b[^\n]*:\s*\n?\s*(?:raise|return|abort)\b/i.test(mod.parsed.lines.slice(Math.max(0, line - 12), line).join('\n'))) return;
     const dedupeKey = `${mod.file}:${line}:${parserCfg.library}:${parserCfg.risk}`;
@@ -1544,6 +1547,14 @@ class PythonXxeAnalyzer {
   }
 }
 
-export function runPythonXxeAnalysis(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState> = new Map()): PythonXxeAnalysisResult {
-  return new PythonXxeAnalyzer(graph, tracedPayloads).run();
+const PYTHON_VERSION = /^\s*FROM\s+(?:\S*\/)?python:3\.(\d+)|^\s*requires-python\s*=\s*["'][^"'\d]*3\.(\d+)|^\s*python(?:_version)?\s*=\s*["'][^"'\d]*3\.(\d+)|^\s*python-3\.(\d+)|^3\.(\d+)/gim;
+/** Python 3.10 and later come with expat 2.4.1, which stops entities that grow out of proportion; external ones the standard library never loads. */
+function runsOnRecentPython(files: { path: string; content: string }[]): boolean {
+  const minors = files.filter((f) => /(?:^|\/)(?:Dockerfile[^/]*|pyproject\.toml|Pipfile|runtime\.txt|\.python-version)$/i.test(f.path.replace(/\\/g, '/')))
+    .flatMap((f) => [...f.content.matchAll(PYTHON_VERSION)].map((m) => Number(m.slice(1).find(Boolean))));
+  return minors.length > 0 && minors.every((minor) => minor >= 10);
+}
+
+export function runPythonXxeAnalysis(graph: PythonProjectGraph, tracedPayloads: ReadonlyMap<PyCall, PyTaintState> = new Map(), files: { path: string; content: string }[] = []): PythonXxeAnalysisResult {
+  return new PythonXxeAnalyzer(graph, tracedPayloads, runsOnRecentPython(files)).run();
 }

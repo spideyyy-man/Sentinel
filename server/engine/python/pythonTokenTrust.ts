@@ -109,6 +109,8 @@ function openLog(guards: string, text: string): number {
 export function seededAdmin(code: string): number {
   for (const loop of code.matchAll(/\bfor\s+([\w \t,()]+?)\s+in\s+(\w+)\s*:/g)) {
     const at = loop[1].replace(/[()\s]/g, '').split(',').findIndex((n) => /^(?:pw|pwd|pass|password|passwd|plain\w*)$/i.test(n));
+    // Made-up accounts of a database that is gone when the program ends.
+    if (/:memory:|mode=memory/.test(code.slice(Math.max(0, code.slice(0, loop.index).search(/^(?:async\s+)?def (?![\s\S]*^(?:async\s+)?def )/m)), loop.index))) continue;
     if (at < 0 || /demo|test|sample|example/i.test(loop[2]) || !/INSERT\s+INTO|create_user|\.add\(|set_password|insert_one/i.test(code.slice(loop.index, loop.index + 700))) continue;
     const list = new RegExp(`^[ \\t]*${loop[2]}\\s*(?::[^=\\n]+)?=\\s*[[(]([\\s\\S]*?)^[ \\t]*[\\])]`, 'm').exec(code);
     for (const row of list?.[1].matchAll(/^[ \t]*\(([^\n]*)\)[ \t]*,?[ \t]*(?:#[^\n]*)?$/gm) ?? []) {
