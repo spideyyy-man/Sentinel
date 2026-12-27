@@ -17,6 +17,11 @@ const NOT_A_PERSON = /ExecutionContext|\bContext\b(?!<)|Request|Response|Transac
 const FOR_OTHERS = /^(?:users?|accounts?|profiles?|members?|people|posts?|articles?|comments?|reviews?|products?|items?|listings?|recipes?|questions?|answers?|threads?|topics?|tags?|likes?|follow\w*|votes?|books?|teams?|groups?|rooms?|channels?|events?|invit\w*|plans?|org\w*|compan\w*|tenants?|workspaces?|courses?|class\w*|jobs?|sessions?|tokens?|files?|images?)$/i;
 const STAFF = /\brole\b|is_?admin|admin|permission|\bcan[A-Z]\w*\(|authori[sz]e|ability|policy|system|cron|webhook/i;
 const ASSURES = /\b(?:assert|check|ensure|verify|require|authori[sz]e|validate|owns?|can|is)(?:[A-Z]\w*)?(?:Owner\w*|Access|Permission\w*|Belongs\w*|Member\w*|Allowed|Own\w*)\w*\s*\(|\bowns\w*\(|OwnerGuard|\bcan\(/;
+/** `eq(orders.organizationId, organizationId)`: the rows of one tenant, whoever of its people is asking. */
+const ONE_TENANT = /(?<![.\w])(?:\w+\.)?(?:org|organi[sz]ation|tenant|workspace|company|team)_?id\b\s*(?:[,)}]|$)/im;
+/** `withRLS(userId, …)`, `eventForOrganization(organizationId, eventId)`, `assertVisible(tx, toActor(actor), …)`, `visibleTo(ctx, deals)` */
+const SETTLES = String.raw`(?:\b(?:assert|check|ensure|require|verify|authori[sz]e|guard)\w*|\w*(?:RLS|[vV]isib\w*|[sS]cope[dD]?\w*|[aA]ccessible\w*|For(?:User|Org\w*|Tenant|Workspace)))\s*\((?:[^;{}]|\{[^{}]*\})*?`;
+const JOB = /(?:^|[/\\])(?:jobs?|workers?|queues?|cron)[/\\]|\.(?:job|worker|processor)\.[jt]s$/i;
 const QUERY = /(?:(?:\b(?:[\w$]+\.)*[\w$]+\s*)?\.(?:from|update|delete)\(\s*(\w+)\s*\)[^;]*?\.where|\b(?:this\.)?(?:[\w$]+\.)*(\w+)\.(find\w*|update\w*|delete\w*|remove|destroy|query|execute|get|all|run))\s*(?:<[^>\n]*>)?\(/g;
 
 /** Text between the bracket at `open` and the one that closes it. */
@@ -35,12 +40,15 @@ export function forgottenCaller(mods: ParsedModule[], owners: RecordOwners, know
   const out: RawDetection[] = [];
   const all = mods.flatMap((mod) => [...new Set([...mod.functionsByName.values(), ...[...mod.methodsByOwner.values()].flatMap((m) => [...m.values()])])].map((fn) => ({ mod, fn, text: quiet(nodeText(mod.file.content, fn.node)) })));
   for (const { mod, fn, text } of all) {
+    // What a queue hands to its worker is nobody's request.
+    if (JOB.test(mod.file.path)) continue;
     const params = ((fn.node.params as AstNode[]) ?? []).map((p) => nodeText(mod.file.content, p));
     const caller = params.find((p) => CALLER_PARAM.test(/^\w*/.exec(p)![0]) && !NOT_A_PERSON.test(p));
     if (!caller || params.length < 2 || STAFF.test(`${fn.name} ${fn.ownerObject ?? ''} ${text}`)) continue;
     const who = /^\w+/.exec(caller)![0];
     const me = `(?<![.\\w])${who}\\b`;
     if (new RegExp(`[!=]==?\\s*(?:\\w+\\()?${me}|${me}(?:\\??\\.\\w+)*\\)?\\s*[!=]==?(?![=\\s]*(?:null|undefined)\\b)|(?:equals|includes|has)\\(\\s*${me}`).test(text)) continue;
+    if (new RegExp(`${SETTLES}${me}`).test(text)) continue;
     const body = text.slice(Math.max(0, ((fn.node.body as AstNode).start ?? 0) - (fn.node.start ?? 0)));
     const statements = body.split(/;|\n\s*\n/);
     // What the client sends: the other parameters and what is computed from them without asking the database.
@@ -54,7 +62,11 @@ export function forgottenCaller(mods: ParsedModule[], owners: RecordOwners, know
       if (!owners.belongs(table) || FOR_OTHERS.test(table)) continue;
       const condition = sql || m[1] ? all : /\bwhere\s*:\s*(\{[\s\S]*?\}\s*)(?:,|\}|$)/.exec(all)?.[1] ?? all.split(/,\s*\{\s*(?:populate|include|select|\$set|data)\b/)[0];
       const key = [...condition.matchAll(/(?<![.\w])(\w+)\b(?!\s*:)((?:\??\.\w+)*)/g)].find((k) => sent.has(k[1]) && /(?:^|_|[a-z](?=I))ids?$/i.test(k[2] ? k[2].split('.').pop()! : k[1]))?.[0];
-      if (!key || new RegExp(me).test(condition)) continue;
+      if (!key || new RegExp(me).test(condition) || ONE_TENANT.test(condition) || /session_?id$/i.test(key)) continue;
+      // `owned.hostId`, with `owned` looked up through the caller or its tenant
+      const root = /^\w+/.exec(key)![0];
+      const found = new RegExp(`\\b(?:const|let)\\s+\\[?\\s*${root}\\s*\\]?\\s*(?::[^=\\n]+)?=[^;]*`).exec(body)?.[0];
+      if (found && (new RegExp(me).test(found) || ONE_TENANT.test(found))) continue;
       // The caller and the id, or the caller and the record, meet in another statement: that is the check.
       const result = /\b(?:const|let)\s+\[?\s*(\w+)\s*\]?\s*(?::[^=\n]+)?=\s*[^;]*$/.exec(body.slice(0, m.index))?.[1];
       const about = [key, ...(result ? [result] : [])].map((k) => `(?<![.\\w])${k.replace(/[.?]/g, '\\$&')}\\b`).join('|');

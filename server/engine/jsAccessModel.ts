@@ -328,7 +328,7 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
   const SETS_ROUTES = /\.(?:get|post|put|patch|delete|all|route)\(\s*['"`]\//;
   const behind = (mod: ParsedModule, expr: AstNode): AstNode => {
     const call = expr.type === 'Identifier' ? calledFor.get(`${mod.file.path}#${String(expr.name)}`) : undefined;
-    if (!call || (call.callee as AstNode).type === 'MemberExpression') return expr;
+    if (!call || (call.callee as AstNode).type === 'MemberExpression' || (call.callee as AstNode).name === 'require') return expr;
     const key = builtRouter(mod, call) ?? routerOf(mod, call);
     const file = key && mods.find((m) => m.file.path === key.split('#')[0]);
     return file && file !== mod && SETS_ROUTES.test(file.file.content) ? call : expr;
@@ -590,7 +590,9 @@ export function analyzeRouteAccess(graph: ProjectTaintGraph, owners: RecordOwner
     const siblings = routes.filter((s) => s !== r && s.receiver === r.receiver && (s.mod === r.mod || r.kind === 'next'));
     const guardedSibling = siblings.some((s) => s.guards.some((g) => g.login) || (s.asks && REFUSES.test(s.text)));
     // Whoever is called on to sign in and then forgotten was not asked for a role either; `role` is then only a column.
-    const forgotten = callerUnused(r.own);
+    // `if (!session?.user?.isAdmin) throw …` does look at who is calling.
+    const asksRole = /\bif\s*\([^;{]*(?:\bis_?(?:super_?)?admin\b|\buser\??\.role|\bis_?staff\b)[^;{]*\)\s*\{?\s*(?:return|throw)\b/i.test(r.own);
+    const forgotten = !asksRole && callerUnused(r.own);
     const roleAsked = !forgotten && ROLE_TEST.test(r.text);
     if (!ROLE_TEST.test(r.text.replace(/\brole\w*\s*[!=]==?\s*(?:undefined|null)\b/g, '')) && !r.nest && strangers.anyRecord(facts)) {
       report('BE-BOLA-IDOR', r, 'Caller Is Identified but May Name Anybody\'s Record');

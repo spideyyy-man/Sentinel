@@ -176,3 +176,25 @@ test('forged requests: a guard before every router, a guide that quotes a sessio
   // An export builds a document and stores nothing.
   assert.equal(link('get', "const doc=new PDFDocument(); doc.addPage(); const sheet=book.addWorksheet('x'); sheet.addRow([id]); doc.pipe(res);"), 0);
 });
+
+test('a caller settled by its tenant, by a helper or by an earlier lookup; a job has none', () => {
+  const tool = (params: string, body: string, file = 'service.ts') => access({ 'schema.sql': TABLES, [file]: `import { db } from './db';\nimport { invoices } from './schema';\nexport async function change(${params}) {\n${body}\n}` });
+  const change = 'await db.update(invoices).set({ total: 1 }).where(eq(invoices.id, id));';
+  assert.equal(tool('actorId: string, id: number', change).length, 1);
+  assert.deepEqual(tool('organizationId: string, actorId: string, id: number', 'await db.update(invoices).set({ total: 1 }).where(and(eq(invoices.id, id), eq(invoices.organizationId, organizationId)));'), []);
+  assert.deepEqual(tool('actor: Actor, id: number', `const v = await assertReferenceVisible(db, toActor(actor), refFor(id));\nif (!v.ok) return v;\n${change}`), []);
+  assert.deepEqual(tool('userId: string, id: number', `return withRLS(userId, async () => {\n${change}\n});`), []);
+  assert.deepEqual(tool('userId: string, input: Input', "const owned = await db.query('SELECT invoice_id FROM shares WHERE user_id = ? AND id = ?', [userId, input.id]);\nawait db.update(invoices).set({ total: 1 }).where(eq(invoices.id, owned.invoiceId));"), []);
+  assert.deepEqual(tool('actorId: string, id: number', change, 'src/jobs/total.job.ts'), []);
+});
+
+test('an administrator asked for inside the handler, and a router required by name behind a guard', () => {
+  const admin = (check: string) => app("app.use((req,res,next)=>{ req.isStaff=req.user&&req.user.role==='admin'; next(); });", `app.get('/admin/bills',async (req,res)=>{ const session=req.session; ${check} const rows=await db.all('SELECT * FROM invoices'); res.json(rows); });`);
+  assert.deepEqual(access(admin("if(!session.user||!session.user.isAdmin) return res.status(403).end();")), []);
+  const panel = (guard: string) => ({ 'schema.sql': TABLES,
+    'server.js': `${HEAD}\n${LOGIN}\napp.use('/panel', require('./panel'));\napp.listen(1);`,
+    'panel/index.js': `const router=require('express').Router();\nconst signedIn=(req,res,next)=>req.session.userId?next():res.sendStatus(401);\nconst billRoutes=require('./bills');\nrouter.get('/me', signedIn, (req,res)=>res.json({id:req.session.userId}));\nrouter.use('/', ${guard}billRoutes);\nmodule.exports=router;`,
+    'panel/bills.js': "const router=require('express').Router();\nconst db=require('../db');\nrouter.delete('/bills/mine', (req,res,next)=>req.session.userId?next():res.sendStatus(401), async (req,res)=>{ await db.run('DELETE FROM invoices WHERE user_id = ?',[req.session.userId]); res.end(); });\nrouter.post('/bills', async (req,res)=>{ await db.run('INSERT INTO invoices (total) VALUES (?)',[req.body.total]); res.end(); });\nmodule.exports=router;" });
+  assert.deepEqual(access(panel('signedIn, ')), []);
+  assert.deepEqual(access(panel('')), ['bills.js:4']);
+});

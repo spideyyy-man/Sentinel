@@ -24,7 +24,7 @@ const MONEY_STORE = /^(?:transactions?|transfers?|payments?|payouts?)$/i;
 /** `MOCK_USERS`, `db_users`, `runtimeTransactions`, `COLLECTION_USERS`, `USERS_TABLE` */
 const bare = (name: string) => name.replace(/^(?:mock|fake|demo|seed|runtime|all|db|tbl|(?:collection|table|coll)_)_?(?=[A-Za-z])/i, '').replace(/_(?:collection|table|coll)$/i, '');
 /** What two people wrote to each other is private, whatever the table is called. */
-const TALK = /conversation|\binbox\b|(?:direct|private)_?-?messages?|chat_?-?(?:history|logs?)\b|\$push\s*:\s*\{\s*['"]?messages/i;
+const TALK = /conversation(?!s?_?(?:total|count))|\binbox\b|(?:direct|private)_?-?messages?|chat_?-?(?:history|logs?)\b|\$push\s*:\s*\{\s*['"]?messages/i;
 
 /** Any sign that the caller is identified, or that a secret in the request opens the door. */
 const LOOKS = /\b(?:session\w*|cookies?|current_?user|viewer|principal|passport|jwt\w*|authorization|signature|x-[\w-]*(?:key|token|secret)|api_?key|constructEvent|supabase)\b|\bauth\w*\s*(?:\(|\.|\?)|(?:verify|validate|decode|check|require|assert|ensure|parse)\w*(?:Token|Session|Auth\w*|User|Admin|Access|Permissions?|Role|Owner|Login|Secret|Key|Jwt)\s*\(|\bget\w*(?:Token|Session|Auth|CurrentUser)\w*\s*\(|\bgetUser\(\s*(?:\)|req|request|ctx|token|cookies)|from_?(?:Token|Session|Request|Cookies?)\b|guard\b|permission|\bprocess\.env\.\w*(?:SECRET|TOKEN|KEY|PASSWORD)|NODE_ENV|\bpassw\w*\s*===?|compare(?:Sync)?\(/i;
