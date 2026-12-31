@@ -1,0 +1,41 @@
+# name repository commit language [maintained]
+ghas-lab__t-hajongkim t-hajongkim/ghas-lab 0b46889e4442199bee7800c4892266c8e918b167 javascript
+weeat-app__AbIbukunOluwa AbIbukunOluwa/weeat-app 85113459e2a5dcdf9f8440906f7bde05b6134da8 javascript
+cyberpride-vuln-web__CYB3RLEO CYB3RLEO/cyberpride-vuln-web 875d110b4ad671ba616cc5ddc1bf1228f6d4661e javascript
+vulnerable-banking__jysn-archivist jysn-archivist/vulnerable-banking 9a5d6c5b442042976ea210a093be21023af16322 javascript
+Vulnerable-WebApp__Sujan-302005 Sujan-302005/Vulnerable-WebApp 828345e6793039b2980676899549a330d626b60e javascript
+PENTEST-LAB__spiperac spiperac/PENTEST-LAB c5ab16a1786b87ac5fe8dde8bb4c01b7c7ee88d9 javascript
+vulnerable-sample-app__abbousaad abbousaad/vulnerable-sample-app cbb0bfadfad6be335d1b70003cc6c67b17f0fe1b javascript
+checkbook__taylorak taylorak/checkbook f448470437855e67715c57846ca6aa78b33f72f2 javascript
+vibeHealth__naieum naieum/vibeHealth b52b7dd95dbf8c3b110101eb313ce69d44c568a9 javascript
+WSTG-VulnerableApp__suspectDevice636 suspectDevice636/WSTG-VulnerableApp e9b366aedaa0f0a86a1501df92798379224ab784 python
+vuln-api__kse-bd8338bbe006 kse-bd8338bbe006/vuln-api 9cdffc1348a82a2e163ace9d7ed87a0ffaf642e5 python
+petstore-api-flask__dustinsilveri dustinsilveri/petstore-api-flask f49394154a676ec1446153c877c4cde6d1e1c964 python
+VulnerableBakeApp__MikelLiza MikelLiza/VulnerableBakeApp ca40bb9e38f6d3a21b2a3e6af70f66f778782cff python
+django-rest-vm-app__zmrfzn zmrfzn/django-rest-vm-app b268550d8a81b8dd652161ebfd8169e3da4ff892 python
+evo-demo-content-pipeline__joshkhalil-snyk joshkhalil-snyk/evo-demo-content-pipeline da234c8b5e1e49c0b6a80072ab79ffdb48fae48b python
+purposefully-vulnerable-repo__adzerk adzerk/purposefully-vulnerable-repo 20281f74d07e54a93c34994b8876300fc2f09d86 python
+flask-security-lab__NzisabiraAngeGabriel NzisabiraAngeGabriel/flask-security-lab 1c517ebc4e2a970b08c0f049210c6da28403d1fc python
+fullstack-nextjs-whatsapp-clone__GetStream GetStream/fullstack-nextjs-whatsapp-clone 810d493893b3311f59ee61bfb325a6324b85de3b javascript maintained
+nodejs-testing-best-practices__goldbergyoni goldbergyoni/nodejs-testing-best-practices 21178757151ffa91bc126150b2b2d079304730ef javascript maintained
+projectmate__rohitdasu rohitdasu/projectmate 82dd40159626e703867fa3fb1a85bd171b2e5beb javascript maintained
+librelinks__urdadx urdadx/librelinks 4c1aa54fb66d630fea6e3449c55ab7a3fa6ae28e javascript maintained
+FormBee__FormBee FormBee/FormBee e5337f23e5ba1d18e52745b66473cddd8dd3837e javascript maintained
+bacnet-mqtt-gateway__novatechflow novatechflow/bacnet-mqtt-gateway 6185c60f676d70e8e01558f47fbfc6678e50616f javascript maintained
+focusbeacon__qu8n qu8n/focusbeacon 45fb58970d129b9ad481aecfab0fdae1a8bcf42f python maintained
+flask-restful-login__melihcolpan melihcolpan/flask-restful-login 166573db4a9feedf614a9a2c00de4d53de42fef5 python maintained
+citationhunt__eggpi eggpi/citationhunt ac19092bf300017d25882427976cea5509f11520 python maintained
+mobileAudit__mpast mpast/mobileAudit b8b0a3bc2a79bef01bebe04384f17230a2a0ff72 python maintained
+lin-cms-flask__logamee logamee/lin-cms-flask 2c6d669880fd9b8c2b2b015d621a27466e188a5e python maintained
+# left out: vuln.local__D1sruption: not an application with enough code of its own, or fewer than 3 flaws
+# left out: owasp-zap-edu-demo__najeeb-karimi: not an application with enough code of its own, or fewer than 3 flaws
+# left out: bnpl-sandbox__mohabnazmy: not an application with enough code of its own, or fewer than 3 flaws
+# left out: example-insecure-app__alfredodeza: not an application with enough code of its own, or fewer than 3 flaws
+# left out: Python-VulnerableApp__yoitsmikeho: not an application with enough code of its own, or fewer than 3 flaws
+# left out: hubot__hubotio: not an application with enough code of its own, or fewer than 3 flaws
+# left out: techroadmap__Timonwa: not an application with enough code of its own, or fewer than 3 flaws
+# left out: atsresume__sauravhathi: not an application with enough code of its own, or fewer than 3 flaws
+# left out: Integuru__Integuru-AI: not an application with enough code of its own, or fewer than 3 flaws
+# left out: django-mail-auth__codingjoe: not an application with enough code of its own, or fewer than 3 flaws
+# left out: django-storages__jschneier: not an application with enough code of its own, or fewer than 3 flaws
+# left out: odata-query__gorilla-co: not an application with enough code of its own, or fewer than 3 flaws
