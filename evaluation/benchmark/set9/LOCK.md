@@ -11,3 +11,6 @@ Fixed before scoring:
 - `websploit__The-Art-of-Hacking` is a collection of many small training apps and holds over a fifth of the entries. Sets 5
   and 6 had no project above 11%, so the headline figure leaves it out. The figure with it is reported next to it.
 - One reader's mistyped command printed this repository's `package.json` (script and test names, no rules). It is kept.
+
+After scoring: the key was not published with the results after all, pending the owner's decision, because it describes unfixed flaws in
+other people's projects.

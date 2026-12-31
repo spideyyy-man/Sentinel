@@ -31,6 +31,8 @@ const EXCLUDED = /(^|\/)(test|tests|__tests__|docs|\.github|node_modules|exploit
 const SLACK = 2;
 // BENCH_STRICT=1 keeps only Sentinel's high-confidence findings, as its strict mode does.
 const STRICT = process.env.BENCH_STRICT === '1';
+// BENCH_EXCLUDE=<project>,<project> leaves projects out for every tool (set 9 names one in its LOCK.md).
+const LEFT_OUT = new Set((process.env.BENCH_EXCLUDE ?? '').split(',').filter(Boolean));
 
 const cweNumbers = (value) => [...[value].flat().join(' ').matchAll(/CWE[-_/ ]?0*(\d+)/gi)].map((m) => Number(m[1]));
 const near = (finding, location) => finding.file === location[0] && finding.line >= location[1] - SLACK && finding.line <= location[2] + SLACK;
@@ -99,7 +101,7 @@ function collect(reports, targets) {
 
 function main(reports, listUnlabelled) {
   const targets = fs.readFileSync(path.join(DATA, 'targets.txt'), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'))
-    .map((l) => { const [name, repo, commit, language, maintained] = l.trim().split(/\s+/); return { name, repo, commit, language, maintained: !!maintained }; });
+    .map((l) => { const [name, repo, commit, language, maintained] = l.trim().split(/\s+/); return { name, repo, commit, language, maintained: !!maintained }; }).filter((t) => !LEFT_OUT.has(t.name));
   const truth = load('ground-truth.json');
   // triage.json: additions = real issues the ground truth missed; aliases = more places or CWEs for an existing
   // entry; verdicts = { key: { verdict: 'fp' | 'debatable', why } }. A key is shared by every tool that reports it.
@@ -108,7 +110,7 @@ function main(reports, listUnlabelled) {
     const extra = triage.aliases[e.id];
     return extra ? { ...e, locations: [...e.locations, ...(extra.locations ?? [])], cwes: [...(e.cwes ?? []), ...(extra.cwes ?? [])] } : e;
   });
-  const entries = [...widened, ...triage.additions];
+  const entries = [...widened, ...triage.additions].filter((e) => !LEFT_OUT.has(e.project));
   const results = collect(reports, targets);
   const language = Object.fromEntries(targets.map((t) => [t.name, t.language]));
 

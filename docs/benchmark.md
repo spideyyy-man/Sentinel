@@ -1,19 +1,83 @@
 # Held-out benchmark: Sentinel against free scanners
 
-Six sets of projects, scored with one rule. **Set 6 is the only untuned figure.** Sets 1 to 5 have been used to change
+Nine sets of projects, scored with one rule. **Set 9 is the only untuned figure.** Sets 1 to 8 have been used to change
 Sentinel's rules, so their numbers no longer say what it does on new code.
 
-**Summary (set 6).** Over both languages Sentinel found 41% of the listed issues, against 21% for CodeQL
-`security-extended`, 19% for CodeQL's default suite and 16% for Semgrep, and still missed 59%. About one in three of its
-findings that could be judged was wrong (68% precision, against 60% for CodeQL extended, 58% for CodeQL and 41% for
-Semgrep). On the eighteen maintained projects it raised 126 false alarms, more than CodeQL (70), CodeQL extended (92) and
-Semgrep (92). Strict mode cut that to 23, the fewest of these, and raised precision to 80%, but recall fell to 21%, the
-same as CodeQL extended. Both recall and precision are lower than on set 5 when that was unseen (52% and 76%); the
-projects differ, so this does not show that the rules got worse, but it does show that work on earlier sets did not carry
-over to a higher figure here. Sentinel was weak on missing authorization, authentication and business logic. Commercial
-and LLM-based reviewers were not measured.
+**Summary (set 9).** Over both languages Sentinel found 55% of the listed issues, against 24% for CodeQL
+`security-extended`, 22% for CodeQL's default suite and 19% for Semgrep, and still missed 45%. One in four of its findings
+that could be judged was wrong (75% precision, against 50% for CodeQL, 45% for Semgrep and 37% for CodeQL extended). On the
+thirteen maintained projects it raised 49 false alarms (Semgrep 69, CodeQL 53, CodeQL extended 99). Strict mode cut that to
+16 and raised precision to 81%, but recall fell to 29%. An AI wrote the answer key and AIs judged the findings; no person
+has checked either. Commercial and LLM-based reviewers were not measured.
 
-## Set 6: untuned
+First measurement of each recent set, before its projects were used to change a rule:
+
+| Set | Sentinel recall | Sentinel precision | Strict recall | Strict precision | CodeQL recall | CodeQL precision |
+|---|---|---|---|---|---|---|
+| 5 | 52% | 76% | 32% | 86% | 30% | 78% |
+| 6 | 41% | 68% | 21% | 80% | 19% | 58% |
+| 8 | 55% | 81% | 30% | 85% | 29% | 82% |
+| 9 | 55% | 75% | 29% | 81% | 22% | 50% |
+
+The projects differ from set to set, so small differences between rows mean little. Recall includes issues added at triage.
+
+## Set 9: untuned
+
+18 deliberately vulnerable and 13 maintained applications, none used in earlier sets, plus one collection reported apart.
+The ground truth was locked by its hash (`set9/LOCK.md`, `ae5b6e2`) before any tool ran; the rules measured are those of
+`a26c922`. [Workflow run](https://github.com/spideyyy-man/Sentinel/actions/runs/52794949973) (its scoreboards predate
+triage). The answer key and `triage.json` are not in the repository yet, because they describe unfixed flaws in other
+people's projects; until they are, nobody else can reproduce these tables.
+
+### Both languages
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 55% (143/260) | 55% (150/271) | 75% (202/271) | 69 | 114 | 64 |
+| Sentinel, strict mode | 30% (78/260) | 29% (79/271) | 81% (87/108) | 21 | 31 | 43 |
+| Semgrep OSS `p/default` | 15% (40/260) | 19% (52/271) | 45% (77/172) | 95 | 50 | 27 |
+| CodeQL code-scanning | 22% (56/260) | 22% (60/271) | 50% (62/125) | 63 | 65 | 31 |
+| CodeQL security-extended | 23% (60/260) | 24% (64/271) | 37% (70/189) | 119 | 95 | 29 |
+
+`websploit/The-Art-of-Hacking`, a collection of small training apps, holds 79 of the 339 listed entries. It was left out of
+the headline before scoring (`BENCH_EXCLUDE`). With it: Sentinel recall 60% (210/350), precision 77%; Semgrep 27% and 54%;
+CodeQL 31% and 64%; CodeQL extended 32% and 52%.
+
+### JavaScript / TypeScript (11 vulnerable apps, 6 maintained)
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 53% (93/175) | 55% (98/179) | 75% (135/180) | 45 | 84 | 63 |
+| Sentinel, strict mode | 29% (51/175) | 29% (52/179) | 78% (60/77) | 17 | 19 | 42 |
+| Semgrep OSS `p/default` | 10% (17/175) | 11% (20/179) | 32% (28/87) | 59 | 27 | 17 |
+| CodeQL code-scanning | 19% (33/175) | 20% (36/179) | 42% (38/91) | 53 | 54 | 27 |
+| CodeQL security-extended | 21% (36/175) | 22% (39/179) | 31% (44/142) | 98 | 78 | 26 |
+| njsscan | 1% (1/175) | 1% (2/179) | 27% (4/15) | 11 | 0 | 2 |
+
+### Python (7 vulnerable apps, 7 maintained)
+
+| Tool | Recall, listed beforehand | Recall, with later additions | Precision | False positives | Debatable | F1 |
+|---|---|---|---|---|---|---|
+| Sentinel | 59% (50/85) | 57% (52/92) | 74% (67/91) | 24 | 30 | 64 |
+| Sentinel, strict mode | 32% (27/85) | 29% (27/92) | 87% (27/31) | 4 | 12 | 44 |
+| Semgrep OSS `p/default` | 27% (23/85) | 35% (32/92) | 58% (49/85) | 36 | 23 | 43 |
+| CodeQL code-scanning | 27% (23/85) | 26% (24/92) | 71% (24/34) | 10 | 11 | 38 |
+| CodeQL security-extended | 28% (24/85) | 27% (25/92) | 55% (26/47) | 21 | 17 | 36 |
+| Bandit | 25% (21/85) | 23% (21/92) | 16% (23/141) | 118 | 19 | 19 |
+
+### What Sentinel missed, and how the findings were judged
+
+- Weakest classes (found of listed): authentication 1 of 13, denial of service 0 of 7, CSRF 3 of 12, prototype pollution
+  1 of 4, weak randomness 2 of 7, access control 16 of 38. No tool found 97 of the 121 issues Sentinel missed.
+- On maintained code it does much worse than the headline: 9 of the 38 issues listed there were found.
+- One local desktop tool caused 18 of the 69 false positives, nearly all path traversal warnings about paths its own user picks.
+- 759 unmatched locations were judged by four AI assistants, with the tool hidden: 107 real, 193 debatable, 459 false. The
+  class of a finding can still hint at its tool, and three judges had seen the answer key before writing down every verdict.
+- A fifth judged 80 of them again without seeing the first verdicts and agreed on 74 (93%).
+
+## Set 6: since used to change the rules
+
+The figures below are the first measurement, taken when set 6 was still unseen.
 
 17 deliberately vulnerable applications and 18 maintained applications, none used in sets 1 to 5 or
 `docs/real-project-accuracy.md`. The ground truth (322 entries, no project above 11% of them) was committed (`845f89e`)
@@ -755,7 +819,7 @@ raw error responses, seeded passwords and cookies without flags; two are false (
 
 ## Method
 
-- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/`, `set3/`, `set4/`, `set5/` and `set6/`
+- **Projects and commits:** `targets.txt` in `evaluation/benchmark/` (set 1), `set2/` and `set3/` to `set9/`
   below it.
   Fetched at pinned commits and only read, never installed or run.
 - **Ground truth:** `ground-truth.json` beside each target list (file, line range, class), written from reading the
@@ -774,7 +838,8 @@ raw error responses, seeded passwords and cookies without flags; two are false (
   as real.
 - **Run:** the `Held-out benchmark` job in `.github/workflows/clean-release-validation.yml` (manual dispatch).
   `node evaluation/benchmark/score.mjs <reports>` reproduces the tables (`BENCH_SET=set2` to `set6` for the others;
-  `BENCH_STRICT=1` scores Sentinel's strict mode).
+  `BENCH_STRICT=1` scores Sentinel's strict mode,
+  `BENCH_EXCLUDE=<project>` leaves a project out).
 
 ### Changes to the matching rule after seeing output (set 1)
 

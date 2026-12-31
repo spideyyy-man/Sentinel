@@ -117,17 +117,17 @@ jobs:
 
 `--strict` reports and gates on high-confidence findings only. Saved baselines still hold every finding.
 
-On benchmark set 6 (35 projects, measured before any rule was tuned on them):
+On benchmark set 9 (31 projects, measured before any rule was tuned on them; see `docs/benchmark.md`):
 
 | | Precision | False positives | Recall |
 |---|---|---|---|
-| Normal | 70% | 106 | 40% |
-| Strict | 86% | 20 | 21% |
-| CodeQL default | 58% | 80 | 19% |
-| CodeQL security-extended | 60% | 103 | 21% |
+| Normal | 75% | 69 | 55% |
+| Strict | 81% | 21 | 29% |
+| CodeQL default | 50% | 63 | 22% |
+| CodeQL security-extended | 37% | 119 | 24% |
 
-Strict mode is not 100% accurate, and it misses more real issues than normal mode. Half of those projects are vulnerable on
-purpose. On 50 ordinary maintained apps most findings were false alarms or advice in both modes
+Strict mode is not 100% accurate, and it misses more real issues than normal mode. More than half of those projects are
+vulnerable on purpose. On 50 ordinary maintained apps most findings were false alarms or advice in both modes
 (`evaluation/corpus/README.md`), so treat a finding there as a question, not a verdict.
 
 ## AI review (optional, off by default)
