@@ -9,3 +9,7 @@ Fixed before scoring:
 - The rules measured are those frozen at the end of round 10. The key is scored once on them; later scores on this set are not untuned.
 - The headline is pooled over all 28 projects. `weeat-app__AbIbukunOluwa` holds 19% of the entries, under the one fifth at which
   set 9 left a project out; the figure without it is reported next to the headline.
+- One agent researching Python sign-in rules ran a search that was too wide and was shown 21 single source lines, mostly messages such
+  as "User not found", from seven set 10 projects (six of them in targets.txt). It reported this itself and based nothing on them. The
+  answer key was not seen. The set has since been moved out of reach, and the figure without those six projects (`PENTEST-LAB`,
+  `VulnerableBakeApp`, `WSTG-VulnerableApp`, `flask-restful-login`, `lin-cms-flask`, `petstore-api-flask`) is reported next to the headline.
