@@ -3459,7 +3459,9 @@ export function runLayer3SourceToSink(
             (/\.nextUrl\.origin\}/.test(nodeText(sCode, urlArg)) || (/\borigin\b[^}\n]*\}?\s*=\s*(?:new URL\(\s*\w+\.url\s*\)|\w+\.nextUrl\b)/.test(sCode) &&
               !/\borigin\b[^}\n]*\}?\s*=(?!=|\s*(?:new URL\(\s*\w+\.url\s*\)|\w+\.nextUrl\b))/.test(sCode)));
           const tainted =
-            !/^\/[^/\\]/.test(prefix) && !ownOrigin && isUnsanitizedFor(evalRes.value, 'redirect') ? evalRes.value : null;
+            !/^\/[^/\\]/.test(prefix) && !ownOrigin && isUnsanitizedFor(evalRes.value, 'redirect') &&
+            // A link cannot set the visitor's cookies.
+            !/^req\.cookies/.test(evalRes.value.sourceLabel) ? evalRes.value : null;
           if (tainted) {
             emitOnce({
               ruleId: 'TAINT-OPEN-REDIRECT',

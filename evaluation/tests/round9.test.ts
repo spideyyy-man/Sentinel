@@ -29,6 +29,7 @@ check('a redirect written as a Location header', /OPEN-REDIRECT/, [
 ], [
   app("  res.setHeader('Location', '/items/' + next);\n  res.status(302).end();"),
   app("  res.setHeader('X-Next', next);\n  res.end();"),
+  app("  res.setHeader('Location', req.cookies['last-url'] ?? '/');\n  res.status(302).end();"),
   app('  res.writeHead(201, { Location: next });\n  res.end();'),
   app("  if (!['/home', '/shop'].includes(next)) return res.status(400).end();\n  res.setHeader('Location', next);\n  res.status(302).end();"),
 ]);
@@ -58,6 +59,7 @@ check('an encryption key in the source', /HARDCODED|SECRET/, [
   seal('', LAMP, 'crypto.randomBytes(16)'),
 ], [
   seal('const K = process.env.BOX_KEY!;', "Buffer.from(K, 'hex')", 'crypto.randomBytes(16)'),
+  { 'src/seal.test.ts': seal(`const K = ${LAMP};`, 'K', 'crypto.randomBytes(16)')['src/seal.ts'] },
   seal("let K = 'unset';\nK = loadKey();", 'K', 'crypto.randomBytes(16)'),
 ]);
 check('the same IV for every message', /BE-FIXED-IV/, [

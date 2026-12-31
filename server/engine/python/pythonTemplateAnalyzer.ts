@@ -2311,8 +2311,9 @@ export function runPythonTemplateAnalysis(
         }
 
         // One setting decides this for every template the module renders, so it is reported once.
-        const unsettled = title.endsWith('with Unresolved Autoescape Configuration');
-        const dedupKey = unsettled ? `unresolved-autoescape:${inv.file}` : `${targetTmpl.file}:${expr.line}:${effectiveContext}:${expr.baseVar}`;
+        const unsettled = title.endsWith('with Unresolved Autoescape Configuration') ||
+          (inv.framework === 'Flask' && envConfig.flaskByExtension && autoescapeState === 'disabled' && expr.autoescapeOverride !== 'off');
+        const dedupKey = unsettled ? `autoescape-setting:${inv.file}` : `${targetTmpl.file}:${expr.line}:${effectiveContext}:${expr.baseVar}`;
         if (emittedKeys.has(dedupKey)) continue;
         emittedKeys.add(dedupKey);
 

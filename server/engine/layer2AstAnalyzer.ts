@@ -2060,7 +2060,7 @@ export function runLayer2AstAnalysis(
 
     if (runBackendChecks) {
       for (const hit of findExtendedAstHits(ast, file.content)) {
-        if (hit.ruleId === 'BE-SCRIPT-JSON-INJECTION' && isNotShipped(file.path)) continue;
+        if (/^(?:BE-SCRIPT-JSON-INJECTION|SEC-HARDCODED-CREDENTIAL|BE-FIXED-IV)$/.test(hit.ruleId) && isNotShipped(file.path)) continue;
         addDetection({ ...extendedFinding(hit.ruleId, nodeLine(hit.node)), ...hit, line: nodeLine(hit.node) });
       }
     }
