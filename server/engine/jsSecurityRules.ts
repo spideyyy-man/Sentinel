@@ -1282,7 +1282,9 @@ function templateDetections(file: IngestedFile, path: string, nunjucks: boolean,
   if (!path.endsWith('.ejs') && file.content.includes('<%-')) out.push(...findEjsUnescapedOutput(file, origins));
   if (nunjucks) {
     for (const m of file.content.matchAll(/\{\{[^{}]*\|\s*safe\b[^{}]*\}\}/g)) {
-      if (!SANITIZED.test(m[0]) && !/\b(?:tojson|dump)\b|^\{\{\s*['"]/.test(m[0])) report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
+      // `| safe | url_encode` encodes after all; inside `onclick="..."` the quote it leaves alone still ends the string.
+      const encoded = /\|\s*safe\s*\|(?:[^{}]*\|)?\s*(?:url_?encode|escape|e)\s*\}\}$/.test(m[0]) && !/\bon\w+\s*=\s*(?:"[^"]*|'[^']*)$/.test(file.content.slice(file.content.lastIndexOf('<', m.index), m.index));
+      if (!encoded && !SANITIZED.test(m[0]) && !/\b(?:tojson|dump)\b|^\{\{\s*['"]/.test(m[0])) report({ file, path, ast: { type: 'File' }, code: file.content }, 'FE-RAW-HTML-TEMPLATE', { type: 'File' }, out, lineAt(m.index));
     }
   }
   for (const m of file.content.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {

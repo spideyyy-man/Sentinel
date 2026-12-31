@@ -4,7 +4,7 @@ const NOT_SHIPPED = [
   // `docs/` is documentation, `src/app/docs/` a page.
   /^(?:(?!(?:src|app|pages|routes|views)\/)[^/]+\/)*(?:docs?|examples?|cookbooks?)\//,
   /\.(?:test|spec|e2e|test-env|fixture|example|sample)\.[\w.]+$/,
-  /(?:^|\/)(?:test_[^/]+|[^/]+_test|tests|conftest)\.py$|(?:^|\/)test_[^/]+\.(?:cfg|ini|toml|ya?ml|json)$/,
+  /(?:^|\/)(?:test_[^/]+|[^/]+_test|tests|conftest)\.py$|(?:^|\/)(?:test_[^/]+|[^/]+_tests?)\.(?:cfg|ini|toml|ya?ml|json)$|(?:^|\/)settings_tests\.py$/,
   /(?:^|\/)(?:[\w.-]*[-_.])?(?:smoke|mocks?|emulators?|demo[-_]seed)\.[cm]?[jt]sx?$|(?:^|\/)\.env\.(?:tests?|e2e|ci)$/,
   /(?:^|\/)(?:playwright|vitest|jest|cypress|karma|wdio)(?:\.[\w-]+)+$/,
   // `scripts/test-login.js` drives the app; `src/routes/test-mail.ts` is part of it.

@@ -758,7 +758,35 @@ function extractModuleRegexLiterals(ast: AstNode): Map<string, string> {
       if (pat) map.set(id.name, pat);
     }
   });
+  walkAst(ast, (node) => {
+    const fn = node.type === 'FunctionDeclaration' ? node : node.type === 'VariableDeclarator' ? unwrapTsExpr(node.init as AstNode | undefined) : undefined;
+    const name = (node.id as AstNode | undefined)?.name;
+    const pattern = fn && typeof name === 'string' ? patternAsked(fn, map) : null;
+    if (pattern) map.set(`${name}()`, pattern);
+  });
   return map;
+}
+
+/** `const isId = (v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)`: the pattern a yes from this function vouches for. */
+function patternAsked(fn: AstNode, regexes: ReadonlyMap<string, string>): string | null {
+  // The promise of an async check is always truthy.
+  if (!/^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(fn.type) || fn.async) return null;
+  const param = ((fn.params as AstNode[]) ?? [])[0];
+  const body = fn.body as AstNode;
+  const statements = body.type === 'BlockStatement' ? (body.body as AstNode[]) : [];
+  const answer = body.type !== 'BlockStatement' ? body : statements.length === 1 && statements[0].type === 'ReturnStatement' ? (statements[0].argument as AstNode) : undefined;
+  const asked = (test: AstNode | undefined): string | null => {
+    const t = unwrapTsExpr(test);
+    if (t?.type === 'LogicalExpression' && t.operator === '&&') return asked(t.left as AstNode) ?? asked(t.right as AstNode);
+    const callee = t?.type === 'CallExpression' ? (t.callee as AstNode) : undefined;
+    const value = callee && getMemberName(callee) === 'test' ? unwrapTsExpr((t!.arguments as AstNode[])[0]) : undefined;
+    if (value?.type !== 'Identifier' || value.name !== param.name) return null;
+    const regex = unwrapTsExpr(callee!.object as AstNode);
+    // With the `m` flag, `^` and `$` hold for one line only.
+    if (regex?.type === 'RegExpLiteral') return String(regex.flags ?? '').includes('m') ? null : String(regex.pattern);
+    return regex?.type === 'Identifier' ? regexes.get(String(regex.name)) ?? null : null;
+  };
+  return param?.type === 'Identifier' ? asked(answer) : null;
 }
 
 /** Names bound to a list of literals: `const OK = ['a', 'b']`, `new Set([1, 2])`, `Object.freeze([...])`. */
@@ -821,12 +849,14 @@ function keepsListed(callback: AstNode | undefined, code: string, lists: Readonl
 /** `x`, `req.query.x`, `String(x)` and `x.toString()` all check the same value. */
 function checkedName(code: string, node: AstNode | undefined): string | null {
   let n = unwrapTsExpr(node);
+  // `ID.test(row?.id ?? '')`
+  if (n?.type === 'LogicalExpression' && n.operator !== '&&' && getStringValue(n.right as AstNode) === '') n = unwrapTsExpr(n.left as AstNode);
   if (n?.type === 'CallExpression') {
     const callee = n.callee as AstNode;
     if (callee.type === 'Identifier' && callee.name === 'String') n = unwrapTsExpr((n.arguments as AstNode[])[0]);
     else if (callee.type === 'MemberExpression' && getMemberName(callee) === 'toString') n = unwrapTsExpr(callee.object as AstNode);
   }
-  return n?.type === 'Identifier' || n?.type === 'MemberExpression' ? nodeText(code, n) : null;
+  return n?.type === 'Identifier' || n?.type === 'MemberExpression' || n?.type === 'OptionalMemberExpression' ? nodeText(code, n).replace(/\?\./g, '.') : null;
 }
 
 /** The values whose host a `.hostname` / `.origin` expression names: `new URL(x).hostname`; `u.hostname` names both `u` and what it was built from. */
@@ -880,6 +910,12 @@ function extractGuardFromCondition(
       // `if (!name.match(/^\w+$/)) return` asks what `.test()` asks.
       if (callee?.type === 'MemberExpression' && getMemberName(callee) === 'match' && /^(?:RegExpLiteral|Identifier)$/.test(args[0]?.type ?? '')) {
         inspectSingle({ ...node, callee: { ...callee, object: args[0], property: { ...(callee.property as AstNode), name: 'test' } }, arguments: [callee.object as AstNode] } as AstNode, negated);
+        return;
+      }
+      const vouched = callee?.type === 'Identifier' ? moduleRegexes?.get(`${String(callee.name)}()`) : undefined;
+      if (vouched) {
+        const regex = { ...callee, type: 'RegExpLiteral', pattern: vouched } as AstNode;
+        inspectSingle({ ...node, callee: { ...callee, type: 'MemberExpression', computed: false, object: regex, property: { ...callee, name: 'test' } } } as AstNode, negated);
         return;
       }
       // Membership in a literal list, whatever the list is called.
@@ -1047,6 +1083,18 @@ function extractGuardFromCondition(
 
   inspectSingle(test, false);
   return results;
+}
+
+/** `res.setHeader('Location', url)` and `res.writeHead(302, { Location: url })` redirect as `res.redirect(url)` does. */
+function locationHeaderValue(method: string | null, args: AstNode[]): AstNode | undefined {
+  const isLocation = (name: string | null | undefined) => name?.toLowerCase() === 'location';
+  if (/^(?:setHeader|header|set)$/.test(method ?? '') && isLocation(getStringValue(args[0]))) return args[1];
+  // A 201 names the address of what was just created; nobody is sent there.
+  if (method !== 'writeHead' || args[0]?.type !== 'NumericLiteral' || !/^30[12378]$/.test(String(args[0].value))) return undefined;
+  const headers = args[args.length - 1];
+  const entry = headers.type !== 'ObjectExpression' ? undefined : (headers.properties as AstNode[]).find((p) => p.type === 'ObjectProperty' &&
+    isLocation((p.key as AstNode).type === 'Identifier' ? String((p.key as AstNode).name) : getStringValue(p.key as AstNode)));
+  return entry?.value as AstNode | undefined;
 }
 
 const SERIALISED = 'Passed through JSON.stringify()';
@@ -1273,6 +1321,11 @@ export function runLayer3SourceToSink(
     if (!cached) {
       cached = extractModuleRegexLiterals(m.ast);
       moduleRegexCache.set(m.file.path, cached);
+      for (const [name, imp] of m.imports) {
+        const from = graph.modulesByPath.get(imp.targetFilePath);
+        const pattern = from && from !== m ? getModRegexes(from).get(`${imp.importedName}()`) : undefined;
+        if (pattern) cached.set(`${name}()`, pattern);
+      }
     }
     return cached;
   };
@@ -3388,14 +3441,16 @@ export function runLayer3SourceToSink(
         }
 
         // ── SINK 7b: Backend Express Open Redirect (`res.redirect(tainted)`) ──
+        const locationHeader = isMember ? locationHeaderValue(mName, args) : undefined;
         if (
           beCtx &&
           isCall &&
-          ((isMember && /^(?:redirect|location)$/.test(mName ?? '') && /^(?:res|response|reply|ctx|NextResponse)$/i.test(objName)) ||
+          ((locationHeader !== undefined && /^(?:res|response|reply)$/i.test(objName)) ||
+            (isMember && /^(?:redirect|location)$/.test(mName ?? '') && /^(?:res|response|reply|ctx|NextResponse)$/i.test(objName)) ||
             (/^(?:redirect|permanentRedirect)$/.test(calleeName) && /['"]next\/navigation['"]/.test(sCode))) &&
           args.length >= 1
         ) {
-          const urlArg = args.length >= 2 && args[0].type === 'NumericLiteral' ? args[1] : args[0];
+          const urlArg = locationHeader ?? (args.length >= 2 && args[0].type === 'NumericLiteral' ? args[1] : args[0]);
           const evalRes = evaluateExpr(urlArg, curEnv);
           // A literal `/segment...` prefix pins the destination to this origin.
           const prefix = literalHead(urlArg);

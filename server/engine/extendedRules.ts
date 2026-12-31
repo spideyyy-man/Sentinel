@@ -696,6 +696,16 @@ const RULES = {
     example: "crypto.createCipheriv('aes-256-gcm', key, crypto.randomBytes(12));",
     verify: 'Confirm every cipher is an authenticated mode with a fresh IV.',
   }),
+  'BE-FIXED-IV': { ...rule({
+    family: 'weak-cipher', title: 'Encryption With the Same IV Every Time',
+    description: 'createCipheriv() is given an initialisation vector that is written into the source, so equal messages give equal ciphertext.',
+    category: 'Cryptographic Weakness', cwe: 'CWE-329', owasp: 'A02:2021 Cryptographic Failures', severity: 'Medium',
+    attack: 'Someone who sees several ciphertexts tells which messages are equal or begin alike; with CTR or GCM two of them reveal the plaintext.',
+    impact: 'Disclosure of encrypted data.',
+    fix: 'Create a new IV with crypto.randomBytes() for each message and store it beside the ciphertext.',
+    example: "const iv = crypto.randomBytes(12);\nconst cipher = crypto.createCipheriv('aes-256-gcm', key, iv);",
+    verify: 'Encrypt the same text twice and confirm the results differ.',
+  }), ...HEURISTIC },
   'BE-JWT-HARDCODED-SECRET': rule({
     family: 'weak-jwt-verification', title: 'JWT Key Written Into the Source',
     description: 'Tokens are signed or verified with a literal held in the source code.',
@@ -928,6 +938,7 @@ function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): b
     if (n.type === 'CallExpression') {
       const callee = n.callee as AstNode;
       if (callee.type === 'Identifier' && callee.name === fnName) recurses = true;
+      if (callee.type === 'MemberExpression' && (callee.object as AstNode).type === 'ThisExpression' && nameOf(callee) === fnName) recurses = true;
       // Object.keys(source).forEach((key) => ...)
       const obj = callee.type === 'MemberExpression' ? (callee.object as AstNode) : undefined;
       if (obj?.type === 'CallExpression' && /^Object\.keys\(/.test(textOf(code, obj))) {
@@ -953,8 +964,41 @@ function isUnguardedRecursiveMerge(code: string, fn: AstNode, fnName: string): b
 /** A hit that depends on facts the file does not show carries `HEURISTIC`. */
 type AstHit = { ruleId: ExtendedRuleId; node: AstNode } & Partial<typeof HEURISTIC>;
 
+/** Text bound once to a name: `const KEY = '...'` as `KEY`, `static KEY = '...'` as `.KEY`. */
+function literalBindings(ast: AstNode): Map<string, AstNode> {
+  const bound = new Map<string, AstNode>();
+  const seen = new Set<string>();
+  walkAst(ast, (n) => {
+    const key = n.type === 'VariableDeclarator' ? nameOf(n.id) : n.type === 'ClassProperty' && n.static ? `.${nameOf(n.key)}` : '';
+    if (key.length > (key.startsWith('.') ? 1 : 0)) {
+      const value = keyMaterial((n.type === 'VariableDeclarator' ? n.init : n.value) as AstNode | undefined);
+      if (value?.type === 'StringLiteral' && value.value && !seen.has(key)) bound.set(key, value);
+      else bound.delete(key);
+      seen.add(key);
+    }
+  });
+  walkAst(ast, (n) => {
+    const left = n.type === 'AssignmentExpression' ? (n.left as AstNode) : undefined;
+    if (left?.type === 'Identifier') bound.delete(nameOf(left));
+    else if (left?.type === 'MemberExpression') bound.delete(`.${nameOf(left)}`);
+  });
+  return bound;
+}
+
+/** `Buffer.from(KEY, 'hex')` is made of KEY. */
+function keyMaterial(n: AstNode | undefined): AstNode | undefined {
+  const callee = n?.type === 'CallExpression' ? (n.callee as AstNode) : undefined;
+  return callee?.type === 'MemberExpression' && nameOf(callee.object) === 'Buffer' && nameOf(callee) === 'from' ? (n!.arguments as AstNode[])[0] : n;
+}
+
 export function findExtendedAstHits(ast: AstNode, code: string): AstHit[] {
   const hits: AstHit[] = [];
+  const literals = /\bcreateCipheriv\b/.test(code) ? literalBindings(ast) : undefined;
+  const writtenDown = (arg: AstNode | undefined): AstNode | undefined => {
+    const n = keyMaterial(arg);
+    if (n?.type === 'StringLiteral') return n.value ? n : undefined;
+    return n?.type === 'Identifier' ? literals?.get(nameOf(n)) : n?.type === 'MemberExpression' && !n.computed ? literals?.get(`.${nameOf(n)}`) : undefined;
+  };
   walkAst(ast, (node) => {
     const named =
       node.type === 'VariableDeclarator' ? [node.id, node.init]
@@ -984,10 +1028,10 @@ export function findExtendedAstHits(ast: AstNode, code: string): AstHit[] {
       }
     }
 
-    if (node.type === 'FunctionDeclaration' || node.type === 'VariableDeclarator') {
-      const fn = (node.type === 'FunctionDeclaration' ? node : node.init) as AstNode | undefined;
-      const fnName = nameOf(node.id);
-      if (fn && fnName && /Function/.test(fn.type) && isUnguardedRecursiveMerge(code, fn, fnName)) {
+    if (/^(?:FunctionDeclaration|VariableDeclarator|ClassMethod|ObjectMethod)$/.test(node.type)) {
+      const fn = (node.type === 'VariableDeclarator' ? node.init : node) as AstNode | undefined;
+      const fnName = nameOf(node.id ?? node.key);
+      if (fn && fnName && /Function|Method/.test(fn.type) && isUnguardedRecursiveMerge(code, fn, fnName)) {
         hits.push({ ruleId: 'BE-PROTOTYPE-POLLUTION', node: computedWrite(fn) ?? node });
       }
     }
@@ -1021,6 +1065,13 @@ export function findExtendedAstHits(ast: AstNode, code: string): AstHit[] {
         (!api.endsWith('iv') || /^(?:des(?!-ede3-(?:cbc|gcm))|rc[24]|bf)|-ecb$/i.test(String(args[0].value)))) {
         // AES-ECB on a single block is how several device protocols are defined.
         hits.push({ ruleId: 'BE-WEAK-CIPHER', node, ...(/^aes.*-ecb$/i.test(String(args[0].value)) ? HEURISTIC : {}) });
+      }
+      if (api === 'createCipheriv') {
+        const key = writtenDown(args[1]);
+        if (key) hits.push({ ruleId: 'SEC-HARDCODED-CREDENTIAL', node: key });
+        // A fixed IV is harmless when every message has its own key.
+        const ownKey = /^\w+$/.test(textOf(code, args[1])) && new RegExp(`\\b${textOf(code, args[1])}\\s*=[^;\\n]*(?:random|generateKey)`, 'i').test(code);
+        if (writtenDown(args[2]) && !ownKey) hits.push({ ruleId: 'BE-FIXED-IV', node });
       }
       if (
         callee.type === 'MemberExpression' && nameOf(callee.property) === 'cookie' &&

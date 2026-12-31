@@ -136,6 +136,8 @@ interface TemplateEnvironmentConfig {
   jinjaEnvAutoescapeByVar: Map<string, { state: TemplateAutoescapeState; evidence: string; file: string; line: number }>;
   flaskAutoescape: TemplateAutoescapeState;
   flaskEvidence: string;
+  /** Nothing in the project replaces Flask's own rule, which escapes by file extension. */
+  flaskByExtension: boolean;
 }
 
 // ── Python Context Taint Model ───────────────────────────────────────────────
@@ -832,6 +834,7 @@ function inferTemplateEnvironmentConfig(graph: PythonProjectGraph): TemplateEnvi
   let djangoEvidence = 'DjangoTemplates default autoescaping (autoescape=True unless overridden in TEMPLATES OPTIONS).';
   let flaskAutoescape: TemplateAutoescapeState = 'enabled';
   let flaskEvidence = 'Flask Jinja2 default select_autoescape enabled for HTML/XML templates.';
+  let flaskByExtension = true;
 
   for (const mod of graph.modules.values()) {
     if (!mod.parsed.ok || !mod.parsed.ast) continue;
@@ -878,8 +881,11 @@ function inferTemplateEnvironmentConfig(graph: PythonProjectGraph): TemplateEnvi
 
     // 2. Inspect `env = jinja2.Environment(...)` and `app.jinja_env.autoescape = ...`
     walkPyAst(mod.parsed.ast, (node) => {
+      if ((node._type === 'Attribute' && /^(?:autoescape|jinja_options|select_jinja_autoescape)$/.test(String((node as { attr?: string }).attr))) ||
+        (/FunctionDef$/.test(node._type) && (node as { name?: string }).name === 'select_jinja_autoescape')) flaskByExtension = false;
       if (node._type === 'Assign') {
         const a = node as PyAssign;
+        if ((a.targets || []).some((t) => /(?:^|\.)jinja_options$/.test(getDottedName(t) || ''))) flaskByExtension = false;
         // `app.jinja_env.autoescape = False` or dynamic
         for (const t of a.targets || []) {
           const td = getDottedName(t) || '';
@@ -953,6 +959,7 @@ function inferTemplateEnvironmentConfig(graph: PythonProjectGraph): TemplateEnvi
     jinjaEnvAutoescapeByVar,
     flaskAutoescape,
     flaskEvidence,
+    flaskByExtension,
   };
 }
 
@@ -1889,8 +1896,9 @@ function getEffectiveAutoescape(
       if (isHtmlExt || /\.(?:j2|jinja|jinja2)$/.test(lower)) {
         return {
           engine: 'Jinja2',
-          state: isHtmlExt ? 'enabled' : 'unresolved',
-          evidence: isHtmlExt
+          // `mail.txt.j2` is no page.
+          state: isHtmlExt ? 'enabled' : envConfig.flaskByExtension && !/\.(?!x?html?\.|xml\.)\w+\.\w+$/.test(lower) ? 'disabled' : 'unresolved',
+          evidence: isHtmlExt || envConfig.flaskByExtension
             ? envConfig.flaskEvidence
             : `Flask default select_autoescape only guarantees autoescaping for .html/.htm/.xml/.xhtml; autoescaping for \`${templatePath}\` depends on app.jinja_options configuration.`,
         };
